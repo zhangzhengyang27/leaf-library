@@ -19,6 +19,12 @@ import {
   testConnection,
   testVisionConnection
 } from '../services/DeepSeekService'
+import {
+  clearAiUsage,
+  getAiPricing,
+  getAiUsageSummary,
+  setAiPricing
+} from '../services/AiUsageService'
 import { registerHandlers } from './utils'
 
 /**
@@ -51,6 +57,17 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
 
     // E-09：入库自动视觉打标（按库偏好；渲染层只在显式开关后置 true）
     'ai:setAutoVision': (_e, enabled: unknown) => setAutoVisionOnImport(enabled === true),
+
+    // E-05：调用用量/成本（按库统计，最近 1000 条）
+    'ai:usage': () => getAiUsageSummary(),
+    'ai:pricing': () => getAiPricing(),
+    'ai:setPricing': (_e, pricing: unknown) =>
+      setAiPricing(
+        pricing && typeof pricing === 'object'
+          ? (pricing as { inputPerMillion?: number; outputPerMillion?: number })
+          : {}
+      ),
+    'ai:clearUsage': () => clearAiUsage(),
 
     'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
 

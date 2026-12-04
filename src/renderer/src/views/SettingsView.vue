@@ -983,6 +983,11 @@ const visionTest = ref('')
 /** E-12：AI 描述写入策略 */
 const descPolicy = ref<'empty-only' | 'overwrite' | 'append' | 'keep'>('empty-only')
 const descPolicyBusy = ref(false)
+/** E-05：AI 用量/成本 */
+const aiUsage = ref<Awaited<ReturnType<typeof window.api.ai.usage>> | null>(null)
+const priceIn = ref(0)
+const priceOut = ref(0)
+const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
   try {
@@ -1008,9 +1013,43 @@ async function loadAiConfig(): Promise<void> {
     visionEndpointInput.value = aiCfg.value.vision.endpoint
     visionEnabledInput.value = aiCfg.value.vision.enabled
     autoVisionInput.value = aiCfg.value.autoVisionOnImport
+    await loadAiUsage()
   } catch {
     aiCfg.value = null
   }
+}
+
+async function loadAiUsage(): Promise<void> {
+  try {
+    aiUsage.value = await window.api.ai.usage()
+    priceIn.value = aiUsage.value.pricing.inputPerMillion
+    priceOut.value = aiUsage.value.pricing.outputPerMillion
+  } catch {
+    aiUsage.value = null
+  }
+}
+
+async function onSaveAiPricing(): Promise<void> {
+  usageBusy.value = true
+  const r = await window.api.ai.setPricing({
+    inputPerMillion: Number(priceIn.value) || 0,
+    outputPerMillion: Number(priceOut.value) || 0
+  })
+  if (r.ok) {
+    useToast().success('单价已保存，成本为估算值')
+    await loadAiUsage()
+  } else {
+    useToast().error('保存失败', { description: r.error })
+  }
+  usageBusy.value = false
+}
+
+async function onClearAiUsage(): Promise<void> {
+  usageBusy.value = true
+  await window.api.ai.clearUsage()
+  await loadAiUsage()
+  usageBusy.value = false
+  useToast().success('AI 用量记录已清空')
 }
 
 async function onSaveAiKey(): Promise<void> {
@@ -2557,6 +2596,93 @@ onBeforeUnmount(() => {
                   {{ visionTest }}
                 </span>
               </div>
+            </section>
+
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs font-medium text-fg-primary">调用统计</h3>
+                <UBadge variant="neutral">{{ aiUsage?.calls ?? 0 }} 次</UBadge>
+                <UBadge v-if="aiUsage?.failures" variant="warning">
+                  失败 {{ aiUsage.failures }}
+                </UBadge>
+              </div>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                按库记录最近 1,000 次文本/视觉调用（只记 token、耗时、成功与否，不记正文和路径）。
+                填入模型单价后估算金额；单价因厂商/模型而异，请以账单为准。
+              </p>
+              <div class="mt-3 grid grid-cols-4 gap-2 text-center">
+                <div class="rounded-md bg-surface-0 px-2 py-2">
+                  <div class="text-sm font-medium text-fg-primary">
+                    {{ aiUsage?.promptTokens ?? 0 }}
+                  </div>
+                  <div class="text-[10px] text-fg-tertiary">输入 token</div>
+                </div>
+                <div class="rounded-md bg-surface-0 px-2 py-2">
+                  <div class="text-sm font-medium text-fg-primary">
+                    {{ aiUsage?.completionTokens ?? 0 }}
+                  </div>
+                  <div class="text-[10px] text-fg-tertiary">输出 token</div>
+                </div>
+                <div class="rounded-md bg-surface-0 px-2 py-2">
+                  <div class="text-sm font-medium text-fg-primary">
+                    {{ aiUsage?.avgLatencyMs ?? 0 }}ms
+                  </div>
+                  <div class="text-[10px] text-fg-tertiary">平均延迟</div>
+                </div>
+                <div class="rounded-md bg-surface-0 px-2 py-2">
+                  <div class="text-sm font-medium text-fg-primary">
+                    ¥{{ (aiUsage?.estimatedCost ?? 0).toFixed(4) }}
+                  </div>
+                  <div class="text-[10px] text-fg-tertiary">估算成本</div>
+                </div>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
+                <span>输入价 ¥/百万 token</span>
+                <input
+                  v-model.number="priceIn"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                />
+                <span>输出价 ¥/百万 token</span>
+                <input
+                  v-model.number="priceOut"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                />
+                <UButton size="sm" :loading="usageBusy" @click="onSaveAiPricing">保存单价</UButton>
+                <UButton size="sm" variant="secondary" :loading="usageBusy" @click="loadAiUsage"
+                  >刷新</UButton
+                >
+                <UButton size="sm" variant="secondary" :loading="usageBusy" @click="onClearAiUsage"
+                  >清空记录</UButton
+                >
+              </div>
+              <div v-if="aiUsage?.recent.length" class="mt-3 flex flex-col gap-1">
+                <div
+                  v-for="e in aiUsage.recent.slice(0, 8)"
+                  :key="e.at"
+                  class="flex items-center gap-2 rounded-md bg-surface-0 px-2 py-1 text-[11px]"
+                >
+                  <span class="w-12 shrink-0 text-fg-tertiary">
+                    {{ e.task === 'vision' ? '视觉' : '文本' }}
+                  </span>
+                  <span class="min-w-0 flex-1 truncate text-fg-secondary">{{ e.model }}</span>
+                  <span class="shrink-0 text-fg-tertiary"
+                    >{{ e.prompt }}/{{ e.completion }} tok</span
+                  >
+                  <span class="w-14 shrink-0 text-right text-fg-tertiary"
+                    >{{ e.durationMs }}ms</span
+                  >
+                  <span :class="e.ok ? 'text-success-600' : 'text-danger-600'">
+                    {{ e.ok ? '成功' : '失败' }}
+                  </span>
+                </div>
+              </div>
+              <p v-else class="mt-3 text-[11px] text-fg-tertiary">还没有调用记录。</p>
             </section>
           </template>
 

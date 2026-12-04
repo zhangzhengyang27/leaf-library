@@ -465,6 +465,32 @@ export interface API {
     clearKey: () => Promise<{ ok: true } | { ok: false; error: string }>
     test: () => Promise<{ ok: true; text: string } | { ok: false; error: string }>
     setAutoVision: (enabled: boolean) => Promise<{ ok: true }>
+    /** E-05：AI 调用用量/成本统计（按库） */
+    usage: () => Promise<{
+      calls: number
+      failures: number
+      promptTokens: number
+      completionTokens: number
+      avgLatencyMs: number
+      pricing: { inputPerMillion: number; outputPerMillion: number }
+      estimatedCost: number
+      recent: Array<{
+        at: number
+        task: 'text' | 'vision'
+        model: string
+        prompt: number
+        completion: number
+        durationMs: number
+        ok: boolean
+        error?: string
+      }>
+    }>
+    pricing: () => Promise<{ inputPerMillion: number; outputPerMillion: number }>
+    setPricing: (pricing: {
+      inputPerMillion: number
+      outputPerMillion: number
+    }) => Promise<{ ok: true } | { ok: false; error: string }>
+    clearUsage: () => Promise<{ ok: true }>
     setVisionConfig: (cfg: {
       model: string
       endpoint: string

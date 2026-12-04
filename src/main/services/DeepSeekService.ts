@@ -27,6 +27,7 @@ import { photoRepository } from '../db/repos/PhotoRepository'
 import { tagRepository } from '../db/repos/TagRepository'
 import { prefRepository } from '../db/repos/PrefRepository'
 import { getThumbnailService } from './ThumbnailService'
+import { recordAiUsage } from './AiUsageService'
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions'
 /**
@@ -276,6 +277,21 @@ async function postChat(
   messages: Array<{ role: string; content: unknown }>,
   label: string
 ): Promise<ChatResult> {
+  const started = Date.now()
+  const finish = (r: ChatResult): ChatResult => {
+    const usage = r.ok ? r.usage : null
+    recordAiUsage({
+      at: Date.now(),
+      task: label === '视觉端点' ? 'vision' : 'text',
+      model,
+      prompt: usage?.prompt ?? 0,
+      completion: usage?.completion ?? 0,
+      durationMs: Date.now() - started,
+      ok: r.ok,
+      error: r.ok ? undefined : r.error
+    })
+    return r
+  }
   const key = readStoredKey()
   if (!key) return { ok: false, error: '未配置 DeepSeek API Key' }
   const ctrl = new AbortController()
@@ -289,24 +305,29 @@ async function postChat(
     })
     if (!res.ok) {
       const detail = (await res.text().catch(() => '')).slice(0, 160)
-      return { ok: false, error: `${label}返回 ${res.status}${detail ? `：${detail}` : ''}` }
+      return finish({
+        ok: false,
+        error: `${label}返回 ${res.status}${detail ? `：${detail}` : ''}`
+      })
     }
     const data = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>
       usage?: { prompt_tokens?: number; completion_tokens?: number }
     }
     const text = data.choices?.[0]?.message?.content
-    if (typeof text !== 'string' || !text.trim()) return { ok: false, error: '响应里没有内容' }
+    if (typeof text !== 'string' || !text.trim()) {
+      return finish({ ok: false, error: '响应里没有内容' })
+    }
     // usage 是计费口径的唯一来源（DeepSeek 在响应里回 token 数），
     // 批量任务的「这次花了多少」全靠它，缺了也不能让整次调用算失败
     const usage: ChatUsage | null =
       typeof data.usage?.prompt_tokens === 'number'
         ? { prompt: data.usage.prompt_tokens, completion: data.usage.completion_tokens ?? 0 }
         : null
-    return { ok: true, text, usage }
+    return finish({ ok: true, text, usage })
   } catch (err) {
     const e = err as Error
-    return { ok: false, error: e.name === 'AbortError' ? '请求超时（30s）' : e.message }
+    return finish({ ok: false, error: e.name === 'AbortError' ? '请求超时（30s）' : e.message })
   } finally {
     clearTimeout(timer)
   }
