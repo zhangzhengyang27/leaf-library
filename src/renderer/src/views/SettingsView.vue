@@ -9,6 +9,7 @@ import UButton from '@components/ui/UButton.vue'
 import UProgress from '@components/ui/UProgress.vue'
 import USwitch from '@components/ui/USwitch.vue'
 import { useToast } from '@composables/useToast'
+import { notify } from '@composables/useNotifications'
 import { useTheme, type Theme } from '../composables/useTheme'
 import { usePhotoActions } from './photos/composables/usePhotoActions'
 import {
@@ -802,9 +803,15 @@ async function onBackupNow(): Promise<void> {
     if (r.ok) {
       const mode = r.encrypted ? '已用系统密钥加密' : '未加密（系统密钥环不可用）'
       backupMsg.value = `备份完成（${mode}）：${r.file}${r.sha256 ? ` · SHA256 ${r.sha256}` : ''}${r.warning ? ` · ${r.warning}` : ''}`
+      notify({
+        kind: 'update',
+        title: '数据库备份完成',
+        description: `${r.file}${r.encrypted ? ' · 已加密' : ''}`
+      })
       await loadBackupConfig()
     } else {
       backupMsg.value = `备份失败：${r.error}`
+      notify({ kind: 'update', title: '数据库备份失败', description: r.error ?? '未知错误' })
     }
   } finally {
     backupRunning.value = false

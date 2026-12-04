@@ -43,6 +43,11 @@ function push(item: Omit<NotificationItem, 'id' | 'ts' | 'read'>): void {
   if (items.value.length > MAX_ITEMS) items.value.splice(MAX_ITEMS)
 }
 
+/** G-13：允许业务模块（备份/AI/导出）主动投递一条通知，走同一开关与上限 */
+export function notify(item: Omit<NotificationItem, 'id' | 'ts' | 'read'>): void {
+  push(item)
+}
+
 export function useNotifications(): {
   items: typeof items
   unreadCount: ComputedRef<number>
