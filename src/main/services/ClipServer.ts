@@ -43,6 +43,9 @@ const MAX_BODY_BYTES = 64 * 1024 * 1024
 const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
 /** 代码审查 P0-3：手动跟随重定向的最大跳数 */
 const MAX_REDIRECT_HOPS = 5
+/** I-11：60 秒内鉴权失败 20 次后封禁 60 秒，挡住本地暴力猜 token */
+const AUTH_WINDOW_MS = 60_000
+const AUTH_MAX_FAILURES = 20
 
 interface ClipServerConfig {
   port: number
@@ -82,6 +85,9 @@ function sanitizeFileName(input: string, fallbackExt: string): string {
 export class ClipServer {
   private server: ReturnType<typeof createServer> | null = null
   private config: ClipServerConfig | null = null
+  /** I-11：鉴权失败时间戳（滑动窗口）与封禁截止时间 */
+  private authFailures: number[] = []
+  private authBlockedUntil = 0
 
   /** 端口 + token（插件配置用）。服务未启动时为 null。 */
   getConfig(): ClipServerConfig | null {
@@ -200,6 +206,43 @@ export class ClipServer {
     // Host 必须是 127.0.0.1（防 DNS rebinding）
     const host = req.headers.host ?? ''
     return host.startsWith('127.0.0.1:')
+  }
+
+  /** I-11：失败计数 + 滑动窗口封禁；封禁期内合法请求也拒绝，避免绕过计数。 */
+  private isAuthBlocked(res: ServerResponse): boolean {
+    const now = Date.now()
+    if (now < this.authBlockedUntil) {
+      const retryAfter = Math.ceil((this.authBlockedUntil - now) / 1000)
+      res.writeHead(429, {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+        'Retry-After': String(retryAfter)
+      })
+      res.end(
+        JSON.stringify({ ok: false, code: 'TOO_MANY_AUTH_FAILURES', error: 'too many attempts' })
+      )
+      return true
+    }
+    return false
+  }
+
+  /** I-11：记录一次鉴权失败；达到阈值后封禁并留下可检索的审计日志。 */
+  private denyAuth(req: IncomingMessage, res: ServerResponse): void {
+    const now = Date.now()
+    this.authFailures = this.authFailures.filter((t) => now - t < AUTH_WINDOW_MS)
+    this.authFailures.push(now)
+    const remote = req.socket.remoteAddress ?? 'unknown'
+    console.warn(
+      `[ClipServer] auth failed from ${remote} (${this.authFailures.length}/${AUTH_MAX_FAILURES})`
+    )
+    if (this.authFailures.length >= AUTH_MAX_FAILURES) {
+      this.authBlockedUntil = now + AUTH_WINDOW_MS
+      this.authFailures = []
+      console.warn(
+        `[ClipServer] auth temporarily blocked until ${new Date(this.authBlockedUntil).toISOString()}`
+      )
+    }
+    this.reply(res, 401, { ok: false, error: 'unauthorized' })
   }
 
   private reply(res: ServerResponse, status: number, body: unknown): void {
@@ -326,15 +369,18 @@ export class ClipServer {
         return
       }
 
+      // I-11：封禁期内连合法 token 也拒绝，先于任何端点解析
+      if (this.isAuthBlocked(res)) return
+
       if (url.pathname === '/api/v1/ping') {
         // 探活也要求 token：避免恶意网页探测应用存在
-        if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        if (!this.authorized(req)) return this.denyAuth(req, res)
         return this.reply(res, 200, { ok: true, app: 'leaf' })
       }
 
       // F7.1：文件夹清单（扩展剪藏时选目标文件夹）
       if (url.pathname === '/api/v1/folders') {
-        if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        if (!this.authorized(req)) return this.denyAuth(req, res)
         if (isLibraryLocked()) return this.lockedReply(res)
         const folders = photoFolderRepository.list().map((f) => ({
           id: f.id,
@@ -348,7 +394,7 @@ export class ClipServer {
       if (url.pathname === '/mcp' || url.pathname === '/mcp/') {
         if (req.method !== 'POST')
           return this.reply(res, 405, { ok: false, error: 'method not allowed' })
-        if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        if (!this.authorized(req)) return this.denyAuth(req, res)
         if (isLibraryLocked()) return this.lockedReply(res)
         const rpc = JSON.parse(await this.readBody(req)) as Record<string, unknown>
         const mcpCtx: McpContext = {
@@ -381,7 +427,7 @@ export class ClipServer {
 
       if (req.method !== 'POST')
         return this.reply(res, 405, { ok: false, error: 'method not allowed' })
-      if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+      if (!this.authorized(req)) return this.denyAuth(req, res)
       if (isLibraryLocked()) return this.lockedReply(res)
 
       const body = JSON.parse(await this.readBody(req)) as Record<string, string>
