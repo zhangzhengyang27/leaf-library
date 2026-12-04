@@ -270,10 +270,18 @@ describe('SmartAlbumModal · 嵌套形状下的实时计数', () => {
         global: globalStubs
       })
       await flushPromises()
+      // 全量跑时上一个用例的 debounce 可能刚好落地，清掉调用再推进本用例的计时器
+      apiMocks.queryPhotosByRules.mockClear()
       vi.advanceTimersByTime(300)
       await flushPromises()
       expect(apiMocks.queryPhotosByRules).toHaveBeenCalled()
-      const arg = apiMocks.queryPhotosByRules.mock.calls.at(-1)![0] as SmartAlbumRules
+      // 全量跑时其他用例残留的 debounce 也可能落在同一 mock 上，只认带 favorite 的这次，
+      // 不再用 at(-1) 假定调用顺序。
+      const call = apiMocks.queryPhotosByRules.mock.calls.find(
+        (c) => (c[0] as SmartAlbumRules)?.favorite === true
+      )
+      expect(call, '没有收到带 favorite 的计数请求').toBeTruthy()
+      const arg = call![0] as SmartAlbumRules
       expect(arg.favorite).toBe(true)
       expect(arg.groups).toEqual([{ match: 'all', not: true, rules: { kinds: ['video'] } }])
       void w

@@ -1,0 +1,65 @@
+name: Bug 报告
+description: 崩溃、功能异常、显示错误
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。安全漏洞请不要用这个模板，按 SECURITY.md 私下报告。
+  - type: input
+    id: version
+    attributes:
+      label: Leaf 版本
+      description: 设置 → 关于，或安装包文件名
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统
+      placeholder: Windows 11 23H2 / macOS 15.2 / Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从启动开始，写到问题出现
+      placeholder: |
+        1. 打开…
+        2. 点击…
+        3. 出现…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 有截图/录屏更好；错误提示可原文粘贴
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或诊断信息
+      description: 设置 → 高级 → 导出日志；请先确认不含隐私路径
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 已搜索过现有 Issue
+          required: true
+        - label: 使用的是最新版本
+          required: true

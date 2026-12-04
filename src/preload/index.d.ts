@@ -249,6 +249,9 @@ export interface API {
       warning?: string
     }>
     openDir: () => Promise<boolean>
+    exportDb: () => Promise<string | null>
+    importDb: () => Promise<{ imported: boolean; filePath: string | null }>
+    factoryReset: () => Promise<boolean>
   }
   /** F8：剪贴板常驻监听自动导入 */
   clipboardWatch: {

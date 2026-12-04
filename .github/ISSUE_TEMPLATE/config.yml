@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞
+    url: https://github.com/zhangzhengyang27/leaf-library/security/advisories/new
+    about: 请勿公开披露，使用私有安全公告
+  - name: 使用与开发文档
+    url: https://github.com/zhangzhengyang27/leaf-library/tree/main/docs
+    about: 先查文档，可能已有答案

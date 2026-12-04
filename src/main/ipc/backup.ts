@@ -3,11 +3,12 @@
  *
  * 注册时启动到期检查定时器（自包含，main/index.ts 仅一行注册）。
  */
-import { ipcMain, shell } from 'electron'
+import { ipcMain, shell, type BrowserWindow } from 'electron'
 import { existsSync } from 'fs'
 import { backupSchedulerService } from '../services/BackupSchedulerService'
+import { exportDb, importDb, factoryReset } from '../db/dbBackup'
 
-export function registerBackupIpcHandlers(): void {
+export function registerBackupIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle('backup:getConfig', () => backupSchedulerService.getConfig())
 
   ipcMain.handle(
@@ -24,6 +25,11 @@ export function registerBackupIpcHandlers(): void {
     void shell.openPath(dir)
     return true
   })
+
+  // I-04：整库导出/导入与恢复出厂。导入和清空都会在确认后重启应用。
+  ipcMain.handle('backup:exportDb', () => exportDb(getMainWindow))
+  ipcMain.handle('backup:importDb', () => importDb(getMainWindow))
+  ipcMain.handle('backup:factoryReset', () => factoryReset(getMainWindow))
 
   // 到期检查定时器（启动即挂上；首查延迟 30s 由服务内部控制）
   if (backupSchedulerService.getConfig().enabled) {

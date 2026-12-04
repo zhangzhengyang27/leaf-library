@@ -34,7 +34,7 @@
 pnpm install
 pnpm dev          # 开发
 pnpm build        # typecheck + 构建
-pnpm test         # vitest（345 用例）
+pnpm test         # vitest 全量单测（用例数以本次输出为准）
 pnpm test:e2e:smoke   # Electron 启动冒烟
 pnpm exec playwright test e2e/extension-real.spec.mjs   # 剪藏插件真机验证
 node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
@@ -63,6 +63,13 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 - 渲染层：`views/photos/`（视图组装层 + `composables/` 逻辑层 + 组件），`thumb:// rawfile:// video:// image://` 自定义协议供图
 - 壳层（D-011 Eagle 布局）：`TitleBar`（hiddenInset 单行工具栏：导入/布局/面包屑/缩略图滑块）+ `LibraryPanel`（树形资源侧栏），视图状态在 `stores/libraryTabs.ts`（单状态 + 视图历史栈）
 - 共享：`src/shared/assetTypes.ts`（六类资源类型真理源）
+
+## 参与与合规
+
+- 参与开发：[CONTRIBUTING.md](CONTRIBUTING.md)；行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- 隐私说明：[PRIVACY.md](PRIVACY.md)；使用条款：[TERMS.md](TERMS.md)
+- 安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 Issue
+- 变更记录：[CHANGELOG.md](CHANGELOG.md)；待办与路线：[docs/BACKLOG.md](docs/BACKLOG.md)
 
 ## 致谢
 

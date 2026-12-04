@@ -19,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Worktree state check (J-13)
+        run: node scripts/check-worktree-state.mjs --strict
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4

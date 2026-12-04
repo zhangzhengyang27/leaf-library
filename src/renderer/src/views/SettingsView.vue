@@ -815,6 +815,50 @@ function onOpenBackupDir(): void {
   void window.api.backup.openDir()
 }
 
+// I-04：整库导出/导入/恢复出厂（导入和清空由主进程二次确认后重启）
+const dbBusy = ref<'export' | 'import' | 'reset' | null>(null)
+const dbMsg = ref('')
+
+async function onExportDb(): Promise<void> {
+  dbBusy.value = 'export'
+  dbMsg.value = ''
+  try {
+    const path = await window.api.backup.exportDb()
+    dbMsg.value = path ? `数据库已导出：${path}` : '已取消导出'
+  } catch (error) {
+    useToast().error('数据库导出失败', { description: (error as Error).message })
+  } finally {
+    dbBusy.value = null
+  }
+}
+
+async function onImportDb(): Promise<void> {
+  dbBusy.value = 'import'
+  dbMsg.value = ''
+  try {
+    const r = await window.api.backup.importDb()
+    if (!r.imported) dbMsg.value = '已取消导入'
+    else dbMsg.value = `已导入 ${r.filePath ?? ''}，应用正在重启…`
+  } catch (error) {
+    useToast().error('数据库导入失败', { description: (error as Error).message })
+  } finally {
+    dbBusy.value = null
+  }
+}
+
+async function onFactoryReset(): Promise<void> {
+  dbBusy.value = 'reset'
+  dbMsg.value = ''
+  try {
+    const ok = await window.api.backup.factoryReset()
+    dbMsg.value = ok ? '已确认清空，应用正在重启并重建空库…' : '已取消恢复出厂'
+  } catch (error) {
+    useToast().error('恢复出厂失败', { description: (error as Error).message })
+  } finally {
+    dbBusy.value = null
+  }
+}
+
 // ── 截图设置（快捷键开关/格式/质量/保存路径/自动标签） ──
 const screenshotSettings = ref<ScreenshotSettings | null>(null)
 
@@ -1525,6 +1569,42 @@ onBeforeUnmount(() => {
                   立即备份
                 </UButton>
                 <UButton size="sm" variant="ghost" @click="onOpenBackupDir">打开备份目录</UButton>
+              </div>
+              <div class="mt-3 border-t border-line-subtle pt-3">
+                <p class="text-[11px] leading-5 text-fg-tertiary">
+                  整库迁移：导出单个 .db（明文，换机用）；导入支持 .db / 加密 .leafbak，导入前校验
+                  SHA256 并二次确认。恢复出厂会清空数据库后重启。
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <UButton
+                    size="sm"
+                    variant="secondary"
+                    :loading="dbBusy === 'export'"
+                    @click="onExportDb"
+                  >
+                    导出数据库
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    variant="secondary"
+                    :loading="dbBusy === 'import'"
+                    @click="onImportDb"
+                  >
+                    导入数据库
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    variant="ghost"
+                    class="text-danger"
+                    :loading="dbBusy === 'reset'"
+                    @click="onFactoryReset"
+                  >
+                    恢复出厂…
+                  </UButton>
+                </div>
+                <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+                  {{ dbMsg }}
+                </p>
               </div>
               <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                 {{ backupMsg }}

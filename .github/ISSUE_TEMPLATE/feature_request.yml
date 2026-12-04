@@ -1,0 +1,45 @@
+name: 功能建议
+description: 新功能、体验改进、与 Eagle 等工具的差距
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的具体问题
+      description: 先讲场景，不要直接跳到“加一个按钮”
+      placeholder: 我在整理…时，需要…，现在只能…
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的方案
+      description: 可以描述交互、入口、边界；不要求技术实现
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 你现在的替代做法
+    validations:
+      required: false
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响范围
+      options:
+        - 单个视图/按钮
+        - 一个完整工作流
+        - 跨模块能力
+        - 性能/稳定性
+        - 文档/安装/发布
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 已搜索过现有 Issue 与 docs/BACKLOG.md
+          required: true

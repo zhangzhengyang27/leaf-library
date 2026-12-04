@@ -39,7 +39,7 @@ export default defineConfig({
     // 这类盲区变成可见数字（baseline 见 docs/BACKLOG.md）
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'html'],
+      reporter: ['text', 'html', 'json-summary'],
       reportsDirectory: 'coverage',
       include: ['src/**'],
       exclude: [
@@ -47,7 +47,21 @@ export default defineConfig({
         'src/**/*.d.ts',
         'src/**/*.bundle.ts',
         'src/renderer/src/env.d.ts'
-      ]
+      ],
+      // J-02：2026-12 基线（lines 58.08 / branches 73.82 / functions 48.56）。
+      // 阈值取整并略低于基线，先保证「不下降」；shared 是跨进程契约，单独抬高。
+      thresholds: {
+        lines: 58,
+        branches: 73,
+        functions: 48,
+        statements: 58,
+        'src/shared/**': {
+          lines: 90,
+          branches: 85,
+          functions: 90,
+          statements: 90
+        }
+      }
     }
   }
 })

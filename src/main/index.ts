@@ -224,7 +224,7 @@ if (!gotTheLock) {
     registerStorageIpcHandlers()
 
     // F16：库定时备份（注册即挂到期检查；开关关闭时定时器不启动）
-    registerBackupIpcHandlers()
+    registerBackupIpcHandlers(() => mainWindow)
 
     // G1：图像向量档（状态/下载/建索引/找相似/文搜图）
     registerVectorsIpcHandlers()

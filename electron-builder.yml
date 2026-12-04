@@ -108,8 +108,10 @@ linux:
     - AppImage
     - snap
     - deb
-  maintainer: electronjs.org
+  maintainer: Leaf Maintainers <zhangzhengyang27@users.noreply.github.com>
   category: Utility
+  synopsis: 本地创作与工程素材记忆层
+  description: Leaf 素材库：图片/视频/音频/字体/文档/书签统一收存、整理与语义检索，数据默认留在本机。
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false

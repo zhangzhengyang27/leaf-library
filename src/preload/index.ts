@@ -90,7 +90,10 @@ const api: API = {
     getConfig: () => ipcRenderer.invoke('backup:getConfig'),
     setConfig: (patch) => ipcRenderer.invoke('backup:setConfig', patch),
     runNow: () => ipcRenderer.invoke('backup:runNow'),
-    openDir: () => ipcRenderer.invoke('backup:openDir')
+    openDir: () => ipcRenderer.invoke('backup:openDir'),
+    exportDb: () => ipcRenderer.invoke('backup:exportDb'),
+    importDb: () => ipcRenderer.invoke('backup:importDb'),
+    factoryReset: () => ipcRenderer.invoke('backup:factoryReset')
   },
   clipboardWatch: {
     getEnabled: () => ipcRenderer.invoke('clipboardWatch:getEnabled'),

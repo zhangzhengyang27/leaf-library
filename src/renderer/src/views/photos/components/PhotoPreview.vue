@@ -762,6 +762,7 @@ import type { Photo } from '../../../types/photo'
 import { useDialogs } from '../composables/useDialogs'
 import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePreview'
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
+import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
 import { usePhotoActions } from '../composables/usePhotoActions'
 import { useWallpaper } from '../composables/useWallpaper'
 import PluginSandbox from '@components/plugins/PluginSandbox.vue'
@@ -1156,9 +1157,6 @@ const playbackRateLabel = computed(() =>
   playbackRate.value === 1 ? '1x' : `${playbackRate.value}x`
 )
 
-/** 库里没探到帧率时的回落步长（与旧行为一致） */
-const FALLBACK_FPS = 30
-
 /**
  * 逐帧步进：先暂停再挪 currentTime。
  * 步长按库里实测帧率（022 起由 ffmpeg 探测入库），没探到才回落 30 ——
@@ -1169,14 +1167,7 @@ function stepFrame(direction: 1 | -1 | 10 | -10): void {
   const video = videoRef.value
   if (!video) return
   video.pause()
-  const fps = props.photo?.fps
-  const frame = 1 / (fps && Number.isFinite(fps) && fps > 0 ? fps : FALLBACK_FPS)
-  const next = video.currentTime + direction * frame
-  // clamp 到 [0, duration]；duration 没探到（NaN，元数据未加载）时上界放开。
-  // 原写法 `video.duration || next` 拿未 clamp 的 next 兜底：next 为负时
-  // （元数据未加载就按 ←帧）Math.min(0, 负) 会写出负 currentTime —— ±1 也中招
-  const duration = Number.isFinite(video.duration) ? video.duration : Infinity
-  video.currentTime = Math.min(Math.max(0, next), duration)
+  video.currentTime = stepTime(video.currentTime, video.duration, direction, props.photo?.fps)
 }
 
 /** 按钮上的步长说明：探到过报实测值，没探到说明用的是兜底 */
