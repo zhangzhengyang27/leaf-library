@@ -179,6 +179,10 @@ const api: API = {
   log: {
     export: () => ipcRenderer.invoke('log:export'),
     exportDiagnostics: () => ipcRenderer.invoke('log:exportDiagnostics'),
+    getCrashReporting: () => ipcRenderer.invoke('log:getCrashReporting'),
+    setCrashReporting: (enabled) => ipcRenderer.invoke('log:setCrashReporting', enabled),
+    listCrashes: () => ipcRenderer.invoke('log:listCrashes'),
+    openCrashDir: () => ipcRenderer.invoke('log:openCrashDir'),
     getMode: () => ipcRenderer.invoke('log:getMode'),
     setMode: (mode) => ipcRenderer.invoke('log:setMode', mode)
   },

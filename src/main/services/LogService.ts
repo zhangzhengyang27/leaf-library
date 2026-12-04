@@ -11,7 +11,15 @@
 
 import { app } from 'electron'
 import { writeFile, mkdir } from 'node:fs/promises'
-import { statSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { release as osRelease, type as osType } from 'node:os'
 import type { LogEntry, LogExportPayload, TelemetryMode } from '../../shared/types'
@@ -236,6 +244,96 @@ class LogService {
     return this.buffer.slice(-n)
   }
 
+  private crashFlagPath(): string {
+    return join(app.getPath('userData'), 'crash-reporting.json')
+  }
+
+  private crashDir(): string {
+    return join(app.getPath('userData'), 'crashes')
+  }
+
+  /** I-14：本地崩溃报告默认关，开关落 userData 文件（DB 损坏时也能读）。 */
+  getCrashReportingEnabled(): boolean {
+    try {
+      const raw = readFileSync(this.crashFlagPath(), 'utf8')
+      return (JSON.parse(raw) as { enabled?: boolean }).enabled === true
+    } catch {
+      return false
+    }
+  }
+
+  setCrashReportingEnabled(enabled: boolean): void {
+    try {
+      mkdirSync(app.getPath('userData'), { recursive: true })
+      writeFileSync(this.crashFlagPath(), JSON.stringify({ enabled }, null, 2), 'utf8')
+    } catch (e) {
+      console.warn('[LogService] persist crash reporting flag failed:', (e as Error).message)
+    }
+  }
+
+  /**
+   * I-14：崩溃包只写本地 JSON（错误栈 + 最近 100 条脱敏日志 + 版本），
+   * 保留最近 10 份；不自动上传、不包含素材路径/API Key。
+   */
+  captureCrash(kind: string, error: unknown): string | null {
+    if (!this.getCrashReportingEnabled()) return null
+    try {
+      const dir = this.crashDir()
+      mkdirSync(dir, { recursive: true })
+      const err = error instanceof Error ? error : new Error(String(error))
+      const payload = {
+        kind: 'leaf-crash',
+        crashKind: kind,
+        at: new Date().toISOString(),
+        app: { version: app.getVersion(), packaged: app.isPackaged },
+        runtime: {
+          electron: process.versions.electron,
+          chrome: process.versions.chrome,
+          node: process.versions.node
+        },
+        os: { platform: process.platform, arch: process.arch, release: osRelease() },
+        error: { name: err.name, message: err.message, stack: err.stack ?? '' },
+        logs: this.buffer.slice(-100)
+      }
+      const file = join(dir, `crash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.json`)
+      const redacted = redactLogText(JSON.stringify(payload, null, 2), this.getRedactionOptions())
+      writeFileSync(file, redacted, 'utf8')
+      const files = readdirSync(dir)
+        .filter((f) => f.startsWith('crash-') && f.endsWith('.json'))
+        .sort()
+        .reverse()
+      for (const stale of files.slice(10)) {
+        try {
+          unlinkSync(join(dir, stale))
+        } catch {
+          // 清理失败不影响本次写入
+        }
+      }
+      return file
+    } catch (e) {
+      console.warn('[LogService] capture crash failed:', (e as Error).message)
+      return null
+    }
+  }
+
+  listCrashes(): Array<{ file: string; bytes: number; mtime: number }> {
+    const dir = this.crashDir()
+    if (!existsSync(dir)) return []
+    try {
+      return readdirSync(dir)
+        .filter((f) => f.startsWith('crash-') && f.endsWith('.json'))
+        .sort()
+        .reverse()
+        .map((f) => {
+          const p = join(dir, f)
+          const st = statSync(p)
+          return { file: p, bytes: st.size, mtime: st.mtimeMs }
+        })
+    } catch {
+      return []
+    }
+  }
+
   /**
    * K-08：导出诊断包（单 JSON，可直接发给维护者）。
    * 含运行环境、脱敏后的日志与数据库体量/完整性摘要；不含素材路径、API Key。
@@ -300,8 +398,10 @@ export const log = new LogService()
 export function installGlobalLogHandlers(): void {
   process.on('uncaughtException', (err) => {
     log.error('uncaughtException', err.message, err)
+    log.captureCrash('uncaughtException', err)
   })
   process.on('unhandledRejection', (reason) => {
     log.error('unhandledRejection', String(reason), reason)
+    log.captureCrash('unhandledRejection', reason)
   })
 }

@@ -9,7 +9,8 @@
  * remote 模式在 1.0 不实现，仅占位。
  */
 
-import { dialog, ipcMain, shell } from 'electron'
+import { app, dialog, ipcMain, shell } from 'electron'
+import { join } from 'node:path'
 import { log } from '../services/LogService'
 import type { TelemetryMode } from '../../shared/types'
 
@@ -45,6 +46,18 @@ export function registerLogIpcHandlers(): void {
       shell.showItemInFolder(filePath)
     }
     return filePath
+  })
+
+  ipcMain.handle('log:getCrashReporting', (): boolean => log.getCrashReportingEnabled())
+  ipcMain.handle('log:setCrashReporting', (_e, enabled: boolean): boolean => {
+    if (typeof enabled !== 'boolean') throw new TypeError('enabled 需为 boolean')
+    log.setCrashReportingEnabled(enabled)
+    return log.getCrashReportingEnabled()
+  })
+  ipcMain.handle('log:listCrashes', () => log.listCrashes())
+  ipcMain.handle('log:openCrashDir', async (): Promise<string> => {
+    const dir = join(app.getPath('userData'), 'crashes')
+    return shell.openPath(dir)
   })
 
   ipcMain.handle('log:getMode', (): TelemetryMode => log.getMode())

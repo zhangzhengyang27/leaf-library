@@ -1176,6 +1176,36 @@ const onExportDiagnostics = async (): Promise<void> => {
   }
 }
 
+// I-14：本地崩溃报告（默认关，只写 userData/crashes，不上传）
+const crashReporting = ref(false)
+const crashCount = ref(0)
+
+async function loadCrashSettings(): Promise<void> {
+  try {
+    crashReporting.value = await window.api.log.getCrashReporting()
+    crashCount.value = (await window.api.log.listCrashes()).length
+  } catch {
+    // ignore
+  }
+}
+
+async function onToggleCrashReporting(enabled: boolean): Promise<void> {
+  try {
+    crashReporting.value = await window.api.log.setCrashReporting(enabled)
+    useToast().success(enabled ? '已开启本地崩溃报告' : '已关闭本地崩溃报告')
+  } catch (e) {
+    useToast().error('保存失败', { description: (e as Error).message })
+  }
+}
+
+async function onOpenCrashDir(): Promise<void> {
+  try {
+    await window.api.log.openCrashDir()
+  } catch (e) {
+    useToast().error('打开崩溃目录失败', { description: (e as Error).message })
+  }
+}
+
 // ── 自动更新 ──
 
 const updateStatus = ref<UpdateStatus>('idle')
@@ -1294,6 +1324,7 @@ async function loadInitialData(): Promise<void> {
   void loadDocTextStatus()
   void loadBackupConfig()
   void loadScreenshotSettings()
+  void loadCrashSettings()
   try {
     appVersion.value = await window.api.update.getCurrentVersion()
   } catch {
@@ -2656,6 +2687,25 @@ onBeforeUnmount(() => {
                   </p>
                 </div>
                 <UButton size="sm" variant="secondary" @click="onExportDiagnostics">导出</UButton>
+              </div>
+              <div class="flex items-start justify-between gap-4 border-t border-line-subtle py-2">
+                <div class="min-w-0">
+                  <span class="text-xs text-fg-secondary">本地崩溃报告</span>
+                  <p class="mt-0.5 text-[11px] leading-5 text-fg-tertiary">
+                    默认关闭。开启后主进程崩溃只写本地 JSON（错误栈 + 最近 100 条脱敏日志， 保留 10
+                    份），不上传；可在诊断时随包提供。
+                  </p>
+                </div>
+                <USwitch
+                  size="sm"
+                  :model-value="crashReporting"
+                  aria-label="本地崩溃报告"
+                  @update:model-value="onToggleCrashReporting"
+                />
+              </div>
+              <div class="flex items-center justify-between py-1.5">
+                <span class="text-xs text-fg-secondary">崩溃包（{{ crashCount }}）</span>
+                <UButton size="sm" variant="ghost" @click="onOpenCrashDir">打开目录</UButton>
               </div>
             </section>
 

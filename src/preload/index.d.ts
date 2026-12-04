@@ -412,6 +412,11 @@ export interface API {
     export: () => Promise<string | null>
     /** K-08：诊断包（运行环境 + 脱敏日志 + DB 摘要） */
     exportDiagnostics: () => Promise<string | null>
+    /** I-14：本地崩溃报告开关（默认关） */
+    getCrashReporting: () => Promise<boolean>
+    setCrashReporting: (enabled: boolean) => Promise<boolean>
+    listCrashes: () => Promise<Array<{ file: string; bytes: number; mtime: number }>>
+    openCrashDir: () => Promise<string>
     getMode: () => Promise<TelemetryMode>
     setMode: (mode: TelemetryMode) => Promise<TelemetryMode>
   }
