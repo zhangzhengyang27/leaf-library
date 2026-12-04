@@ -399,11 +399,17 @@ export class ClipEmbeddingService {
       new ort.Tensor('int64', BigInt64Array.from(a.map((x) => BigInt(x))), dims)
     const feeds: Record<string, ort.Tensor> = {
       input_ids: i64(ids, [1, ids.length]),
-      attention_mask: i64(ids.map(() => 1), [1, ids.length]),
+      attention_mask: i64(
+        ids.map(() => 1),
+        [1, ids.length]
+      ),
       pixel_values: new ort.Tensor('float32', px, [1, 3, SIDE, SIDE])
     }
     if (session.inputNames.includes('token_type_ids')) {
-      feeds.token_type_ids = i64(ids.map(() => 0), [1, ids.length])
+      feeds.token_type_ids = i64(
+        ids.map(() => 0),
+        [1, ids.length]
+      )
     }
     const want = part.ids
       ? session.outputNames.filter((n) => /text/.test(n))
@@ -467,9 +473,7 @@ export class ClipEmbeddingService {
       // 进度先给个 0，让 UI 立刻有分母
       report({ done, total, failed })
       while (!this.cancelRequested) {
-        const batch = this.repo
-          .listMissing(CLIP_MODEL_ID, 200)
-          .filter((row) => !tried.has(row.id))
+        const batch = this.repo.listMissing(CLIP_MODEL_ID, 200).filter((row) => !tried.has(row.id))
         if (batch.length === 0) break
         total = done + batch.length + this.repo.countMissing(CLIP_MODEL_ID)
         for (const row of batch) {

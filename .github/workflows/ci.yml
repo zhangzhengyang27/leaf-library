@@ -68,6 +68,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # --ignore-scripts 跳过了 electron 的 postinstall；不显式装的话，首个
+      # require('electron') 会在各 fork 里并发触发自动下载（无锁，实测本机会直接
+      # 报 "Electron failed to install correctly"）。统一先装一次，测试才能稳定收集。
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
 
       - name: Run tests
         run: pnpm test -- --reporter=verbose

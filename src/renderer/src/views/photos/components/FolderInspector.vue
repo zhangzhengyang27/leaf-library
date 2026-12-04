@@ -28,7 +28,6 @@ const hasPassword = ref(!!props.folder.hasPassword)
 const photoCount = ref(props.folder.photoCount)
 const totalSize = ref(0)
 
-let sizeTimer: number | undefined
 watch(
   () => props.folder.id,
   () => {
@@ -72,7 +71,6 @@ function fmtDate(ms: number): string {
 
 const addedAt = computed(() => fmtDate(props.folder.createdAt))
 
-const nameDirty = computed(() => name.value.trim() !== props.folder.name && name.value.trim())
 const descDirty = computed(
   () =>
     (description.value.trim() || props.folder.description) &&

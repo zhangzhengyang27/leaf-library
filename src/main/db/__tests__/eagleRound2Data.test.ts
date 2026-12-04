@@ -1,5 +1,5 @@
 /**
- * 二轮 Eagle 对齐（R2~R5）数据层测试：
+ * Eagle 对齐 R2~R5 数据层回归：
  * - photo_photos.pinned_at 置顶（004）
  * - photo_folders.password / cover_photo_id / description（004）
  */

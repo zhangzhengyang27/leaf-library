@@ -132,8 +132,7 @@ export class PhotoAnnotationRepository {
     const checked = normalizeAnnotationInput(input)
     if (!checked.ok) return { ok: false, error: checked.error }
     const row = this.db.prepare(`SELECT photo_id FROM photo_annotations WHERE id = ?`).get(id) as
-      | { photo_id: string }
-      | undefined
+      { photo_id: string } | undefined
     if (!row) return { ok: false, error: '标注不存在（可能刚被删除）' }
     const { value } = checked
     this.db

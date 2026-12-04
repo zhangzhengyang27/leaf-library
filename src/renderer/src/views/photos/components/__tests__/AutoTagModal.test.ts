@@ -42,12 +42,13 @@ beforeEach(() => {
 const globalStubs = {
   stubs: {
     UModal: {
-      template: '<div class="u-modal-stub"><slot name="title" /><slot /><slot name="footer" /></div>'
+      template:
+        '<div class="u-modal-stub"><slot name="title" /><slot /><slot name="footer" /></div>'
     }
   }
 }
 
-function mountModal(dictionaryTags: string[] = ['风景', '人像', '城市']) {
+function mountModal(dictionaryTags: string[] = ['风景', '人像', '城市']): ReturnType<typeof mount> {
   return mount(AutoTagModal, {
     props: { folder: mockFolder, dictionaryTags },
     global: globalStubs

@@ -707,9 +707,7 @@ function openPhotoContextMenu({ photo, x, y }: { photo: Photo; x: number; y: num
         { key: 'copy-desc', label: '复制注释', disabled: !isSingle || !photo.description },
         { key: 'copy-folder-path', label: '复制文件夹路径', disabled: !isSingle },
         { key: 'copy-thumb', label: '复制缩略图', disabled: !isSingle },
-        ...(allImages
-          ? [{ key: 'copy-base64', label: '复制 Base64', disabled: !isSingle }]
-          : [])
+        ...(allImages ? [{ key: 'copy-base64', label: '复制 Base64', disabled: !isSingle }] : [])
       ]
     },
     { key: 'paste-tags', label: '粘贴标签 ⌘V', icon: 'context-menu/ic-tag-paste' },
@@ -754,7 +752,11 @@ function openPhotoContextMenu({ photo, x, y }: { photo: Photo; x: number; y: num
     // 以下四项均为图片专属（颜色分析/pHash 以图搜图/反向图搜/黑白预览），非位图整段隐藏
     ...(allImages
       ? [
-          { key: 'reanalyze-color', label: '重新分析颜色', icon: 'context-menu/ic-filter-item-color' },
+          {
+            key: 'reanalyze-color',
+            label: '重新分析颜色',
+            icon: 'context-menu/ic-filter-item-color'
+          },
           { key: 'similar', label: '以图搜图', icon: 'context-menu/ic-search-by-image' },
           // 反向图搜▸（Eagle find > reverse）：引擎只认 URL/上传，本地位图先进剪贴板再开页粘贴；
           // 多选禁用（一次只贴一张）
@@ -845,9 +847,7 @@ function openPhotoContextMenu({ photo, x, y }: { photo: Photo; x: number; y: num
     {
       key: 'rate-row',
       label: '评分',
-      stars: byIds(ids).every((p) => p.rating === byIds(ids)[0].rating)
-        ? byIds(ids)[0].rating
-        : 0
+      stars: byIds(ids).every((p) => p.rating === byIds(ids)[0].rating) ? byIds(ids)[0].rating : 0
     },
     { key: 'rate-0', label: '清除评分', disabled: byIds(ids).every((p) => p.rating === 0) }
   ]

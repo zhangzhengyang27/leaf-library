@@ -187,15 +187,15 @@ describe('buildSmartAlbumWhere · 高级语法 AST 下推', () => {
   it('OCR 文本作为独立范围项下推（勾 ocr 命中、只勾 note 不命中）', () => {
     const p = photos.addPhoto('/scan.png')
     photos.updateOcrText(p.id, '发票号码 88123')
-    const idsFor = (scopes: SearchScopeId[]) => {
+    const idsFor = (scopes: SearchScopeId[]): string[] => {
       const { whereSql, params } = buildSmartAlbumWhere({
         searchKeyword: '88123',
         searchScopes: scopes
       })
       return (
-        db.prepare(`SELECT id FROM photo_photos WHERE deleted_at IS NULL AND ${whereSql}`).all(
-          ...(params as never[])
-        ) as Array<{ id: string }>
+        db
+          .prepare(`SELECT id FROM photo_photos WHERE deleted_at IS NULL AND ${whereSql}`)
+          .all(...(params as never[])) as Array<{ id: string }>
       ).map((r) => r.id)
     }
     expect(idsFor(['ocr'])).toEqual([p.id])
@@ -341,8 +341,10 @@ describe('语义档 id 集下推（G1 文搜图）', () => {
   })
 
   it('封顶 500 条：给一万条也只留 500 个参数', () => {
-    const many = Array.from({ length: 10_000 }, (_, i) => 
-      `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+    const many = Array.from(
+      { length: 10_000 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+    )
     const { params } = buildSmartAlbumWhere({ semanticIds: many })
     expect(params.length).toBe(500)
   })
@@ -363,7 +365,8 @@ describe('符号查询不能让搜索谓词整个消失（P0 回归）', () => {
   const countFor = (rules: Parameters<typeof buildSmartAlbumWhere>[0]): number => {
     const { whereSql, params } = buildSmartAlbumWhere(rules)
     return (
-      db.prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE deleted_at IS NULL AND ${whereSql}`)
+      db
+        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE deleted_at IS NULL AND ${whereSql}`)
         .all(...(params as never[])) as Array<{ n: number }>
     )[0].n
   }
@@ -393,7 +396,8 @@ describe('空语义集在任何 match 模式下都必须整体不命中（P1）'
   const countFor = (rules: Parameters<typeof buildSmartAlbumWhere>[0]): number => {
     const { whereSql, params } = buildSmartAlbumWhere(rules)
     return (
-      db.prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE deleted_at IS NULL AND ${whereSql}`)
+      db
+        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE deleted_at IS NULL AND ${whereSql}`)
         .all(...(params as never[])) as Array<{ n: number }>
     )[0].n
   }

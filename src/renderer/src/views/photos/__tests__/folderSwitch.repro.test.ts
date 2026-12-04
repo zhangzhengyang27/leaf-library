@@ -33,11 +33,14 @@ function mockApi(): void {
   const w = window as unknown as Record<string, unknown>
   // 万能 mock：任何属性都是「可调用 + 可继续取属性」的函数对象
   const universal = (): unknown =>
-    new Proxy(vi.fn(() => Promise.resolve([])), {
-      get: (t, p) =>
-        p in t ? (t as unknown as Record<string, unknown>)[p as string] : universal(),
-      apply: () => Promise.resolve([])
-    })
+    new Proxy(
+      vi.fn(() => Promise.resolve([])),
+      {
+        get: (t, p) =>
+          p in t ? (t as unknown as Record<string, unknown>)[p as string] : universal(),
+        apply: () => Promise.resolve([])
+      }
+    )
   w.api = new Proxy(
     {},
     {
@@ -49,9 +52,16 @@ function mockApi(): void {
               get(_t2, m) {
                 if (m === 'getPage')
                   return () => Promise.resolve({ items: [], nextCursor: null, total: 0 })
-                if (m === 'getByDateSection') return () => Promise.resolve([{ dateSection: '2026-09-01', photos: [photo] }])
+                if (m === 'getByDateSection')
+                  return () => Promise.resolve([{ dateSection: '2026-09-01', photos: [photo] }])
                 if (m === 'listPhotoFolders') return () => Promise.resolve([folder])
-                if (m === 'listAlbums' || m === 'listSmartAlbums' || m === 'getUnsorted' || m === 'getRecent') return () => Promise.resolve([])
+                if (
+                  m === 'listAlbums' ||
+                  m === 'listSmartAlbums' ||
+                  m === 'getUnsorted' ||
+                  m === 'getRecent'
+                )
+                  return () => Promise.resolve([])
                 if (m === 'getFolderPhotos') return () => Promise.resolve([photo])
                 if (m === 'onProcessing' || m === 'onEmbedding') return () => () => {}
                 if (typeof m === 'string' && m.startsWith('on')) return () => () => {}

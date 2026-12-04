@@ -167,7 +167,12 @@ async function serveFileWithRange(filePath: string, request: Request): Promise<R
    * 注意：**只有 206 走这里**。裸 GET 必须留给 net.fetch 的 passthrough ——
    * 见下面 !raw 分支的注释，非 faststart 的 mp4/m4a 靠它才能回跳。
    */
-  const fileResponse = (start: number, end: number, status: 200 | 206, contentType: string) => {
+  const fileResponse = (
+    start: number,
+    end: number,
+    status: 200 | 206,
+    contentType: string
+  ): Response => {
     const headers = new Headers({
       'accept-ranges': 'bytes',
       'content-length': String(end - start + 1),

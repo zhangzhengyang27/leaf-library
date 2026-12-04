@@ -179,7 +179,7 @@ function makeAudio(name, seconds, codec, opts = {}) {
 const probe = async (page, url) =>
   page.evaluate(async (u) => {
     /** A. 裸元素：不带组件、没有兜底 */
-    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 页面内脚本
+
     const direct = await new Promise((resolve) => {
       const el = new Audio(u)
       el.controls = true
@@ -306,7 +306,7 @@ test('长 mp3 / 短 mp3 / m4a 三份对照', async () => {
       await page.locator('.fixed button[aria-label="播放"]').click()
       const trail = []
       const deadline = Date.now() + 20_000
-      // eslint-disable-next-line no-constant-condition
+
       while (true) {
         const s = await page.evaluate(() => {
           const a = document.querySelector('.fixed audio')

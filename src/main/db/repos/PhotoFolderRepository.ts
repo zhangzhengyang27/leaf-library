@@ -86,8 +86,7 @@ export class PhotoFolderRepository {
   /** m004：读取加密密码（null = 未设置；仅供 FolderLockService） */
   getPassword(folderId: string): string | null {
     const row = this.db.prepare(`SELECT password FROM photo_folders WHERE id = ?`).get(folderId) as
-      | { password: string | null }
-      | undefined
+      { password: string | null } | undefined
     return row?.password ?? null
   }
 
@@ -225,8 +224,7 @@ export class PhotoFolderRepository {
 
   getById(id: string): PhotoFolder | undefined {
     const row = this.db.prepare(`SELECT * FROM photo_folders WHERE id = ?`).get(id) as
-      | FolderRow
-      | undefined
+      FolderRow | undefined
     if (!row) return undefined
     return this.fromRow(row, (this.countStmt().get(id) as { n: number }).n)
   }

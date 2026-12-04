@@ -17,7 +17,7 @@ import {
   type FilterDimensionMeta
 } from '@views/photos/constants/filterDimensions'
 
-const props = defineProps<{
+defineProps<{
   /** 当前已固定的维度 */
   pinned: DimensionId[]
 }>()
@@ -45,7 +45,9 @@ const metaById = computed(() => {
 
 const results = computed<FilterDimensionMeta[]>(() => {
   const q = search.value.trim().toLowerCase()
-  const list = order.value.map((id) => metaById.value.get(id)).filter((d): d is FilterDimensionMeta => !!d)
+  const list = order.value
+    .map((id) => metaById.value.get(id))
+    .filter((d): d is FilterDimensionMeta => !!d)
   if (!q) return list
   return list.filter((d) => d.label.toLowerCase().includes(q))
 })

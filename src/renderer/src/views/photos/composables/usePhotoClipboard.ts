@@ -23,6 +23,7 @@ export function resolvePasteTarget(view: string): string | null | 'blocked' {
   return 'blocked'
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()

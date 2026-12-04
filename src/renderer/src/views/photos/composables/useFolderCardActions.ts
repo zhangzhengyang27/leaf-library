@@ -25,6 +25,7 @@ import { useToast } from '@composables/useToast'
 /** 卡片侧的会话内解锁记账（侧栏解锁过的文件夹在卡片侧会再次询问，v1 边界） */
 const cardUnlockedFolderIds = new Set<string>()
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 export function useFolderCardActions() {
   const menu = useContextMenu()
   const router = useRouter()

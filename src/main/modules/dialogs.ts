@@ -1,8 +1,12 @@
 import {
   dialog,
   type BrowserWindow,
+  type MessageBoxOptions,
+  type MessageBoxReturnValue,
   type OpenDialogOptions,
-  type SaveDialogOptions
+  type OpenDialogReturnValue,
+  type SaveDialogOptions,
+  type SaveDialogReturnValue
 } from 'electron'
 
 /**
@@ -11,7 +15,7 @@ import {
 export async function showOpenDialogFor(
   win: BrowserWindow | null | undefined,
   options: OpenDialogOptions
-) {
+): Promise<OpenDialogReturnValue> {
   if (win && !win.isDestroyed()) {
     return dialog.showOpenDialog(win, options)
   }
@@ -24,7 +28,7 @@ export async function showOpenDialogFor(
 export async function showSaveDialogFor(
   win: BrowserWindow | null | undefined,
   options: SaveDialogOptions
-) {
+): Promise<SaveDialogReturnValue> {
   if (win && !win.isDestroyed()) {
     return dialog.showSaveDialog(win, options)
   }
@@ -36,8 +40,8 @@ export async function showSaveDialogFor(
  */
 export async function showMessageBoxFor(
   win: BrowserWindow | null | undefined,
-  options: Electron.MessageBoxOptions
-) {
+  options: MessageBoxOptions
+): Promise<MessageBoxReturnValue> {
   if (win && !win.isDestroyed()) {
     return dialog.showMessageBox(win, options)
   }

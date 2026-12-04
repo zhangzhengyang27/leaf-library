@@ -11,11 +11,7 @@ export function folderHasPassword(folderId: string): boolean {
   return photoFolderRepository.getPassword(folderId) != null
 }
 
-export function setFolderPassword(
-  folderId: string,
-  password: string,
-  oldPassword?: string
-): void {
+export function setFolderPassword(folderId: string, password: string, oldPassword?: string): void {
   if (!safeStorage.isEncryptionAvailable()) {
     throw new Error('当前环境无法安全加密（safeStorage 不可用）')
   }

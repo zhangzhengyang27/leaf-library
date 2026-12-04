@@ -9,6 +9,7 @@ import { ref } from 'vue'
 const selectedIds = ref<string[]>([])
 const isSelectionMode = ref(false)
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
   function toggleSelectionMode(): void {
     isSelectionMode.value = !isSelectionMode.value

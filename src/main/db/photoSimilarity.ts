@@ -84,8 +84,7 @@ function segmentVariants(segment: number, r: number): number[] {
   if (r >= 3) {
     for (let i = 0; i < 16; i++)
       for (let j = i + 1; j < 16; j++)
-        for (let k = j + 1; k < 16; k++)
-          out.push(segment ^ ((1 << i) | (1 << j) | (1 << k)))
+        for (let k = j + 1; k < 16; k++) out.push(segment ^ ((1 << i) | (1 << j) | (1 << k)))
   }
   return out
 }

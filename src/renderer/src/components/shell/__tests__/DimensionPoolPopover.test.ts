@@ -7,9 +7,10 @@
  */
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import type { DOMWrapper } from '@vue/test-utils'
 import DimensionPoolPopover from '../DimensionPoolPopover.vue'
 
-const mountPop = (pinned: string[]) =>
+const mountPop = (pinned: string[]): ReturnType<typeof mount> =>
   mount(DimensionPoolPopover, {
     props: { pinned: pinned as never },
     slots: {
@@ -20,7 +21,10 @@ const mountPop = (pinned: string[]) =>
     }
   })
 
-const openAndFindRow = async (wrapper: ReturnType<typeof mount>, label: string) => {
+const openAndFindRow = async (
+  wrapper: ReturnType<typeof mount>,
+  label: string
+): Promise<DOMWrapper<Element>> => {
   await wrapper.find('.trigger').trigger('click')
   const row = wrapper.findAll('.cursor-pointer').find((r) => r.text() === label)
   expect(row, `池弹层里应存在维度「${label}」`).toBeTruthy()

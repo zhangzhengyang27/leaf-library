@@ -110,8 +110,7 @@ export function buildPeaks(pcm: Float32Array, buckets = WAVEFORM_BUCKETS): Uint8
   // 整条归一到 0–255：不归一的话一段 -12dB 的素材会画成一条矮扁的带子，
   // 而用户看波形看的是形状，不是响度
   if (globalMax > 0)
-    for (let b = 0; b < buckets; b++)
-      out[b] = Math.min(255, Math.round((raw[b] / globalMax) * 255))
+    for (let b = 0; b < buckets; b++) out[b] = Math.min(255, Math.round((raw[b] / globalMax) * 255))
   return out
 }
 
@@ -146,9 +145,10 @@ function onsetEnvelope(pcm: Float32Array): { v: Float64Array; env: Float64Array;
  * 八度歧义在界面上用 ×2/÷2 两颗键交还给用户，不假装算法能裁决。
  */
 export function estimateBpm(pcm: Float32Array): { bpm: number; confidence: number } | null {
-  const windowed = pcm.length > BPM_WINDOW_SEC * AUDIO_PCM_SAMPLE_RATE
-    ? pcm.subarray(0, BPM_WINDOW_SEC * AUDIO_PCM_SAMPLE_RATE)
-    : pcm
+  const windowed =
+    pcm.length > BPM_WINDOW_SEC * AUDIO_PCM_SAMPLE_RATE
+      ? pcm.subarray(0, BPM_WINDOW_SEC * AUDIO_PCM_SAMPLE_RATE)
+      : pcm
   const { v, env, fps } = onsetEnvelope(windowed)
   if (v.length < 8) return null
   // 起度闸门：先确认包络上有"尖峰"这件事存在，再谈周期

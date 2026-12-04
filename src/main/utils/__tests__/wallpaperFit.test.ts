@@ -139,12 +139,16 @@ describe('wallpaperFit · evaluateFit 分档', () => {
   it('阈值边界：恰好 15% 归 cover，恰好 2% 归 original', () => {
     // 2000×1000 → 1700×1000 二进制下算出 0.15000000000000002
     expect(
-      evaluateFit({ source: { width: 2000, height: 1000 }, hasAlpha: false }, { width: 1700, height: 1000 })
-        .strategy
+      evaluateFit(
+        { source: { width: 2000, height: 1000 }, hasAlpha: false },
+        { width: 1700, height: 1000 }
+      ).strategy
     ).toBe('cover')
     expect(
-      evaluateFit({ source: { width: 1020, height: 1000 }, hasAlpha: false }, { width: 1000, height: 1000 })
-        .strategy
+      evaluateFit(
+        { source: { width: 1020, height: 1000 }, hasAlpha: false },
+        { width: 1000, height: 1000 }
+      ).strategy
     ).toBe('original')
   })
 })
@@ -304,7 +308,9 @@ async function alphaPng(
       }
     }
   }
-  await sharp(px, { raw: { width, height, channels: 4 } }).png().toFile(path)
+  await sharp(px, { raw: { width, height, channels: 4 } })
+    .png()
+    .toFile(path)
   return path
 }
 
@@ -372,7 +378,9 @@ describe('wallpaperFit · 渲染实际效果', () => {
       }
     }
     const board = join(dir, 'board.png')
-    await sharp(px, { raw: { width: W, height: H, channels: 3 } }).png().toFile(board)
+    await sharp(px, { raw: { width: W, height: H, channels: 3 } })
+      .png()
+      .toFile(board)
     const out = join(dir, 'board-blurred.jpg')
     await renderWallpaper({
       inputPath: board,
@@ -402,7 +410,9 @@ describe('wallpaperFit · 渲染实际效果', () => {
         px[i + 3] = inBlock ? 255 : 0
       }
     }
-    await sharp(px, { raw: { width: 1200, height: 1200, channels: 4 } }).png().toFile(cut)
+    await sharp(px, { raw: { width: 1200, height: 1200, channels: 4 } })
+      .png()
+      .toFile(cut)
     const target = { width: 1600, height: 900 }
     const coverOut = join(dir, 'cut-cover.jpg')
     await renderWallpaper({
@@ -435,11 +445,15 @@ describe('wallpaperFit · 渲染实际效果', () => {
       [7, 'top'],
       [8, 'top']
     ] as const) {
-      const band = await sharp({ create: { width: 20, height: 200, channels: 3, background: '#ffffff' } })
+      const band = await sharp({
+        create: { width: 20, height: 200, channels: 3, background: '#ffffff' }
+      })
         .png()
         .toBuffer()
       const path = join(dir, `rot-${orientation}.jpg`)
-      await sharp({ create: { width: 400, height: 200, channels: 3, background: { r: 0, g: 0, b: 0 } } })
+      await sharp({
+        create: { width: 400, height: 200, channels: 3, background: { r: 0, g: 0, b: 0 } }
+      })
         .composite([{ input: band, top: 0, left: 380 }])
         .withMetadata({ orientation })
         .jpeg()
@@ -454,8 +468,18 @@ describe('wallpaperFit · 渲染实际效果', () => {
         strategy: 'blurred',
         backdrop: '#000000'
       })
-      const near = await region(out, { left: 60, top: edge === 'bottom' ? 356 : 20, width: 80, height: 20 })
-      const far = await region(out, { left: 60, top: edge === 'bottom' ? 20 : 356, width: 80, height: 20 })
+      const near = await region(out, {
+        left: 60,
+        top: edge === 'bottom' ? 356 : 20,
+        width: 80,
+        height: 20
+      })
+      const far = await region(out, {
+        left: 60,
+        top: edge === 'bottom' ? 20 : 356,
+        width: 80,
+        height: 20
+      })
       expect(near.mean).toBeGreaterThan(far.mean + 60)
     }
   })
@@ -473,9 +497,7 @@ describe('wallpaperFit · 信任边界', () => {
   it('缓存路径拒绝策略注入与 photoId 越界', () => {
     const root = join(dir, 'jail')
     const target = { width: 100, height: 100 }
-    expect(() =>
-      wallpaperCachePath(root, 'p1', target, '../../../tmp/pwn' as 'cover')
-    ).toThrow()
+    expect(() => wallpaperCachePath(root, 'p1', target, '../../../tmp/pwn' as 'cover')).toThrow()
     expect(() => wallpaperCachePath(root, '../../escape', target, 'cover')).toThrow()
     expect(wallpaperCachePath(root, 'p1', target, 'cover')).toContain(join('jail', 'p1'))
   })

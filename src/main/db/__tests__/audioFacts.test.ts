@@ -11,7 +11,10 @@ afterEach(() => closeTestDb(db))
 
 describe('024 音频事实：波形/BPM 列与按 id 取用', () => {
   it('迁移后 photo_photos 有 waveform/bpm 列，空库查不存在的 id 返回 null', () => {
-    const cols = db.prepare(`PRAGMA table_info(photo_photos)`).all().map((r: any) => r.name)
+    const cols = db
+      .prepare(`PRAGMA table_info(photo_photos)`)
+      .all()
+      .map((r: { name: string }) => r.name)
     expect(cols).toContain('waveform')
     expect(cols).toContain('bpm')
     const photos = new PhotoRepository(db)
@@ -21,8 +24,9 @@ describe('024 音频事实：波形/BPM 列与按 id 取用', () => {
     const photos = new PhotoRepository(db)
     const p = photos.addPhoto('/tmp/audio-facts-probe.mp3')
     const peaks = Uint8Array.from([0, 40, 120, 255, 90])
-    db.prepare(`UPDATE photo_photos SET kind='audio', waveform=?, bpm=?, duration_ms=? WHERE id=?`)
-      .run(peaks, 128, 34_500, p.id)
+    db.prepare(
+      `UPDATE photo_photos SET kind='audio', waveform=?, bpm=?, duration_ms=? WHERE id=?`
+    ).run(peaks, 128, 34_500, p.id)
     const f = photos.getAudioFacts(p.id)!
     expect(Array.from(f.waveform!)).toEqual([0, 40, 120, 255, 90])
     expect(f.bpm).toBe(128)

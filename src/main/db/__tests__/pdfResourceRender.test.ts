@@ -1,4 +1,4 @@
-/** 临时验证:P3#16 pdfjs 资源配置后主进程渲染链路不回归(跑完即删) */
+/** pdfjs 资源定位与主进程 PDF 渲染链路回归（P3#16 资源配置） */
 import { describe, it, expect } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'

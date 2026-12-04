@@ -98,13 +98,7 @@ describe('rulesToFilters · 往返不变式', () => {
     // 播报顺序无意义，按集合断言
     expect(unsupported).toHaveLength(5)
     expect(new Set(unsupported)).toEqual(
-      new Set([
-        '任一条件匹配',
-        '仅看收藏',
-        '自定义宽高上下限',
-        '按 id 存的标签',
-        '拍摄日期'
-      ])
+      new Set(['任一条件匹配', '仅看收藏', '自定义宽高上下限', '按 id 存的标签', '拍摄日期'])
     )
   })
 

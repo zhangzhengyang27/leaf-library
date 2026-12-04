@@ -14,7 +14,15 @@
  * prefs 走构造器注入的内存 K-V——服务签名本来就允许注入，不需要真库。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { BackupSchedulerService } from '../BackupSchedulerService'
@@ -176,7 +184,9 @@ describe('BackupSchedulerService · runNow（立即备份）', () => {
     expect(r.ok).toBe(true)
     expect(r.file && existsSync(r.file)).toBe(true)
     // 三份 leaf-backup 里最旧的 old1 被清掉（保留策略的选择逻辑归 backupRetention 单测）
-    const remaining = readdirSync(dir).filter((n) => n.startsWith('leaf-backup-')).sort()
+    const remaining = readdirSync(dir)
+      .filter((n) => n.startsWith('leaf-backup-'))
+      .sort()
     expect(remaining.length).toBe(2)
     expect(remaining).not.toContain('leaf-backup-2020-01-01T00-00-00-000Z.db')
     // prune 的前缀过滤：非备份文件不陪葬

@@ -35,12 +35,20 @@
           <p class="text-xs text-fg-muted">质量</p>
           <span class="text-xs text-fg-secondary">{{ quality }}</span>
         </div>
-        <input v-model.number="quality" type="range" min="1" max="100" class="w-full accent-brand-500" />
+        <input
+          v-model.number="quality"
+          type="range"
+          min="1"
+          max="100"
+          class="w-full accent-brand-500"
+        />
       </div>
 
       <!-- 最大宽度 -->
       <div>
-        <label class="mb-1.5 block text-xs text-fg-muted">限制最大宽度（px，留空 = 保持原尺寸）</label>
+        <label class="mb-1.5 block text-xs text-fg-muted"
+          >限制最大宽度（px，留空 = 保持原尺寸）</label
+        >
         <input
           v-model.number="maxWidth"
           type="number"

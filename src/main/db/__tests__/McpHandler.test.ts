@@ -13,7 +13,11 @@ import { handleMcpJsonRpc, type McpContext } from '../../services/McpHandler'
  * D-027 撤销手动相册移除）。
  */
 
-function rpc(id: number | string, method: string, params?: Record<string, unknown>) {
+function rpc(
+  id: number | string,
+  method: string,
+  params?: Record<string, unknown>
+): { jsonrpc: string; id: number | string; method: string; params?: Record<string, unknown> } {
   return { jsonrpc: '2.0', id, method, params }
 }
 

@@ -1,5 +1,5 @@
 /**
- * 审查二轮的四个现场取证（原本跑完即删，留成回归桩）。
+ * 二轮审查发现的四个回归桩：
  * 1) advancedAst 的 INSTR 曾把 %通配% 原样喂进去 → 恒 0 行
  * 2) PAGE_SORT_KEYS 的 modified/created 曾引用不存在的 modified_at
  * 3) updatePhotos 只吃评分/描述/收藏/最近查看，sourceUrl 被忽略（要走单张 updatePhoto）
@@ -12,7 +12,7 @@ import { PhotoRepository } from '../repos/PhotoRepository'
 import { TagRepository } from '../repos/TagRepository'
 import { buildSmartAlbumWhere } from '../smartAlbumRules'
 
-describe('__probe 二轮验证', () => {
+describe('二轮审查回归', () => {
   let db: Database.Database
   let photos: PhotoRepository
   let tags: TagRepository
@@ -27,8 +27,11 @@ describe('__probe 二轮验证', () => {
   afterEach(() => closeTestDb(db))
 
   const countWhere = (where: string, params: unknown[]): number =>
-    (db.prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${where}`).get(...params) as { n: number })
-      .n
+    (
+      db.prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${where}`).get(...params) as {
+        n: number
+      }
+    ).n
 
   it('1) advancedAst 与同词的非 AST 分支命中同一张（曾经恒 0 行）', () => {
     const ast = buildSmartAlbumWhere({

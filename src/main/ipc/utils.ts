@@ -2,6 +2,8 @@ import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { homedir } from 'node:os'
 import { log } from '../services/LogService'
 
+// IPC 边界：参数由各 handler 自行收窄，这里只能表达任意入参/返回值
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type IpcHandler = (event: IpcMainInvokeEvent, ...args: any[]) => any | Promise<any>
 
 /**
@@ -55,6 +57,7 @@ export function registerHandlers(map: Record<string, IpcHandler>): void {
  */
 export function registerPrefixedHandlers(
   prefix: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   methods: Record<string, (...args: any[]) => any | Promise<any>>
 ): void {
   for (const [name, fn] of Object.entries(methods)) {

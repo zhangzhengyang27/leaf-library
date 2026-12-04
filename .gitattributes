@@ -1,0 +1,27 @@
+# 统一由 Git 做行尾归一：仓库内保存 LF，签出行为交给各平台
+* text=auto
+
+# 二进制资产，禁止任何换行/文本转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.icns binary
+*.bmp binary
+*.tga binary
+*.psd binary
+*.pdf binary
+*.db binary
+*.sqlite binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp4 binary
+*.mov binary
+*.zip binary
+*.7z binary

@@ -65,6 +65,7 @@ function isFormTarget(target: EventTarget | null): boolean {
   )
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
   const filters = usePhotoFilters()
   const preview = usePreview()

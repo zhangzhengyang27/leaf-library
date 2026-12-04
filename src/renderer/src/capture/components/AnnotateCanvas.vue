@@ -83,7 +83,9 @@ function onMove(ev: MouseEvent): void {
   if (!drag) return
   const style = props.annotationStyle
   const anchor =
-    drag.kind === 'shape' ? { x: drag.startX, y: drag.startY } : drag.points[drag.points.length - 1]!
+    drag.kind === 'shape'
+      ? { x: drag.startX, y: drag.startY }
+      : drag.points[drag.points.length - 1]!
   const p = constrain(anchor, local(ev))
   if (drag.kind === 'pen') {
     drag.points.push(p)
@@ -118,7 +120,12 @@ function onUp(): void {
 function commitText(): void {
   const tb = textBox.value
   if (tb && tb.value.trim()) {
-    history.push({ tool: 'text', style: props.annotationStyle, at: { x: tb.x, y: tb.y }, text: tb.value })
+    history.push({
+      tool: 'text',
+      style: props.annotationStyle,
+      at: { x: tb.x, y: tb.y },
+      text: tb.value
+    })
     emitHistory()
   }
   textBox.value = null

@@ -22,7 +22,8 @@ beforeEach(() => {
 })
 afterEach(() => closeTestDb(db))
 
-const video = (name: string) => photos.addPhoto(`/lib/videos/${name}`, { kind: 'video' })
+const video = (name: string): ReturnType<PhotoRepository['addPhoto']> =>
+  photos.addPhoto(`/lib/videos/${name}`, { kind: 'video' })
 
 describe('落库', () => {
   it('管线回填 fps 后能从 Photo 上读回来', () => {

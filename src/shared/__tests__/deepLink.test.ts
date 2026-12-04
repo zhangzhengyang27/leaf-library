@@ -61,10 +61,7 @@ describe('parseDeepLink', () => {
 
 describe('构造', () => {
   it('build 出去的东西 parse 回来等价（往返一致，两边不会各自漂移）', () => {
-    for (const t of [
-      { kind: 'item', id: ID } as const,
-      { kind: 'folder', id: ID } as const
-    ])
+    for (const t of [{ kind: 'item', id: ID } as const, { kind: 'folder', id: ID } as const])
       expect(parseDeepLink(buildDeepLink(t))).toEqual(t)
   })
 

@@ -328,12 +328,7 @@ export interface IpcContract {
 
 // ─────────── 录制契约专用类型（递归引用 OK；放置在 IpcContract 之后） ───────────
 export type RecordingStatus =
-  | 'recording'
-  | 'paused'
-  | 'completed'
-  | 'failed'
-  | 'recovered'
-  | 'discarded'
+  'recording' | 'paused' | 'completed' | 'failed' | 'recovered' | 'discarded'
 
 export interface RecordingSummary {
   id: string

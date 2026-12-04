@@ -63,7 +63,9 @@ beforeEach(() => {
 
 describe('预览器 AI 摘要门禁', () => {
   it('有文档正文的素材出现按钮', () => {
-    const w = mountPreview(photo({ fileName: 'a.docx', kind: 'file', docText: '本季度营收同比增长说明与下季度展望' }))
+    const w = mountPreview(
+      photo({ fileName: 'a.docx', kind: 'file', docText: '本季度营收同比增长说明与下季度展望' })
+    )
     expect(w.text()).toContain('AI 摘要与标签')
   })
 
@@ -78,7 +80,9 @@ describe('预览器 AI 摘要门禁', () => {
   })
 
   it('有 OCR 文字的图片出现按钮，无文字信号的普通图片不出现', () => {
-    const withOcr = mountPreview(photo({ fileName: 'shot.png', ocrText: '终端里输出一段部署脚本文字' }))
+    const withOcr = mountPreview(
+      photo({ fileName: 'shot.png', ocrText: '终端里输出一段部署脚本文字' })
+    )
     expect(withOcr.text()).toContain('AI 摘要与标签')
     const plain = mountPreview(photo({ fileName: 'leaf.jpg' }))
     expect(plain.text()).not.toContain('AI 摘要与标签')
@@ -90,7 +94,9 @@ describe('预览器 AI 摘要门禁', () => {
   })
 
   it('点击后失败信息落在描述区内，不抛异常', async () => {
-    const w = mountPreview(photo({ fileName: 'a.docx', kind: 'file', docText: '本季度营收同比增长说明与下季度展望' }))
+    const w = mountPreview(
+      photo({ fileName: 'a.docx', kind: 'file', docText: '本季度营收同比增长说明与下季度展望' })
+    )
     await w.get('button[title="依据素材已有文字生成摘要与标签建议"]').trigger('click')
     await new Promise((r) => setTimeout(r, 0))
     await nextTick()

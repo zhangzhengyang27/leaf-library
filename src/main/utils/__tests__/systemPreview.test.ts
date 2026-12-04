@@ -5,16 +5,21 @@
  * 换平台没有这条通路（Windows 侧 Eagle 用 Ghostscript/COM，本项目未做）。
  */
 import { describe, it, expect } from 'vitest'
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { renderSystemPreview } from '../systemPreview'
 import { isSystemPreviewFile, CAMERA_RAW_EXTENSIONS } from '@shared/assetTypes'
 
-const FIXTURE = join(
-  process.cwd(),
-  'src/main/services/__tests__/fixtures/sample.docx'
-)
+const FIXTURE = join(process.cwd(), 'src/main/services/__tests__/fixtures/sample.docx')
 
 const isPng = (p: string): boolean => {
   const buf = readFileSync(p)

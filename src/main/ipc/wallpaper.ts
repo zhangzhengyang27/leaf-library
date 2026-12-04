@@ -73,9 +73,7 @@ function resolveTarget(screenArg: 'all' | 'main' | number | undefined): ScreenTa
     targets.length > 1 &&
     targets.some((t) => Math.abs(t.width / t.height - ar) / ar > EXACT_AR_DELTA)
   const label =
-    mixed && !explicit
-      ? `${picked.label} +${targets.length - 1} 台（按主屏适配）`
-      : picked.label
+    mixed && !explicit ? `${picked.label} +${targets.length - 1} 台（按主屏适配）` : picked.label
   return { label, ...clampTarget(picked) }
 }
 
@@ -192,11 +190,7 @@ export function registerWallpaperIpcHandlers(): void {
       try {
         const found = findAsset(filePath)
         if ('rejected' in found) return found.rejected
-        const { path, adapt } = await resolveSetPath(
-          found,
-          sanitizeMode(options?.mode),
-          screenArg
-        )
+        const { path, adapt } = await resolveSetPath(found, sanitizeMode(options?.mode), screenArg)
         await wallpaper.set(path, { screen: screenArg ?? 'all' })
         log.info('wallpaper', `set: ${path} (${adapt.strategy})`)
         return { ok: true, adapt }

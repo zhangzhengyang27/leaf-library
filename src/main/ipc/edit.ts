@@ -14,9 +14,7 @@ const AXES: readonly FlipAxis[] = ['horizontal', 'vertical']
 
 export function registerEditIpcHandlers(): void {
   ipcMain.handle('edit:canRotate', (_e, photoId: unknown) =>
-    typeof photoId === 'string'
-      ? imageEdit.canEdit(photoId)
-      : { ok: false, reason: '参数不合法' }
+    typeof photoId === 'string' ? imageEdit.canEdit(photoId) : { ok: false, reason: '参数不合法' }
   )
 
   ipcMain.handle('edit:rotate', async (_e, photoId: unknown, degrees: unknown) => {

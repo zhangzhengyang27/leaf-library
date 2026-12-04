@@ -343,8 +343,7 @@
               <pre
                 v-else-if="zipPreview"
                 class="max-h-full w-full overflow-auto whitespace-pre-wrap break-all font-mono text-[12px] leading-relaxed text-gray-100"
-                >{{ zipPreview.text }}</pre
-              >
+                >{{ zipPreview.text }}</pre>
               <p v-else-if="zipMsg" class="text-xs text-gray-400">{{ zipMsg }}</p>
               <p v-else class="text-xs text-gray-500">选择左侧文件预览（图片/文本，≤10MB）</p>
             </div>
@@ -364,6 +363,7 @@
             class="min-h-0 flex-1 rounded-lg border-0 bg-white"
             title="HTML 预览"
           />
+          <!-- eslint-disable vue/no-v-html -- Markdown 经 utils/markdownPreview 清洗，代码高亮经 codePreview 转义 -->
           <div
             v-else-if="isMarkdown && textContent"
             class="leaf-md min-h-0 flex-1 overflow-y-auto rounded-lg border border-line-subtle bg-surface-1 p-6 text-[14px] leading-relaxed text-fg-primary"
@@ -374,6 +374,7 @@
             class="leaf-code min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line-subtle bg-surface-1 p-5 font-mono text-[13px] leading-relaxed text-fg-primary"
             v-html="renderedCode.html"
           />
+          <!-- eslint-enable vue/no-v-html -->
           <div
             v-else-if="textTooLarge"
             class="cursor-default text-center text-white"
@@ -856,12 +857,12 @@ const hasExif = computed(() => {
   if (!p) return false
   return Boolean(
     p.cameraModel ||
-      p.lensModel ||
-      p.iso ||
-      p.aperture ||
-      p.shutter ||
-      p.focalLength ||
-      (p.latitude != null && p.longitude != null)
+    p.lensModel ||
+    p.iso ||
+    p.aperture ||
+    p.shutter ||
+    p.focalLength ||
+    (p.latitude != null && p.longitude != null)
   )
 })
 

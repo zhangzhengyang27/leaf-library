@@ -12,11 +12,7 @@
  * `width <= 0` 必须返回 0 而不是除一下：折叠面板 / display:none 时 getBoundingClientRect
  * 宽度是 0，除完得 NaN，`audio.currentTime = NaN * duration` 会让元素进入坏状态。
  */
-export function seekRatioFromPointer(
-  left: number,
-  width: number,
-  clientX: number
-): number {
+export function seekRatioFromPointer(left: number, width: number, clientX: number): number {
   if (!(width > 0)) return 0
   const r = (clientX - left) / width
   return r < 0 ? 0 : r > 1 ? 1 : r

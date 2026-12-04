@@ -67,7 +67,10 @@ test('插件中心：导入 → 启停持久 → 卸载', async () => {
 
   // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs
   const launch = () =>
-    electron.launch({ args: ['out/main/index.js', `--user-data-dir=${userDataDir}`], timeout: 30000 })
+    electron.launch({
+      args: ['out/main/index.js', `--user-data-dir=${userDataDir}`],
+      timeout: 30000
+    })
 
   let app = await launch()
   const win = await app.firstWindow()

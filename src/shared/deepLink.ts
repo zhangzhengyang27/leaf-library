@@ -9,9 +9,7 @@
 
 export const DEEP_LINK_SCHEME = 'leaf'
 
-export type DeepLinkTarget =
-  | { kind: 'item'; id: string }
-  | { kind: 'folder'; id: string }
+export type DeepLinkTarget = { kind: 'item'; id: string } | { kind: 'folder'; id: string }
 
 /** id 形状：库里用的是 uuid v4（8-4-4-4-12 十六进制） */
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

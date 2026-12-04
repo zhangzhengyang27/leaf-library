@@ -24,8 +24,7 @@ function clickTrack(bpm: number, seconds = 12): Float32Array {
   const interval = (AUDIO_PCM_SAMPLE_RATE * 60) / bpm
   for (let i = 0; i * interval < n; i++) {
     const s = Math.floor(i * interval)
-    for (let k = 0; k < 260 && s + k < n; k++)
-      out[s + k] += Math.exp(-k / 45) * Math.sin(k * 0.35)
+    for (let k = 0; k < 260 && s + k < n; k++) out[s + k] += Math.exp(-k / 45) * Math.sin(k * 0.35)
   }
   return out
 }
@@ -42,7 +41,8 @@ function drumGroove(bpm: number, seconds = 16): Float32Array {
     for (let k = 0; k < 90 && off + k < n; k++)
       out[off + k] += 0.5 * Math.exp(-k / 18) * Math.sin(k * 1.9)
   }
-  for (let i = 0; i < n; i++) out[i] += 0.12 * Math.sin((i / AUDIO_PCM_SAMPLE_RATE) * 2 * Math.PI * 82)
+  for (let i = 0; i < n; i++)
+    out[i] += 0.12 * Math.sin((i / AUDIO_PCM_SAMPLE_RATE) * 2 * Math.PI * 82)
   return out
 }
 
@@ -107,7 +107,8 @@ describe('estimateBpm（合成轨，真值精确已知）', () => {
   it('静音、纯音、脉冲过稀：不给 BPM（闸门实测分界，0.000 vs ≥0.88）', () => {
     expect(estimateBpm(new Float32Array(AUDIO_PCM_SAMPLE_RATE * 5))).toBeNull()
     const tone = new Float32Array(AUDIO_PCM_SAMPLE_RATE * 5)
-    for (let i = 0; i < tone.length; i++) tone[i] = 0.3 * Math.sin((i / AUDIO_PCM_SAMPLE_RATE) * 2 * Math.PI * 440)
+    for (let i = 0; i < tone.length; i++)
+      tone[i] = 0.3 * Math.sin((i / AUDIO_PCM_SAMPLE_RATE) * 2 * Math.PI * 440)
     expect(estimateBpm(tone)).toBeNull()
     expect(estimateBpm(new Float32Array(4))).toBeNull()
   })
@@ -127,8 +128,7 @@ describe('真素材（LEAF_AUDIO_DIR 有则跑）', () => {
       return false
     }
   }
-  const load = async (f: string): Promise<Float32Array | null> =>
-    await decodeMonoPcm(join(dir, f))
+  const load = async (f: string): Promise<Float32Array | null> => await decodeMonoPcm(join(dir, f))
 
   it.skipIf(!has('50bpm-click.ogg'))('50 BPM 点击轨 → 折到 100（double-time 惯例）', async () => {
     const pcm = await load('50bpm-click.ogg')
@@ -144,18 +144,21 @@ describe('真素材（LEAF_AUDIO_DIR 有则跑）', () => {
     expect(r!.bpm).toBeLessThanOrEqual(99)
   })
 
-  it.skipIf(!has('thunderer-march.ogg'))('Sousa 铜管 march → quick-time 一带，且波形不平', async () => {
-    const pcm = await load('thunderer-march.ogg')
-    expect(pcm).not.toBeNull()
-    const r = estimateBpm(pcm!)
-    expect(r).not.toBeNull()
-    // 不断言具体值（没有公开真值），只要求落在八度折叠带的合理位置
-    expect(r!.bpm).toBeGreaterThan(105)
-    expect(r!.bpm).toBeLessThan(135)
-    const peaks = buildPeaks(pcm!)
-    const nonzero = peaks.filter((p) => p > 8).length
-    expect(nonzero).toBeGreaterThan(WAVEFORM_BUCKETS * 0.8) // 2:48 的实录不该有大段死平
-  })
+  it.skipIf(!has('thunderer-march.ogg'))(
+    'Sousa 铜管 march → quick-time 一带，且波形不平',
+    async () => {
+      const pcm = await load('thunderer-march.ogg')
+      expect(pcm).not.toBeNull()
+      const r = estimateBpm(pcm!)
+      expect(r).not.toBeNull()
+      // 不断言具体值（没有公开真值），只要求落在八度折叠带的合理位置
+      expect(r!.bpm).toBeGreaterThan(105)
+      expect(r!.bpm).toBeLessThan(135)
+      const peaks = buildPeaks(pcm!)
+      const nonzero = peaks.filter((p) => p > 8).length
+      expect(nonzero).toBeGreaterThan(WAVEFORM_BUCKETS * 0.8) // 2:48 的实录不该有大段死平
+    }
+  )
 
   it('解不开的音频文件返回 null 而不是抛', async () => {
     expect(await decodeMonoPcm(join(dir || '/tmp', '不存在.mp3'))).toBeNull()

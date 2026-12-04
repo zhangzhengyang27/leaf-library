@@ -70,9 +70,7 @@ export function targetTag(target: PixelSize): string {
  * 非法值静默降级为 auto（不报错：它只表示"没给对策略"，不是攻击载荷）。
  */
 export function sanitizeMode(raw: unknown): WallpaperMode {
-  return raw === 'auto' || raw === 'original' || raw === 'cover' || raw === 'blurred'
-    ? raw
-    : 'auto'
+  return raw === 'auto' || raw === 'original' || raw === 'cover' || raw === 'blurred' ? raw : 'auto'
 }
 
 /** 长边封顶后的目标尺寸（保持比例） */

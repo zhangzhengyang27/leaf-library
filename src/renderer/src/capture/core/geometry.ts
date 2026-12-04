@@ -65,7 +65,10 @@ export function applyRatioLock(rect: Rect, ratio: number, anchor: RatioAnchor): 
 }
 
 /** 拖拽起点角（比例锁锚点）：start=按下点，end=当前点 */
-export function ratioAnchor(start: { x: number; y: number }, end: { x: number; y: number }): RatioAnchor {
+export function ratioAnchor(
+  start: { x: number; y: number },
+  end: { x: number; y: number }
+): RatioAnchor {
   const west = end.x < start.x
   const north = end.y < start.y
   if (west && north) return 'br'

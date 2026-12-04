@@ -27,6 +27,7 @@ const editingSmartAlbum = ref<SmartAlbum | null>(null)
 /** 二十四轮：Eagle 式侧栏行内重命名中的文件夹 id（新建后立即进入；右键重命名复用） */
 const renamingFolderId = ref<string | null>(null)
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()

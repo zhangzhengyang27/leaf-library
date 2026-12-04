@@ -67,17 +67,29 @@ describe('drawAnnotation', () => {
 
   it('rect → strokeRect', () => {
     const ctx = makeCtx()
-    drawAnnotation(ctx, { tool: 'rect', style, rect: { x: 1, y: 2, width: 3, height: 4 } }, { source: null, dpr: 2 })
+    drawAnnotation(
+      ctx,
+      { tool: 'rect', style, rect: { x: 1, y: 2, width: 3, height: 4 } },
+      { source: null, dpr: 2 }
+    )
     expect(ctx.strokeRect).toHaveBeenCalledWith(1, 2, 3, 4)
   })
   it('ellipse → ellipse', () => {
     const ctx = makeCtx()
-    drawAnnotation(ctx, { tool: 'ellipse', style, rect: { x: 1, y: 2, width: 3, height: 4 } }, { source: null, dpr: 2 })
+    drawAnnotation(
+      ctx,
+      { tool: 'ellipse', style, rect: { x: 1, y: 2, width: 3, height: 4 } },
+      { source: null, dpr: 2 }
+    )
     expect(ctx.ellipse).toHaveBeenCalled()
   })
   it('arrow → 线条 + 实心箭头', () => {
     const ctx = makeCtx()
-    drawAnnotation(ctx, { tool: 'arrow', style, from: { x: 0, y: 0 }, to: { x: 10, y: 0 } }, { source: null, dpr: 2 })
+    drawAnnotation(
+      ctx,
+      { tool: 'arrow', style, from: { x: 0, y: 0 }, to: { x: 10, y: 0 } },
+      { source: null, dpr: 2 }
+    )
     expect(ctx.stroke).toHaveBeenCalled()
     expect(ctx.fill).toHaveBeenCalled()
   })
@@ -85,14 +97,26 @@ describe('drawAnnotation', () => {
     const ctx = makeCtx()
     drawAnnotation(
       ctx,
-      { tool: 'pen', style, points: [{ x: 0, y: 0 }, { x: 5, y: 5 }, { x: 9, y: 1 }] },
+      {
+        tool: 'pen',
+        style,
+        points: [
+          { x: 0, y: 0 },
+          { x: 5, y: 5 },
+          { x: 9, y: 1 }
+        ]
+      },
       { source: null, dpr: 2 }
     )
     expect(ctx.lineTo).toHaveBeenCalledTimes(2)
   })
   it('text → fillText（多行拆分）', () => {
     const ctx = makeCtx()
-    drawAnnotation(ctx, { tool: 'text', style, at: { x: 5, y: 5 }, text: '你好\n世界' }, { source: null, dpr: 2 })
+    drawAnnotation(
+      ctx,
+      { tool: 'text', style, at: { x: 5, y: 5 }, text: '你好\n世界' },
+      { source: null, dpr: 2 }
+    )
     expect(ctx.fillText).toHaveBeenCalledTimes(2)
     expect(ctx.fillText).toHaveBeenNthCalledWith(1, '你好', 5, 5)
   })

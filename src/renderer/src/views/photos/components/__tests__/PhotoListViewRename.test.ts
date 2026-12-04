@@ -42,7 +42,7 @@ function makePhoto(over: Partial<Photo> = {}): Photo {
 
 const sections: PhotoSection[] = [{ dateSection: '2026-09', photos: [makePhoto()] }]
 
-function mountView(renamingId: string | null = null) {
+function mountView(renamingId: string | null = null): ReturnType<typeof mount> {
   return mount(PhotoListView, {
     props: {
       sections,

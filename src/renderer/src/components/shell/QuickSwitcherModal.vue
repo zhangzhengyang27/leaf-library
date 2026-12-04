@@ -260,7 +260,6 @@ function onKeydown(e: KeyboardEvent): void {
                     ? 'ic_smart-folder'
                     : 'context-menu/ic-filter-item-ext'
             "
-           
             class="shrink-0 text-fg-muted"
           />
           <span class="flex-1 truncate">{{ e.title }}</span>

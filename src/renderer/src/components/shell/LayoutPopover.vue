@@ -22,7 +22,7 @@ const open = ref(false)
 const rootEl = ref<HTMLElement | null>(null)
 
 let outsideTimer: number | undefined
-function toggle(e: MouseEvent): void {
+function toggle(): void {
   if (props.disabled) return
   open.value = !open.value
   if (open.value) {
@@ -168,9 +168,6 @@ const sortDirBtn = (active: boolean): string =>
 function refreshView(): void {
   window.dispatchEvent(new CustomEvent('leaf:refresh-photos'))
 }
-
-const iconBtn =
-  'flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none'
 </script>
 
 <template>
@@ -196,7 +193,6 @@ const iconBtn =
         </select>
         <AppIcon
           :icon="LAYOUTS.find((l) => l.key === tabs.active.layout)?.icon ?? 'ic-layout-grid'"
-         
           class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-fg-secondary"
         />
       </div>

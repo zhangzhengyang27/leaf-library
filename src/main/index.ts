@@ -93,12 +93,16 @@ installGlobalLogHandlers()
 // 抑制 macOS 输入法相关的警告（需要在应用启动前设置）
 if (process.platform === 'darwin') {
   const originalWrite = process.stderr.write.bind(process.stderr)
-  process.stderr.write = function (chunk: any, encoding?: any, callback?: any) {
+  process.stderr.write = ((
+    chunk: string | Uint8Array,
+    encoding?: BufferEncoding | ((err?: Error) => void),
+    callback?: (err?: Error) => void
+  ): boolean => {
     if (typeof chunk === 'string' && chunk.includes('IMKCFRunLoopWakeUpReliable')) {
       return true
     }
-    return originalWrite(chunk, encoding, callback)
-  }
+    return originalWrite(chunk, encoding as never, callback as never)
+  }) as typeof process.stderr.write
 }
 
 // leaf:// 深链：监听器必须挂在模块加载期——macOS 冷启动时 open-url 可能在
@@ -141,7 +145,6 @@ if (!gotTheLock) {
         console.warn('[dock] setIcon failed:', e)
       }
     }
-
 
     // 格式能力探测：把 sharp 真实解码面写进日志，白名单与解码通道脱节时显形
     logFormatCapability()

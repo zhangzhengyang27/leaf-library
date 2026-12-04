@@ -48,9 +48,9 @@ export function chunkIds<T>(ids: T[], size = 900): T[][] {
 }
 
 /** 软删除：UPDATE ... SET deleted_at = ? */
-export const SQL_SOFT_DELETE = (table: string, idCol = 'id') =>
+export const SQL_SOFT_DELETE = (table: string, idCol = 'id'): string =>
   `UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE ${idCol} = ? AND deleted_at IS NULL`
 
 /** 硬删除：DELETE FROM ... WHERE id = ? */
-export const SQL_HARD_DELETE = (table: string, idCol = 'id') =>
+export const SQL_HARD_DELETE = (table: string, idCol = 'id'): string =>
   `DELETE FROM ${table} WHERE ${idCol} = ?`

@@ -37,9 +37,7 @@ describe('P0-2 · 分页游标安全', () => {
     // 构造渲染层注入载荷：WHERE 内子查询探测 photo_photos 行数
     const malicious = encodePageCursor({
       ...real,
-      e: [
-        "(CASE WHEN (SELECT COUNT(*) FROM photo_photos) > 0 THEN imported_at ELSE 1/0 END)"
-      ]
+      e: ['(CASE WHEN (SELECT COUNT(*) FROM photo_photos) > 0 THEN imported_at ELSE 1/0 END)']
     })
     // 不得抛错、不得执行注入表达式；e 被忽略后按真实 ks 正常续页
     const page = photos.getPhotosPage({

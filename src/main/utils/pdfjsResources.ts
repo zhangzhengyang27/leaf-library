@@ -18,7 +18,6 @@ export function getPdfjsDistRoot(): string | null {
   if (cachedRoot !== undefined) return cachedRoot
   const candidates: string[] = []
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- externalized 依赖的运行时定位（对齐 getFfmpegPath）
     candidates.push(dirname(require.resolve('pdfjs-dist/package.json')))
   } catch {
     /* 打包形态差异时走回退 */

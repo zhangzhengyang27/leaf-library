@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import type { TagDataStore } from '../stores/TagDataStore'
+import type { Tag, TagDataStore } from '../stores/TagDataStore'
 
 export function registerTagIpcHandlers(tagStore: TagDataStore): void {
   ipcMain.handle('tag:getTags', () => {
@@ -17,9 +17,12 @@ export function registerTagIpcHandlers(tagStore: TagDataStore): void {
     }
   )
 
-  ipcMain.handle('tag:updateTag', (_event, id: string, updates: any) => {
-    return tagStore.updateTag(id, updates)
-  })
+  ipcMain.handle(
+    'tag:updateTag',
+    (_event, id: string, updates: Partial<Omit<Tag, 'id' | 'createdAt'>>) => {
+      return tagStore.updateTag(id, updates)
+    }
+  )
 
   ipcMain.handle('tag:deleteTag', (_event, id: string) => {
     return tagStore.deleteTag(id)

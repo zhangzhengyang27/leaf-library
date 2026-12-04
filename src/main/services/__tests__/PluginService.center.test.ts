@@ -19,8 +19,7 @@ function makeLeafPlugin(
   const z = new yazl.ZipFile()
   z.addBuffer(Buffer.from(JSON.stringify(manifest)), 'manifest.json')
   z.addBuffer(Buffer.from('<html><body>p</body></html>'), 'index.html')
-  for (const [name, content] of Object.entries(files))
-    z.addBuffer(Buffer.from(content), name)
+  for (const [name, content] of Object.entries(files)) z.addBuffer(Buffer.from(content), name)
   z.end()
   const out = createWriteStream(zipPath)
   return new Promise((res, rej) => {
@@ -48,18 +47,20 @@ function makePlugin(dir: string, id: string, category = 'inspector'): void {
 
 /** 手工构造最小 stored zip（无压缩）：slip 夹具用，绕过 yazl 的写侧校验 */
 function storedZip(name: string, content: Buffer): Buffer {
-  const enc = (n: number) => { const b = Buffer.alloc(n); return b }
+  const enc = (n: number): Buffer => {
+    const b = Buffer.alloc(n)
+    return b
+  }
   const nameBuf = Buffer.from(name)
   const crc = crc32(content)
-  const local = Buffer.concat([
-    enc(30), nameBuf, content
-  ])
+  const local = Buffer.concat([enc(30), nameBuf, content])
   // local header
   local.writeUInt32LE(0x04034b50, 0)
   local.writeUInt16LE(20, 4) // version
   local.writeUInt16LE(0, 6) // flags
   local.writeUInt16LE(0, 8) // stored
-  local.writeUInt16LE(0, 10); local.writeUInt16LE(0, 12) // time/date
+  local.writeUInt16LE(0, 10)
+  local.writeUInt16LE(0, 12) // time/date
   local.writeUInt32LE(crc, 14)
   local.writeUInt32LE(content.length, 18)
   local.writeUInt32LE(content.length, 22)
@@ -68,9 +69,12 @@ function storedZip(name: string, content: Buffer): Buffer {
   const off = 0
   const central = Buffer.alloc(46 + nameBuf.length)
   central.writeUInt32LE(0x02014b50, 0)
-  central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6)
-  central.writeUInt16LE(0, 8); central.writeUInt16LE(0, 10)
-  central.writeUInt16LE(0, 12); central.writeUInt16LE(0, 14)
+  central.writeUInt16LE(20, 4)
+  central.writeUInt16LE(20, 6)
+  central.writeUInt16LE(0, 8)
+  central.writeUInt16LE(0, 10)
+  central.writeUInt16LE(0, 12)
+  central.writeUInt16LE(0, 14)
   central.writeUInt32LE(crc, 16)
   central.writeUInt32LE(content.length, 20)
   central.writeUInt32LE(content.length, 24)
@@ -79,7 +83,8 @@ function storedZip(name: string, content: Buffer): Buffer {
   nameBuf.copy(central, 46)
   const eocd = Buffer.alloc(22)
   eocd.writeUInt32LE(0x06054b50, 0)
-  eocd.writeUInt16LE(1, 10); eocd.writeUInt16LE(1, 8)
+  eocd.writeUInt16LE(1, 10)
+  eocd.writeUInt16LE(1, 8)
   eocd.writeUInt32LE(central.length, 12)
   eocd.writeUInt32LE(local.length, 16)
   return Buffer.concat([local, central, eocd])
@@ -98,7 +103,7 @@ describe('PluginService · 中心启停与来源', () => {
     makePlugin(join(extra, 'dev-plugin'), 'dev-plugin')
     prefs = new Map([['plugins:extraDir', extra]])
   })
-  const svc = () =>
+  const svc = (): PluginService =>
     new PluginService(
       root,
       { get: (k: string) => prefs.get(k) ?? null, set: (k: string, v: string) => prefs.set(k, v) },
@@ -148,7 +153,7 @@ describe('PluginService · 卸载边界', () => {
     makePlugin(join(extra, 'dev-plugin'), 'dev-plugin')
     prefs = new Map()
   })
-  const svc = () =>
+  const svc = (): PluginService =>
     new PluginService(
       root,
       { get: (k: string) => prefs.get(k) ?? null, set: (k: string, v: string) => prefs.set(k, v) },
@@ -179,7 +184,7 @@ describe('PluginService · .leafplugin 导入', () => {
     mkdirSync(builtin, { recursive: true })
     prefs = new Map()
   })
-  const svc = () =>
+  const svc = (): PluginService =>
     new PluginService(
       root,
       { get: (k: string) => prefs.get(k) ?? null, set: (k: string, v: string) => prefs.set(k, v) },
@@ -189,10 +194,14 @@ describe('PluginService · .leafplugin 导入', () => {
   it('合法包：解出 manifest/entry，落 userData/plugins/<id>，source=imported', async () => {
     const s = svc()
     const zip = join(base, 'good.leafplugin')
-    await makeLeafPlugin(
-      zip,
-      { id: 'nice', name: 'Nice', version: '1.0.0', category: 'inspector', entry: 'index.html', permissions: ['photos:read'] }
-    )
+    await makeLeafPlugin(zip, {
+      id: 'nice',
+      name: 'Nice',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html',
+      permissions: ['photos:read']
+    })
     const res = await s.importPlugin(zip)
     if (!res.ok) console.error('importPlugin res:', JSON.stringify(res))
     expect(res.ok).toBe(true)
@@ -214,10 +223,13 @@ describe('PluginService · .leafplugin 导入', () => {
   it('id 路径穿越（../../../ 逃逸）整包拒绝且不写盘（终审 C1）', async () => {
     const s = svc()
     const zip = join(base, 'idslip.leafplugin')
-    await makeLeafPlugin(
-      zip,
-      { id: '../../../pwned', name: 'p', version: '1', category: 'inspector', entry: 'index.html' }
-    )
+    await makeLeafPlugin(zip, {
+      id: '../../../pwned',
+      name: 'p',
+      version: '1',
+      category: 'inspector',
+      entry: 'index.html'
+    })
     const res = await s.importPlugin(zip)
     expect(res.ok).toBe(false)
     expect(existsSync(join(base, 'pwned'))).toBe(false)
@@ -228,10 +240,13 @@ describe('PluginService · .leafplugin 导入', () => {
     const s = svc()
     const zip = join(base, 'corrupt.leafplugin')
     // yazl 默认 deflate → 破坏压缩字节（保留 local header/文件名）→ inflate 流 emit error
-    await makeLeafPlugin(
-      zip,
-      { id: 'c', name: 'c', version: '1', category: 'inspector', entry: 'index.html' }
-    )
+    await makeLeafPlugin(zip, {
+      id: 'c',
+      name: 'c',
+      version: '1',
+      category: 'inspector',
+      entry: 'index.html'
+    })
     const buf = readFileSync(zip)
     const dataOff = 30 + 'manifest.json'.length
     buf[dataOff + 8] ^= 0xff
@@ -250,10 +265,22 @@ describe('PluginService · .leafplugin 导入', () => {
     await makeLeafPlugin(bad1, { id: 'x', name: 'x' }) // 缺 version/category/entry
     expect((await s.importPlugin(bad1)).ok).toBe(false)
     const bad2 = join(base, 'bad2.leafplugin')
-    await makeLeafPlugin(bad2, { id: 'y', name: 'y', version: '1', category: 'format', entry: 'missing.html' })
+    await makeLeafPlugin(bad2, {
+      id: 'y',
+      name: 'y',
+      version: '1',
+      category: 'format',
+      entry: 'missing.html'
+    })
     expect((await s.importPlugin(bad2)).ok).toBe(false)
     const dup = join(base, 'dup.leafplugin')
-    await makeLeafPlugin(dup, { id: 'nice', name: 'n', version: '2', category: 'inspector', entry: 'index.html' })
+    await makeLeafPlugin(dup, {
+      id: 'nice',
+      name: 'n',
+      version: '2',
+      category: 'inspector',
+      entry: 'index.html'
+    })
     expect((await s.importPlugin(dup)).ok).toBe(false)
     expect(existsSync(join(root, 'nice', 'manifest.json'))).toBe(true) // 未被覆盖
   })

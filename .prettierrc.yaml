@@ -2,3 +2,6 @@ singleQuote: true
 semi: false
 printWidth: 100
 trailingComma: none
+# Windows 上 core.autocrlf=true 会签出 CRLF；不设 auto 时 prettier 会把 8 万行
+# 报成 `Delete ␍`（2026-12-04 实测），CI 的 lint 因此失去信号。
+endOfLine: auto

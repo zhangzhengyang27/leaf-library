@@ -34,7 +34,7 @@ function loadDict(): void {
   loadAttempted = true
   try {
     // 惰性 require：加载失败也不能让这个模块 import 就炸
-    // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-require-imports
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('jieba-wasm') as { cut?: (t: string, h: boolean) => string[] }
     if (typeof mod.cut !== 'function') throw new Error('jieba-wasm 未导出 cut')
     cut = mod.cut

@@ -24,7 +24,19 @@ const IMAGE_MIME: Record<string, string> = {
   bmp: 'image/bmp',
   svg: 'image/svg+xml'
 }
-const TEXT_EXTS = new Set(['txt', 'md', 'markdown', 'json', 'csv', 'log', 'yml', 'yaml', 'xml', 'html', 'htm'])
+const TEXT_EXTS = new Set([
+  'txt',
+  'md',
+  'markdown',
+  'json',
+  'csv',
+  'log',
+  'yml',
+  'yaml',
+  'xml',
+  'html',
+  'htm'
+])
 
 /** zip 项名安全过滤（纯函数）：拒绝绝对路径/盘符/../穿越/空名/反斜杠混用 */
 export function zipEntryPathSafe(name: string): boolean {
@@ -84,10 +96,7 @@ export async function listZipEntries(filePath: string, limit = 2000): Promise<Zi
   })
 }
 
-function readEntry(
-  zip: yauzl.ZipFile,
-  entry: yauzl.Entry
-): Promise<Buffer> {
+function readEntry(zip: yauzl.ZipFile, entry: yauzl.Entry): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     zip.openReadStream(entry, (err, stream) => {
       if (err || !stream) {

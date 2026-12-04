@@ -16,7 +16,7 @@ import { photoRepository } from '../db/repos/PhotoRepository'
 const PREF_KEY = 'ocr:enabled'
 const IDLE_YIELD_MS = 0
 
-type TesseractWorker = Awaited<ReturnType<typeof import('tesseract.js')['createWorker']>>
+type TesseractWorker = Awaited<ReturnType<(typeof import('tesseract.js'))['createWorker']>>
 
 export class OcrService {
   private worker: TesseractWorker | null = null
@@ -24,9 +24,7 @@ export class OcrService {
   private queue: string[] = []
   private draining = false
 
-  constructor(
-    private readonly prefs: Pick<PrefRepository, 'get' | 'set'> = prefRepository
-  ) {}
+  constructor(private readonly prefs: Pick<PrefRepository, 'get' | 'set'> = prefRepository) {}
 
   isEnabled(): boolean {
     return this.prefs.get(PREF_KEY) === '1'

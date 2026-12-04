@@ -23,10 +23,12 @@ function isCJKCodePoint(cp: number): boolean {
   )
 }
 
-const PUNCT = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+const PUNCT = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'
 
 function isWhitespace(cp: number): boolean {
-  return cp === 0x20 || cp === 0x09 || cp === 0x0a || cp === 0x0d || /\s/.test(String.fromCodePoint(cp))
+  return (
+    cp === 0x20 || cp === 0x09 || cp === 0x0a || cp === 0x0d || /\s/.test(String.fromCodePoint(cp))
+  )
 }
 
 function isControl(cp: number): boolean {
@@ -88,11 +90,7 @@ export class WordPieceTokenizer {
         cleaned.push(ch)
       }
     }
-    const s = cleaned
-      .join('')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
+    const s = cleaned.join('').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     return s.split(' ').filter(Boolean)
   }
 

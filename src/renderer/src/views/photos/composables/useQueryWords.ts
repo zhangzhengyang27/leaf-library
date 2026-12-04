@@ -11,7 +11,6 @@ import { ref } from 'vue'
 
 const CACHE_MAX = 100
 const cache = ref(new Map<string, string[]>())
-const status = ref<{ active: boolean; engine: string; error: string } | null>(null)
 
 function put(key: string, words: string[]): void {
   if (cache.value.size >= CACHE_MAX) cache.value.clear()

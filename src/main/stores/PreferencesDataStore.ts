@@ -104,7 +104,10 @@ export class PreferencesDataStore {
     const raw = prefRepository.get(PREF_KEYS.screenshot)
     if (raw) {
       try {
-        return { ...DEFAULT_SCREENSHOT_SETTINGS, ...(JSON.parse(raw) as Partial<ScreenshotSettings>) }
+        return {
+          ...DEFAULT_SCREENSHOT_SETTINGS,
+          ...(JSON.parse(raw) as Partial<ScreenshotSettings>)
+        }
       } catch {
         // fall through
       }

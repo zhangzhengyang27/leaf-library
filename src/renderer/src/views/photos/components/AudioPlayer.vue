@@ -294,7 +294,11 @@ onBeforeUnmount(() => {
   observer = null
 })
 
-watch(() => props.photoId, () => void loadFacts().then(draw), { immediate: true })
+watch(
+  () => props.photoId,
+  () => void loadFacts().then(draw),
+  { immediate: true }
+)
 // 换素材就回到流式那条路：上一条留下的 blob 要放掉，重试状态也要清
 watch(
   () => props.src,

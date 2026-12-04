@@ -7,15 +7,7 @@
  */
 
 export type HueBucket =
-  | 'red'
-  | 'orange'
-  | 'yellow'
-  | 'green'
-  | 'cyan'
-  | 'blue'
-  | 'purple'
-  | 'pink'
-  | 'gray'
+  'red' | 'orange' | 'yellow' | 'green' | 'cyan' | 'blue' | 'purple' | 'pink' | 'gray'
 
 export const HUE_BUCKETS: Array<{ key: HueBucket; label: string; css: string }> = [
   // 七轮：色值对齐 Eagle 标签圆点实测（app.asar style_*.css .color-* tag-circle）

@@ -123,7 +123,11 @@ class ScreenshotService {
         return { ok: false, error: 'permission' }
       }
       // toggle：再按一次快捷键 = 结束当前截图
-      if (this.$screenshots?.$win && !this.$screenshots.$win.isDestroyed() && this.$screenshots.$win.isVisible()) {
+      if (
+        this.$screenshots?.$win &&
+        !this.$screenshots.$win.isDestroyed() &&
+        this.$screenshots.$win.isVisible()
+      ) {
         const active = this.$screenshots
         await active.endCapture()
         this.destroyPrevious()

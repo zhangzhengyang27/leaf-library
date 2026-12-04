@@ -14,7 +14,12 @@ export interface AnnotationStyle {
 export type AnnotationOp =
   | { tool: 'rect'; style: AnnotationStyle; rect: Rect }
   | { tool: 'ellipse'; style: AnnotationStyle; rect: Rect }
-  | { tool: 'arrow'; style: AnnotationStyle; from: { x: number; y: number }; to: { x: number; y: number } }
+  | {
+      tool: 'arrow'
+      style: AnnotationStyle
+      from: { x: number; y: number }
+      to: { x: number; y: number }
+    }
   | { tool: 'pen'; style: AnnotationStyle; points: Array<{ x: number; y: number }> }
   | { tool: 'text'; style: AnnotationStyle; at: { x: number; y: number }; text: string }
   | { tool: 'mosaic'; style: { cellSize: number }; rect: Rect }

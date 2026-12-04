@@ -1,4 +1,4 @@
-/** 临时验证：导入修复的三项行为（跑完即删） */
+/** 导入修复的三项行为回归：目录/失效路径过滤、回收站重复导入、敏感路径黑名单 */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'

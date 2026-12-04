@@ -22,7 +22,6 @@ import { usePhotoActions } from '../composables/usePhotoActions'
 import { useWallpaper } from '../composables/useWallpaper'
 import { useAnnotationFocus } from '../composables/useAnnotationFocus'
 import { useContextMenu, type MenuItem } from '@composables/useContextMenu'
-import { useDialogs } from '../composables/useDialogs'
 import { useToast } from '@composables/useToast'
 import { useTheme } from '@composables/useTheme'
 import { mediaUrl } from '@renderer/utils/mediaPath'
@@ -182,10 +181,6 @@ async function removeSingleTag(tag: string): Promise<void> {
 async function setRating(r: number): Promise<void> {
   if (!single.value) return
   await actions.handleSetRating(single.value.id, r)
-}
-async function toggleFavorite(): Promise<void> {
-  if (!single.value) return
-  await actions.handleToggleFavorite(single.value.id)
 }
 
 // —— 三轮 G11：Eagle 式检查器结构（就地名称/置顶/导出）——
@@ -613,7 +608,6 @@ onUnmounted(destroyMiniMap)
 // —— 阶段 4.2 · 操作区 ——
 
 const toast = useToast()
-const { requestPrompt } = useDialogs()
 
 const canSetWallpaper = computed(() => single.value?.kind === 'image')
 

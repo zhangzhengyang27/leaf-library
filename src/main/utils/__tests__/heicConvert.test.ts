@@ -51,7 +51,7 @@ describe('HEIC wasm 档的两道闸', () => {
   it('并发闸真的串行：3 个任务同时在飞时峰值并发为 1', async () => {
     let live = 0
     let peak = 0
-    const task = () =>
+    const task = (): Promise<number> =>
       new Promise<number>((resolve) => {
         live++
         peak = Math.max(peak, live)

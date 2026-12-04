@@ -15,6 +15,7 @@ const previewId = ref<string | null>(null)
 const previewSnapshot = ref<Photo | null>(null)
 const lastViewedId = ref<string | null>(null)
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
   const filters = usePhotoFilters()
   const data = usePhotoData()

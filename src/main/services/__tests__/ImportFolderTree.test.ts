@@ -7,7 +7,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
-import { join } from 'path'
+import { basename, join } from 'path'
 import type Database from 'better-sqlite3'
 import { createTestDb, closeTestDb } from '../../db/__tests__/testDb'
 import { PhotoFolderRepository } from '../../db/repos/PhotoFolderRepository'
@@ -46,7 +46,11 @@ afterEach(() => {
 function fakeDeps(
   existing: Array<{ id: string; name: string; parentId: string | null }> = [],
   opts: { everyFileAlreadyInLibrary?: boolean } = {}
-) {
+): {
+  deps: ImportDeps
+  folders: Array<{ id: string; name: string; parentId: string | null }>
+  assignments: Array<{ folderId: string; ids: string[] }>
+} {
   const folders: Array<{ id: string; name: string; parentId: string | null }> = [...existing]
   const assignments: Array<{ folderId: string; ids: string[] }> = []
   let seq = 0
@@ -94,7 +98,7 @@ describe('buildDirectoryTree', () => {
     makeFixture()
     const { tree, fileCount, truncated } = await buildDirectoryTree(root)
     expect(truncated).toBe(false)
-    expect(tree.name).toBe(root.split('/').pop())
+    expect(tree.name).toBe(basename(root))
     expect(tree.files.map(rel).sort()).toEqual(['Icon.app', 'a.png', 'b.txt'])
     expect(tree.folders.map((f) => f.name).sort()).toEqual(['sub1', 'sub2'])
     const sub1 = tree.folders.find((f) => f.name === 'sub1')!
@@ -125,7 +129,7 @@ describe('importDirectoryTree', () => {
 
     const byId = new Map(folders.map((f) => [f.id, f]))
     const treeRoot = folders.find((f) => f.parentId === 'parent-view')!
-    expect(treeRoot.name).toBe(root.split('/').pop())
+    expect(treeRoot.name).toBe(basename(root))
     // 根级 3 个文件（含 Icon.app）归进根夹
     expect(
       assignments
@@ -152,7 +156,7 @@ describe('importDirectoryTree', () => {
 
   it('同名同级复用已有文件夹，不建第二棵树', async () => {
     makeFixture()
-    const name = root.split('/').pop()!
+    const name = basename(root)
     const { deps, folders } = fakeDeps([{ id: 'pre', name, parentId: null }])
     const r = await importDirectoryTree(root, null, deps)
     expect(folders.length).toBe(1 + 4) // 根级复用，只新增 sub1/deep/sub2/inner

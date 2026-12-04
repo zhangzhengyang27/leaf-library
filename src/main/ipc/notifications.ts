@@ -1,6 +1,10 @@
 import { BrowserWindow } from 'electron'
 import { registerHandlers } from './utils'
-import { NotificationService, NotificationType } from '../services/NotificationService'
+import {
+  NotificationService,
+  NotificationType,
+  type NotificationOptions
+} from '../services/NotificationService'
 
 export function registerNotificationIpcHandlers(): void {
   const notificationService = NotificationService.getInstance()
@@ -20,7 +24,7 @@ export function registerNotificationIpcHandlers(): void {
       type: NotificationType,
       title: string,
       body: string,
-      options?: any
+      options?: NotificationOptions
     ) => {
       return notificationService.show(type, title, body, options)
     },
@@ -34,16 +38,26 @@ export function registerNotificationIpcHandlers(): void {
     'notification:recording': (_event, type: 'start' | 'stop' | 'error', message?: string) => {
       return notificationService.showRecordingNotification(type, message)
     },
-    'notification:info': (_event, title: string, body: string, options?: any) => {
+    'notification:info': (_event, title: string, body: string, options?: NotificationOptions) => {
       return notificationService.showInfo(title, body, options)
     },
-    'notification:success': (_event, title: string, body: string, options?: any) => {
+    'notification:success': (
+      _event,
+      title: string,
+      body: string,
+      options?: NotificationOptions
+    ) => {
       return notificationService.showSuccess(title, body, options)
     },
-    'notification:warning': (_event, title: string, body: string, options?: any) => {
+    'notification:warning': (
+      _event,
+      title: string,
+      body: string,
+      options?: NotificationOptions
+    ) => {
       return notificationService.showWarning(title, body, options)
     },
-    'notification:error': (_event, title: string, body: string, options?: any) => {
+    'notification:error': (_event, title: string, body: string, options?: NotificationOptions) => {
       return notificationService.showError(title, body, options)
     },
     'notification:close': (_event, id: number) => {

@@ -9,7 +9,6 @@
  * 十九轮：对齐 Eagle 文件夹信息面板——添加描述输入框、添加日期、密码保护、导出按钮。
  */
 import { computed, ref } from 'vue'
-import AppIcon from '@components/AppIcon.vue'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo } from '../../../types/photo'
 

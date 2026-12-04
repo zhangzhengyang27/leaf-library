@@ -18,14 +18,7 @@
 import { test, expect } from 'playwright/test'
 import { _electron as electron } from 'playwright'
 import { execFileSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
@@ -183,13 +176,10 @@ test('波形与 BPM 落库并回到 IPC：400 峰 + 120 BPM ±10', async () => {
     await expect
       .poll(
         () =>
-          page.evaluate(
-            async (pid) => {
-              const facts = await window.api.audio.waveform(pid)
-              return `${facts?.peaks?.length ?? -1}|${facts?.bpm ?? '-'}`
-            },
-            id
-          ),
+          page.evaluate(async (pid) => {
+            const facts = await window.api.audio.waveform(pid)
+            return `${facts?.peaks?.length ?? -1}|${facts?.bpm ?? '-'}`
+          }, id),
         { timeout: 90_000, intervals: [1000] }
       )
       .toMatch(/^400\|\d+$/)
@@ -272,7 +262,11 @@ test('预览里的波形条能播、能点着 seek', async () => {
                       disp: getComputedStyle(a).display,
                       src: a.src,
                       // 协议层回执：404 与「解码器不认」要分开看（/private 那条坑就是这么抓到的）
-                      http: a ? await fetch(a.src).then((r) => `${r.status}/${r.headers.get('content-type')}`) : null
+                      http: a
+                        ? await fetch(a.src).then(
+                            (r) => `${r.status}/${r.headers.get('content-type')}`
+                          )
+                        : null
                     }
                   : null,
                 playBtns: [...document.querySelectorAll('.fixed button[aria-label="播放"]')].length,
@@ -285,10 +279,15 @@ test('预览里的波形条能播、能点着 seek', async () => {
                   el.controls = true
                   document.body.appendChild(el)
                   let j = 'ok'
-                  try { await el.play() } catch (e) { j = e.name }
+                  try {
+                    await el.play()
+                  } catch (e) {
+                    j = e.name
+                  }
                   await new Promise((x) => setTimeout(x, 900))
                   const o = `${j} t=${el.currentTime.toFixed(2)} ${b.type}/${b.size}B`
-                  el.pause(); el.remove()
+                  el.pause()
+                  el.remove()
                   return o
                 })(),
                 visibility: document.visibilityState,
@@ -313,8 +312,10 @@ test('预览里的波形条能播、能点着 seek', async () => {
     const dur =
       Number.isFinite(durRaw) && durRaw > 0
         ? durRaw
-        : (await page.evaluate(async (pid) => (await window.api.audio.waveform(pid))?.durationMs, id)) /
-          1000
+        : (await page.evaluate(
+            async (pid) => (await window.api.audio.waveform(pid))?.durationMs,
+            id
+          )) / 1000
     console.log(`WAVE 元素时长=${durRaw} · 用于换算的时长=${dur}`)
     await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2)
     const after = await page.evaluate(() => document.querySelector('.fixed audio').currentTime)

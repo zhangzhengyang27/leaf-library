@@ -12,7 +12,10 @@ import { applySemanticQuery } from '../semanticRules'
 import { SEMANTIC_ID_CAP } from '@shared/smartAlbumRules'
 import { buildSmartAlbumWhere } from '../../db/smartAlbumRules'
 
-const hits = (...ids: string[]) => async () => ids.map((id) => ({ id }))
+const hits =
+  (...ids: string[]) =>
+  async () =>
+    ids.map((id) => ({ id }))
 
 const A = '11111111-1111-4111-8111-111111111111'
 const B = '22222222-2222-4222-8222-222222222222'
@@ -42,10 +45,7 @@ describe('applySemanticQuery', () => {
   })
 
   it('命中落成 id 集，并与其它维度一起相与', async () => {
-    const out = await applySemanticQuery(
-      { semanticQuery: '一只猫', favorite: true },
-      hits(A, B)
-    )
+    const out = await applySemanticQuery({ semanticQuery: '一只猫', favorite: true }, hits(A, B))
     expect(out.semanticIds).toEqual([A, B])
     const { whereSql, params } = buildSmartAlbumWhere(out)
     expect(whereSql).toContain('id IN (?,?)')

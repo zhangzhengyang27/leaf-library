@@ -62,7 +62,12 @@ describe('PhotoRepository · 软删 deletePhoto/deletePhotos（回收站入口�
     // 活跃行计入，已软删行与不存在的 id 不计入
     expect(photos.deletePhotos([live, gone, 'no-such-id'])).toBe(1)
     expect(photos.deletePhotos([])).toBe(0)
-    expect(photos.getRecycleBinPhotos().map((p) => p.id).sort()).toEqual([gone, live].sort())
+    expect(
+      photos
+        .getRecycleBinPhotos()
+        .map((p) => p.id)
+        .sort()
+    ).toEqual([gone, live].sort())
   })
 })
 
@@ -138,19 +143,27 @@ describe('PhotoRepository · clearAllPhotos（全库批量软删）', () => {
     const live = photos.addPhoto('/lib/live.png').id
     const trashed = photos.addPhoto('/lib/trashed.png').id
     photos.deletePhoto(trashed)
-    const original = db.prepare(`SELECT deleted_at AS d FROM photo_photos WHERE id = ?`).get(trashed) as {
+    const original = db
+      .prepare(`SELECT deleted_at AS d FROM photo_photos WHERE id = ?`)
+      .get(trashed) as {
       d: number
     }
 
     photos.clearAllPhotos()
     expect(
-      (db.prepare(`SELECT deleted_at AS d FROM photo_photos WHERE id = ?`).get(live) as { d: number | null })
-        .d
+      (
+        db.prepare(`SELECT deleted_at AS d FROM photo_photos WHERE id = ?`).get(live) as {
+          d: number | null
+        }
+      ).d
     ).not.toBeNull()
     // WHERE deleted_at IS NULL 守卫：回收站里的行不挨这一刀
     expect(
-      (db.prepare(`SELECT deleted_at AS d FROM photo_photos WHERE id = ?`).get(trashed) as { d: number })
-        .d
+      (
+        db.prepare(`SELECT deleted_at AS d FROM photo_photos WHERE id = ?`).get(trashed) as {
+          d: number
+        }
+      ).d
     ).toBe(original.d)
     expect(photos.getPhotos()).toEqual([])
     expect(photos.getRecycleBinPhotos().length).toBe(2)
@@ -169,9 +182,9 @@ describe('PhotoRepository · clearRecycleBin（不可逆点：硬删 + 关联表
 
   const countRows = (table: string, photoId: string): number =>
     (
-      db
-        .prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE photo_id = ?`)
-        .get(photoId) as { n: number }
+      db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE photo_id = ?`).get(photoId) as {
+        n: number
+      }
     ).n
 
   const insertAnnotation = (photoId: string, id: string): void => {

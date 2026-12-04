@@ -102,8 +102,7 @@
       </p>
       <pre
         class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-[11px] leading-snug text-gray-600 dark:text-gray-300"
-        >{{ textContent }}</pre
-      >
+        >{{ textContent }}</pre>
     </div>
 
     <!-- 兜底文件卡片 -->

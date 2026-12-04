@@ -62,7 +62,12 @@ describe('迁移 026（存量库升级 · 智能夹 parent_id）', () => {
     expect(listed).toHaveLength(2)
     expect(listed.find((a) => a.id === 'a-1')?.parentId).toBeNull()
     expect(listed.find((a) => a.id === 'b-1')?.rules).toEqual({ favorite: true })
-    expect(repo.listTree().map((n) => n.album.id).sort()).toEqual(['a-1', 'b-1'])
+    expect(
+      repo
+        .listTree()
+        .map((n) => n.album.id)
+        .sort()
+    ).toEqual(['a-1', 'b-1'])
     db.close()
   })
 

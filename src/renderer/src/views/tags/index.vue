@@ -110,7 +110,9 @@
                  群组焦点视图例外：Eagle 空群组仍显示「群组名 (0) ＋ 描述」（用户截图
                  「未命名群组（0）＋」形态），组内空态由 TagGroupSection 的行内提示承担 -->
             <div
-              v-else-if="!m.currentGroupId.value && m.sections.value.every((s) => s.tags.length === 0)"
+              v-else-if="
+                !m.currentGroupId.value && m.sections.value.every((s) => s.tags.length === 0)
+              "
               class="empty-state"
             >
               <div class="mb-3 text-5xl">{{ emptyArt }}</div>

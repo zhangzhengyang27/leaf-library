@@ -14,6 +14,7 @@ import { usePhotoData } from './usePhotoData'
 const progress = ref<{ done: number; total: number } | null>(null)
 let running = false
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
   const toast = useToast()
   const { requestConfirm } = useDialogs()

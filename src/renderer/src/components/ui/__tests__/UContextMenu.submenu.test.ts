@@ -14,14 +14,14 @@ import UContextMenu from '../UContextMenu.vue'
 import { useContextMenu, type MenuItem } from '../../../composables/useContextMenu'
 
 /** Teleport 渲染到 body（happy-dom 下不进 wrapper），统一从 body 查 */
-function body() {
+function body(): DOMWrapper<Element> {
   return new DOMWrapper(document.body)
 }
-function menuItems() {
+function menuItems(): DOMWrapper<Element>[] {
   return body().findAll('div[role="menu"] button[role="menuitem"]')
 }
 
-async function mountMenu(items: MenuItem[], onPick: (key: string) => void) {
+async function mountMenu(items: MenuItem[], onPick: (key: string) => void): Promise<void> {
   const menu = useContextMenu()
   mount(UContextMenu)
   menu.open(10, 20, items, onPick)

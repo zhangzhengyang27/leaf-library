@@ -25,7 +25,6 @@ import type { ManagedPlugin, PluginCategory, PluginManifest, InstalledPlugin } f
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
 
-
 const PLUGIN_ROOT = 'plugins'
 const EXTRA_DIR_PREF = 'plugins:extraDir'
 const ENABLED_PREF_PREFIX = 'plugins:enabled:'
@@ -170,7 +169,7 @@ export class PluginService {
     const extra = this.getExtraDir()
     const out: ManagedPlugin[] = []
     const seen = new Set<string>()
-    const push = (dir: string, source: ManagedPlugin['source']) => {
+    const push = (dir: string, source: ManagedPlugin['source']): void => {
       const m = parseManifest(dir)
       if (!m || seen.has(m.id)) return
       seen.add(m.id)
@@ -213,7 +212,10 @@ export class PluginService {
       if (!extractRes.ok) return { ok: false, error: extractRes.error }
       const m = parseManifest(tempDir)
       if (!m) return { ok: false, error: '包内 manifest.json 缺失或非法' }
-      if (m.entry.includes('..') || resolve(tempDir, m.entry).startsWith(resolve(tempDir) + sep) === false)
+      if (
+        m.entry.includes('..') ||
+        resolve(tempDir, m.entry).startsWith(resolve(tempDir) + sep) === false
+      )
         return { ok: false, error: `入口文件路径非法: ${m.entry}` }
       if (!existsSync(join(tempDir, m.entry)))
         return { ok: false, error: `入口文件缺失: ${m.entry}` }
@@ -252,7 +254,11 @@ export class PluginService {
             zip.readEntry()
             return
           }
-          if (name.includes('\0') || name.includes('..') || resolve(destDir, name).startsWith(safeRoot) === false) {
+          if (
+            name.includes('\0') ||
+            name.includes('..') ||
+            resolve(destDir, name).startsWith(safeRoot) === false
+          ) {
             failed = `包内含不安全的路径: ${name}`
             zip.close()
             settle({ ok: false, error: failed })
@@ -302,7 +308,14 @@ export class PluginService {
   async inspectPlugin(zipPath: string): Promise<{
     ok: boolean
     error?: string
-    meta?: { id: string; name: string; version: string; category: PluginCategory; description?: string; permissions: string[] }
+    meta?: {
+      id: string
+      name: string
+      version: string
+      category: PluginCategory
+      description?: string
+      permissions: string[]
+    }
   }> {
     if (!existsSync(zipPath)) return { ok: false, error: '插件包不存在' }
     const tempDir = join(this.root, `.inspect-${Date.now()}-${Math.random().toString(36).slice(2)}`)
@@ -312,9 +325,13 @@ export class PluginService {
       if (!extractRes.ok) return { ok: false, error: extractRes.error }
       const m = parseManifest(tempDir)
       if (!m) return { ok: false, error: '包内 manifest.json 缺失或非法' }
-      if (m.entry.includes('..') || resolve(tempDir, m.entry).startsWith(resolve(tempDir) + sep) === false)
+      if (
+        m.entry.includes('..') ||
+        resolve(tempDir, m.entry).startsWith(resolve(tempDir) + sep) === false
+      )
         return { ok: false, error: `入口文件路径非法: ${m.entry}` }
-      if (!existsSync(join(tempDir, m.entry))) return { ok: false, error: `入口文件缺失: ${m.entry}` }
+      if (!existsSync(join(tempDir, m.entry)))
+        return { ok: false, error: `入口文件缺失: ${m.entry}` }
       return {
         ok: true,
         meta: {

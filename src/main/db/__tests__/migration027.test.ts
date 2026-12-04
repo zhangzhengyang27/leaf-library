@@ -43,9 +43,7 @@ describe('迁移 027（存量库升级 · 撤销手动相册）', () => {
     ).run()
 
     const hasTable = (name: string): boolean =>
-      db
-        .prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`)
-        .get(name) != null
+      db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(name) != null
     expect(hasTable('photo_albums')).toBe(true)
     expect(hasTable('photo_album_items')).toBe(true)
 

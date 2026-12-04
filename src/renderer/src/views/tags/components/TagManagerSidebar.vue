@@ -82,7 +82,9 @@ const renameDraft = ref('')
 const renameInput = ref<HTMLInputElement | null>(null)
 
 function setRenameRef(el: unknown): void {
-  renameInput.value = Array.isArray(el) ? (el[0] as HTMLInputElement | null) : (el as HTMLInputElement | null)
+  renameInput.value = Array.isArray(el)
+    ? (el[0] as HTMLInputElement | null)
+    : (el as HTMLInputElement | null)
 }
 
 async function startRename(g: TagSummary): Promise<void> {

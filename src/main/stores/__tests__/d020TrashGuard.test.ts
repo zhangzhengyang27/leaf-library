@@ -31,6 +31,7 @@ import { tmpdir } from 'os'
 import { createTestDb, closeTestDb } from '../../db/__tests__/testDb'
 import { PhotoDataStore } from '../PhotoDataStore'
 import { PhotoRepository } from '../../db/repos/PhotoRepository'
+import { canSymlink } from '../../utils/__tests__/symlinkSupport'
 
 /** 测试库根与内存库句柄的注入口：被 mock 的两个生产模块懒读这里的值 */
 const state = vi.hoisted(() => ({
@@ -152,7 +153,7 @@ describe('PhotoDataStore · D-020 清空回收站守卫（只删库内副本）'
     expect(readFileSync(inner, 'utf8')).toBe('keep')
   })
 
-  it('库内软链指向库外文件：realpath 解析后判为库外，链与目标都不删', () => {
+  it.skipIf(!canSymlink())('库内软链指向库外文件：realpath 解析后判为库外，链与目标都不删', () => {
     const target = seedFile(outsideRoot, '真身.png', 'target')
     const link = join(libRoot, 'linked.png')
     symlinkSync(target, link)
@@ -186,7 +187,12 @@ describe('PhotoDataStore · D-020 清空回收站守卫（只删库内副本）'
     store.deletePhotos(ids)
     expect(store.restorePhotos(ids)).toBe(2)
     expect(store.getRecycleBinPhotos()).toEqual([])
-    expect(store.getPhotos().map((p) => p.id).sort()).toEqual([...ids].sort())
+    expect(
+      store
+        .getPhotos()
+        .map((p) => p.id)
+        .sort()
+    ).toEqual([...ids].sort())
     expect(existsSync(inside)).toBe(true)
     expect(existsSync(outside)).toBe(true)
   })

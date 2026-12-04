@@ -20,7 +20,10 @@
           <span class="step-no">2</span>
           <span class="min-w-0 flex-1">
             点「加载已解压的扩展程序」，选择 Leaf 的扩展文件夹
-            <code class="block truncate rounded bg-surface-hover px-1 py-0.5 text-xs" :title="extDir ?? ''">
+            <code
+              class="block truncate rounded bg-surface-hover px-1 py-0.5 text-xs"
+              :title="extDir ?? ''"
+            >
               {{ extDir ?? '（未找到扩展目录，开发版运行 Leaf 后重试）' }}
             </code>
           </span>
@@ -53,7 +56,7 @@ import UButton from '@components/ui/UButton.vue'
 import UModal from '@components/ui/UModal.vue'
 import { useToast } from '@composables/useToast'
 
-const emit = defineEmits<{ close: [] }>()
+defineEmits<{ close: [] }>()
 const toast = useToast()
 
 const extDir = ref<string | null>(null)

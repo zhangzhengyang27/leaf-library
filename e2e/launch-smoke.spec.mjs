@@ -88,8 +88,7 @@ test('主窗口启动 + 首屏可见', async () => {
   await page.waitForLoadState('domcontentloaded')
   await page.waitForFunction(
     () =>
-      !!document.querySelector('#app .LeafAppShell') &&
-      document.getElementById('splash') === null,
+      !!document.querySelector('#app .LeafAppShell') && document.getElementById('splash') === null,
     undefined,
     { timeout: 15000 }
   )

@@ -9,6 +9,7 @@ import type Database from 'better-sqlite3'
 import { createTestDb, closeTestDb } from './testDb'
 import { PrefRepository } from '../repos/PrefRepository'
 import { PluginService } from '../../services/PluginService'
+import { canSymlink } from '../../utils/__tests__/symlinkSupport'
 
 describe('PluginService', () => {
   let db: Database.Database
@@ -73,7 +74,7 @@ describe('PluginService', () => {
     expect(res).toEqual({ ok: false, error: 'plugin not found: nope' })
   })
 
-  it('readAsset 拒绝目录内符号链接（防逃逸到插件目录外）', () => {
+  it.skipIf(!canSymlink())('readAsset 拒绝目录内符号链接（防逃逸到插件目录外）', () => {
     writePlugin('a', {
       id: 'a',
       name: 'A',

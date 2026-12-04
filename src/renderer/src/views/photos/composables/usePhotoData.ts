@@ -65,8 +65,6 @@ const smartAlbumPhotos = ref<Photo[]>([])
 /** §3 L4 / §2.B 固定入口池：未分类 / 最近添加 / 最近查看 */
 const unsortedPhotos = ref<Photo[]>([])
 const recentPhotos = ref<Photo[]>([])
-/** 未加标签（本地派生：无任何标签的非删除素材） */
-const untaggedPhotos = computed<Photo[]>(() => allPhotos.value.filter((p) => p.tags.length === 0))
 /**
  * 最近查看：直接由全量库 allPhotos 派生（按 lastViewedAt 降序），
  * 避免每次预览都走整池 IPC 重拉。setLastViewed 时仅 bump lastViewedTick 触发重算。
@@ -479,7 +477,7 @@ const loadSearchPage = async (
   reset: boolean,
   query: string,
   filters?: SmartAlbumRules,
-  scopes?: string[]
+  _scopes?: string[]
 ): Promise<void> => {
   if (searchPageInFlight) return
   if (!reset && !searchHasMore.value) return

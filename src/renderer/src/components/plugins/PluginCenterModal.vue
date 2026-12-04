@@ -120,13 +120,25 @@ interface RowItem {
   entry: string
 }
 
-const builtinRaw = ref<Array<{ id: string; name: string; version: string; category: string; entry: string; description?: string; permissions?: string[] }>>([])
+const builtinRaw = ref<
+  Array<{
+    id: string
+    name: string
+    version: string
+    category: string
+    entry: string
+    description?: string
+    permissions?: string[]
+  }>
+>([])
 
 /** 示例插件不上货架，保留在仓库供开发者参考：id 以 hello- 开头的内置件一律不展示 */
 const HIDDEN_EXAMPLE_PREFIX = 'hello-'
 
 /** 内置未安装列表（filteredBuiltin）：剔除 hello-* 示例件后的可上架项 */
-const filteredBuiltin = computed(() => builtinRaw.value.filter((b) => !b.id.startsWith(HIDDEN_EXAMPLE_PREFIX)))
+const filteredBuiltin = computed(() =>
+  builtinRaw.value.filter((b) => !b.id.startsWith(HIDDEN_EXAMPLE_PREFIX))
+)
 
 /** 来源 → props「开发者」行文案（Leaf 无在线作者体系） */
 const SOURCE_LABEL: Record<RowItem['source'], string> = {
@@ -169,7 +181,9 @@ const allRows = computed<RowItem[]>(() => {
 
 const query = ref('')
 const activeSlug = ref<CategorySlug>('all')
-const activeCategory = computed(() => CATEGORIES.find((c) => c.slug === activeSlug.value) ?? CATEGORIES[0])
+const activeCategory = computed(
+  () => CATEGORIES.find((c) => c.slug === activeSlug.value) ?? CATEGORIES[0]
+)
 
 function selectCategory(slug: CategorySlug): void {
   activeSlug.value = slug
@@ -177,7 +191,10 @@ function selectCategory(slug: CategorySlug): void {
 
 /** 分类计数徽标：全部=总量、update=待更新数（Leaf 无更新源恒 0），空分类显示 0 保留 */
 const categoryCounts = computed<Record<CategorySlug, number>>(() => {
-  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.slug, 0])) as Record<CategorySlug, number>
+  const counts = Object.fromEntries(CATEGORIES.map((c) => [c.slug, 0])) as Record<
+    CategorySlug,
+    number
+  >
   for (const row of allRows.value) counts[slugOf(row.category)]++
   counts.all = allRows.value.length
   counts.update = 0
@@ -441,12 +458,7 @@ async function pickAndImport(): Promise<void> {
               <div class="title">插件中心</div>
               <div class="search-box">
                 <AppIcon icon="ic_search" :size="16" class="search-glyph" />
-                <input
-                  ref="searchRef"
-                  v-model="query"
-                  type="text"
-                  placeholder="搜索插件..."
-                />
+                <input ref="searchRef" v-model="query" type="text" placeholder="搜索插件..." />
               </div>
               <nav class="plugin-category-list">
                 <div
@@ -484,12 +496,7 @@ async function pickAndImport(): Promise<void> {
               <div v-if="resultList.length === 0" class="empty-state">
                 <template v-if="query.trim()">
                   <div class="icon">
-                    <img
-                      v-if="isDark"
-                      class="illu"
-                      :src="illuSearchEmptyDark"
-                      alt=""
-                    />
+                    <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
                     <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
                   </div>
                   <div class="title">无结果</div>
@@ -497,19 +504,16 @@ async function pickAndImport(): Promise<void> {
                 </template>
                 <template v-else-if="activeCategory.slug === 'update'">
                   <div class="icon">
-                    <img
-                      v-if="isDark"
-                      class="illu"
-                      :src="illuSearchEmptyDark"
-                      alt=""
-                    />
+                    <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
                     <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
                   </div>
                   <div class="title">无需更新</div>
                   <p>没有需要更新的插件</p>
                 </template>
                 <template v-else>
-                  <button type="button" class="pc-btn grey" @click="void refresh()">重新加载</button>
+                  <button type="button" class="pc-btn grey" @click="void refresh()">
+                    重新加载
+                  </button>
                 </template>
               </div>
 
@@ -650,7 +654,9 @@ async function pickAndImport(): Promise<void> {
                       版本
                     </div>
                     <div class="prop">
-                      <div class="icon"><AppIcon :icon="catIconOf(detail.category)" :size="16" /></div>
+                      <div class="icon">
+                        <AppIcon :icon="catIconOf(detail.category)" :size="16" />
+                      </div>
                       分类
                     </div>
                     <div class="prop">
@@ -670,10 +676,7 @@ async function pickAndImport(): Promise<void> {
                     <div class="value">
                       {{ PLUGIN_CATEGORY_LABELS[detail.category] ?? detail.category }}
                     </div>
-                    <div
-                      class="value"
-                      :title="detail.permissions.join('、')"
-                    >
+                    <div class="value" :title="detail.permissions.join('、')">
                       {{ detail.permissions.length ? detail.permissions.join('、') : '未声明' }}
                     </div>
                     <div class="value mono" :title="detail.entry">{{ detail.entry }}</div>

@@ -51,7 +51,9 @@ test.beforeAll(async () => {
   // 文件名带中文：走真实导入管线，让 FTS 与 file_name 都有内容
   const px = Buffer.alloc(64 * 64 * 3, 200)
   const file = join(assetsDir, '红色系海报.png')
-  await sharp(px, { raw: { width: 64, height: 64, channels: 3 } }).png().toFile(file)
+  await sharp(px, { raw: { width: 64, height: 64, channels: 3 } })
+    .png()
+    .toFile(file)
 
   app = await electron.launch({
     args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`],
@@ -119,8 +121,13 @@ test('空格分词与英文行为不变（改动没有把旧语义顶掉）', as
   const q = async (s) =>
     page.evaluate(
       async (str) =>
-        (await window.api.photos.getPage({ view: 'search', filters: { searchKeyword: str }, limit: 10 }))
-          .items.length,
+        (
+          await window.api.photos.getPage({
+            view: 'search',
+            filters: { searchKeyword: str },
+            limit: 10
+          })
+        ).items.length,
       s
     )
   expect(await q('红色 海报')).toBe(1)

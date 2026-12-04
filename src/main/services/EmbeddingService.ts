@@ -88,7 +88,7 @@ class ClipEmbedder implements Embedder {
     >
   > | null = null
 
-  private async getProcessor() {
+  private async getProcessor(): Promise<NonNullable<ClipEmbedder['processor']>> {
     if (!this.processor) {
       const { AutoProcessor } = await import('@huggingface/transformers')
       this.processor = await AutoProcessor.from_pretrained(this.modelId)
@@ -96,7 +96,7 @@ class ClipEmbedder implements Embedder {
     return this.processor
   }
 
-  private async getVision() {
+  private async getVision(): Promise<NonNullable<ClipEmbedder['vision']>> {
     if (!this.vision) {
       const { CLIPVisionModelWithProjection } = await import('@huggingface/transformers')
       this.vision = await CLIPVisionModelWithProjection.from_pretrained(this.modelId, {
@@ -106,7 +106,7 @@ class ClipEmbedder implements Embedder {
     return this.vision
   }
 
-  private async getTokenizer() {
+  private async getTokenizer(): Promise<NonNullable<ClipEmbedder['tokenizer']>> {
     if (!this.tokenizer) {
       const { AutoTokenizer } = await import('@huggingface/transformers')
       this.tokenizer = await AutoTokenizer.from_pretrained(this.modelId)
@@ -114,7 +114,7 @@ class ClipEmbedder implements Embedder {
     return this.tokenizer
   }
 
-  private async getTextModel() {
+  private async getTextModel(): Promise<NonNullable<ClipEmbedder['textModel']>> {
     if (!this.textModel) {
       const { CLIPTextModelWithProjection } = await import('@huggingface/transformers')
       this.textModel = await CLIPTextModelWithProjection.from_pretrained(this.modelId, {
@@ -310,9 +310,7 @@ export class EmbeddingService {
   /** 读取已存向量（无则 undefined） */
   getVector(photoId: string): Float32Array | undefined {
     const row = this.db
-      .prepare(
-        `SELECT embedding FROM photo_embeddings WHERE photo_id = ? AND model = ?`
-      )
+      .prepare(`SELECT embedding FROM photo_embeddings WHERE photo_id = ? AND model = ?`)
       .get(photoId, this.activeModelId) as { embedding: Buffer } | undefined
     if (!row) return undefined
     return new Float32Array(
