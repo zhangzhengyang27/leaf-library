@@ -15,6 +15,7 @@ import { database } from '../db/database'
 import { getActiveLibrary, activeRoot } from '../modules/libraryRegistry'
 import { getThumbnailService } from '../services/ThumbnailService'
 import { backupSchedulerService } from '../services/BackupSchedulerService'
+import { databaseHealthService } from '../services/DatabaseHealthService'
 
 export interface HealthIssue {
   key: 'missing' | 'thumbFailed' | 'thumbPending' | 'duplicates' | 'vectorPending' | 'orphanThumbs'
@@ -337,6 +338,46 @@ export function registerLibraryHealthIpcHandlers(): void {
       pageSize,
       reclaimableBytes: freelist * pageSize,
       elapsedMs: Date.now() - started
+    }
+  })
+
+  // H-10：月度自动体检状态 / 手动立即体检（quick_check，不阻塞到 integrity 全扫）
+  ipcMain.handle('libraryHealth:getAutoCheck', () => databaseHealthService.getStatus())
+  ipcMain.handle('libraryHealth:runAutoCheck', () => databaseHealthService.runCheck())
+
+  // H-10：VACUUM 阈值策略——空闲页占比 ≥20% 且可回收 ≥20MB 才允许，避免每次小删都重写整库
+  ipcMain.handle('libraryHealth:vacuumDb', () => {
+    const db = database.handle
+    const pageCount = num((db.pragma('page_count', { simple: true }) as number) ?? 0)
+    const freelist = num((db.pragma('freelist_count', { simple: true }) as number) ?? 0)
+    const pageSize = num((db.pragma('page_size', { simple: true }) as number) ?? 0)
+    const reclaimableBytes = freelist * pageSize
+    const ratio = pageCount > 0 ? freelist / pageCount : 0
+    const minBytes = 20 * 1024 * 1024
+    if (pageCount === 0 || reclaimableBytes < minBytes || ratio < 0.2) {
+      return {
+        ok: false,
+        skipped: true,
+        reason:
+          reclaimableBytes < minBytes
+            ? '可回收空间不足 20MB，暂不需要 VACUUM'
+            : '空闲页占比不足 20%，收益低于整库重写成本',
+        pageCount,
+        freelistPages: freelist,
+        reclaimableBytes,
+        ratio
+      }
+    }
+    const started = Date.now()
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    db.exec('VACUUM')
+    db.pragma('wal_checkpoint(TRUNCATE)')
+    return {
+      ok: true,
+      skipped: false,
+      elapsedMs: Date.now() - started,
+      pageCountBefore: pageCount,
+      reclaimableBytesBefore: reclaimableBytes
     }
   })
 

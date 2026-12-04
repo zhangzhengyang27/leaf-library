@@ -15,8 +15,11 @@ const report = ref<Report | null>(null)
 const busyAction = ref('')
 type DbCheck = Awaited<ReturnType<typeof window.api.libraryHealth.checkDb>>
 const dbCheck = ref<DbCheck | null>(null)
-const dbBusy = ref<'check' | 'optimize' | ''>('')
+const dbBusy = ref<'check' | 'optimize' | 'vacuum' | ''>('')
 const dbMsg = ref('')
+const autoCheck = ref<Awaited<ReturnType<typeof window.api.libraryHealth.getAutoCheck>> | null>(
+  null
+)
 const cacheBusy = ref(false)
 const cacheMsg = ref('')
 
@@ -66,6 +69,7 @@ async function load(): Promise<void> {
   error.value = ''
   try {
     report.value = await window.api.libraryHealth.getReport()
+    autoCheck.value = await window.api.libraryHealth.getAutoCheck()
   } catch (e) {
     error.value = (e as Error).message || '读取失败'
   } finally {
@@ -122,6 +126,27 @@ async function runOptimize(): Promise<void> {
     }`
   } catch (e) {
     dbMsg.value = `整理失败：${(e as Error).message}`
+  } finally {
+    dbBusy.value = ''
+  }
+}
+
+async function runVacuum(): Promise<void> {
+  dbBusy.value = 'vacuum'
+  dbMsg.value = ''
+  try {
+    const r = await window.api.libraryHealth.vacuumDb()
+    if (r.skipped) {
+      dbMsg.value = `未执行：${r.reason ?? '未达阈值'}（可回收 ${formatBytes(r.reclaimableBytes ?? 0)}）`
+    } else {
+      dbMsg.value = `VACUUM 完成，用时 ${r.elapsedMs ?? 0}ms；压缩前可回收 ${formatBytes(
+        r.reclaimableBytesBefore ?? 0
+      )}`
+      dbCheck.value = await window.api.libraryHealth.checkDb()
+    }
+    autoCheck.value = await window.api.libraryHealth.getAutoCheck()
+  } catch (e) {
+    dbMsg.value = `压缩失败：${(e as Error).message}`
   } finally {
     dbBusy.value = ''
   }
@@ -445,8 +470,24 @@ async function copyPath(path: string): Promise<void> {
                 >
                   {{ dbBusy === 'optimize' ? '整理中…' : '整理数据库' }}
                 </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="!!dbBusy"
+                  @click="runVacuum"
+                >
+                  {{ dbBusy === 'vacuum' ? '压缩中…' : '压缩数据库' }}
+                </button>
               </div>
             </div>
+            <p v-if="autoCheck" class="mt-1 text-[11px] text-fg-muted">
+              自动体检：每 {{ autoCheck.intervalDays }} 天一次 · 上次
+              {{ formatDate(autoCheck.lastAt) }}
+              <template v-if="autoCheck.ok === false">
+                · <span class="text-danger-600">未通过</span>
+              </template>
+              <template v-else-if="autoCheck.ok === true"> · 通过</template>
+            </p>
             <p
               v-if="dbMsg"
               class="mt-2 text-[11px]"

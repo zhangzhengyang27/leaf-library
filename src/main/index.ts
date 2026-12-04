@@ -45,8 +45,10 @@ import { dbPathOf, ensureRegistry, getActiveLibrary } from './modules/libraryReg
 import dockIconPath from '../../resources/icon.png?asset'
 import { assetPath } from './utils/assetPath'
 // SQLite 单例
-import { installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
+import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
+import { openDatabaseWithRecovery } from './db/startupRecovery'
 import { log, installGlobalLogHandlers } from './services/LogService'
+import { databaseHealthService } from './services/DatabaseHealthService'
 // 素材库处理管线（缩略图/EXIF/哈希/主色）
 import { AssetProcessingService } from './services/AssetProcessingService'
 import { getThumbnailService } from './services/ThumbnailService'
@@ -141,7 +143,7 @@ if (!gotTheLock) {
     }
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     // 注册协议（image:// thumb:// rawfile:// video://）
     registerProtocols()
 
@@ -166,12 +168,33 @@ if (!gotTheLock) {
     installAppMenu()
 
     // 初始化 SQLite 数据库（最早：service 层后面要拿 handle）
-    installDatabase()
+    // I-05：打开/迁移失败时给“用最近启动快照恢复 / 打开备份目录 / 退出”自助路径，
+    // 不再让 whenReady 静默 reject。
+    let dbStartError: Error | null = null
+    try {
+      installDatabase()
+    } catch (e) {
+      dbStartError = e as Error
+    }
+    if (dbStartError) {
+      const recovery = await openDatabaseWithRecovery({
+        open: installDatabase,
+        dbPath: database.resolvePath(),
+        userDataDir: app.getPath('userData'),
+        error: dbStartError
+      })
+      if (!recovery.ok) {
+        app.quit()
+        return
+      }
+    }
     try {
       log.loadTelemetryMode()
     } catch {
       /* ignore */
     }
+    // H-10：60s 后跑月度 quick_check，失败通知；之后每 6h 复查是否满 30 天
+    databaseHealthService.start()
 
     // 素材库后台处理管线：创建后恢复未完成的处理任务（断点续跑）
     assetProcessing = new AssetProcessingService({

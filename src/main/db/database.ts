@@ -107,18 +107,52 @@ class LeafDatabase {
 
     const row = db.prepare('SELECT MAX(version) AS v FROM meta').get() as { v: number | null }
     let current = row.v ?? 0
+    const latest = migrations.reduce((max, m) => Math.max(max, m.version), 0)
 
-    for (const m of migrations) {
-      if (m.version <= current) continue
-      const tx = db.transaction(() => {
-        m.up(db)
-        db.prepare('INSERT INTO meta (version, applied_at) VALUES (?, ?)').run(
-          m.version,
-          Date.now()
-        )
+    // I-17：旧版应用打开新版库时明确拒绝，不能在缺列/多列 schema 上带病运行
+    if (current > latest) {
+      throw new Error(
+        `数据库 schema v${current} 高于当前应用支持的 v${latest}。` +
+          `请升级 Leaf 后再打开此库，或从备份恢复旧版本数据库。`
+      )
+    }
+
+    // I-17：有实际迁移时强制留一份迁移前快照（不受 50MB/每天一次限制）
+    let snapshot: string | undefined
+    if (current > 0 && current < latest && this.dbPath) {
+      try {
+        // 先 checkpoint，保证主库文件自身一致；迁移尚未开始，没有新写入
+        db.pragma('wal_checkpoint(FULL)')
+        const result = backupDatabase({
+          dbPath: this.dbPath,
+          userDataDir: app.getPath('userData'),
+          force: true,
+          label: `pre-migration-v${latest}`
+        })
+        if (result.created) snapshot = result.path
+      } catch (e) {
+        console.warn('[database] pre-migration snapshot skipped:', (e as Error).message)
+      }
+    }
+
+    try {
+      for (const m of migrations) {
+        if (m.version <= current) continue
+        const tx = db.transaction(() => {
+          m.up(db)
+          db.prepare('INSERT INTO meta (version, applied_at) VALUES (?, ?)').run(
+            m.version,
+            Date.now()
+          )
+        })
+        tx()
+        current = m.version
+      }
+    } catch (e) {
+      const hint = snapshot ? `\n迁移前快照：${snapshot}` : ''
+      throw new Error(`数据库迁移到 v${latest} 失败：${(e as Error).message}${hint}`, {
+        cause: e
       })
-      tx()
-      current = m.version
     }
   }
 

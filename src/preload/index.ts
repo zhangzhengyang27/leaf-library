@@ -58,6 +58,9 @@ const api: API = {
     getReport: () => ipcRenderer.invoke('libraryHealth:getReport'),
     checkDb: () => ipcRenderer.invoke('libraryHealth:checkDb'),
     optimizeDb: () => ipcRenderer.invoke('libraryHealth:optimizeDb'),
+    getAutoCheck: () => ipcRenderer.invoke('libraryHealth:getAutoCheck'),
+    runAutoCheck: () => ipcRenderer.invoke('libraryHealth:runAutoCheck'),
+    vacuumDb: () => ipcRenderer.invoke('libraryHealth:vacuumDb'),
     pruneThumbs: (opts) => ipcRenderer.invoke('libraryHealth:pruneThumbs', opts)
   },
   // 阶段 5.1 插件系统（沙箱 iframe + postMessage 桥，仅读取插件元数据与资源）

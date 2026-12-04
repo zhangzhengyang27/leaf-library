@@ -171,6 +171,29 @@ export interface API {
       elapsedMs: number
       checkpoint: { busy: number; log: number; checkpointed: number } | null
     }>
+    /** H-10：月度自动 quick_check 状态 */
+    getAutoCheck: () => Promise<{ lastAt: number | null; ok: boolean | null; intervalDays: number }>
+    /** H-10：立即跑一次 quick_check 并落状态 */
+    runAutoCheck: () => Promise<{
+      lastAt: number | null
+      ok: boolean | null
+      intervalDays: number
+      ran: boolean
+      error?: string
+    }>
+    /** H-10：空闲页 ≥20% 且可回收 ≥20MB 才真正 VACUUM */
+    vacuumDb: () => Promise<{
+      ok: boolean
+      skipped: boolean
+      reason?: string
+      elapsedMs?: number
+      pageCountBefore?: number
+      reclaimableBytesBefore?: number
+      pageCount?: number
+      freelistPages?: number
+      reclaimableBytes?: number
+      ratio?: number
+    }>
     pruneThumbs: (opts?: { maxBytes?: number }) => Promise<{
       removedOrphanDirs: number
       removedFiles: number
