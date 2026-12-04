@@ -569,8 +569,8 @@ function jumpToTagFilter(tag: TagSummary): void {
   height: 20px;
   padding: 0 6px;
   border-radius: 48px;
-  background-color: var(--danger, #ef4444);
-  color: #fff;
+  background-color: var(--danger);
+  color: rgb(255 255 255);
   font-size: 13px;
   font-weight: 700;
   line-height: 20px;
@@ -578,3 +578,4 @@ function jumpToTagFilter(tag: TagSummary): void {
   pointer-events: none;
 }
 </style>
+

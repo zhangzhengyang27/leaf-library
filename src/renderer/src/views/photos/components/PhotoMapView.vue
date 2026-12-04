@@ -219,7 +219,7 @@ onUnmounted(() => {
   height: 44px;
   border-radius: 8px;
   overflow: hidden;
-  border: 2px solid #fff;
+  border: 2px solid rgb(255 255 255);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   transition: transform 0.15s;
@@ -240,11 +240,11 @@ onUnmounted(() => {
   height: 36px;
   padding: 0 8px;
   border-radius: 18px;
-  background: #10b981;
-  color: #fff;
+  background: rgb(16 185 129);
+  color: rgb(255 255 255);
   font-size: 13px;
   font-weight: 600;
-  border: 2px solid #fff;
+  border: 2px solid rgb(255 255 255);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   transition: transform 0.15s;
@@ -253,3 +253,4 @@ onUnmounted(() => {
   transform: scale(1.1);
 }
 </style>
+

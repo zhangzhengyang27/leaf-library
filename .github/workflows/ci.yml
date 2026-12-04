@@ -54,7 +54,7 @@ jobs:
         run: pnpm run licenses:check
 
       - name: Lint (Stylelint)
-        run: pnpm run lint:css || true
+        run: pnpm run lint:css
 
       - name: Typecheck (Node)
         run: pnpm run typecheck:node
@@ -63,7 +63,7 @@ jobs:
         run: pnpm run typecheck:web
 
       - name: Lint CSS (增量：只查本次 changed / untracked)
-        # 存量 946 warnings 用 lint:css:changed 渐进清零；
+        # J-05：存量 hex 颜色已清零，全量 CSS lint 必过；changed 增量仍保留做快速反馈。
         # 增量 PR 必须用 token 写颜色
         run: pnpm run lint:css:changed
 
@@ -200,3 +200,4 @@ jobs:
 
       - name: E2E smoke
         run: xvfb-run -a pnpm exec playwright test e2e/launch-smoke.spec.mjs
+
