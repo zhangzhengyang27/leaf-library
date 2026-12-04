@@ -1043,7 +1043,13 @@ export class PhotoDataStore {
    */
   async convertPhotos(
     ids: string[],
-    opts: { format: 'webp' | 'png' | 'jpg' | 'avif'; quality?: number; maxWidth?: number }
+    opts: {
+      format: 'webp' | 'png' | 'jpg' | 'avif'
+      quality?: number
+      maxWidth?: number
+      /** B-22：时间戳前缀（默认，防覆盖） / 原文件名-格式（冲突自动加序号） */
+      nameMode?: 'timestamp' | 'suffix'
+    }
   ): Promise<number> {
     const sharp = (await import('sharp')).default
     const { join } = await import('path')
@@ -1069,7 +1075,10 @@ export class PhotoDataStore {
           .toFormat(fmt, fmt === 'png' ? {} : { quality })
           .toBuffer({ resolveWithObject: true })
         const base = photo.fileName.replace(/\.[^.]+$/, '')
-        const outPath = join(dir, `${Date.now()}_${randomUUID().slice(0, 8)}_${base}${ext}`)
+        const outPath =
+          opts.nameMode === 'suffix'
+            ? uniqueFilePath(dir, `${base}-${opts.format}`, ext)
+            : join(dir, `${Date.now()}_${randomUUID().slice(0, 8)}_${base}${ext}`)
         writeFileSync(outPath, buffer)
         photoRepository.addPhoto(outPath, {
           source: 'converted',

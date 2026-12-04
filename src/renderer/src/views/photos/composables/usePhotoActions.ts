@@ -699,7 +699,7 @@ function build() {
   async function convertTo(
     ids: string[],
     format: 'webp' | 'png' | 'jpg' | 'avif',
-    opts?: { quality?: number; maxWidth?: number }
+    opts?: { quality?: number; maxWidth?: number; nameMode?: 'timestamp' | 'suffix' }
   ): Promise<void> {
     const ext = `.${format}`
     const imageIds = data

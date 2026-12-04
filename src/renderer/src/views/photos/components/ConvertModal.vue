@@ -58,6 +58,18 @@
         />
       </div>
 
+      <!-- 文件名 -->
+      <div>
+        <p class="mb-1.5 text-xs text-fg-muted">文件名</p>
+        <select
+          v-model="nameMode"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        >
+          <option value="timestamp">时间戳前缀（默认，绝不覆盖）</option>
+          <option value="suffix">原文件名-格式（冲突自动加序号）</option>
+        </select>
+      </div>
+
       <p class="text-xs text-fg-muted">产物作为新素材入库（来源「转换」），原文件保持不动。</p>
     </div>
 
@@ -92,6 +104,7 @@ const actions = usePhotoActions()
 const format = ref<Fmt>('webp')
 const quality = ref(82)
 const maxWidth = ref<number | null>(null)
+const nameMode = ref<'timestamp' | 'suffix'>('timestamp')
 const converting = ref(false)
 
 async function handleConvert(): Promise<void> {
@@ -99,7 +112,8 @@ async function handleConvert(): Promise<void> {
   try {
     await actions.convertTo(props.ids, format.value, {
       quality: quality.value,
-      maxWidth: maxWidth.value && maxWidth.value > 0 ? maxWidth.value : undefined
+      maxWidth: maxWidth.value && maxWidth.value > 0 ? maxWidth.value : undefined,
+      nameMode: nameMode.value
     })
     emit('close')
   } finally {

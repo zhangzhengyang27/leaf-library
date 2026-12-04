@@ -519,7 +519,12 @@ export interface API {
     /** F3：批量格式转换（webp/png/jpg/avif + 质量/最大宽度），产物入库为新素材 */
     convertPhotos: (
       ids: string[],
-      opts: { format: 'webp' | 'png' | 'jpg' | 'avif'; quality?: number; maxWidth?: number }
+      opts: {
+        format: 'webp' | 'png' | 'jpg' | 'avif'
+        quality?: number
+        maxWidth?: number
+        nameMode?: 'timestamp' | 'suffix'
+      }
     ) => Promise<{ count: number }>
     // —— 六期：书签 / 反地理编码 / 密码锁 ——
     addBookmark: (url: string, title?: string) => Promise<Photo>
