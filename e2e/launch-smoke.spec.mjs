@@ -131,3 +131,14 @@ test('主题切换：点击主题按钮后 html.dark 变化', async () => {
   const lightTheme = await page.evaluate(() => document.documentElement.dataset.theme)
   expect(lightTheme).toBe('light')
 })
+
+test('命令面板覆盖导入、布局与选中动作（G-01）', async () => {
+  if (!app) throw new Error('app not launched')
+  const page = await getMainWindow()
+  await page.waitForLoadState('domcontentloaded')
+  await page.keyboard.press('Control+K')
+  await expect(page.getByText('导入：文件…')).toBeVisible()
+  await expect(page.getByText('布局：列表')).toBeVisible()
+  await expect(page.getByText('导出：选中素材…')).toBeVisible()
+  await page.keyboard.press('Escape')
+})

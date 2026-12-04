@@ -1556,6 +1556,33 @@ function openDuplicatesFromHealth(): void {
 onMounted(() => window.addEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
 onUnmounted(() => window.removeEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
 
+/** G-01：命令面板的选中素材动作；选中集是页面级状态，只能在 index 里接 */
+function exportSelectedFromCommand(): void {
+  if (selectedIds.value.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  actions.exportSelected([...selectedIds.value])
+}
+
+function rateSelectedFromCommand(e: Event): void {
+  if (selectedIds.value.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  const rating = Number((e as CustomEvent<number>).detail)
+  if (!Number.isFinite(rating)) return
+  void actions.handleBatchUpdate([...selectedIds.value], { rating: rating > 0 ? rating : 0 })
+}
+onMounted(() => {
+  window.addEventListener('leaf:export-selected', exportSelectedFromCommand)
+  window.addEventListener('leaf:batch-rating', rateSelectedFromCommand)
+})
+onUnmounted(() => {
+  window.removeEventListener('leaf:export-selected', exportSelectedFromCommand)
+  window.removeEventListener('leaf:batch-rating', rateSelectedFromCommand)
+})
+
 onMounted(async () => {
   unbindKeyboard = keyboard.bindWindow()
   unbindAiBatch = aiBatch.bind()

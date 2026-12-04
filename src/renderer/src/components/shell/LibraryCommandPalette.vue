@@ -58,6 +58,39 @@ const commands = computed<Cmd[]>(() => {
       }
     },
     {
+      id: 'import-files',
+      title: '导入：文件…',
+      hint: '⇧⌘O',
+      run: () => runInLib(() => void actions.handleImportFiles())
+    },
+    {
+      id: 'import-folder',
+      title: '导入：文件夹…',
+      hint: '⌘O',
+      run: () => runInLib(() => void actions.handleImportFolder())
+    },
+    {
+      id: 'layout-grid',
+      title: '布局：方格',
+      hint: '⌘\\ 循环',
+      run: () => setLayout('grid')
+    },
+    {
+      id: 'layout-waterfall',
+      title: '布局：瀑布流',
+      run: () => setLayout('waterfall')
+    },
+    {
+      id: 'layout-list',
+      title: '布局：列表',
+      run: () => setLayout('list')
+    },
+    {
+      id: 'layout-auto',
+      title: '布局：自适应',
+      run: () => setLayout('auto')
+    },
+    {
       id: 'new-folder',
       title: '新建：文件夹',
       hint: '弹窗',
@@ -75,7 +108,29 @@ const commands = computed<Cmd[]>(() => {
       hint: '弹窗',
       run: () => runInLib(() => (actions.bookmarkModalOpen.value = true))
     },
-    { id: 'duplicates', title: '工具：相似查重', run: () => void scan.openDuplicateScan() },
+    {
+      id: 'export-selected',
+      title: '导出：选中素材…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:export-selected'))
+    },
+    {
+      id: 'rate-selected-5',
+      title: '评分：选中素材 5 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 5 }))
+    },
+    {
+      id: 'rate-selected-clear',
+      title: '评分：清除选中评分',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 0 }))
+    },
+    {
+      id: 'duplicates',
+      title: '工具：相似查重',
+      run: () => void scan.openDuplicateScan()
+    },
     {
       id: 'open-actions',
       title: '打开：素材动作',
@@ -97,6 +152,17 @@ function goView(view: string, title: string): void {
   if (router.currentRoute.value.path !== '/photos') {
     router.push('/photos').catch(() => {})
   }
+}
+
+function setLayout(layout: 'grid' | 'waterfall' | 'list' | 'auto'): void {
+  tabs.active.layout = layout
+  tabs.persist()
+  if (router.currentRoute.value.path !== '/photos') {
+    router.push('/photos').catch(() => {})
+  }
+  toast.success(
+    `布局已切换为${layout === 'grid' ? '方格' : layout === 'list' ? '列表' : layout === 'waterfall' ? '瀑布流' : '自适应'}`
+  )
 }
 
 const filtered = computed<Cmd[]>(() => {
