@@ -10,6 +10,10 @@ import { ICON_SIZES } from '../assets/icon-sizes'
  * 少数多色图标（标签色点等）在 MULTI_COLOR 白名单内，用 <img> 保留原色。
  *
  * 资产清单：icons/ 为工具栏·菜单·弹层 SVG，masks/ 为侧栏·内容类型 PNG（Eagle 原版的
+ * .fake-svg 遮罩体系）。同名时优先 icons/。D-026 清理后缺的 183 个图标用
+ * assets/lucide-icons/ 下的 Lucide 单色 SVG 兜底（同样走 mask，随主题染色）。
+ *
+ * 资产清单：icons/ 为工具栏·菜单·弹层 SVG，masks/ 为侧栏·内容类型 PNG（Eagle 原版的
  * .fake-svg 遮罩体系）。同名时优先 icons/。
  *
  * 尺寸（对齐 Eagle 原生显示行为）：
@@ -28,11 +32,16 @@ const maskUrls = import.meta.glob<string>('../assets/eagle-icons/masks/**/*.png'
   query: '?url',
   import: 'default'
 })
+const lucideUrls = import.meta.glob<string>('../assets/lucide-icons/**/*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default'
+})
 
 interface IconEntry {
   url: string
-  /** icons = SVG 资产；masks = 侧栏遮罩 PNG */
-  kind: 'icons' | 'masks'
+  /** icons = SVG 资产；masks = 侧栏遮罩 PNG；lucide = 缺失 Eagle 图标的单色替代 */
+  kind: 'icons' | 'masks' | 'lucide'
 }
 
 // 键 = 去扩展名的相对路径（如 "ic_add"、"context-menu/ic-rename"、"player/ic-toolbar-play"）。
@@ -51,12 +60,14 @@ const entries = [
   ),
   ...Object.entries(maskUrls).map(
     ([p, u]) => [p.replace('../assets/eagle-icons/masks/', ''), u, 'masks'] as const
+  ),
+  ...Object.entries(lucideUrls).map(
+    ([p, u]) => [p.replace('../assets/lucide-icons/', ''), u, 'lucide'] as const
   )
 ].sort((a, b) => a[0].split('/').length - b[0].split('/').length)
 for (const [path, url, kind] of entries) register(path, url, kind as IconEntry['kind'])
 
 // 多色图标：色相是语义的一部分（标签颜色点），不能被 currentColor 染色
-// ic-hover-zoom 是黑底+白放大镜两色角标，走 mask 会被染成单色、镜身与底同色隐形
 const MULTI_COLOR = new Set([
   'ic-tag-aqua',
   'ic-tag-blue',
@@ -66,10 +77,8 @@ const MULTI_COLOR = new Set([
   'ic-tag-purple',
   'ic-tag-red',
   'ic-tag-yellow',
-  'ic-eagle-logo',
-  'ic-hover-zoom'
+  'ic-eagle-logo'
 ])
-
 const MASK_BOX = 20
 const FALLBACK_SIZE = 16
 
@@ -102,7 +111,12 @@ const nativeSize = computed<number>(() => {
 const isMultiColor = computed(() => MULTI_COLOR.has(props.icon))
 
 const iconStyle = computed(() => {
-  const px = props.size !== undefined ? (typeof props.size === 'number' ? `${props.size}px` : props.size) : `${nativeSize.value}px`
+  const px =
+    props.size !== undefined
+      ? typeof props.size === 'number'
+        ? `${props.size}px`
+        : props.size
+      : `${nativeSize.value}px`
   const style: Record<string, string> = {
     width: px,
     height: px,

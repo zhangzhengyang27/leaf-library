@@ -153,22 +153,29 @@ for (const f of candidates) {
 // 2026-09-21 误删中丢了 masks/ 整目录与部分 SVG——引用名解析不到时 AppIcon 静默渲染
 // 空槽（不报错不显示），侧栏于是出现「箭头与名称之间空一大截」这类看不出原因的暗伤
 // （2026-09-27 用户报告，实测侧栏固定项图标其实也全空了）。此处把解析失败变成红灯。
-const ICON_ROOT = path.join(ROOT, 'src/renderer/src/assets/eagle-icons')
+const ICON_ROOTS = [
+  path.join(ROOT, 'src/renderer/src/assets/eagle-icons'),
+  path.join(ROOT, 'src/renderer/src/assets/lucide-icons')
+]
 const iconReal = new Set()
-const walkIcons = (dir) => {
-  if (!existsSync(dir)) return
-  for (const f of readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, f.name)
-    if (f.isDirectory()) walkIcons(p)
-    else if (/\.(svg|png)$/.test(f.name)) {
-      let rel = path.relative(ICON_ROOT, p).replace(/\.(svg|png)$/, '')
-      rel = rel.replace(/^(icons|masks)\//, '') // AppIcon manifest 的键剥顶层目录
-      iconReal.add(rel)
-      iconReal.add(rel.split('/').pop())
+const walkIcons = (root) => {
+  const walk = (dir) => {
+    if (!existsSync(dir)) return
+    for (const f of readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, f.name)
+      if (f.isDirectory()) walk(p)
+      else if (/\.(svg|png)$/.test(f.name)) {
+        // Windows 的 path.relative 给反斜杠；图标引用名统一用 /，不归一会误报
+        let rel = path.relative(root, p).replace(/\\/g, '/').replace(/\.(svg|png)$/, '')
+        rel = rel.replace(/^(icons|masks)\//, '') // AppIcon manifest 的键剥顶层目录
+        iconReal.add(rel)
+        iconReal.add(rel.split('/').pop())
+      }
     }
   }
+  walk(root)
 }
-walkIcons(ICON_ROOT)
+for (const root of ICON_ROOTS) walkIcons(root)
 // 动态拼名的跳过名单（不是字面量，无法静态解析）
 const ICON_DYNAMIC_SKIP = new Set(['LAYOUT_TOOLBAR_ICON', 'icon'])
 const iconRefs = new Set()
@@ -183,7 +190,7 @@ for (const dir of ['src/renderer', 'src/shared', 'src/main', 'src/preload']) {
 const missingIcons = [...iconRefs].filter((n) => !iconReal.has(n) && !ICON_DYNAMIC_SKIP.has(n))
 if (missingIcons.length) {
   for (const n of missingIcons)
-    errors.push(`图标 "${n}" 被引用但 assets/eagle-icons 里没有对应文件（AppIcon 会静默渲染空槽）`)
+    errors.push(`图标 "${n}" 被引用但 eagle-icons / lucide-icons 里没有对应文件（AppIcon 会静默渲染空槽）`)
 }
 
 for (const line of notices) console.log('提示  ' + line)
