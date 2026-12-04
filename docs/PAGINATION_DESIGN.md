@@ -97,9 +97,9 @@ getPhotosPage(opts: {
 - IPC 形状：`photosSchemas.getPage` 校验 view 枚举、limit 1..500、拒绝未知字段
   （渲染层不可注入 `where`）。
 - 回滚：`leaf:use-paged-main` / `-trash` / `-favorites` / `-folder` / `-search`
-  设为 `'0'` 即逐视图回退全量路径；H-01 行虚拟滚动（网格 + 自适应）
-  另有 `leaf:use-virtual-grid=0` 回退到 300 张增量窗口。瀑布流/列表仍是
-  增量窗口 + `content-visibility`，不在本轮真虚拟化范围内。
+  设为 `'0'` 即逐视图回退全量路径；H-01 行虚拟滚动覆盖
+  网格 / 自适应 / 瀑布流 / 列表，统一用 `leaf:use-virtual-grid=0` 回退
+  （列表也可单独用 `leaf:use-virtual-list=0`）到 300 张增量窗口。
 
 **H-02 尚未收口：**
 

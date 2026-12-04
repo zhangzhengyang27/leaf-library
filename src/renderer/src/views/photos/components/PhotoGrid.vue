@@ -126,9 +126,65 @@
           />
         </div>
       </div>
+      <!-- H-01（瀑布流）：按列累计高度，列内只挂载可视段 -->
+      <div
+        v-if="virtualWaterfallActive"
+        ref="waterfallHost"
+        class="relative"
+        :style="{ height: `${virtualWaterfallTotalSize}px` }"
+      >
+        <div
+          v-for="section in virtualWaterfallSections"
+          :key="section.key"
+          class="absolute inset-x-0"
+          :style="{ top: `${section.top}px`, height: `${section.height}px` }"
+        >
+          <div class="flex items-start gap-1.5">
+            <div
+              v-for="column in section.columns"
+              :key="column.key"
+              class="relative flex-1"
+              :style="{ height: `${column.total}px` }"
+            >
+              <div
+                v-for="item in column.items"
+                :key="item.photo.id"
+                class="absolute inset-x-0"
+                :style="{ top: `${item.top}px` }"
+              >
+                <PhotoGridTile
+                  :photo="item.photo"
+                  :selected="isSelected(item.photo.id)"
+                  :nav-active="navActiveId === item.photo.id"
+                  :cut="cutIdsSet.has(item.photo.id)"
+                  :mode="mode"
+                  :display="display"
+                  :thumb-bg-class="thumbBgClass"
+                  :thumb-height="item.thumbHeight"
+                  :name="visibleName(item.photo)"
+                  :summary="summaryText(item.photo)"
+                  :tooltip="cardTooltip(item.photo)"
+                  :renaming="renamingPhotoId === item.photo.id"
+                  :rename-value="renameValue"
+                  @click="handleClick($event.photo, $event.e)"
+                  @dblclick="handleDblClick($event.photo, $event.e)"
+                  @contextmenu="emit('context-menu', $event)"
+                  @dragstart="onDragStart($event.photo, $event.e)"
+                  @restore="emit('restore-photo', $event)"
+                  @preview="emit('preview-photo', $event)"
+                  @update:rename-value="renameValue = $event"
+                  @rename-commit="commitRename(item.photo)"
+                  @rename-cancel="emit('rename-cancel')"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- H-01（自适应）：justified 行按行虚拟化；行高由布局算法给出，实测只修正名称换行 -->
       <div
-        v-if="virtualAutoActive"
+        v-else-if="virtualAutoActive"
         ref="virtualAutoHost"
         class="relative"
         :style="{ height: `${virtualAutoTotalSize}px` }"
@@ -868,7 +924,6 @@ const virtualAutoRows = computed(() => {
     start: offsets[start + i] ?? 0
   }))
 })
-const virtualActive = computed(() => virtualGridActive.value || virtualAutoActive.value)
 
 function measureAutoRow(key: string, el: HTMLElement): void {
   if (!el.isConnected) return
@@ -900,13 +955,119 @@ function measureAutoVirtualRows(): void {
   }
 }
 
+// ── H-01（瀑布流）：列内绝对定位 + 可视段窗口 ──
+// 瀑布流列高不齐，不能按整行虚拟化；这里先按列累计每张卡的高度，
+// 再把每个可见列切成「视口附近的一段」，上下未挂载部分由段偏移自然留白。
+interface WaterfallItem {
+  photo: Photo
+  top: number
+  height: number
+  thumbHeight: number
+}
+interface WaterfallColumn {
+  key: string
+  total: number
+  offsets: number[]
+  items: WaterfallItem[]
+}
+interface WaterfallSection {
+  key: string
+  top: number
+  height: number
+  columns: WaterfallColumn[]
+}
+
+const virtualWaterfallActive = computed(
+  () =>
+    props.layout === 'waterfall' &&
+    virtualGridSwitchOn() &&
+    containerW.value > 0 &&
+    props.sections.some((s) => s.photos.length > 0)
+)
+
+const waterfallModel = computed<WaterfallSection[]>(() => {
+  if (!virtualWaterfallActive.value) return []
+  const w = containerW.value
+  const n = Math.max(1, Math.floor(w / MASONRY_COL_W[props.thumbSize]))
+  const colW = (w - (n - 1) * 6) / n
+  const sections: WaterfallSection[] = []
+  let top = 0
+  props.sections.forEach((section, sectionIndex) => {
+    const cols = cachedMasonryColumns(section.photos)
+    const columns: WaterfallColumn[] = cols.map((photos, colIndex) => {
+      let offset = 0
+      const items: WaterfallItem[] = []
+      const offsets = [0]
+      for (const photo of photos) {
+        const thumbHeight = colW / aspectOf(photo)
+        const height = thumbHeight + masonryMetaH() + 6
+        items.push({ photo, top: offset, height, thumbHeight })
+        offset += height
+        offsets.push(offset)
+      }
+      return { key: `${sectionIndex}:${colIndex}`, total: offset, offsets, items }
+    })
+    const height = Math.max(0, ...columns.map((c) => c.total))
+    if (sectionIndex > 0) top += 32
+    sections.push({ key: `${section.dateSection}:${sectionIndex}`, top, height, columns })
+    top += height
+  })
+  return sections
+})
+
+const virtualWaterfallTotalSize = computed(() => {
+  const sections = waterfallModel.value
+  if (sections.length === 0) return 0
+  const last = sections[sections.length - 1]
+  return last.top + last.height
+})
+
+const waterfallHost = ref<HTMLElement | null>(null)
+
+const virtualWaterfallSections = computed(() => {
+  const sections = waterfallModel.value
+  if (sections.length === 0 || !virtualWaterfallActive.value) return []
+  const top = gridScrollTop.value - virtualHostTop.value
+  const bottom = top + Math.max(1, gridViewportH.value)
+  // section 起点不重叠，直接线性找可见段（section 数量通常远小于照片数）
+  const visible = sections.filter(
+    (s) =>
+      s.top + s.height >= top - VIRTUAL_GRID_OVERSCAN && s.top <= bottom + VIRTUAL_GRID_OVERSCAN
+  )
+  return visible.map((section) => {
+    const sectionViewportTop = top - section.top
+    return {
+      ...section,
+      columns: section.columns.map((column) => {
+        const win = findVirtualWindow(
+          column.offsets,
+          sectionViewportTop,
+          gridViewportH.value,
+          VIRTUAL_GRID_OVERSCAN
+        )
+        return {
+          ...column,
+          items: column.items.slice(win.start, win.end).map((item, i) => ({
+            ...item,
+            index: win.start + i
+          }))
+        }
+      })
+    }
+  })
+})
+
+const virtualActive = computed(
+  () => virtualGridActive.value || virtualAutoActive.value || virtualWaterfallActive.value
+)
+
 function updateVirtualViewport(): void {
   const el = gridEl.value
   if (!el) return
   gridScrollTop.value = el.scrollTop
   gridViewportH.value = el.clientHeight
   // 用 rect 差值而非 offsetTop：space-y-8 的 margin 不计入 offsetTop，会把行整体上移
-  const host = virtualHost.value ?? virtualAutoHost.value
+  const host = virtualHost.value ?? virtualAutoHost.value ?? waterfallHost.value
   if (host) {
     const hostRect = host.getBoundingClientRect()
     const gridRect = el.getBoundingClientRect()
@@ -982,6 +1143,13 @@ watch(virtualAutoHost, (el) => {
     measureAutoVirtualRows()
   })
 })
+watch(waterfallHost, (el) => {
+  if (!el) return
+  void nextTick(() => {
+    bindVirtualScroll()
+    updateVirtualViewport()
+  })
+})
 watch(virtualRows, () => void nextTick(measureVirtualRows))
 watch(virtualAutoRows, () => void nextTick(measureAutoVirtualRows))
 watch([gridMetaHeight, containerW, () => props.thumbSize], () => {
@@ -1013,12 +1181,39 @@ watch(
 
 /** 键盘导航/父层定位：把目标行滚进视口，目标未挂载也可定位 */
 function scrollToPhoto(id: string): void {
+  const el = gridEl.value
+  if (!el) {
+    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+    return
+  }
+  if (virtualWaterfallActive.value) {
+    for (const section of waterfallModel.value) {
+      for (const column of section.columns) {
+        const item = column.items.find((it) => it.photo.id === id)
+        if (item) {
+          updateVirtualViewport()
+          el.scrollTo({
+            top: Math.max(0, virtualHostTop.value + section.top + item.top - 24),
+            behavior: 'auto'
+          })
+          updateVirtualViewport()
+          void nextTick(() => {
+            el.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+              block: 'nearest'
+            })
+          })
+          return
+        }
+      }
+    }
+  }
   const auto = virtualAutoActive.value
   const rows = auto ? autoVirtualModel.value : gridRows.value
   const offsets = auto ? autoOffsets.value : gridOffsets.value
   const rowIndex = rows.findIndex((row) => row.photos.some((p) => p.id === id))
-  const el = gridEl.value
-  if (rowIndex < 0 || !el) {
+  if (rowIndex < 0) {
     gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
       block: 'nearest'
     })

@@ -45,7 +45,7 @@ class ResizeObserverMock {
   }
 }
 
-function mountGrid(layout: 'grid' | 'auto' = 'grid'): ReturnType<typeof mount> {
+function mountGrid(layout: 'grid' | 'auto' | 'waterfall' = 'grid'): ReturnType<typeof mount> {
   return mount(PhotoGrid, {
     props: {
       sections,
@@ -89,6 +89,14 @@ describe('PhotoGrid · H-01 网格真虚拟滚动', () => {
 
   it('自适应布局同样只挂载视口附近的行', async () => {
     const wrapper = mountGrid('auto')
+    await flushPromises()
+    const rendered = wrapper.findAll('.photo-item').length
+    expect(rendered).toBeGreaterThan(0)
+    expect(rendered).toBeLessThan(100)
+  })
+
+  it('瀑布流同样只挂载视口附近的卡片', async () => {
+    const wrapper = mountGrid('waterfall')
     await flushPromises()
     const rendered = wrapper.findAll('.photo-item').length
     expect(rendered).toBeGreaterThan(0)

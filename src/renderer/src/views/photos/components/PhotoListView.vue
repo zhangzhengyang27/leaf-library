@@ -5,7 +5,7 @@
  * 与 PhotoGrid 同一套交互契约：选择（含 ⌘/Shift 连选）、预览、右键菜单、
  * 拖拽、键盘高亮；行 = 缩略图 + 名称 + 类型 + 尺寸/大小 + 日期 + 评分。
  */
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import { KIND_LABELS } from '@shared/assetTypes'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
@@ -14,6 +14,7 @@ import AssetThumb from './AssetThumb.vue'
 import FolderCard from './FolderCard.vue'
 import { useMarquee } from '../composables/useMarquee'
 import { usePhotoClipboard } from '../composables/usePhotoClipboard'
+import { findVirtualWindow } from '../composables/virtualGrid'
 
 const props = withDefaults(
   defineProps<{
@@ -218,6 +219,183 @@ const cappedSections = computed<PhotoSection[]>(() => {
   return out
 })
 
+// ── H-01：列表真虚拟滚动 ──
+// 行高固定 44，分组头 26；按「分组头 + 行」展平后用总高度占位，只挂载视口附近块。
+const LIST_ROW_H = 44
+const LIST_HEADER_H = 26
+const LIST_SECTION_GAP = 24
+const LIST_OVERSCAN = 600
+
+interface VirtualListBase {
+  key: string
+  height: number
+  sectionIndex: number
+  dateSection: string
+  count: number
+  sectionStart: boolean
+}
+interface VirtualListHeaderBlock extends VirtualListBase {
+  type: 'header'
+}
+interface VirtualListRowBlock extends VirtualListBase {
+  type: 'row'
+  photo: Photo
+  firstRow: boolean
+  lastRow: boolean
+}
+type VirtualListBlock = VirtualListHeaderBlock | VirtualListRowBlock
+
+const listVirtualSwitchOn = (): boolean => {
+  try {
+    return localStorage.getItem('leaf:use-virtual-list') !== '0'
+  } catch {
+    return true
+  }
+}
+const listVirtualEnabled = computed(() => listVirtualSwitchOn())
+const listVirtualActive = computed(() => listVirtualEnabled.value && flatCount.value > 0)
+
+const listBlocks = computed<VirtualListBlock[]>(() => {
+  const blocks: VirtualListBlock[] = []
+  props.sections.forEach((section, sectionIndex) => {
+    blocks.push({
+      key: `h:${section.dateSection}:${sectionIndex}`,
+      type: 'header',
+      height: LIST_HEADER_H + (sectionIndex > 0 ? LIST_SECTION_GAP : 0),
+      sectionIndex,
+      dateSection: section.dateSection,
+      count: section.photos.length,
+      sectionStart: sectionIndex > 0
+    })
+    section.photos.forEach((photo, rowIndex) => {
+      blocks.push({
+        key: `r:${section.dateSection}:${sectionIndex}:${photo.id}`,
+        type: 'row',
+        height: LIST_ROW_H,
+        sectionIndex,
+        dateSection: section.dateSection,
+        count: section.photos.length,
+        photo,
+        firstRow: rowIndex === 0,
+        lastRow: rowIndex === section.photos.length - 1,
+        sectionStart: false
+      })
+    })
+  })
+  return blocks
+})
+
+const listOffsets = computed<number[]>(() => {
+  const out = new Array<number>(listBlocks.value.length + 1)
+  out[0] = 0
+  for (let i = 0; i < listBlocks.value.length; i++) {
+    out[i + 1] = out[i] + listBlocks.value[i].height
+  }
+  return out
+})
+const listTotalSize = computed(() => listOffsets.value[listOffsets.value.length - 1] ?? 0)
+
+const listVirtualHost = ref<HTMLElement | null>(null)
+const listScrollTop = ref(0)
+const listViewportH = ref(0)
+const listHostTop = ref(0)
+const listVirtualWindow = computed(() =>
+  findVirtualWindow(
+    listOffsets.value,
+    listScrollTop.value - listHostTop.value,
+    listViewportH.value,
+    LIST_OVERSCAN
+  )
+)
+const visibleListBlocks = computed(() => {
+  const { start, end } = listVirtualWindow.value
+  const offsets = listOffsets.value
+  return listBlocks.value.slice(start, end).map((block, i) => ({
+    ...block,
+    index: start + i,
+    start: offsets[start + i] ?? 0
+  }))
+})
+
+function updateListViewport(): void {
+  const el = listEl.value
+  if (!el) return
+  listScrollTop.value = el.scrollTop
+  listViewportH.value = el.clientHeight
+  const host = listVirtualHost.value
+  if (host) {
+    const hostRect = host.getBoundingClientRect()
+    const listRect = el.getBoundingClientRect()
+    listHostTop.value = hostRect.top - listRect.top + el.scrollTop
+  } else {
+    listHostTop.value = 0
+  }
+}
+
+let listScrollBound: HTMLElement | null = null
+let lastListLoadMoreAt = 0
+function requestListLoadMore(): void {
+  if (!props.hasMore) return
+  const now = Date.now()
+  if (now - lastListLoadMoreAt < 400) return
+  lastListLoadMoreAt = now
+  emit('load-more')
+}
+
+function bindListScroll(): void {
+  const el = listEl.value
+  if (!el || listScrollBound === el) return
+  listScrollBound?.removeEventListener('scroll', updateListViewport)
+  listScrollBound = el
+  el.addEventListener('scroll', updateListViewport, { passive: true })
+  updateListViewport()
+}
+
+watch(listVirtualHost, (el) => {
+  if (!el) return
+  void nextTick(() => {
+    bindListScroll()
+    updateListViewport()
+  })
+})
+watch(
+  () => props.sections,
+  () => {
+    void nextTick(updateListViewport)
+  },
+  { flush: 'post' }
+)
+
+function scrollToPhoto(id: string): void {
+  const index = listBlocks.value.findIndex((block) => block.type === 'row' && block.photo.id === id)
+  const el = listEl.value
+  if (index < 0 || !el) {
+    el?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+    return
+  }
+  if (!listVirtualActive.value) {
+    el.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+    return
+  }
+  updateListViewport()
+  el.scrollTo({
+    top: Math.max(0, listHostTop.value + (listOffsets.value[index] ?? 0) - LIST_ROW_H / 2),
+    behavior: 'auto'
+  })
+  updateListViewport()
+  void nextTick(() => {
+    el.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+  })
+}
+
+onMounted(() => bindListScroll())
+
 function scrollParentOf(el: HTMLElement): HTMLElement | null {
   let node: HTMLElement | null = el.parentElement
   while (node) {
@@ -243,6 +421,10 @@ watch(
     io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return
+        if (listVirtualActive.value) {
+          requestListLoadMore()
+          return
+        }
         if (visibleCount.value < flatCount.value) {
           visibleCount.value += RENDER_STEP
         } else if (props.hasMore) {
@@ -257,7 +439,13 @@ watch(
   { immediate: true }
 )
 
-onUnmounted(() => io?.disconnect())
+onUnmounted(() => {
+  io?.disconnect()
+  listScrollBound?.removeEventListener('scroll', updateListViewport)
+  listScrollBound = null
+})
+
+defineExpose({ scrollToPhoto })
 </script>
 
 <template>
@@ -307,109 +495,231 @@ onUnmounted(() => io?.disconnect())
           />
         </div>
       </div>
-      <div v-for="section in cappedSections" :key="section.dateSection">
-        <div class="mb-1.5 flex items-baseline gap-2 px-1">
-          <h2 class="text-sm font-semibold text-fg-primary">
-            {{ sectionTitle(section.dateSection) }}
-          </h2>
-          <span class="text-xs text-fg-muted">{{ section.photos.length }} 项</span>
-        </div>
-
-        <div class="overflow-hidden rounded-md border border-line-subtle">
+      <!-- H-01：列表真虚拟滚动。行高固定 44，分组头 26，按块总高度占位。 -->
+      <template v-if="listVirtualActive">
+        <div ref="listVirtualHost" class="relative" :style="{ height: `${listTotalSize}px` }">
           <div
-            v-for="photo in section.photos"
-            :key="photo.id"
-            class="list-row group flex h-11 items-center gap-3 border-b border-line-subtle px-3 transition-colors duration-instant last:border-b-0"
-            :class="[
-              isSelected(photo.id) ? 'bg-brand-500/10' : 'hover:bg-surface-hover',
-              navActiveId === photo.id ? 'ring-1 ring-inset ring-brand-500' : '',
-              clipboard.cutPhotoIds.value.includes(photo.id) ? 'opacity-40' : ''
-            ]"
-            :data-photo-id="photo.id"
-            draggable="true"
-            @click="handleClick(photo, $event)"
-            @dblclick="handleDblClick(photo, $event)"
-            @contextmenu.prevent="
-              emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
-            "
-            @dragstart="onDragStart(photo, $event)"
+            v-for="block in visibleListBlocks"
+            :key="block.key"
+            class="absolute inset-x-0"
+            :style="{ transform: `translateY(${block.start}px)` }"
           >
-            <span
-              class="flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors"
-              :class="
-                isSelected(photo.id)
-                  ? 'border-brand-500 bg-brand-500 text-white'
-                  : 'border-line-strong text-transparent group-hover:border-brand-400'
-              "
-              @click.stop="emit('select-photo', photo.id, !isSelected(photo.id))"
+            <div
+              v-if="block.type === 'header'"
+              class="flex items-baseline gap-2 px-1"
+              :style="{
+                height: `${block.height}px`,
+                paddingTop: block.sectionStart ? `${LIST_SECTION_GAP}px` : undefined
+              }"
             >
-              <AppIcon v-if="isSelected(photo.id)" icon="ic-check" :size="10" />
-            </span>
-
-            <div class="size-8 shrink-0 overflow-hidden rounded-sm bg-surface-hover">
-              <AssetThumb :photo="photo" :cover="true" />
+              <h2 class="text-sm font-semibold text-fg-primary">
+                {{ sectionTitle(block.dateSection) }}
+              </h2>
+              <span class="text-xs text-fg-muted">{{ block.count }} 项</span>
             </div>
 
-            <input
-              v-if="renamingPhotoId === photo.id"
-              data-rename-input
-              class="min-w-0 flex-1 truncate rounded-xs border border-brand-500 bg-surface-1 px-1 text-xs text-fg-primary outline-none"
-              :value="renameValue"
-              draggable="false"
-              @click.stop
-              @dblclick.stop
-              @input="renameValue = ($event.target as HTMLInputElement).value"
-              @keydown.enter.prevent="commitRename(photo)"
-              @keydown.esc.prevent="cancelRename()"
-              @blur="commitRename(photo)"
-            />
-            <span v-else class="min-w-0 flex-1 truncate text-xs text-fg-primary">
-              {{ photo.fileName }}
-            </span>
-
-            <span
-              class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
-              :title="KIND_LABELS[photo.kind]"
+            <div
+              v-else
+              class="list-row group flex h-11 items-center gap-3 border-x border-b border-line-subtle px-3 transition-colors duration-instant"
+              :class="[
+                block.firstRow ? 'rounded-t-md border-t' : '',
+                block.lastRow ? 'rounded-b-md' : '',
+                isSelected(block.photo.id) ? 'bg-brand-500/10' : 'hover:bg-surface-hover',
+                navActiveId === block.photo.id ? 'ring-1 ring-inset ring-brand-500' : '',
+                clipboard.cutPhotoIds.value.includes(block.photo.id) ? 'opacity-40' : ''
+              ]"
+              :data-photo-id="block.photo.id"
+              draggable="true"
+              @click="handleClick(block.photo, $event)"
+              @dblclick="handleDblClick(block.photo, $event)"
+              @contextmenu.prevent="
+                emit('context-menu', {
+                  photo: block.photo,
+                  x: $event.clientX,
+                  y: $event.clientY
+                })
+              "
+              @dragstart="onDragStart(block.photo, $event)"
             >
-              <AppIcon
-                :icon="kindIcon[photo.kind] ?? 'context-menu/ic-filter-item-ext'"
-                :size="13"
+              <span
+                class="flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors"
+                :class="
+                  isSelected(block.photo.id)
+                    ? 'border-brand-500 bg-brand-500 text-white'
+                    : 'border-line-strong text-transparent group-hover:border-brand-400'
+                "
+                @click.stop="emit('select-photo', block.photo.id, !isSelected(block.photo.id))"
+              >
+                <AppIcon v-if="isSelected(block.photo.id)" icon="ic-check" :size="10" />
+              </span>
+
+              <div class="size-8 shrink-0 overflow-hidden rounded-sm bg-surface-hover">
+                <AssetThumb :photo="block.photo" :cover="true" />
+              </div>
+
+              <input
+                v-if="renamingPhotoId === block.photo.id"
+                data-rename-input
+                class="min-w-0 flex-1 truncate rounded-xs border border-brand-500 bg-surface-1 px-1 text-xs text-fg-primary outline-none"
+                :value="renameValue"
+                draggable="false"
+                @click.stop
+                @dblclick.stop
+                @input="renameValue = ($event.target as HTMLInputElement).value"
+                @keydown.enter.prevent="commitRename(block.photo)"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename(block.photo)"
               />
-              {{ KIND_LABELS[photo.kind] }}
-            </span>
+              <span v-else class="min-w-0 flex-1 truncate text-xs text-fg-primary">
+                {{ block.photo.fileName }}
+              </span>
 
-            <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
-              {{ formatDims(photo) }}
-            </span>
-            <span class="hidden w-20 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
-              {{ formatSize(photo.fileSize) }}
-            </span>
-            <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted md:block">
-              {{ formatDate(photo) }}
-            </span>
-            <span
-              v-if="photo.rating > 0"
-              class="w-10 shrink-0 text-right text-[11px] text-amber-500"
-            >
-              ★{{ photo.rating }}
-            </span>
-            <span v-else class="w-10 shrink-0" />
+              <span
+                class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
+                :title="KIND_LABELS[block.photo.kind]"
+              >
+                <AppIcon
+                  :icon="kindIcon[block.photo.kind] ?? 'context-menu/ic-filter-item-ext'"
+                  :size="13"
+                />
+                {{ KIND_LABELS[block.photo.kind] }}
+              </span>
 
-            <button
-              v-if="mode === 'trash'"
-              type="button"
-              class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
-              @click.stop="emit('restore-photo', photo.id)"
-            >
-              恢复
-            </button>
+              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+                {{ formatDims(block.photo) }}
+              </span>
+              <span class="hidden w-20 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+                {{ formatSize(block.photo.fileSize) }}
+              </span>
+              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted md:block">
+                {{ formatDate(block.photo) }}
+              </span>
+              <span
+                v-if="block.photo.rating > 0"
+                class="w-10 shrink-0 text-right text-[11px] text-amber-500"
+              >
+                ★{{ block.photo.rating }}
+              </span>
+              <span v-else class="w-10 shrink-0" />
+
+              <button
+                v-if="mode === 'trash'"
+                type="button"
+                class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
+                @click.stop="emit('restore-photo', block.photo.id)"
+              >
+                恢复
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      </template>
+
+      <template v-else>
+        <div v-for="section in cappedSections" :key="section.dateSection">
+          <div class="mb-1.5 flex items-baseline gap-2 px-1">
+            <h2 class="text-sm font-semibold text-fg-primary">
+              {{ sectionTitle(section.dateSection) }}
+            </h2>
+            <span class="text-xs text-fg-muted">{{ section.photos.length }} 项</span>
+          </div>
+
+          <div class="overflow-hidden rounded-md border border-line-subtle">
+            <div
+              v-for="photo in section.photos"
+              :key="photo.id"
+              class="list-row group flex h-11 items-center gap-3 border-b border-line-subtle px-3 transition-colors duration-instant last:border-b-0"
+              :class="[
+                isSelected(photo.id) ? 'bg-brand-500/10' : 'hover:bg-surface-hover',
+                navActiveId === photo.id ? 'ring-1 ring-inset ring-brand-500' : '',
+                clipboard.cutPhotoIds.value.includes(photo.id) ? 'opacity-40' : ''
+              ]"
+              :data-photo-id="photo.id"
+              draggable="true"
+              @click="handleClick(photo, $event)"
+              @dblclick="handleDblClick(photo, $event)"
+              @contextmenu.prevent="
+                emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
+              "
+              @dragstart="onDragStart(photo, $event)"
+            >
+              <span
+                class="flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors"
+                :class="
+                  isSelected(photo.id)
+                    ? 'border-brand-500 bg-brand-500 text-white'
+                    : 'border-line-strong text-transparent group-hover:border-brand-400'
+                "
+                @click.stop="emit('select-photo', photo.id, !isSelected(photo.id))"
+              >
+                <AppIcon v-if="isSelected(photo.id)" icon="ic-check" :size="10" />
+              </span>
+
+              <div class="size-8 shrink-0 overflow-hidden rounded-sm bg-surface-hover">
+                <AssetThumb :photo="photo" :cover="true" />
+              </div>
+
+              <input
+                v-if="renamingPhotoId === photo.id"
+                data-rename-input
+                class="min-w-0 flex-1 truncate rounded-xs border border-brand-500 bg-surface-1 px-1 text-xs text-fg-primary outline-none"
+                :value="renameValue"
+                draggable="false"
+                @click.stop
+                @dblclick.stop
+                @input="renameValue = ($event.target as HTMLInputElement).value"
+                @keydown.enter.prevent="commitRename(photo)"
+                @keydown.esc.prevent="cancelRename()"
+                @blur="commitRename(photo)"
+              />
+              <span v-else class="min-w-0 flex-1 truncate text-xs text-fg-primary">
+                {{ photo.fileName }}
+              </span>
+
+              <span
+                class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
+                :title="KIND_LABELS[photo.kind]"
+              >
+                <AppIcon
+                  :icon="kindIcon[photo.kind] ?? 'context-menu/ic-filter-item-ext'"
+                  :size="13"
+                />
+                {{ KIND_LABELS[photo.kind] }}
+              </span>
+
+              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+                {{ formatDims(photo) }}
+              </span>
+              <span class="hidden w-20 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+                {{ formatSize(photo.fileSize) }}
+              </span>
+              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted md:block">
+                {{ formatDate(photo) }}
+              </span>
+              <span
+                v-if="photo.rating > 0"
+                class="w-10 shrink-0 text-right text-[11px] text-amber-500"
+              >
+                ★{{ photo.rating }}
+              </span>
+              <span v-else class="w-10 shrink-0" />
+
+              <button
+                v-if="mode === 'trash'"
+                type="button"
+                class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
+                @click.stop="emit('restore-photo', photo.id)"
+              >
+                恢复
+              </button>
+            </div>
+          </div>
+        </div>
+      </template>
     </div>
     <!-- ③ 窗口化渲染：触底增量加载更多 -->
     <div
-      v-if="visibleCount < flatCount || hasMore"
+      v-if="listVirtualActive ? hasMore : visibleCount < flatCount || hasMore"
       ref="sentinel"
       class="h-px w-full"
       aria-hidden="true"

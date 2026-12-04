@@ -89,6 +89,7 @@
             />
             <PhotoListView
               v-else-if="effectiveLayout === 'list'"
+              ref="photoListRef"
               :sections="filters.displaySections.value"
               :selected-set="selectedSet"
               :is-selection-mode="isSelectionMode"
@@ -340,8 +341,9 @@ const filterBarRef = ref<InstanceType<typeof FilterBar> | null>(null)
 
 // ── D-012 自适应布局 + 显示开关 ──
 const contentScrollRef = ref<HTMLElement | null>(null)
-/** H-01：虚拟网格的定位入口（目标行未挂载时由组件滚动后再查 DOM） */
+/** H-01：虚拟网格/列表的定位入口（目标行未挂载时由组件滚动后再查 DOM） */
 const photoGridRef = ref<{ scrollToPhoto?: (id: string) => void } | null>(null)
+const photoListRef = ref<{ scrollToPhoto?: (id: string) => void } | null>(null)
 /** 实际生效布局：文件夹覆盖优先于全局；'auto' 即 Eagle「自适应」justified 布局 */
 const effectiveLayout = computed(() => filters.viewLayout.value)
 const showInspector = computed(
@@ -1360,9 +1362,13 @@ keyboard.bind({
     })()
   },
   scrollToPhoto: (id) => {
-    // H-01：网格虚拟化后目标可能不在 DOM；先交给网格滚动到目标行
+    // H-01：虚拟网格/列表下目标可能不在 DOM；先交给当前布局滚动到目标行
     if (photoGridRef.value?.scrollToPhoto) {
       photoGridRef.value.scrollToPhoto(id)
+      return
+    }
+    if (photoListRef.value?.scrollToPhoto) {
+      photoListRef.value.scrollToPhoto(id)
       return
     }
     document.querySelector(`[data-photo-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
