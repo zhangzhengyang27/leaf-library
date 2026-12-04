@@ -147,6 +147,27 @@ export interface API {
         count: number
       }
     }>
+    checkDb: () => Promise<{
+      ok: boolean
+      integrity: string[]
+      quickCheck: string[]
+      foreignKeyViolations: Array<{
+        table: string
+        rowid: number
+        parent: string
+        fkid: number
+      }>
+      pageCount: number
+      freelistPages: number
+      pageSize: number
+      reclaimableBytes: number
+      elapsedMs: number
+    }>
+    optimizeDb: () => Promise<{
+      ok: boolean
+      elapsedMs: number
+      checkpoint: { busy: number; log: number; checkpointed: number } | null
+    }>
   }
   /** 阶段 5.1 插件系统 */
   plugins: {

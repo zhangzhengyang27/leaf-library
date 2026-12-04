@@ -76,6 +76,19 @@ test('库体检返回完整报告结构（SQL 与 schema 对齐）', async () =>
   expect(report.backup.keep).toBeGreaterThan(0)
 })
 
+test('数据库完整性检查与整理可用（H-10）', async () => {
+  const win = await getMainWindow()
+  await win.waitForLoadState('domcontentloaded')
+  const check = await win.evaluate(() => window.api.libraryHealth.checkDb())
+  expect(check.ok).toBe(true)
+  expect(check.integrity).toContain('ok')
+  expect(check.foreignKeyViolations).toEqual([])
+  expect(check.pageCount).toBeGreaterThan(0)
+
+  const optimized = await win.evaluate(() => window.api.libraryHealth.optimizeDb())
+  expect(optimized.ok).toBe(true)
+})
+
 test('库名菜单可打开体检弹窗并渲染总览', async () => {
   const win = await getMainWindow()
   await win.waitForLoadState('domcontentloaded')
@@ -84,4 +97,5 @@ test('库名菜单可打开体检弹窗并渲染总览', async () => {
   await expect(win.getByText('库体检与存储分析', { exact: true })).toBeVisible()
   await expect(win.getByText('素材总数')).toBeVisible()
   await expect(win.getByText('占用最大的 20 个文件')).toBeVisible()
+  await expect(win.getByText('数据库维护')).toBeVisible()
 })

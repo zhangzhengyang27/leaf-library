@@ -55,7 +55,9 @@ const api: API = {
   },
   // A-05/A-06 库体检与存储分析（只读聚合）
   libraryHealth: {
-    getReport: () => ipcRenderer.invoke('libraryHealth:getReport')
+    getReport: () => ipcRenderer.invoke('libraryHealth:getReport'),
+    checkDb: () => ipcRenderer.invoke('libraryHealth:checkDb'),
+    optimizeDb: () => ipcRenderer.invoke('libraryHealth:optimizeDb')
   },
   // 阶段 5.1 插件系统（沙箱 iframe + postMessage 桥，仅读取插件元数据与资源）
   plugins: {

@@ -308,4 +308,51 @@ export function registerLibraryHealthIpcHandlers(): void {
       }
     }
   })
+
+  // H-10：数据库完整性体检 / 整理。只读检查可随时跑；optimize 会在关库时也自动跑一次。
+  ipcMain.handle('libraryHealth:checkDb', () => {
+    const db = database.handle
+    const started = Date.now()
+    const integrity = db.pragma('integrity_check') as Array<{ integrity_check: string }>
+    const foreignKeys = db.pragma('foreign_key_check') as Array<{
+      table: string
+      rowid: number
+      parent: string
+      fkid: number
+    }>
+    const quick = db.pragma('quick_check') as Array<{ quick_check: string }>
+    const pageCount = num((db.pragma('page_count', { simple: true }) as number) ?? 0)
+    const freelist = num((db.pragma('freelist_count', { simple: true }) as number) ?? 0)
+    const pageSize = num((db.pragma('page_size', { simple: true }) as number) ?? 0)
+    return {
+      ok:
+        integrity.every((r) => r.integrity_check === 'ok') &&
+        foreignKeys.length === 0 &&
+        quick.every((r) => r.quick_check === 'ok'),
+      integrity: integrity.map((r) => r.integrity_check),
+      quickCheck: quick.map((r) => r.quick_check),
+      foreignKeyViolations: foreignKeys.slice(0, 20),
+      pageCount,
+      freelistPages: freelist,
+      pageSize,
+      reclaimableBytes: freelist * pageSize,
+      elapsedMs: Date.now() - started
+    }
+  })
+
+  ipcMain.handle('libraryHealth:optimizeDb', () => {
+    const db = database.handle
+    const started = Date.now()
+    db.pragma('optimize')
+    const checkpoint = db.pragma('wal_checkpoint(TRUNCATE)') as Array<{
+      busy: number
+      log: number
+      checkpointed: number
+    }>
+    return {
+      ok: true,
+      elapsedMs: Date.now() - started,
+      checkpoint: checkpoint[0] ?? null
+    }
+  })
 }

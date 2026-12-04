@@ -13,6 +13,10 @@ const loading = ref(false)
 const error = ref('')
 const report = ref<Report | null>(null)
 const busyAction = ref('')
+type DbCheck = Awaited<ReturnType<typeof window.api.libraryHealth.checkDb>>
+const dbCheck = ref<DbCheck | null>(null)
+const dbBusy = ref<'check' | 'optimize' | ''>('')
+const dbMsg = ref('')
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
@@ -90,6 +94,34 @@ async function runAction(action: 'rescanMissing' | 'openDuplicates'): Promise<vo
     useToast().error('扫描失败', { description: (e as Error).message })
   } finally {
     busyAction.value = ''
+  }
+}
+
+async function runDbCheck(): Promise<void> {
+  dbBusy.value = 'check'
+  dbMsg.value = ''
+  try {
+    dbCheck.value = await window.api.libraryHealth.checkDb()
+    dbMsg.value = dbCheck.value.ok ? '完整性检查通过' : '发现异常，请先导出备份再处理'
+  } catch (e) {
+    dbMsg.value = `检查失败：${(e as Error).message}`
+  } finally {
+    dbBusy.value = ''
+  }
+}
+
+async function runOptimize(): Promise<void> {
+  dbBusy.value = 'optimize'
+  dbMsg.value = ''
+  try {
+    const r = await window.api.libraryHealth.optimizeDb()
+    dbMsg.value = `整理完成，用时 ${r.elapsedMs}ms${
+      r.checkpoint ? ` · WAL 已合并 ${r.checkpoint.checkpointed} 页` : ''
+    }`
+  } catch (e) {
+    dbMsg.value = `整理失败：${(e as Error).message}`
+  } finally {
+    dbBusy.value = ''
   }
 }
 
@@ -346,6 +378,62 @@ async function copyPath(path: string): Promise<void> {
               <div class="mt-1 text-fg-muted">
                 孤儿目录 {{ report.storage.orphanThumbDirs }} 个 ·
                 {{ formatBytes(report.storage.orphanThumbBytes) }}
+              </div>
+            </div>
+          </section>
+
+          <!-- H-10：数据库完整性检查 / 整理 -->
+          <section class="rounded-lg border border-line-subtle p-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-medium text-fg-primary">数据库维护</h3>
+                <p class="mt-0.5 text-[11px] text-fg-muted">
+                  integrity_check + 外键检查；整理会执行 optimize 并合并 WAL，不删除素材。
+                </p>
+              </div>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="!!dbBusy"
+                  @click="runDbCheck"
+                >
+                  {{ dbBusy === 'check' ? '检查中…' : '完整性检查' }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="!!dbBusy"
+                  @click="runOptimize"
+                >
+                  {{ dbBusy === 'optimize' ? '整理中…' : '整理数据库' }}
+                </button>
+              </div>
+            </div>
+            <p
+              v-if="dbMsg"
+              class="mt-2 text-[11px]"
+              :class="dbCheck && !dbCheck.ok ? 'text-danger-600' : 'text-fg-secondary'"
+            >
+              {{ dbMsg }}
+            </p>
+            <div v-if="dbCheck" class="mt-2 grid gap-1 text-[11px] text-fg-muted md:grid-cols-3">
+              <span>完整性：{{ dbCheck.integrity.join(' / ') }}</span>
+              <span>外键冲突：{{ dbCheck.foreignKeyViolations.length }}</span>
+              <span>可回收空间：{{ formatBytes(dbCheck.reclaimableBytes) }}</span>
+              <span>页数：{{ dbCheck.pageCount.toLocaleString() }}</span>
+              <span>空闲页：{{ dbCheck.freelistPages.toLocaleString() }}</span>
+              <span>耗时：{{ dbCheck.elapsedMs }}ms</span>
+            </div>
+            <div
+              v-if="dbCheck && dbCheck.foreignKeyViolations.length > 0"
+              class="mt-2 max-h-24 overflow-y-auto rounded bg-danger-500/10 p-2 text-[11px] text-danger-700"
+            >
+              <div
+                v-for="v in dbCheck.foreignKeyViolations"
+                :key="`${v.table}-${v.rowid}-${v.fkid}`"
+              >
+                {{ v.table }} rowid={{ v.rowid }} → {{ v.parent }}
               </div>
             </div>
           </section>
