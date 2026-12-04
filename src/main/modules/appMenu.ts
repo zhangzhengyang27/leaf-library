@@ -21,6 +21,7 @@ import { screenshotService } from '../services/ScreenshotService'
 import { AutoUpdateService } from '../services/AutoUpdateService'
 
 const REPO_URL = 'https://github.com/zhangzhengyang27/leaf-library'
+const UPDATE_MENU_ID = 'check-for-update'
 
 function sendToAll(channel: string, payload?: unknown): void {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -30,6 +31,24 @@ function sendToAll(channel: string, payload?: unknown): void {
 
 function sendMenuAction(action: string): void {
   sendToAll('app:menu-action', { action })
+}
+
+/** 检查期间把菜单项置灰并改成进行时，避免「点了没反应」 */
+async function withCheckingLabel<T>(fn: () => Promise<T>): Promise<T> {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(UPDATE_MENU_ID)
+  const prevLabel = item?.label
+  if (item) {
+    item.enabled = false
+    item.label = '正在检查更新…'
+  }
+  try {
+    return await fn()
+  } finally {
+    if (item) {
+      item.enabled = true
+      item.label = prevLabel ?? '检查更新…'
+    }
+  }
 }
 
 /**
@@ -51,7 +70,7 @@ async function runUpdateFlowFromMenu(): Promise<void> {
   }
   const status = AutoUpdateService.getStatus()
   if (status === 'downloaded') {
-    await offerInstall()
+    await AutoUpdateService.promptInstall()
     return
   }
   if (status === 'downloading') {
@@ -63,7 +82,7 @@ async function runUpdateFlowFromMenu(): Promise<void> {
     })
     return
   }
-  const result = await AutoUpdateService.checkForUpdates()
+  const result = await withCheckingLabel(() => AutoUpdateService.checkForUpdates())
   if (result === 'available') {
     const info = AutoUpdateService.getCachedInfo()
     const notes = typeof info?.releaseNotes === 'string' ? info.releaseNotes.slice(0, 400) : ''
@@ -77,7 +96,6 @@ async function runUpdateFlowFromMenu(): Promise<void> {
       cancelId: 2
     })
     if (response === 0) {
-      armInstallPrompt()
       void AutoUpdateService.downloadUpdate()
     } else if (response === 1) {
       sendToAll('app:openSettings')
@@ -100,32 +118,6 @@ async function runUpdateFlowFromMenu(): Promise<void> {
       detail: AutoUpdateService.getLastError() ?? '未知错误'
     })
   }
-}
-
-/** 下载完成后弹「退出并安装」；出错即撤侦听（错误自有 error 事件兜底） */
-function armInstallPrompt(): void {
-  const off = AutoUpdateService.onEvent(async (e) => {
-    if (e.status === 'downloaded') {
-      off()
-      await offerInstall()
-    } else if (e.status === 'error') {
-      off()
-    }
-  })
-}
-
-async function offerInstall(): Promise<void> {
-  const info = AutoUpdateService.getCachedInfo()
-  const { response } = await dialog.showMessageBox({
-    type: 'info',
-    title: '安装更新',
-    message: `v${info?.version ?? '新版本'} 下载完成`,
-    detail: '退出 Leaf 并安装新版本？',
-    buttons: ['退出并安装', '稍后'],
-    defaultId: 0,
-    cancelId: 1
-  })
-  if (response === 0) AutoUpdateService.quitAndInstall()
 }
 
 function focusedWebContents(): WebContents | null {
@@ -212,6 +204,7 @@ export function installAppMenu(): void {
             submenu: [
               { role: 'about', label: '关于 Leaf' },
               {
+                id: UPDATE_MENU_ID,
                 label: '检查更新…',
                 click: () => {
                   void runUpdateFlowFromMenu()
@@ -458,6 +451,7 @@ export function installAppMenu(): void {
                 click: () => sendToAll('app:openAbout')
               },
               {
+                id: UPDATE_MENU_ID,
                 label: '检查更新…',
                 click: () => {
                   void runUpdateFlowFromMenu()

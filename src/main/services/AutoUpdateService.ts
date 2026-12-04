@@ -14,7 +14,9 @@
  * 限制：1.0 publish url 是 example.com 占位，发布前需替换。
  */
 
-import { BrowserWindow, app } from 'electron'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { BrowserWindow, app, dialog } from 'electron'
 import { autoUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
 import { log } from './LogService'
 import type { UpdateEvent, UpdateStatus } from '../../renderer/src/types/update'
@@ -71,8 +73,32 @@ function wireAutoUpdater(): void {
 
 let wired = false
 
-/** 占位 feed（electron-builder.yml 默认模板）——未配置发布源时不该让用户收到一次网络错误 */
+/** 未配置发布源时的占位 feed（历史 electron-builder 模板 / dev-app-update.yml） */
 const PLACEHOLDER_FEED = /https:\/\/(example\.com|your-domain\.com)/i
+
+/**
+ * 更新源可用性检查。
+ *
+ * 不能再用 autoUpdater.getFeedURL()：electron-updater 6 里它固定返回
+ * "Deprecated. Do not use it."（恒非空），占位判断会永远失效。改为直接看
+ * 打包产物里的 app-update.yml，缺失或仍是 example.com 就提前给出可读错误，
+ * 不让用户先吃一次网络请求失败。
+ */
+function updateSourceProblem(): string | null {
+  if (!app.isPackaged) return '开发模式不检查更新（electron-updater 仅在安装包内生效）'
+  const configPath = join(process.resourcesPath, 'app-update.yml')
+  if (!existsSync(configPath)) {
+    return '当前构建未配置更新源（缺少 app-update.yml），请用 electron-builder 重新打包'
+  }
+  try {
+    if (PLACEHOLDER_FEED.test(readFileSync(configPath, 'utf8'))) {
+      return '更新源仍是占位地址（example.com），发布前需替换'
+    }
+  } catch (e) {
+    return `更新配置读取失败：${(e as Error).message}`
+  }
+  return null
+}
 
 /** 在 app.whenReady() 后调一次（确保已 ready） */
 export function ensureAutoUpdater(): void {
@@ -81,17 +107,51 @@ export function ensureAutoUpdater(): void {
   wireAutoUpdater()
 }
 
+/** 下载完成后弹「退出并安装」；菜单/设置页任一入口下载都走这里 */
+export async function promptInstall(): Promise<void> {
+  const info = cachedInfo
+  const options = {
+    type: 'info' as const,
+    title: '安装更新',
+    message: `v${info?.version ?? '新版本'} 下载完成`,
+    detail: '退出 Leaf 并安装新版本？',
+    buttons: ['退出并安装', '稍后'],
+    defaultId: 0,
+    cancelId: 1
+  }
+  const win =
+    BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options)
+  if (response === 0) autoUpdater.quitAndInstall()
+}
+
+let installPromptArmed = false
+
+/** 在本轮下载完成时自动弹安装确认；error 时撤销，避免下一轮误弹 */
+function armInstallPrompt(): void {
+  if (installPromptArmed) return
+  installPromptArmed = true
+  const off = AutoUpdateService.onEvent(async (e) => {
+    if (e.status === 'downloaded') {
+      installPromptArmed = false
+      off()
+      await promptInstall()
+    } else if (e.status === 'error') {
+      installPromptArmed = false
+      off()
+    }
+  })
+}
+
 export const AutoUpdateService = {
   async checkForUpdates(): Promise<UpdateStatus> {
     ensureAutoUpdater()
     if (currentStatus === 'checking') return currentStatus
-    const feedUrl = typeof autoUpdater.getFeedURL === 'function' ? autoUpdater.getFeedURL() : ''
-    if (!feedUrl || PLACEHOLDER_FEED.test(feedUrl)) {
-      broadcast({
-        status: 'error',
-        error:
-          '更新源尚未配置：请在 electron-builder.yml 的 publish.url 填入真实 HTTPS 更新源后重新打包'
-      })
+    const problem = updateSourceProblem()
+    if (problem) {
+      broadcast({ status: 'error', error: problem })
       return currentStatus
     }
     try {
@@ -105,10 +165,17 @@ export const AutoUpdateService = {
 
   async downloadUpdate(): Promise<void> {
     ensureAutoUpdater()
+    if (currentStatus === 'downloaded') {
+      await promptInstall()
+      return
+    }
+    if (currentStatus === 'downloading') return
     if (!cachedInfo) {
       log.warn('autoUpdate', 'downloadUpdate called before checkForUpdates; running check first')
       await this.checkForUpdates()
+      if (!cachedInfo) return
     }
+    armInstallPrompt()
     try {
       await autoUpdater.downloadUpdate()
     } catch (e) {
@@ -120,6 +187,8 @@ export const AutoUpdateService = {
     ensureAutoUpdater()
     autoUpdater.quitAndInstall()
   },
+
+  promptInstall,
 
   getStatus(): UpdateStatus {
     return currentStatus

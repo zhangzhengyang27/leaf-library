@@ -266,8 +266,6 @@ export interface API {
     getMode: () => Promise<TelemetryMode>
     setMode: (mode: TelemetryMode) => Promise<TelemetryMode>
   }
-  onAppOpenModule: (cb: (e: { moduleId: string; path: string }) => void) => () => void
-  onAppGoHome: (cb: () => void) => () => void
   // leaf:// 深链（形状与校验都在 @shared/deepLink）
   onAppDeepLink: (cb: (t: { kind: 'item' | 'folder'; id: string }) => void) => () => void
   takeAppDeepLink: () => Promise<{ kind: 'item' | 'folder'; id: string } | null>

@@ -89,8 +89,8 @@ const api: API = {
     getTheme: () => ipcRenderer.invoke('preferences:getTheme'),
     setTheme: (theme) => ipcRenderer.invoke('preferences:setTheme', theme),
     // B4 修复：订阅主进程的主题广播（多窗口主题同步）
-    onThemeChanged: (cb) => {
-      const listener = (_e, t) => cb(t)
+    onThemeChanged: (cb): (() => void) => {
+      const listener = (_e, t): void => cb(t)
       ipcRenderer.on('theme:changed', listener)
       return () => ipcRenderer.removeListener('theme:changed', listener)
     },
@@ -110,8 +110,8 @@ const api: API = {
     install: () => ipcRenderer.invoke('update:install'),
     getStatus: () => ipcRenderer.invoke('update:getStatus'),
     getCurrentVersion: () => ipcRenderer.invoke('update:getCurrentVersion'),
-    onEvent: (cb) => {
-      const listener = (_e, payload) => cb(payload)
+    onEvent: (cb): (() => void) => {
+      const listener = (_e, payload): void => cb(payload)
       ipcRenderer.on('update:event', listener)
       return () => ipcRenderer.removeListener('update:event', listener)
     }
@@ -136,42 +136,32 @@ const api: API = {
     setMode: (mode) => ipcRenderer.invoke('log:setMode', mode)
   },
   // 主进程菜单 / dock / tray 跳转订阅
-  onAppOpenModule: (cb) => {
-    const l = (_e, payload) => cb(payload)
-    ipcRenderer.on('app:openModule', l)
-    return () => ipcRenderer.removeListener('app:openModule', l)
-  },
   // leaf:// 深链：主进程 push（热启动）+ 起来后主动 take（冷启动时 push 没人听）
-  onAppDeepLink: (cb) => {
-    const l = (_e, payload) => cb(payload)
+  onAppDeepLink: (cb): (() => void) => {
+    const l = (_e, payload): void => cb(payload)
     ipcRenderer.on('app:deepLink', l)
     return () => ipcRenderer.removeListener('app:deepLink', l)
   },
   takeAppDeepLink: () => ipcRenderer.invoke('app:takeDeepLink'),
-  onAppGoHome: (cb) => {
-    const l = () => cb()
-    ipcRenderer.on('app:goHome', l)
-    return () => ipcRenderer.removeListener('app:goHome', l)
-  },
-  onAppOpenCommandPalette: (cb) => {
-    const l = () => cb()
+  onAppOpenCommandPalette: (cb): (() => void) => {
+    const l = (): void => cb()
     ipcRenderer.on('app:openCommandPalette', l)
     return () => ipcRenderer.removeListener('app:openCommandPalette', l)
   },
-  onAppOpenSettings: (cb) => {
-    const l = () => cb()
+  onAppOpenSettings: (cb): (() => void) => {
+    const l = (): void => cb()
     ipcRenderer.on('app:openSettings', l)
     return () => ipcRenderer.removeListener('app:openSettings', l)
   },
-  onAppOpenAbout: (cb) => {
-    const l = () => cb()
+  onAppOpenAbout: (cb): (() => void) => {
+    const l = (): void => cb()
     ipcRenderer.on('app:openAbout', l)
     return () => ipcRenderer.removeListener('app:openAbout', l)
   },
   // D-012 原生菜单动作（appMenu.ts → 渲染层执行）；
   // synthesize-shortcut：编辑菜单项要求渲染层合成快捷键（见 appMenu.editWithSynth）
-  onAppMenuAction: (cb) => {
-    const l = (_e, payload) => cb(payload)
+  onAppMenuAction: (cb): (() => void) => {
+    const l = (_e, payload): void => cb(payload)
     ipcRenderer.on('app:menu-action', l)
     return () => ipcRenderer.removeListener('app:menu-action', l)
   },
@@ -193,8 +183,8 @@ const api: API = {
     testVision: () => ipcRenderer.invoke('ai:testVision'),
     batchMeta: (ids) => ipcRenderer.invoke('ai:batchMeta', ids),
     batchVision: (ids) => ipcRenderer.invoke('ai:batchVision', ids),
-    onBatch: (callback) => {
-      const listener = (_e, p) => callback(p)
+    onBatch: (callback): (() => void) => {
+      const listener = (_e, p): void => callback(p)
       ipcRenderer.on('ai:batch', listener)
       return () => ipcRenderer.removeListener('ai:batch', listener)
     },
@@ -313,14 +303,14 @@ const api: API = {
       getConfig: () => ipcRenderer.invoke('clipServer:getConfig'),
       regenerateToken: () => ipcRenderer.invoke('clipServer:regenerateToken')
     },
-    onProcessing: (callback) => {
-      const listener = (_event, progress) => callback(progress)
+    onProcessing: (callback): (() => void) => {
+      const listener = (_event, progress): void => callback(progress)
       ipcRenderer.on('photos:processing', listener)
       return () => ipcRenderer.removeListener('photos:processing', listener)
     },
     // 十五轮 A1：存量数据回填（file_size/fs 日期）完成，渲染层应刷新素材列表
-    onBackfilled: (callback) => {
-      const listener = () => callback()
+    onBackfilled: (callback): (() => void) => {
+      const listener = (): void => callback()
       ipcRenderer.on('photos:backfilled', listener)
       return () => ipcRenderer.removeListener('photos:backfilled', listener)
     },
@@ -438,8 +428,8 @@ const api: API = {
     // 关闭所有通知
     closeAll: () => ipcRenderer.invoke('notification:closeAll'),
     // B10：订阅通知的点击/关闭事件（{ id, kind }）；返回取消订阅函数
-    onEvent: (cb) => {
-      const listener = (_e, payload) => cb(payload)
+    onEvent: (cb): (() => void) => {
+      const listener = (_e, payload): void => cb(payload)
       ipcRenderer.on('notification:event', listener)
       return () => ipcRenderer.removeListener('notification:event', listener)
     }
@@ -453,8 +443,8 @@ const api: API = {
     dragPin: (dx, dy) => ipcRenderer.invoke('screenshot.pin.drag', { dx, dy }),
     getPinPayload: (id) => ipcRenderer.invoke('screenshot.pin.payload', { id }),
     /** 截图入库后主窗口刷新（返回取消订阅函数） */
-    onImported: (cb) => {
-      const handler = (_e, p) => cb(p)
+    onImported: (cb): (() => void) => {
+      const handler = (_e, p): void => cb(p)
       ipcRenderer.on('screenshot:imported', handler)
       return () => ipcRenderer.removeListener('screenshot:imported', handler)
     }
