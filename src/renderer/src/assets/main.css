@@ -320,3 +320,33 @@ html.theme-anim *::after {
   background: var(--brand-500);
   box-shadow: inset 0 0 0 2.5px var(--surface-1);
 }
+
+/* G-05：跟随系统“减少动态效果”，只保留即时状态变化，不做位移/缩放动画 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* G-05：Windows 高对比度模式下用系统色保证焦点与勾选控件可见 */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .leaf-checkbox,
+  .leaf-radio {
+    border-color: CanvasText;
+  }
+
+  .leaf-radio-checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+}
