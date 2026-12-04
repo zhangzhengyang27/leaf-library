@@ -7,16 +7,23 @@
  * - Linux: libsecret；无可用 keyring 时 isBackupEncryptionAvailable() = false，
  *   调用方降级为明文备份并明确提示，不静默假装加密。
  *
- * 备份文件格式：`LEAFBK1` + 12B IV + 16B GCM tag + ciphertext。
+ * 备份文件格式：
+ * - v2（当前）：`LEAFBK2` + 12B IV + 16B GCM tag + gzip(ciphertext 前的明文 DB)
+ * - v1（兼容读取）：`LEAFBK1` + 12B IV + 16B GCM tag + 明文 DB 密文
+ *
+ * 先压缩再加密：SQLite 页有大量重复，5 万条库通常能压到原体积的 1/3 左右；
+ * 解密侧按 magic 自动区分，旧备份仍可恢复。
  * 注意：这是“同一 OS 用户可恢复”的本机备份，不是跨机迁移格式；
  * 换机/换用户请用「导出数据库」的明文 .db。
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { gzipSync, gunzipSync } from 'node:zlib'
 import { app, safeStorage } from 'electron'
 
-const MAGIC = Buffer.from('LEAFBK1', 'ascii')
+const MAGIC_V1 = Buffer.from('LEAFBK1', 'ascii')
+const MAGIC_V2 = Buffer.from('LEAFBK2', 'ascii')
 const IV_BYTES = 12
 const TAG_BYTES = 16
 const KEY_BYTES = 32
@@ -62,42 +69,46 @@ export function loadOrCreateBackupKey(): Buffer {
   return key
 }
 
-/** 加密 src → dest；返回 dest 的 SHA256（用于 manifest）。 */
+/** 加密 src → dest；返回 dest 的 SHA256（用于 manifest）。v2 先 gzip 再 AES-GCM。 */
 export function encryptBackupFile(src: string, dest: string): string {
   const key = loadOrCreateBackupKey()
   const iv = randomBytes(IV_BYTES)
   const cipher = createCipheriv('aes-256-gcm', key, iv)
-  const plain = readFileSync(src)
+  const plain = gzipSync(readFileSync(src), { level: 6 })
   const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()])
   const tag = cipher.getAuthTag()
-  const payload = Buffer.concat([MAGIC, iv, tag, ciphertext])
+  const payload = Buffer.concat([MAGIC_V2, iv, tag, ciphertext])
   writeFileSync(dest, payload, { mode: 0o600 })
   return sha256Buffer(payload)
 }
 
-/** 解密 src → dest；magic/tag 不对或密钥不匹配时抛错。 */
+/** 解密 src → dest；v2 自动 gunzip，v1 旧备份兼容；magic/tag 不对或密钥不匹配时抛错。 */
 export function decryptBackupFile(src: string, dest: string): void {
   const key = loadOrCreateBackupKey()
   const payload = readFileSync(src)
-  if (
-    payload.length < MAGIC.length + IV_BYTES + TAG_BYTES ||
-    !payload.subarray(0, MAGIC.length).equals(MAGIC)
-  ) {
+  if (payload.length < MAGIC_V1.length + IV_BYTES + TAG_BYTES) {
+    throw new Error('不是 Leaf 加密备份（文件过短）')
+  }
+  const head = payload.subarray(0, MAGIC_V1.length)
+  const isV2 = head.equals(MAGIC_V2)
+  if (!isV2 && !head.equals(MAGIC_V1)) {
     throw new Error('不是 Leaf 加密备份（文件头不匹配）')
   }
-  const iv = payload.subarray(MAGIC.length, MAGIC.length + IV_BYTES)
-  const tag = payload.subarray(MAGIC.length + IV_BYTES, MAGIC.length + IV_BYTES + TAG_BYTES)
-  const ciphertext = payload.subarray(MAGIC.length + IV_BYTES + TAG_BYTES)
+  const offset = MAGIC_V1.length
+  const iv = payload.subarray(offset, offset + IV_BYTES)
+  const tag = payload.subarray(offset + IV_BYTES, offset + IV_BYTES + TAG_BYTES)
+  const ciphertext = payload.subarray(offset + IV_BYTES + TAG_BYTES)
   const decipher = createDecipheriv('aes-256-gcm', key, iv)
   decipher.setAuthTag(tag)
-  const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()])
+  let plain = Buffer.concat([decipher.update(ciphertext), decipher.final()])
+  if (isV2) plain = gunzipSync(plain)
   writeFileSync(dest, plain)
 }
 
 export function isEncryptedBackupFile(path: string): boolean {
   try {
-    const head = readFileSync(path).subarray(0, MAGIC.length)
-    return head.equals(MAGIC)
+    const head = readFileSync(path).subarray(0, MAGIC_V1.length)
+    return head.equals(MAGIC_V1) || head.equals(MAGIC_V2)
   } catch {
     return false
   }

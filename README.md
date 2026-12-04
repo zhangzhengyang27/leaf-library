@@ -10,6 +10,22 @@
 连同上层的标签、智能夹、语义检索一起，沉淀成可被下一次创作直接调用的本地记忆。
 与 Eagle 的关系见 [`docs/定位与竞品差异.md`](docs/定位与竞品差异.md)——我们是独立实现，不是 Eagle 的替代品或复刻版。
 
+## 5 分钟上手
+
+1. **安装**：到 [Releases](https://github.com/zhangzhengyang27/leaf-library/releases/latest) 下载当前平台安装包（macOS `.dmg` / Windows `.exe` / Linux `.AppImage`）。未签名包首次打开需在系统设置里放行，见 [`docs/RELEASE_SIGNING.md`](docs/RELEASE_SIGNING.md)。
+2. **建库**：首次启动按引导选一个空文件夹作为资源库；素材会复制进库内 `images/`，原文件不动。
+3. **导入**：把图片/视频/字体/PDF 拖进窗口，或 `⌘O` 选文件夹；导入进度与失败原因在右下角通知里。
+4. **整理**：左侧建文件夹，右侧给素材打标签、评分；常用筛选可「保存为智能夹」。
+5. **找回**：顶部搜索支持 `tag:`、`kind:`、`ext:`、`name:` 等字段语法；AI 语义搜索在模型就绪后自动启用。
+
+三个最常用的场景：
+
+- **设计参考**：按颜色/格式/分辨率快筛，看到好图直接拖进文件夹，右键「复制为 PNG」进设计稿。
+- **工程素材**：代码截图、图标、字体统一入库，用 `ext:svg`、`ext:ttf` 和标签快速定位。
+- **网页剪藏**：装浏览器剪藏插件，网页正文与截图存进库；外部 AI 可通过本地 MCP 只读检索。
+
+数据默认在 `<userData>/leaf.db` 与 `images/`，可用「设置 → 数据与备份」导出；迁移旧库见 [`docs/数据迁移-从工具箱.md`](docs/数据迁移-从工具箱.md)。
+
 ## 为什么叫 Leaf Library
 
 - **叶是你** —— 以收藏者命名的私人藏馆：我的图书馆。leaf 是罕见的能同时担起「人名 / 书页 / 自然」三重词义的词。
@@ -49,6 +65,7 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 - 签名/公证：macOS 看 `MAC_CSC_LINK` + Apple 公证凭据，Windows 看 `WIN_CSC_LINK`；未配置时产出明确标注的**未签名包**，不会伪装成已签名。
 - 每个 Release 附带 `SHA256SUMS-<target>.txt`；核对方法、SmartScreen/Gatekeeper 说明与本地验签命令见 `docs/RELEASE_SIGNING.md`。
 - `leaf://` 深链由安装器的 `protocols` 段注册（`electron-builder.yml`）；开发态只验证 argv 路径。
+- **便携版**：Windows 额外产出 `leaf-library-*-portable.exe`；数据写在 exe 同目录 `LeafData/`，可放 U 盘随插随用，不写系统用户目录。
 
 ## 数据
 

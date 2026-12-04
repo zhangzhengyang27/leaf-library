@@ -63,6 +63,11 @@ extraResources:
       - '**/*'
 win:
   executableName: Leaf
+  target:
+    - nsis
+    - portable
+portable:
+  artifactName: ${name}-${version}-portable.${ext}
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   # K-04：electron-builder 的 protocols 段不写 Windows 注册表，NSIS 侧由这个

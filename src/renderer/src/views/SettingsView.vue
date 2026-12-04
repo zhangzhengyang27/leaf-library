@@ -1164,6 +1164,13 @@ const canCheck = (): boolean =>
 const canDownload = (): boolean => updateStatus.value === 'available'
 const canInstall = (): boolean => updateStatus.value === 'downloaded'
 
+/** K-07：更新失败/下载卡住时的兜底，不把用户困在自动更新里 */
+function openUpdateDownload(): void {
+  void window.api.system.openExternal(
+    'https://github.com/zhangzhengyang27/leaf-library/releases/latest'
+  )
+}
+
 // ── 底部操作条（Eagle「保存设置 / 应用」；Leaf 即改即存）──
 
 function onSaveSettings(): void {
@@ -1417,6 +1424,12 @@ onBeforeUnmount(() => {
                 <div class="min-w-0">
                   <p class="text-xs text-fg-primary">自动更新 · Leaf v{{ appVersion }}</p>
                   <p class="mt-0.5 text-[11px] text-fg-tertiary">{{ statusText(updateStatus) }}</p>
+                  <p
+                    v-if="updateStatus === 'error' && updateError"
+                    class="mt-0.5 text-[11px] text-danger-600"
+                  >
+                    {{ updateError }}
+                  </p>
                   <UProgress
                     v-if="updateStatus === 'downloading'"
                     :value="updateProgress"
@@ -1438,6 +1451,14 @@ onBeforeUnmount(() => {
                   </UButton>
                   <UButton v-if="canInstall()" size="sm" variant="primary" @click="onInstall">
                     重启安装
+                  </UButton>
+                  <UButton
+                    v-if="updateStatus === 'error'"
+                    size="sm"
+                    variant="ghost"
+                    @click="openUpdateDownload"
+                  >
+                    手动下载
                   </UButton>
                 </div>
               </div>

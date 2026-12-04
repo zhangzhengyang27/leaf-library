@@ -9,6 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createCipheriv, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -23,7 +24,12 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { decryptBackupFile, encryptBackupFile, isEncryptedBackupFile } from '../BackupEncryption'
+import {
+  decryptBackupFile,
+  encryptBackupFile,
+  isEncryptedBackupFile,
+  loadOrCreateBackupKey
+} from '../BackupEncryption'
 import {
   readBackupManifest,
   sha256File,
@@ -48,10 +54,33 @@ describe('I-03 backup encryption / integrity', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('加密文件带 LEAFBK1 头，解密后与源文件一致', () => {
+  it('加密文件带 LEAFBK2 头，解密后与源文件一致', () => {
     encryptBackupFile(src, enc)
     expect(isEncryptedBackupFile(enc)).toBe(true)
-    expect(readFileSync(enc).subarray(0, 7).toString('ascii')).toBe('LEAFBK1')
+    expect(readFileSync(enc).subarray(0, 7).toString('ascii')).toBe('LEAFBK2')
+    decryptBackupFile(enc, dec)
+    expect(readFileSync(dec, 'utf8')).toBe('leaf-database-bytes')
+  })
+
+  it('v2 先 gzip 再加密：重复内容明显变小', () => {
+    const big = Buffer.alloc(512 * 1024, 'leaf-database-page-')
+    writeFileSync(src, big)
+    encryptBackupFile(src, enc)
+    expect(readFileSync(enc).length).toBeLessThan(big.length / 2)
+    decryptBackupFile(enc, dec)
+    expect(readFileSync(dec).equals(big)).toBe(true)
+  })
+
+  it('兼容读取旧版 LEAFBK1 明文密文备份', () => {
+    const key = loadOrCreateBackupKey()
+    const iv = randomBytes(12)
+    const cipher = createCipheriv('aes-256-gcm', key, iv)
+    const ciphertext = Buffer.concat([cipher.update(readFileSync(src)), cipher.final()])
+    writeFileSync(
+      enc,
+      Buffer.concat([Buffer.from('LEAFBK1', 'ascii'), iv, cipher.getAuthTag(), ciphertext])
+    )
+    expect(isEncryptedBackupFile(enc)).toBe(true)
     decryptBackupFile(enc, dec)
     expect(readFileSync(dec, 'utf8')).toBe('leaf-database-bytes')
   })

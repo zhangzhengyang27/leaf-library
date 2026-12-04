@@ -56,6 +56,14 @@ import { getClipServer } from './services/ClipServer'
 import { watchedFoldersService } from './services/WatchedFoldersService'
 import { screenshotService } from './services/ScreenshotService'
 import { photoRepository } from './db/repos/PhotoRepository'
+import { join } from 'node:path'
+
+// K-09：electron-builder portable 目标会注入 PORTABLE_EXECUTABLE_DIR。
+// 便携版把 userData（DB/缩略图/备份/密钥）放到 exe 同目录的 LeafData，随 U 盘一起带走；
+// 安装版不受影响。必须在 app ready 前设置，且早于任何 app.getPath('userData') 调用。
+if (process.env.PORTABLE_EXECUTABLE_DIR) {
+  app.setPath('userData', join(process.env.PORTABLE_EXECUTABLE_DIR, 'LeafData'))
+}
 
 let mainWindow: BrowserWindow | null = null
 
