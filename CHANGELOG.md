@@ -3,6 +3,39 @@
 面向使用者的变更记录。分类沿用 Keep a Changelog 的口径，用中文标注：**新增 / 变更 / 修复 / 移除**。
 只记会影响使用或运维口径的条目——实现细节看 `docs/COMPONENTS.md`，取舍依据看 `docs/DECISIONS.md`（D-0xx）。
 
+## 2026-12-04
+
+### 修复
+
+- **Windows 资源管理器复制文件后，右键「粘贴」导不进素材**：Electron 44 的剪贴板在
+  文件复制场景只暴露 `text/uri-list`（`readText()` 为空），旧代码用
+  `new URL(u).pathname` 得到 `/C:/...`，`existsSync` 恒假。统一改走
+  `extractPathsFromText()` / `fileURLToPath()`，中文与空格路径一并覆盖。
+- **183 个图标空白槽**：D-026 清理后 `assets/eagle-icons` 不再入库，源码里仍有 183 个
+  引用（侧栏、右键菜单、插件中心等）解析不到。用 Lucide 单色图标补齐到
+  `assets/lucide-icons/`（ISC，见 `THIRD_PARTY_NOTICES.md`），仍走 CSS mask，
+  颜色随主题；`ic-hover-zoom` 由多色白名单改为单色染色。
+- **「检查更新」流程多处失效**：electron-updater 6 的 `getFeedURL()` 固定返回弃用字符串，
+  旧守卫是死代码；改为检查打包后的 `app-update.yml` 是否仍是 example.com 占位。
+  下载完成后菜单直接弹安装（不再等下一次检查），检查期间菜单项置灰并显示「正在检查更新…」。
+- **打包后更新事件无人接收**：安装提示原先只在「发现新版本」时挂监听，下载完成后无人
+  弹窗；监听改到下载前注册，`error` 时撤销。渲染进程的 `app:open-module` /
+  `app:go-home` 两条死通道删除。
+- **剪贴板监听重复读取与同毫秒落盘重名**：每秒轮询改为一次读取同时取内容与指纹，
+  上一轮未完成时跳过；补上 `text/uri-list` 读取（资源管理器复制文件也能自动导入）；
+  剪藏、书签截图、转格式输出文件名加随机后缀，避免同一毫秒覆盖。
+
+### 变更
+
+- **数据库启动备份按库隔离**：`userData/backups/<库目录 hash>/` 下按库名存放，
+  每天最多一次、每库保留 3 份（含 `-wal`）；不再让多个资源库共用 `leaf.db.bak.*`
+  前缀和同一个 3 份额度，也不会每次启动都对 50MB+ 的大库做同步全量复制。
+- **质量门禁**：CI 的 test job 在跑测试前显式安装 Electron 二进制；Windows 下
+  路径/软链/EXR 夹具相关用例改为平台原生或显式 skip；`.prettierrc.yaml` 增加
+  `endOfLine: auto` 并在 ESLint 中显式对齐，CRLF 噪音从 7.6 万条清零（ESLint 0 error /
+  0 warning）；新增 `.gitattributes` 统一行尾与二进制资产。临时测试改名归位，5 万行分页探针移入
+  `scripts/_probes/`。
+
 ## 2026-09-28
 
 ### 变更

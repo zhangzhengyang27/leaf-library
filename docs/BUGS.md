@@ -231,3 +231,47 @@
 - B8 → Phase 4 录屏重做时切换新通道
 - B9/B10/B11/B12 → Phase 5
 - B13/B15 → 随各模块重做顺手处理
+
+## 2026-12-04 复查新增
+
+### C1 Windows 右键「粘贴」导入失效（已修）
+- 根因：`text/uri-list` 分支用 `new URL(u).pathname` 解析，Windows 得到 `/C:/...`
+  （`path.win32.isAbsolute` 为真但文件不存在）；Electron 44 下 `readText()` 又为空，
+  于是 `getClipboardFiles` 返回空数组。DOM Ctrl+V 走 `files`，不受影响
+- 修复：`src/main/ipc/photos.ts` 复用 `extractPathsFromText()`（内部 `fileURLToPath`）；
+  单测改为平台原生临时文件夹具
+
+### C2 更新流程死代码与状态缺口（已修）
+- `AutoUpdateService.getFeedURL()` 在 electron-updater 6 固定返回 `"Deprecated. Do not use it."`，
+  原占位守卫永远不会命中；改为检查 `app-update.yml` 是否存在及是否仍为 example.com
+- 「下载完成」只在发现新版本时挂监听 → 下载完成后无人弹安装；改为下载前注册 `onEvent`
+- 菜单「检查更新…」无进行中反馈，连点会并发检查；加菜单项 id 与置灰/降级文案
+
+### C3 183 个图标引用解析为空（已修）
+- 根因：D-026 将 `eagle-icons/{icons,masks,illustrations}` 移出版本库，但源码仍引用
+  183 个 Eagle 图标名；`AppIcon` 解析失败时静默渲染空槽，`check-source-integrity.mjs`
+  会报红，干净克隆的 `pnpm lint` 必失败
+- 修复：新增 `assets/lucide-icons/`（Lucide 1.86.0，ISC）与映射/生成/清单脚本；
+  `AppIcon` 增加 lucide 兜底且 Eagle 同名优先；完整性门同时扫描两个资产根，并把
+  Windows 反斜杠归一为 `/`
+
+### C4 启动备份的多库互相挤占（已修）
+- 旧逻辑每次启动只要单库 ≥50MB 就同步全量复制，且所有库共用 `leaf.db.bak.*`
+  前缀与 3 份额度；A 库备份会被 B 库启动清掉
+- 修复：`db/backup.ts` 按库目录 hash 分目录、每天一次、每库保留 3 份，只清同前缀文件
+
+### C5 质量门禁的 Windows 噪音与不可移植用例（已修）
+- CRLF：`core.autocrlf=true` 下 prettier 默认 `endOfLine: lf`，全仓 7.6 万条 `Delete ␍`；
+  配置 `endOfLine: auto` 并在 ESLint 显式传入
+- 测试：`libraryMoveRepair`/`ImportFolderTree` 写死 POSIX 路径；`ffmpegRaster` 依赖
+  运行时 EXR 编码器（Windows 构建只有解码器）；软链用例在无开发者模式时 EPERM
+- 处理：平台原生路径、提交 6 个 64×48 光栅夹具、`canSymlink()` + `it.skipIf`
+
+### C6 剪贴板监听重复读与同毫秒落盘重名（已修）
+- `ClipboardWatcherService` 每秒先算指纹再二次读文本/PNG，图片变化时同一轮读 2 次剪贴板，
+  且上一轮未结束时定时器会重入；改为 `snapshot()` 一次读取同时返回指纹、文本、PNG，
+  加 `ticking` 互斥
+- 同一 `snapshot()` 里补读 `text/uri-list`：Windows 资源管理器复制文件时 `readText()`
+  为空，旧监听因此完全看不到文件；现在按 URI 列表走路径导入
+- `ClipServer`、`BookmarkService`、`PhotoDataStore` 的落盘名只有毫秒时间戳，同一毫秒内
+  可能覆盖；统一追加 `randomUUID().slice(0, 8)`
