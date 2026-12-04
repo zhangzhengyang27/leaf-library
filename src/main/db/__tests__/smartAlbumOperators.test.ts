@@ -108,7 +108,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(run({ nameRegex: '100%_' })).toEqual(hitSet('pct'))
   })
 
-  it('非法正则在编译期抛明确错误，绝不带病进 SQL（( * \\ 未闭合序列）', () => {
+  it('非法/危险正则在编译期抛明确错误，绝不带病进 SQL', () => {
     for (const bad of ['(', '*', 'a\\', '[a-', '(?P<x>1)']) {
       try {
         buildSmartAlbumWhere({ nameRegex: bad })
@@ -117,6 +117,17 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
         expect((e as Error).message).toContain('文件名正则未通过校验')
         expect((e as Error).message).toContain('非法正则')
       }
+    }
+    // ReDoS 闸：嵌套量词/重复可选组必须在编译期拒绝
+    for (const dangerous of ['(a+)+$', '(a|a?)+$', '(a*)*$']) {
+      try {
+        buildSmartAlbumWhere({ nameRegex: dangerous })
+        expect.unreachable(`危险正则必须抛错：${dangerous}`)
+      } catch (e) {
+        expect((e as Error).message).toContain('文件名正则未通过校验')
+        expect((e as Error).message).toContain('灾难性回溯')
+      }
+      expect(checkRegexPattern(dangerous)).toContain('灾难性回溯')
     }
     // 长度闸
     try {
@@ -128,6 +139,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     // 共享校验器与引擎同口径（编辑器行内报错用同一份）
     expect(checkRegexPattern('(')).toContain('非法正则')
     expect(checkRegexPattern('^ok$')).toBeNull()
+    expect(checkRegexPattern('^IMG_\\d{3}\\.png$')).toBeNull()
   })
 
   it('正则注入面：引号/分号/DROP 等都是绑定参数的数据，查询照常执行且表无损', () => {
@@ -143,6 +155,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(q.get('^a', 'abc') as { m: number }).toEqual({ m: 1 })
     expect(q.get('a(', 'abc') as { m: number }).toEqual({ m: 0 }) // 非法模式 → 0
     expect(q.get('\\', 'abc') as { m: number }).toEqual({ m: 0 })
+    expect(q.get('(a+)+$', 'aaaa!') as { m: number }).toEqual({ m: 0 }) // ReDoS 模式 → 0
     expect(q.get(null, 'abc') as { m: number }).toEqual({ m: 0 }) // 非字符串模式
     expect(q.get('^a', null) as { m: number }).toEqual({ m: 0 }) // 非字符串值
   })

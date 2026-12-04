@@ -11,6 +11,7 @@
  */
 import type Database from 'better-sqlite3'
 import { accuracyToMaxDelta, colorListCloseTo, parseColorList } from '@shared/colorMatch'
+import { isSafeRegexPattern } from '@shared/smartAlbumRules'
 
 export function registerSqlFunctions(db: Database.Database): void {
   /**
@@ -46,7 +47,7 @@ export function registerSqlFunctions(db: Database.Database): void {
     let entry = regexCache.get(pattern)
     if (entry === undefined) {
       try {
-        entry = new RegExp(pattern)
+        entry = isSafeRegexPattern(pattern) ? new RegExp(pattern) : null
       } catch {
         entry = null
       }

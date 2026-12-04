@@ -60,6 +60,7 @@
     "pdfjs-dist": "^6.3.289",
     "pinia": "^2.1.7",
     "pinyin-pro": "^3.29.4",
+    "safe-regex2": "^5.1.2",
     "sanitize-html": "^2.17.7",
     "sharp": "^0.35.4",
     "sharp-phash": "^2.2.0",
