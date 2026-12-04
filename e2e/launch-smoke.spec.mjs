@@ -156,5 +156,7 @@ test('命令面板覆盖导入、布局与选中动作（G-01）', async () => {
   await expect(page.getByText('导入：文件…')).toBeVisible()
   await expect(page.getByText('布局：列表')).toBeVisible()
   await expect(page.getByText('导出：选中素材…')).toBeVisible()
+  await expect(page.getByText('批量：移到文件夹…')).toBeVisible()
+  await expect(page.getByText('批量：移入回收站')).toBeVisible()
   await page.keyboard.press('Escape')
 })

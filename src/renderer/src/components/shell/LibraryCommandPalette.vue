@@ -127,6 +127,18 @@ const commands = computed<Cmd[]>(() => {
       run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 0 }))
     },
     {
+      id: 'move-selected',
+      title: '批量：移到文件夹…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:move-selected'))
+    },
+    {
+      id: 'delete-selected',
+      title: '批量：移入回收站',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:delete-selected'))
+    },
+    {
       id: 'duplicates',
       title: '工具：相似查重',
       run: () => void scan.openDuplicateScan()

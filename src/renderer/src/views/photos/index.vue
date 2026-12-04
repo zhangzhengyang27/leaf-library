@@ -1583,13 +1583,34 @@ function rateSelectedFromCommand(e: Event): void {
   if (!Number.isFinite(rating)) return
   void actions.handleBatchUpdate([...selectedIds.value], { rating: rating > 0 ? rating : 0 })
 }
+
+function moveSelectedFromCommand(): void {
+  if (selectedIds.value.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  folderModalOpen.value = true
+}
+
+function deleteSelectedFromCommand(): void {
+  if (selectedIds.value.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  actions.handleDeleteIds([...selectedIds.value])
+}
+
 onMounted(() => {
   window.addEventListener('leaf:export-selected', exportSelectedFromCommand)
   window.addEventListener('leaf:batch-rating', rateSelectedFromCommand)
+  window.addEventListener('leaf:move-selected', moveSelectedFromCommand)
+  window.addEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
 onUnmounted(() => {
   window.removeEventListener('leaf:export-selected', exportSelectedFromCommand)
   window.removeEventListener('leaf:batch-rating', rateSelectedFromCommand)
+  window.removeEventListener('leaf:move-selected', moveSelectedFromCommand)
+  window.removeEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
 
 onMounted(async () => {
