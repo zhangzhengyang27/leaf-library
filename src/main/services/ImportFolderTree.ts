@@ -9,6 +9,7 @@
 import { promises as fsp } from 'fs'
 import { basename, join } from 'path'
 import { isBundlePath } from '../utils/pathPolicy'
+import { probeImportFiles } from '../utils/importPreflight'
 
 /** 单次导入扫描的文件上限：超出即截断（与旧 collectDirectoryFiles 同口径） */
 export const SCAN_LIMIT = 5000
@@ -164,12 +165,21 @@ export async function importDirectoryTree<P extends { id: string }>(
   const folders: string[] = []
   if (fileCount === 0) return { photos, folders, truncated, failedDirs, failedPaths, fileCount }
 
-  const place = (node: DirTree, under: string | null): void => {
+  const place = async (node: DirTree, under: string | null): Promise<void> => {
     const existing = deps.findByName(under, node.name)
     const folderId = existing ?? deps.create(under, node.name)
     if (!existing) folders.push(folderId)
     if (node.files.length > 0) {
-      const created = deps.addFiles(node.files)
+      // B-19：只读卷/UNC/OneDrive 占位文件在真正 open 前可能没有异常；
+      // 逐目录做可读性探测，坏文件进失败清单，其余照常入库。
+      // .app 等 bundle 是目录，不能按「普通文件」探测，原样交给 addFiles。
+      const bundles = node.files.filter((p) => isBundlePath(p))
+      const probe = await probeImportFiles(node.files.filter((p) => !isBundlePath(p)))
+      for (const f of probe.failures) {
+        if (failedPaths.length >= MAX_FAILURE_LIST) break
+        failedPaths.push({ path: f.path, reason: `文件不可读：${f.reason}` })
+      }
+      const created = deps.addFiles([...probe.readable, ...bundles])
       if (created.length > 0) {
         deps.assign(
           folderId,
@@ -178,9 +188,9 @@ export async function importDirectoryTree<P extends { id: string }>(
         photos.push(...created)
       }
     }
-    for (const child of node.folders) place(child, folderId)
+    for (const child of node.folders) await place(child, folderId)
   }
-  place(tree, parentId)
+  await place(tree, parentId)
   // 一个素材都没新增（整目录都已在库中）→ 刚建的镜像树全是空壳，回滚掉。
   // 否则「同一目录再导入到别的文件夹下」会在侧栏留一整棵空树。
   if (photos.length === 0 && folders.length > 0) {

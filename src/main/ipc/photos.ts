@@ -45,6 +45,7 @@ import { ocrService } from '../services/OcrService'
 import { listZipEntries, extractZipEntryDataUrl } from '../utils/zipBrowse'
 import { uniqueFilePath } from '../utils/screenshotFile'
 import { sanitizeFileNameBase } from '@shared/filename'
+import { probeImportFiles } from '../utils/importPreflight'
 import { getReverseSearchEngine, openReverseSearchEngine } from '../utils/reverseSearch'
 import {
   isOpenPathAllowed,
@@ -274,16 +275,22 @@ export function registerPhotoIpcHandlers(
       getAssetProcessing()?.enqueue(photo.id)
       return photo
     },
-    addMultiple: (
+    addMultiple: async (
       filePaths: string[],
       metadataMap?: Record<string, { width?: number; height?: number }>,
       duplicatePolicy: ImportDuplicatePolicy = 'skip'
-    ): ImportReport<Photo> => {
+    ): Promise<ImportReport<Photo>> => {
       const map = metadataMap ? new Map(Object.entries(metadataMap)) : undefined
       const counters = newImportCounters()
+      const targets = filePaths.filter((p) => !isBundlePath(p))
+      const bundles = filePaths.filter((p) => isBundlePath(p))
+      const probe = await probeImportFiles(targets)
+      for (const f of probe.failures) {
+        pushImportFailure(counters, f.path, `文件不可读：${f.reason}`)
+      }
       const newPhotos = safeAddPhotos(
         photoStore,
-        filePaths,
+        [...probe.readable, ...bundles],
         map,
         importAddOptions(duplicatePolicy, counters)
       )
@@ -344,9 +351,16 @@ export function registerPhotoIpcHandlers(
           pushImportFailure(counters, p, '不是可导入的普通文件或目录')
         }
       }
+      // B-19：散装文件统一做一次可读性探测（只读卷/UNC/OneDrive 占位/超时），
+      // 失败逐条进报告，不阻塞其余文件入库。bundle 是目录，跳过探测。
+      const probe = await probeImportFiles(files.filter((p) => !isBundlePath(p)))
+      const bundles = files.filter((p) => isBundlePath(p))
+      for (const f of probe.failures) {
+        pushImportFailure(counters, f.path, `文件不可读：${f.reason}`)
+      }
       const loose = safeAddPhotos(
         photoStore,
-        files,
+        [...probe.readable, ...bundles],
         undefined,
         importAddOptions(duplicatePolicy, counters)
       )
