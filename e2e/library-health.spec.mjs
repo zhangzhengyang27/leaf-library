@@ -41,6 +41,12 @@ test.beforeAll(async () => {
     args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`],
     launchOptions: { env }
   })
+  // A-03 后首次启动会弹向导，先关掉再测库体检
+  const win = await getMainWindow()
+  await win.waitForLoadState('domcontentloaded')
+  const skip = win.getByRole('button', { name: '跳过引导' })
+  await skip.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {})
+  if (await skip.isVisible().catch(() => false)) await skip.click()
 }, 120000)
 
 test.afterAll(async () => {

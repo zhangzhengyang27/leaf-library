@@ -1148,6 +1148,20 @@ const mergeProgress = ref<MergeProgressView | null>(null)
 let offMergeProgress: (() => void) | null = null
 /** A-05/A-06：库体检弹窗 */
 const healthOpen = ref(false)
+/** A-09：切库是 relaunch，先给一个可见的“正在切换”遮罩，避免点完像没反应 */
+const switchingTo = ref<string | null>(null)
+
+async function switchToLibrary(id: string, name: string): Promise<void> {
+  if (switchingTo.value) return
+  switchingTo.value = name
+  // 让遮罩先画出来再 relaunch；250ms 不足以闪烁，但足够 paint 一帧
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  try {
+    await window.api.libraries.switchTo(id)
+  } catch {
+    switchingTo.value = null
+  }
+}
 function openDuplicatesFromHealth(): void {
   window.dispatchEvent(new CustomEvent('leaf:open-duplicates'))
 }
@@ -1202,10 +1216,10 @@ function openLibraryMenu(e: MouseEvent): void {
         if (!target || target.active) return
         requestConfirm(
           '切换资源库',
-          `切换到「${target.name}」将重新加载应用。`,
+          `切换到「${target.name}」将重新加载应用（通常 1–3 秒）。`,
           '切换',
           async () => {
-            await window.api.libraries.switchTo(id)
+            await switchToLibrary(id, target.name)
           }
         )
       } else if (key === 'create') {
@@ -1221,7 +1235,7 @@ function openLibraryMenu(e: MouseEvent): void {
               `「${created.name}」已创建，切换将重新加载应用。`,
               '切换',
               async () => {
-                await window.api.libraries.switchTo(created.id)
+                await switchToLibrary(created.id, created.name)
               }
             )
           }
@@ -1616,5 +1630,39 @@ function onDrop(item: TreeItem, e: DragEvent): void {
       @close="autoTagFolder = null"
       @changed="onAutoTagChanged"
     />
+
+    <!-- A-09：切库 = 应用重启，遮罩明确告知“正在保存并重启”，避免误以为点击无效 -->
+    <Teleport to="body">
+      <div
+        v-if="switchingTo"
+        class="fixed inset-0 grid place-items-center bg-black/55 p-6"
+        style="z-index: 1110"
+        role="status"
+        aria-live="polite"
+      >
+        <div
+          class="flex w-[360px] max-w-full flex-col items-center rounded-xl border border-line-default bg-surface-1 px-6 py-7 text-center shadow-2xl"
+        >
+          <svg
+            class="mb-4 size-7 animate-spin text-brand-500"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.2" />
+            <path
+              d="M21 12a9 9 0 0 0-9-9"
+              stroke="currentColor"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </svg>
+          <p class="text-sm font-medium text-fg-primary">正在切换到「{{ switchingTo }}」</p>
+          <p class="mt-2 text-[11px] leading-relaxed text-fg-muted">
+            正在保存并重新加载应用。应用会自动重新打开，不需要手动启动。
+          </p>
+        </div>
+      </div>
+    </Teleport>
   </aside>
 </template>

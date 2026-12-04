@@ -1,7 +1,7 @@
 {
   "name": "leaf-library",
   "version": "1.1.0",
-  "description": "Leaf 素材库 · 把散落的叶子收成一册 —— 本地优先的多类型素材管理（图片/视频/音频/字体/文件/书签）",
+  "description": "Leaf 素材库 · 本地创作与工程素材记忆层：图片/视频/音频/字体/文档/书签统一收存与语义检索",
   "main": "./out/main/index.js",
   "author": "Leaf",
   "homepage": "https://leaf.app",
@@ -28,7 +28,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:smoke": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs",
+    "test:e2e:smoke": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs e2e/onboarding.spec.mjs",
     "rebuild:native": "electron-rebuild -f -o leaf-macos-share",
     "build:unpack": "pnpm run build && electron-builder --dir",
     "build:win": "pnpm run build && electron-builder --win",

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import RouteLoading from './components/RouteLoading.vue'
 import AppShell from './components/shell/AppShell.vue'
 import AppIcon from './components/AppIcon.vue'
+import OnboardingWizard from './components/OnboardingWizard.vue'
 import UButton from './components/ui/UButton.vue'
 import UCheckbox from './components/ui/UCheckbox.vue'
 import UModal from './components/ui/UModal.vue'
@@ -55,6 +56,44 @@ function runInLibrary(fn: () => void): void {
   })()
 }
 
+// A-03：首启向导（主进程 preferences 记录完成态，重装/换库不会重复弹）
+const onboardingOpen = ref(false)
+const onboardingBusy = ref(false)
+
+async function checkOnboarding(): Promise<void> {
+  try {
+    const done = await window.api.preferences.isOnboardingCompleted()
+    onboardingOpen.value = !done
+  } catch {
+    onboardingOpen.value = false
+  }
+}
+
+async function finishOnboarding(): Promise<void> {
+  if (onboardingBusy.value) return
+  onboardingBusy.value = true
+  try {
+    await window.api.preferences.setOnboardingCompleted()
+  } catch {
+    /* 偏好写失败不阻塞进入应用，下次启动再弹一次 */
+  } finally {
+    onboardingBusy.value = false
+    onboardingOpen.value = false
+  }
+}
+
+async function onboardingCreateSmart(): Promise<void> {
+  await finishOnboarding()
+  await router.push('/photos')
+  await nextTick()
+  usePhotoActions().openSmartAlbumModal(null)
+}
+
+async function onboardingOpenAi(): Promise<void> {
+  await finishOnboarding()
+  await router.push({ path: '/settings', query: { tab: 'ai' } })
+}
+
 // 订阅主进程菜单 / dock / tray 跳转指令
 let uninstallAppMenu: (() => void) | null = null
 // 截图入库刷新订阅的取消函数
@@ -62,6 +101,7 @@ let unbindScreenshotImported: (() => void) | null = null
 let uninstallTrackpad: (() => void) | null = null
 let uninstallMenuAction: (() => void) | null = null
 onMounted(() => {
+  void checkOnboarding()
   uninstallAppMenu = useAppMenu().install()
 
   // 截图入库联动：遮罩窗是独立渲染进程，主窗口监听入库事件刷新素材池
@@ -372,6 +412,14 @@ const loadingDelay = computed(() => {
       </Suspense>
     </router-view>
   </AppShell>
+
+  <!-- A-03：首启向导（只在 photos 路由、未完成时出现；跳过也记完成） -->
+  <OnboardingWizard
+    v-if="onboardingOpen"
+    @finish="finishOnboarding"
+    @create-smart="onboardingCreateSmart"
+    @open-ai="onboardingOpenAi"
+  />
 
   <!-- 全局危险操作二次确认（所有路由共享，替代原生 confirm） -->
   <!-- overlay-z 1050：必须浮在功能弹窗（插件中心/图片预览等 z-1000）之上，否则确认框被盖住 -->

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ScreenshotSettings } from '@shared/ipc-contract'
 import type { VectorStatus } from '@shared/vectorTypes'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
 import UBadge from '@components/ui/UBadge.vue'
 import UButton from '@components/ui/UButton.vue'
@@ -40,6 +40,7 @@ import type { TelemetryMode } from '../types/log'
 const { theme, setTheme, initTheme } = useTheme()
 initTheme()
 
+const route = useRoute()
 const router = useRouter()
 const actions = usePhotoActions()
 
@@ -68,18 +69,101 @@ const NAV: Array<{ id: string; label: string; icon?: string; glyph?: string }> =
   { id: 'developer', label: '开发者选项', icon: 'ic-developer' }
 ]
 
-const activeTab = ref('general')
+/** A-02：按任务域分组（收集 / 整理 / 检索 / 预览与操控 / 自动化 / 系统） */
+const NAV_GROUPS: Array<{ id: string; label: string }> = [
+  { id: 'start', label: '常用' },
+  { id: 'collect', label: '收集' },
+  { id: 'organize', label: '整理' },
+  { id: 'retrieve', label: '检索与 AI' },
+  { id: 'preview', label: '预览与操控' },
+  { id: 'automation', label: '自动化' },
+  { id: 'system', label: '系统' }
+]
+
+/** 搜索用的同义词：只搜“自动导入”找不到“监控文件夹/导入”这类用户词 */
+const NAV_META: Record<string, { group: string; keywords: string[] }> = {
+  general: {
+    group: 'start',
+    keywords: ['主题', '外观', '深色', '浅色', '备份', '自动备份', '回收站', '保留', '语言']
+  },
+  sidebar: { group: 'organize', keywords: ['左栏', '侧栏', '显示项', '智能文件夹', '文件夹组'] },
+  control: { group: 'preview', keywords: ['操控', '双击', '单击', '滚轮', '缩放', '预览'] },
+  shortcuts: { group: 'preview', keywords: ['快捷键', '键盘', 'hotkey'] },
+  screenshot: { group: 'collect', keywords: ['截图', '截屏', '屏幕'] },
+  notification: { group: 'system', keywords: ['通知', '提醒', '声音'] },
+  privacy: { group: 'system', keywords: ['密码', '锁', '隐私', '加密'] },
+  autoimport: { group: 'collect', keywords: ['导入', '监控文件夹', '自动导入', 'watch'] },
+  ai: {
+    group: 'retrieve',
+    keywords: ['ai', '语义', '向量', '搜图', '以图搜图', '模型', '内容识别']
+  },
+  assistant: { group: 'automation', keywords: ['ai 助手', 'deepseek', '摘要', '对话', 'api key'] },
+  plugins: { group: 'automation', keywords: ['插件', '扩展', 'plugin'] },
+  clip: { group: 'collect', keywords: ['剪藏', '浏览器', 'chrome', 'edge', '书签'] },
+  developer: { group: 'system', keywords: ['开发者', '日志', '调试', 'devtools'] }
+}
+
+const requestedTab = typeof route.query.tab === 'string' ? route.query.tab : ''
+const activeTab = ref(NAV.some((n) => n.id === requestedTab) ? requestedTab : 'general')
 const activeNav = computed(() => NAV.find((n) => n.id === activeTab.value) ?? NAV[0]!)
 
 const navQuery = ref('')
 const filteredNav = computed(() => {
   const q = navQuery.value.trim().toLowerCase()
   if (!q) return NAV
-  return NAV.filter((n) => n.label.toLowerCase().includes(q))
+  return NAV.filter((n) => {
+    const meta = NAV_META[n.id]
+    const haystack = [n.label, ...(meta?.keywords ?? [])].join(' ').toLowerCase()
+    return haystack.includes(q)
+  })
 })
+
+const navSections = computed(() => {
+  if (navQuery.value.trim()) {
+    return [
+      { id: 'result', label: `搜索结果 · ${filteredNav.value.length}`, items: filteredNav.value }
+    ]
+  }
+  return NAV_GROUPS.map((g) => ({
+    ...g,
+    items: NAV.filter((n) => NAV_META[n.id]?.group === g.id)
+  })).filter((g) => g.items.length > 0)
+})
+
+// A-02：最近使用（只记页签 id，最多 3 个；坏数据静默丢弃）
+const RECENT_TABS_KEY = 'leaf.settings.recent-tabs'
+function loadRecentTabs(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_TABS_KEY) ?? '[]') as unknown
+    if (!Array.isArray(raw)) return []
+    return raw
+      .filter((id): id is string => typeof id === 'string' && NAV.some((n) => n.id === id))
+      .slice(0, 3)
+  } catch {
+    return []
+  }
+}
+const recentTabs = ref<string[]>(loadRecentTabs())
+const recentNav = computed(() =>
+  recentTabs.value
+    .map((id) => NAV.find((n) => n.id === id))
+    .filter((n): n is (typeof NAV)[number] => !!n)
+)
 
 function gotoTab(id: string): void {
   activeTab.value = id
+  recentTabs.value = [id, ...recentTabs.value.filter((x) => x !== id)].slice(0, 3)
+  try {
+    localStorage.setItem(RECENT_TABS_KEY, JSON.stringify(recentTabs.value))
+  } catch {
+    /* localStorage 不可用时只是没有最近记录 */
+  }
+}
+
+/** 设置页内定位（如“自动备份”在常用页中间，搜索/推荐卡片点进来要滚到位置） */
+function gotoAnchor(tab: string, anchor: string): void {
+  gotoTab(tab)
+  void nextTick(() => document.getElementById(anchor)?.scrollIntoView({ block: 'center' }))
 }
 
 // ── 常用 · 外观（Eagle 主题色板形态；Leaf 为浅色 / 深色 / 跟随系统）──
@@ -1124,29 +1208,64 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <nav class="app-scroll flex-1 overflow-y-auto px-2 pb-3">
-          <button
-            v-for="n in filteredNav"
-            :key="n.id"
-            type="button"
-            class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
-            :class="
-              activeTab === n.id
-                ? 'bg-surface-active text-fg-primary'
-                : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary'
-            "
-            @click="gotoTab(n.id)"
-          >
-            <span v-if="n.glyph" class="w-[15px] text-center text-[13px] leading-none">{{
-              n.glyph
-            }}</span>
-            <AppIcon
-              v-else-if="n.icon"
-              :icon="n.icon"
-              :size="15"
-              class="shrink-0 text-fg-secondary"
-            />
-            <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
-          </button>
+          <!-- A-02：最近使用（搜索时隐藏，避免和结果抢位置） -->
+          <template v-if="!navQuery.trim() && recentNav.length > 0">
+            <p class="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
+              最近使用
+            </p>
+            <button
+              v-for="n in recentNav"
+              :key="`recent-${n.id}`"
+              type="button"
+              class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
+              :class="
+                activeTab === n.id
+                  ? 'bg-surface-active text-fg-primary'
+                  : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary'
+              "
+              @click="gotoTab(n.id)"
+            >
+              <span v-if="n.glyph" class="w-[15px] text-center text-[13px] leading-none">{{
+                n.glyph
+              }}</span>
+              <AppIcon
+                v-else-if="n.icon"
+                :icon="n.icon"
+                :size="15"
+                class="shrink-0 text-fg-secondary"
+              />
+              <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
+            </button>
+          </template>
+
+          <template v-for="g in navSections" :key="g.id">
+            <p class="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
+              {{ g.label }}
+            </p>
+            <button
+              v-for="n in g.items"
+              :key="n.id"
+              type="button"
+              class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
+              :class="
+                activeTab === n.id
+                  ? 'bg-surface-active text-fg-primary'
+                  : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary'
+              "
+              @click="gotoTab(n.id)"
+            >
+              <span v-if="n.glyph" class="w-[15px] text-center text-[13px] leading-none">{{
+                n.glyph
+              }}</span>
+              <AppIcon
+                v-else-if="n.icon"
+                :icon="n.icon"
+                :size="15"
+                class="shrink-0 text-fg-secondary"
+              />
+              <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
+            </button>
+          </template>
           <p v-if="filteredNav.length === 0" class="px-2 py-1 text-[11px] text-fg-muted">
             无匹配的页签
           </p>
@@ -1173,6 +1292,40 @@ onBeforeUnmount(() => {
         <div class="app-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-2">
           <!-- ════════ 常用 ════════ -->
           <template v-if="activeTab === 'general'">
+            <!-- A-02：新用户最常见的三个去处，避免在 13 个页签里翻 -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="mb-2 text-xs font-medium text-fg-primary">推荐设置</h3>
+              <p class="mb-3 text-[11px] leading-relaxed text-fg-muted">
+                第一次使用？先看这三项；其余设置都可以保持默认。
+              </p>
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
+                  @click="gotoTab('autoimport')"
+                >
+                  <span class="block text-[11px] font-medium text-fg-primary">导入与监控</span>
+                  <span class="mt-0.5 block text-[10px] text-fg-muted">自动导入文件夹</span>
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
+                  @click="gotoTab('ai')"
+                >
+                  <span class="block text-[11px] font-medium text-fg-primary">AI 与语义搜索</span>
+                  <span class="mt-0.5 block text-[10px] text-fg-muted">模型 / 自动打标</span>
+                </button>
+                <button
+                  type="button"
+                  class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
+                  @click="gotoAnchor('general', 'settings-backup')"
+                >
+                  <span class="block text-[11px] font-medium text-fg-primary">自动备份</span>
+                  <span class="mt-0.5 block text-[10px] text-fg-muted">数据库定期备份</span>
+                </button>
+              </div>
+            </section>
+
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <h3 class="mb-3 text-xs font-medium text-fg-primary">外观</h3>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
@@ -1311,7 +1464,10 @@ onBeforeUnmount(() => {
             </section>
 
             <!-- F16：库定时备份 -->
-            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+            <section
+              id="settings-backup"
+              class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4"
+            >
               <div class="flex items-center justify-between">
                 <h3 class="text-xs font-medium text-fg-primary">自动备份</h3>
                 <USwitch
