@@ -321,7 +321,18 @@ async function handleRename(): Promise<void> {
       props.photos.map((p, i) => ({ id: p.id, name: renderBase(p, i) }))
     )
     if (result.conflicts.length > 0) {
-      toast.warning(`已重命名 ${result.renamed.length} 项，${result.conflicts.length} 项因重名跳过`)
+      // B-21：冲突 = 预检不通过；若写到一半磁盘失败，主进程已整批回滚并同样落到这里。
+      const names = result.conflicts
+        .slice(0, 5)
+        .map((c) => c.fileName)
+        .join('、')
+      const more = result.conflicts.length > 5 ? ` 等 ${result.conflicts.length} 项` : ''
+      toast.warning(
+        result.renamed.length > 0
+          ? `已重命名 ${result.renamed.length} 项，${result.conflicts.length} 项未改`
+          : `本批未改动（${result.conflicts.length} 项冲突或失败）`,
+        { description: `${names}${more}` }
+      )
     } else {
       toast.success(`已重命名 ${result.renamed.length} 项`)
     }

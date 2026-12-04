@@ -162,6 +162,47 @@ function build() {
     }
   }
 
+  /** B-14：组内改主图（保留哪一张由用户决定，默认仍是分辨率×大小最优） */
+  const handleSetKeep = (group: DuplicateGroup, photoId: string): void => {
+    if (!group.photos.some((p) => p.id === photoId)) return
+    group.keepId = photoId
+  }
+
+  /** B-14：整批按推荐保留项处理；一次确认、一次撤销覆盖全部组 */
+  const handleRemoveAllOthers = (): void => {
+    const others = duplicateGroups.value.flatMap((group) =>
+      group.photos.filter((p) => p.id !== group.keepId).map((p) => p.id)
+    )
+    if (others.length === 0) return
+    requestConfirm(
+      '批量处理相似图片',
+      `按每组推荐保留项，移除其余 ${others.length} 张相似图片吗？\n\n记录会移入回收站，本地文件不受影响。`,
+      '全部移除',
+      async () => {
+        try {
+          await window.api.photos.deleteMultiple(others)
+          toast.success(`已移除 ${others.length} 张相似图片`, {
+            description: '已移入回收站',
+            duration: 10000,
+            action: {
+              label: '撤销',
+              onClick: () => {
+                void window.api.photos.restoreMultiple(others).then(async () => {
+                  await data.loadPhotos()
+                  await rescanLast()
+                })
+              }
+            }
+          })
+          await data.loadPhotos()
+          await rescanLast()
+        } catch (error) {
+          toast.error('批量移除失败', { description: (error as Error).message })
+        }
+      }
+    )
+  }
+
   const handleRemoveOthers = (group: DuplicateGroup): void => {
     const others = group.photos.filter((p) => p.id !== group.keepId).map((p) => p.id)
     if (others.length === 0) return
@@ -208,6 +249,8 @@ function build() {
     runDuplicateScan,
     rescanLast,
     handleFindSimilar,
+    handleSetKeep,
+    handleRemoveAllOthers,
     handleRemoveOthers
   }
 }

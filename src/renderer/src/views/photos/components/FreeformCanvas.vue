@@ -1,5 +1,10 @@
 <template>
-  <div ref="containerRef" class="relative w-full">
+  <div
+    ref="containerRef"
+    class="relative w-full"
+    :class="marquee.marqueeActive.value ? 'select-none' : ''"
+    @pointerdown="marquee.onPointerDown"
+  >
     <div
       class="relative"
       :style="{ width: '100%', height: canvasHeight + 'px' }"
@@ -37,6 +42,17 @@
         />
       </div>
     </div>
+    <!-- 框选橡皮筋（视口坐标；pointer-events 关闭，避免截获拖拽） -->
+    <div
+      v-if="marquee.marqueeActive.value"
+      class="pointer-events-none fixed z-50 border border-brand-500 bg-brand-500/10"
+      :style="{
+        left: `${marquee.marqueeRect.value.x}px`,
+        top: `${marquee.marqueeRect.value.y}px`,
+        width: `${marquee.marqueeRect.value.w}px`,
+        height: `${marquee.marqueeRect.value.h}px`
+      }"
+    />
     <p class="pb-4 pt-1 text-center text-[11px] text-fg-muted">
       自由网格：拖拽摆放 · 角部圆点缩放 · Alt 拖拽关闭吸附 · 双击预览（仅文件夹视图）
     </p>
@@ -57,6 +73,7 @@ import AssetThumb from './AssetThumb.vue'
 import type { Photo } from '../../../types/photo'
 import type { DisplayOptions } from '@renderer/stores/libraryTabs'
 import { usePhotoFilters } from '../composables/usePhotoFilters'
+import { useMarquee } from '../composables/useMarquee'
 import { autoPlace, clampScale, snap } from '../utils/freeformLayout'
 
 const BASE_W = 168
@@ -75,6 +92,8 @@ const emit = defineEmits<{
   ]
   'preview-photo': [photo: Photo]
   'context-menu': [payload: { photo: Photo; x: number; y: number }]
+  /** 空白处框选结束/过程中的最终选中集（与网格框选同语义） */
+  'marquee-select': [ids: string[]]
 }>()
 
 const filters = usePhotoFilters()
@@ -88,6 +107,14 @@ interface Pos {
 const positions = ref<Map<string, Pos>>(new Map())
 const containerRef = ref<HTMLElement | null>(null)
 const canvasW = ref(1200)
+
+const marquee = useMarquee({
+  getContainer: () => containerRef.value,
+  itemSelector: '[data-photo-id]',
+  enabled: () => true,
+  getBaseSelection: () => props.selectedSet,
+  onSelect: (ids) => emit('marquee-select', ids)
+})
 
 const aspectOf = (p: Photo): number =>
   p.width && p.height && p.height > 0 ? p.width / p.height : 1

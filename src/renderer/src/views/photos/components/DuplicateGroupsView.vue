@@ -31,6 +31,15 @@
 
     <!-- 分组列表 -->
     <div v-else class="space-y-4">
+      <!-- B-14：整批按推荐保留项处理（每组保留 keepId，其余移入回收站） -->
+      <div class="flex items-center justify-end">
+        <button
+          class="rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
+          @click="$emit('remove-all-others')"
+        >
+          全部按推荐处理（{{ groups.length }} 组）
+        </button>
+      </div>
       <div
         v-for="(group, gi) in groups"
         :key="gi"
@@ -74,6 +83,13 @@
               {{ photo.fileName }}
             </p>
             <p class="text-[10px] text-gray-400">{{ formatSize(photo.fileSize) }}</p>
+            <button
+              v-if="photo.id !== group.keepId"
+              class="mt-1 w-full rounded border border-line-subtle px-1 py-0.5 text-[10px] text-fg-muted transition-colors hover:border-brand-400 hover:text-brand-600"
+              @click="$emit('set-keep', group, photo.id)"
+            >
+              设为保留
+            </button>
           </div>
         </div>
       </div>
@@ -100,6 +116,8 @@ defineProps<{
 
 defineEmits<{
   'remove-others': [group: DuplicateGroup]
+  'remove-all-others': []
+  'set-keep': [group: DuplicateGroup, photoId: string]
   'preview-photo': [photo: Photo]
   /** F5：重新打开扫描设置 */
   'open-scan-settings': []

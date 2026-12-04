@@ -1406,6 +1406,18 @@ export class PhotoRepository {
     const renamed: Array<{ id: string; fileName: string; filePath: string }> = []
     const conflicts: Array<{ id: string; fileName: string }> = []
 
+    // B-21：先全量预检并生成计划，任何一条不合法/重名都只记冲突，不落盘；
+    // 预检通过后逐条改名，中途 renameSync 失败则把本批已改的按逆序全部回滚。
+    interface RenamePlan {
+      photo: Photo
+      originalPath: string
+      originalName: string
+      newName: string
+      target: string
+    }
+    const plans: RenamePlan[] = []
+    const plannedTargets = new Set<string>()
+
     for (const item of items) {
       const photo = this.getPhotoById(item.id)
       if (!photo) continue
@@ -1415,7 +1427,7 @@ export class PhotoRepository {
       if (typeof item.name === 'string' && item.name.trim().length > 0) {
         base = sanitizeFileNameBase(item.name.trim())
       } else {
-        const seq = (item.start ?? 1) + renamed.length + conflicts.length
+        const seq = (item.start ?? 1) + renamed.length + conflicts.length + plans.length
         // pattern 与 name 同样消毒（审查 P1-2）：模板串来自渲染层，`../` 会逃出素材目录。
         // 序号占号语义保持：冲突跳过的条目也占一个号，避免中途改名导致后续序号回退
         const evaluated = evaluateRenameTokens(item.pattern ?? '', {
@@ -1444,17 +1456,63 @@ export class PhotoRepository {
         conflicts.push({ id: photo.id, fileName: newName })
         continue
       }
-      if (existsSync(target)) {
+      // 目标已存在 = 冲突；同批次内两个条目算到同一目标也拒绝，避免后写覆盖先写。
+      const targetKey = target.normalize('NFC').toLowerCase()
+      if (existsSync(target) || plannedTargets.has(targetKey)) {
         conflicts.push({ id: photo.id, fileName: newName })
         continue
       }
-      renameSync(photo.filePath, target)
+      plannedTargets.add(targetKey)
+      plans.push({
+        photo,
+        originalPath: photo.filePath,
+        originalName: photo.fileName,
+        newName,
+        target
+      })
+    }
+
+    const applied: RenamePlan[] = []
+    const applyPlan = (plan: RenamePlan): void => {
+      renameSync(plan.originalPath, plan.target)
       this.db
         .prepare(
           `UPDATE photo_photos SET file_path = ?, file_name = ?, updated_at = ? WHERE id = ?`
         )
-        .run(target, newName, now(), photo.id)
-      renamed.push({ id: photo.id, fileName: newName, filePath: target })
+        .run(plan.target, plan.newName, now(), plan.photo.id)
+      applied.push(plan)
+      renamed.push({ id: plan.photo.id, fileName: plan.newName, filePath: plan.target })
+    }
+
+    for (const plan of plans) {
+      try {
+        applyPlan(plan)
+      } catch (err) {
+        console.error(
+          '[PhotoRepository] rename failed, rolling back batch:',
+          plan.originalPath,
+          err
+        )
+        // 逆序回滚：只回滚本次已成功改过的条目，未执行的计划保持原样。
+        for (const done of [...applied].reverse()) {
+          try {
+            renameSync(done.target, done.originalPath)
+            this.db
+              .prepare(
+                `UPDATE photo_photos SET file_path = ?, file_name = ?, updated_at = ? WHERE id = ?`
+              )
+              .run(done.originalPath, done.originalName, now(), done.photo.id)
+          } catch (rollbackErr) {
+            console.error('[PhotoRepository] rename rollback failed:', done.target, rollbackErr)
+          }
+        }
+        // 失败项 + 未执行项逐条列出，调用方据此提示“整批已回滚”。
+        for (const pending of plans) {
+          conflicts.push({ id: pending.photo.id, fileName: pending.newName })
+        }
+        renamed.length = 0
+        return { renamed, conflicts }
+      }
     }
     return { renamed, conflicts }
   }

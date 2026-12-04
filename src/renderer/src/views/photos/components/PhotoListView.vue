@@ -32,23 +32,26 @@ const props = withDefaults(
     renamingId?: string | null
     /** 特性：子文件夹卡片（父文件夹视图、includeSubfolders 关闭时由 index.vue 传入） */
     folders?: PhotoFolder[]
+    /** 子文件夹卡片选中态（index.vue 统一持有，跨网格/列表布局保持） */
+    selectedFolderId?: string | null
   }>(),
-  { mode: 'normal', navActiveId: null, renamingId: null, folders: () => [] }
+  { mode: 'normal', navActiveId: null, renamingId: null, folders: () => [], selectedFolderId: null }
 )
 
 // F1：剪切态（Eagle：已剪切素材半透明）
 const clipboard = usePhotoClipboard()
 
 /**
- * 特性：卡片单击选中高亮（v1 边界：文件夹卡片不进多选集——selectedIds 只装素材 id，
- * 框选橡皮筋以 .list-row 为准也不会框到卡片；切视图随组件卸载重置）
+ * 子文件夹卡片选中态由上层统一持有：卡片与素材同权——点击卡片清空素材选中、
+ * 并把卡片 id 交给 index.vue 驱动文件夹检查器；切布局不再丢选中。
  */
-const selectedFolderId = ref<string | null>(null)
 
 const emit = defineEmits<{
   /** 分页化阶段 1：已渲染完所有已加载项且数据源还有下一页 */
   'load-more': []
   'select-photo': [photoId: string, selected: boolean]
+  /** 子文件夹卡片单击（与素材点击同权：上层清素材选中并打开文件夹检查器） */
+  'select-folder': [folderId: string]
   'preview-photo': [photo: Photo]
   /** 设置页「操控·双击文件=在默认应用打开」 */
   'open-photo': [photo: Photo]
@@ -491,7 +494,7 @@ defineExpose({ scrollToPhoto })
             :folder="f"
             variant="row"
             :selected="selectedFolderId === f.id"
-            @select="selectedFolderId = $event"
+            @select="emit('select-folder', $event)"
           />
         </div>
       </div>

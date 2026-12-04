@@ -71,6 +71,8 @@
               :threshold="scan.SIMILARITY_THRESHOLD"
               :scan-label="scan.scanLabel.value"
               @remove-others="scan.handleRemoveOthers"
+              @remove-all-others="scan.handleRemoveAllOthers"
+              @set-keep="scan.handleSetKeep"
               @preview-photo="preview.openPhoto"
               @open-scan-settings="scan.openDuplicateScan"
             />
@@ -83,7 +85,8 @@
               v-else-if="effectiveLayout === 'freeform'"
               :photos="filters.flatDisplayPhotos.value"
               :selected-set="selectedSet"
-              @click-select="keyboard.handleClickSelect"
+              @click-select="handleClickSelectOrFolder"
+              @marquee-select="replaceSelection"
               @preview-photo="onPreviewPhoto"
               @context-menu="openPhotoContextMenu"
             />
@@ -99,13 +102,15 @@
               :nav-active-id="keyboard.navActiveId.value"
               :renaming-id="renamingId"
               :folders="folderCards"
-              @select-photo="handleSelectPhoto"
+              :selected-folder-id="selectedFolderCardId"
+              @select-photo="handleSelectPhotoOrFolder"
+              @select-folder="handleSelectFolder"
               @preview-photo="onPreviewPhoto"
               @open-photo="onOpenPhotoExternal"
               @restore-photo="actions.handleRestoreIds([$event])"
               @context-menu="openPhotoContextMenu"
               @drag-photos="handleDragPhotos"
-              @click-select="keyboard.handleClickSelect"
+              @click-select="handleClickSelectOrFolder"
               @marquee-select="replaceSelection"
               @rename-commit="onRenameCommit"
               @rename-cancel="renamingId = null"
@@ -126,12 +131,14 @@
               :nav-active-id="keyboard.navActiveId.value"
               :renaming-id="renamingId"
               :folders="folderCards"
+              :selected-folder-id="selectedFolderCardId"
               @load-more="onLoadMore"
               @rename-commit="onRenameCommit"
               @rename-cancel="renamingId = null"
               @import-folder="actions.handleImportFolder()"
               @install-extension="extensionGuideOpen = true"
-              @select-photo="handleSelectPhoto"
+              @select-photo="handleSelectPhotoOrFolder"
+              @select-folder="handleSelectFolder"
               @preview-photo="onPreviewPhoto"
               @open-photo="onOpenPhotoExternal"
               @toggle-favorite="actions.handleToggleFavorite"
@@ -139,7 +146,7 @@
               @context-menu="openPhotoContextMenu"
               @drag-photos="handleDragPhotos"
               @add-tag="onAddTag"
-              @click-select="keyboard.handleClickSelect"
+              @click-select="handleClickSelectOrFolder"
               @marquee-select="replaceSelection"
             />
           </div>
@@ -158,10 +165,11 @@
       @relinked="loadAll"
     />
     <FolderInspector
-      v-else-if="filters.activeFolder.value && !previewPhoto"
-      :folder="filters.activeFolder.value"
+      v-else-if="inspectorFolder && !previewPhoto"
+      :folder="inspectorFolder"
+      @close="selectedFolderCardId = null"
       @changed="loadAll"
-      @open-settings="actions.openFolderSettings(filters.activeFolder.value?.id ?? null)"
+      @open-settings="actions.openFolderSettings(inspectorFolder?.id ?? null)"
     />
     <LibraryInfoPanel v-else-if="showLibraryInfo" :photos="filters.flatDisplayPhotos.value" />
 
@@ -352,6 +360,39 @@ const { pendingPrompt, requestPrompt } = useDialogs()
 const { selectedIds, isSelectionMode, clearSelection, handleSelectPhoto, selectAll } =
   usePhotoSelection()
 const filterBarRef = ref<InstanceType<typeof FilterBar> | null>(null)
+/** B-12：子文件夹卡片选中态由页面统一持有（跨网格/列表布局保持，且驱动文件夹检查器） */
+const selectedFolderCardId = ref<string | null>(null)
+const selectedCardFolder = computed(
+  () =>
+    (selectedFolderCardId.value
+      ? data.childFolders.value.find((f) => f.id === selectedFolderCardId.value)
+      : null) ?? null
+)
+const inspectorFolder = computed(() => selectedCardFolder.value ?? filters.activeFolder.value)
+/** 进入/切换文件夹时，上一层的卡片选中必须失效，避免检查器显示已离开的子夹 */
+watch(
+  () => filters.activeFolderId.value,
+  () => {
+    selectedFolderCardId.value = null
+  }
+)
+function handleSelectFolder(id: string): void {
+  clearSelection()
+  selectedFolderCardId.value = id
+}
+/** 点素材即退出卡片选中：检查器在素材/文件夹两种上下文间互斥 */
+function handleSelectPhotoOrFolder(photoId: string, selected: boolean): void {
+  if (selected) selectedFolderCardId.value = null
+  handleSelectPhoto(photoId, selected)
+}
+/** ⌘/Shift 连选同样退出卡片上下文（否则检查器仍停在文件夹） */
+function handleClickSelectOrFolder(
+  photoId: string,
+  modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+): void {
+  selectedFolderCardId.value = null
+  keyboard.handleClickSelect(photoId, modifiers)
+}
 
 // ── D-012 自适应布局 + 显示开关 ──
 const contentScrollRef = ref<HTMLElement | null>(null)
@@ -368,6 +409,7 @@ const showLibraryInfo = computed(
   () =>
     filters.viewDisplay.value.showInspector &&
     !filters.activeFolder.value &&
+    !selectedCardFolder.value &&
     !filters.isMapView.value &&
     !filters.isDuplicateView.value
 )
@@ -1439,6 +1481,8 @@ watch(
 
 /** R1：替换式选中（不翻转「选择模式」，对齐 Eagle 单击语义） */
 function replaceSelection(ids: string[]): void {
+  // 空白框选/点击、素材右键都会走到这里：卡片选中态让位于素材选择。
+  selectedFolderCardId.value = null
   clearSelection()
   for (const id of ids) handleSelectPhoto(id, true)
   // 列表页的单击只走这条（网格走 click-select → 会更新高亮项）。不补上锚点的话，
