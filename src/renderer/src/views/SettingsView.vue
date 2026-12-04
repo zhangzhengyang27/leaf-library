@@ -967,6 +967,7 @@ const aiCfg = ref<{
   model: string
   hint: string
   vision: { model: string; endpoint: string; enabled: boolean; configured: boolean }
+  autoVisionOnImport: boolean
 } | null>(null)
 const aiKeyInput = ref('')
 const aiBusy = ref(false)
@@ -975,6 +976,8 @@ const aiTest = ref('')
 const visionModelInput = ref('')
 const visionEndpointInput = ref('')
 const visionEnabledInput = ref(false)
+/** E-09：入库自动视觉打标（按库 opt-in） */
+const autoVisionInput = ref(false)
 const visionBusy = ref(false)
 const visionTest = ref('')
 /** E-12：AI 描述写入策略 */
@@ -1004,6 +1007,7 @@ async function loadAiConfig(): Promise<void> {
     visionModelInput.value = aiCfg.value.vision.model
     visionEndpointInput.value = aiCfg.value.vision.endpoint
     visionEnabledInput.value = aiCfg.value.vision.enabled
+    autoVisionInput.value = aiCfg.value.autoVisionOnImport
   } catch {
     aiCfg.value = null
   }
@@ -1052,6 +1056,9 @@ async function onSaveVision(): Promise<void> {
     enabled: visionEnabledInput.value
   })
   if (r.ok) {
+    // E-09：自动打标依赖视觉档，与配置一起保存；关掉视觉档时强制关自动打标
+    await window.api.ai.setAutoVision(visionEnabledInput.value && autoVisionInput.value)
+    autoVisionInput.value = visionEnabledInput.value && autoVisionInput.value
     useToast().success('已保存视觉打标配置', {
       description: '图片只以库内缩略图出库（≤768px / 200KB），原图不出库'
     })
@@ -2491,6 +2498,18 @@ onBeforeUnmount(() => {
                   <span class="text-[11px] text-fg-tertiary">开启后位图素材出现看图打标入口</span>
                 </div>
               </div>
+              <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
+                <span class="text-xs text-fg-secondary">入库自动</span>
+                <div class="flex items-center gap-2">
+                  <USwitch v-model="autoVisionInput" :disabled="!visionEnabledInput" />
+                  <span class="text-[11px] text-fg-tertiary">
+                    新导入的位图完成后自动打标；每张 1 次视觉调用，按模型实际 token 计费
+                  </span>
+                </div>
+              </div>
+              <p class="col-start-2 text-[11px] leading-relaxed text-fg-tertiary">
+                默认关闭，开启前建议先用小批量手动试跑；关闭视觉档会同时关闭自动打标。
+              </p>
               <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
                 <span class="text-xs text-fg-secondary">模型名</span>
                 <input

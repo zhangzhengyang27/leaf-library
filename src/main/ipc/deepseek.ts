@@ -10,6 +10,7 @@ import {
   pauseBatch,
   resumeBatch,
   setApiKey,
+  setAutoVisionOnImport,
   setDescriptionPolicy,
   setVisionConfig,
   suggestMeta,
@@ -47,6 +48,9 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
           : {}
       ),
     'ai:testVision': () => testVisionConnection(),
+
+    // E-09：入库自动视觉打标（按库偏好；渲染层只在显式开关后置 true）
+    'ai:setAutoVision': (_e, enabled: unknown) => setAutoVisionOnImport(enabled === true),
 
     'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
 

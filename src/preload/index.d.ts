@@ -458,10 +458,13 @@ export interface API {
         /** 模型名 + 开关 + 主 Key 齐备（能力入口据此出现/缺席） */
         configured: boolean
       }
+      /** E-09：入库自动视觉打标（按库 opt-in，默认关） */
+      autoVisionOnImport: boolean
     }>
     setKey: (key: string) => Promise<{ ok: true } | { ok: false; error: string }>
     clearKey: () => Promise<{ ok: true } | { ok: false; error: string }>
     test: () => Promise<{ ok: true; text: string } | { ok: false; error: string }>
+    setAutoVision: (enabled: boolean) => Promise<{ ok: true }>
     setVisionConfig: (cfg: {
       model: string
       endpoint: string

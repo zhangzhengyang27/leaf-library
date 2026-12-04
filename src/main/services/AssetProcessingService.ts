@@ -40,6 +40,7 @@ import { probeMedia } from '../utils/ffmpegProbe'
 import { MAX_ANALYZE_DURATION_MS, probeAudioFacts } from '../utils/ffmpegAudio'
 import { isPdfLikeFile, renderPdfFirstPage } from './PdfRasterizer'
 import { extractPsdThumbnail, isPsdFile } from './PsdThumbnail'
+import { autoTagPhotoOnImport } from './DeepSeekService'
 
 const execFileAsync = promisify(execFile)
 
@@ -154,7 +155,11 @@ export async function extractVideoFrame(videoPath: string, outPath: string): Pro
 
 export class AssetProcessingService {
   private queue = new PQueue({ concurrency: 2 })
+  /** E-09：入库自动视觉打标单独排队，单并发且绝不阻塞缩略图/EXIF 主流水线 */
+  private visionQueue = new PQueue({ concurrency: 1 })
   private queued = new Set<string>()
+  /** E-09：同一素材只排一次自动视觉打标，重跑缩略图不重复计费 */
+  private autoVisionQueued = new Set<string>()
   private doneCount = 0
   private totalCount = 0
 
@@ -301,6 +306,24 @@ export class AssetProcessingService {
       done: this.doneCount,
       total: Math.max(this.totalCount, this.doneCount)
     })
+  }
+
+  /** E-09：入库自动视觉打标，独立队列、失败只记日志（不改变 thumb_status） */
+  private enqueueAutoVision(photoId: string): void {
+    if (this.autoVisionQueued.has(photoId)) return
+    this.autoVisionQueued.add(photoId)
+    void this.visionQueue
+      .add(async () => {
+        try {
+          const r = await autoTagPhotoOnImport(photoId)
+          if (!r.ok && !r.skipped) {
+            console.warn(`[AssetProcessing] auto vision skipped: ${photoId} ${r.error ?? ''}`)
+          }
+        } catch (err) {
+          console.warn(`[AssetProcessing] auto vision failed: ${photoId}`, err)
+        }
+      })
+      .finally(() => this.autoVisionQueued.delete(photoId))
   }
 
   private async processOne(photoId: string): Promise<void> {
@@ -507,6 +530,14 @@ export class AssetProcessingService {
         longitude: exif?.longitude
       })
       this.notify(photoId, 'done')
+      // E-09：入库自动视觉打标（显式开启才跑；独立队列，不阻塞 OCR/向量）
+      try {
+        if (this.deps.photos.getPhotoById(photoId)?.kind === 'image') {
+          this.enqueueAutoVision(photoId)
+        }
+      } catch {
+        /* 视觉打标不可用：静默跳过 */
+      }
       // F12：OCR 开启时，处理完成的图片低优先级入队识别（不阻塞管线；
       // 钩子自兜底——单测/无全局库环境下 pref 读取会抛错，不能影响管线成败）
       try {

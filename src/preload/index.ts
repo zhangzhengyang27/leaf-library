@@ -231,6 +231,7 @@ const api: API = {
     clearKey: () => ipcRenderer.invoke('ai:clearKey'),
     test: () => ipcRenderer.invoke('ai:test'),
     setVisionConfig: (cfg) => ipcRenderer.invoke('ai:setVisionConfig', cfg),
+    setAutoVision: (enabled) => ipcRenderer.invoke('ai:setAutoVision', enabled),
     testVision: () => ipcRenderer.invoke('ai:testVision'),
     getDescriptionPolicy: () => ipcRenderer.invoke('ai:getDescriptionPolicy'),
     setDescriptionPolicy: (policy) => ipcRenderer.invoke('ai:setDescriptionPolicy', policy),

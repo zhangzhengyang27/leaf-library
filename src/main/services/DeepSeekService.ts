@@ -218,11 +218,28 @@ export function isConfigured(): boolean {
 }
 
 /** 设置页展示用：永不回传 Key 本体 */
+const AUTO_VISION_KEY = 'ai:autoVisionOnImport'
+
+/** E-09：入库自动视觉打标（按库 opt-in；默认关，避免无感产生 API 费用） */
+export function getAutoVisionOnImport(): boolean {
+  try {
+    return prefRepository.get(AUTO_VISION_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setAutoVisionOnImport(enabled: boolean): { ok: true } {
+  prefRepository.set(AUTO_VISION_KEY, enabled ? '1' : '0')
+  return { ok: true }
+}
+
 export function getConfig(): {
   configured: boolean
   model: string
   hint: string
   vision: VisionConfig & { configured: boolean }
+  autoVisionOnImport: boolean
 } {
   const key = readStoredKey()
   const vision = readVisionConfig()
@@ -230,7 +247,8 @@ export function getConfig(): {
     configured: key !== null,
     model: MODEL,
     hint: key ? `…${key.slice(-4)}` : '',
-    vision: { ...vision, configured: isVisionConfigured() }
+    vision: { ...vision, configured: isVisionConfigured() },
+    autoVisionOnImport: getAutoVisionOnImport()
   }
 }
 
@@ -468,6 +486,26 @@ export async function suggestVisionMeta(photoId: string): Promise<SuggestMeta> {
     return { ok: false, error: `模型返回的不是约定结构：${result.text.slice(0, 80)}` }
   }
   return { ok: true, ...parsed, tokens: result.usage }
+}
+
+/**
+ * E-09：入库流水线自动视觉打标。
+ * 只在用户显式开启且视觉模型已配置时执行；单张失败静默返回，不阻塞入库。
+ * 写入规则与手动批量一致：描述按 E-12 策略，标签去重后追加。
+ */
+export async function autoTagPhotoOnImport(
+  photoId: string
+): Promise<SuggestMeta & { skipped?: boolean }> {
+  if (!getAutoVisionOnImport()) return { ok: false, skipped: true, error: '未开启入库自动打标' }
+  if (!isVisionConfigured()) {
+    return { ok: false, skipped: true, error: '未配置视觉模型' }
+  }
+  const r = await suggestVisionMeta(photoId)
+  if (!r.ok) return r
+  const p = photoRepository.getPhotoById(photoId)
+  if (r.description) applyDescription(photoId, r.description, p?.description ?? null)
+  for (const t of r.tags ?? []) photoRepository.addTagToPhotos([photoId], t)
+  return r
 }
 
 /**

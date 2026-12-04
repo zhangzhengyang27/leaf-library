@@ -9,6 +9,7 @@ import {
   VISION_MAX_EDGE,
   VISION_PROBE_PNG_BASE64,
   batchVisionMeta,
+  autoTagPhotoOnImport,
   cancelBatch,
   getBatchState,
   getConfig,
@@ -20,6 +21,7 @@ import {
   parseSuggest,
   resolveVisionEndpoint,
   setApiKey,
+  setAutoVisionOnImport,
   setDescriptionPolicy,
   setVisionConfig,
   suggestVisionMeta,
@@ -559,6 +561,27 @@ describe('batchVisionMeta（批量看图打标）', () => {
     expect(resumeBatch()).toMatchObject({ ok: false })
     expect(cancelBatch()).toMatchObject({ ok: false })
     expect(getBatchState()).toMatchObject({ running: false, paused: false, cancelled: false })
+  })
+
+  it('E-09 入库自动打标默认关；开启后按描述策略写入并追加标签', async () => {
+    setAutoVisionOnImport(false)
+    expect(getConfig().autoVisionOnImport).toBe(false)
+    await configureVision()
+    setAutoVisionOnImport(true)
+    repos.photoRepository.getPhotoById.mockReturnValue(makePhoto({ id: 'img1' }))
+    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
+    const r = await autoTagPhotoOnImport('img1')
+    expect(r).toMatchObject({ ok: true })
+    expect(repos.photoRepository.setDescription).toHaveBeenCalledWith('img1', '一只橘猫趴在窗台')
+    expect(repos.photoRepository.addTagToPhotos).toHaveBeenCalledWith(['img1'], '猫')
+    setAutoVisionOnImport(false)
+  })
+
+  it('E-09 未开启时直接跳过，不发请求', async () => {
+    setAutoVisionOnImport(false)
+    const r = await autoTagPhotoOnImport('img1')
+    expect(r).toMatchObject({ ok: false, skipped: true })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('写盘文件里 Key 密文与 vision 明文配置共存（setApiKey 不清 vision）', () => {
