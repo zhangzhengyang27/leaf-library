@@ -674,6 +674,8 @@ export interface API {
     }>
     exportCsv: (photoIds: string[]) => Promise<{ ok: boolean; error?: string; count?: number }>
     copyText: (text: string) => Promise<boolean>
+    /** B-24：Alt+拖动走系统原生文件拖拽；只接受库内已登记路径 */
+    startDrag: (filePaths: string[]) => Promise<boolean>
     getClipboardText: () => Promise<string>
     /** ④-3：复制缩略图位图到剪贴板 */
     copyThumbToClipboard: (id: string) => Promise<boolean>

@@ -12,13 +12,14 @@ import {
 } from 'fs'
 import { tmpdir } from 'node:os'
 import type { BrowserWindow, OpenDialogOptions } from 'electron'
-import { ClipboardItem, clipboard, dialog, ipcMain, shell } from 'electron'
+import { ClipboardItem, clipboard, dialog, ipcMain, nativeImage, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { extractPathsFromText } from '../utils/clipboardPaths'
 import { showOpenDialogFor, showSaveDialogFor } from '../modules/dialogs'
 import { getActiveLibrary, activeSubdir } from '../modules/libraryRegistry'
 import { screenshotFileName } from '../utils/screenshotFile'
 import { registerPrefixedHandlers, sanitizeIpcMessage } from './utils'
+import { log } from '../services/LogService'
 import { PHOTO_IPC_SCHEMAS } from './photosSchemas'
 import { PhotoDataStore, type Photo, type SmartAlbumRules } from '../stores/PhotoDataStore'
 import { photoRepository } from '../db/repos'
@@ -1457,6 +1458,37 @@ export function registerPhotoIpcHandlers(
       } catch (err) {
         return { ok: false as const, error: sanitizeIpcMessage(err) }
       }
+    }
+  })
+
+  /**
+   * B-24：原生文件拖出（Alt+拖动）。HTML5 `text/uri-list` 在部分应用（微信/Figma）不认，
+   * 这里用 Electron `webContents.startDrag` 交 CF_HDROP / macOS promise 给系统。
+   * 只放行库内已登记文件，避免渲染层借拖拽读任意路径。
+   */
+  ipcMain.removeHandler('photos:startDrag')
+  ipcMain.handle('photos:startDrag', (event, filePaths: unknown): boolean => {
+    if (!Array.isArray(filePaths)) return false
+    const paths = filePaths
+      .slice(0, 20)
+      .map((p) => String(p ?? ''))
+      .filter((p) => p && existsSync(p) && !!photoStore.getPhotoByPath(p))
+    if (paths.length === 0) return false
+    const first = photoStore.getPhotoByPath(paths[0])
+    let icon = nativeImage.createEmpty()
+    if (first) {
+      const thumb = getThumbnailService()?.getCachedPath(first.id, 256)
+      if (thumb) {
+        const img = nativeImage.createFromPath(thumb)
+        if (!img.isEmpty()) icon = img.resize({ width: 64, height: 64 })
+      }
+    }
+    try {
+      event.sender.startDrag({ file: paths[0], files: paths, icon })
+      return true
+    } catch (err) {
+      log.warn('photos', `startDrag failed: ${sanitizeIpcMessage(err)}`)
+      return false
     }
   })
 

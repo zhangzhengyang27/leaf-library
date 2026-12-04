@@ -369,6 +369,8 @@ const api: API = {
     exportCsv: (photoIds) => ipcRenderer.invoke('photos:exportCsv', photoIds),
     // D-012 二轮 R2/R4/R5
     copyText: (text) => ipcRenderer.invoke('photos:copyText', text),
+    // B-24：Alt+拖动时交给系统原生拖拽（CF_HDROP / macOS file promise）
+    startDrag: (filePaths) => ipcRenderer.invoke('photos:startDrag', filePaths),
     getClipboardText: () => ipcRenderer.invoke('photos:getClipboardText'),
     copyThumbToClipboard: (id) => ipcRenderer.invoke('photos:copyThumbToClipboard', id),
     copyBase64: (id) => ipcRenderer.invoke('photos:copyBase64', id),

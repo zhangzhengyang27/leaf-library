@@ -461,11 +461,17 @@ const selectedSet = computed(() => new Set(selectedIds.value))
 
 function handleDragPhotos({ photo, e }: { photo: Photo; e: DragEvent }): void {
   const ids = selectedIds.value.includes(photo.id) ? [...selectedIds.value] : [photo.id]
+  const photos = data.byIds(ids)
+  // B-24：Alt+拖动 = 系统原生拖出（微信/Figma/资源管理器认 CF_HDROP）。
+  // 普通拖动保持内部语义（文件夹/标签命中依赖 application/x-leaf-photos）。
+  if (e.altKey && photos.length > 0) {
+    void window.api.photos.startDrag(photos.map((p) => p.filePath))
+    return
+  }
   e.dataTransfer?.setData('application/x-leaf-photos', JSON.stringify(ids))
   if (e.dataTransfer) {
     e.dataTransfer.effectAllowed = 'copyMove'
     // §2.D 拖出到外部：提供 file:// URI 列表，可直接落入 Finder/资源管理器
-    const photos = data.byIds(ids)
     const uris = photos.map((p) => `file://${p.filePath.replace(/\\/g, '/')}`).join('\r\n')
     if (uris) e.dataTransfer.setData('text/uri-list', uris)
   }
