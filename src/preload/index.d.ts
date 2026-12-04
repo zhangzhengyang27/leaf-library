@@ -12,6 +12,9 @@ import type { ImportDuplicatePolicy, ImportFailure, ImportReport } from '@shared
 
 export type { ImportDuplicatePolicy, ImportFailure, ImportReport }
 
+/** E-12：AI 生成描述写入策略 */
+export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
+
 export interface Tag {
   id: string
   name: string
@@ -432,6 +435,11 @@ export interface API {
       enabled: boolean
     }) => Promise<{ ok: true } | { ok: false; error: string }>
     testVision: () => Promise<{ ok: true; text: string } | { ok: false; error: string }>
+    /** E-12：AI 描述写入策略（默认 empty-only） */
+    getDescriptionPolicy: () => Promise<DescriptionPolicy>
+    setDescriptionPolicy: (
+      policy: DescriptionPolicy
+    ) => Promise<{ ok: true } | { ok: false; error: string }>
     batchMeta: (ids: string[]) => Promise<{
       done: number
       skipped: number

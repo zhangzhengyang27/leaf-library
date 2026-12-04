@@ -25,6 +25,7 @@ import { isSafeRenamePattern } from '@shared/filename'
 import { hasAiWorthyText } from '@shared/ocrText'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { tagRepository } from '../db/repos/TagRepository'
+import { prefRepository } from '../db/repos/PrefRepository'
 import { getThumbnailService } from './ThumbnailService'
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions'
@@ -618,6 +619,25 @@ export interface BatchMetaResult {
 
 /** 在飞标记：IPC 可重复触发，重入会让两条进度流互相覆盖计数（文本/视觉两路共用一把锁） */
 let batchRunning = false
+/** E-12：AI 描述写入策略（默认只填空描述，绝不覆盖用户手写备注） */
+export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
+const DESCRIPTION_POLICY_KEY = 'ai:descriptionPolicy'
+const DESCRIPTION_POLICIES: DescriptionPolicy[] = ['empty-only', 'overwrite', 'append', 'keep']
+
+export function getDescriptionPolicy(): DescriptionPolicy {
+  const raw = prefRepository.get(DESCRIPTION_POLICY_KEY)
+  return DESCRIPTION_POLICIES.includes(raw as DescriptionPolicy)
+    ? (raw as DescriptionPolicy)
+    : 'empty-only'
+}
+
+export function setDescriptionPolicy(policy: unknown): { ok: boolean; error?: string } {
+  if (!DESCRIPTION_POLICIES.includes(policy as DescriptionPolicy)) {
+    return { ok: false, error: '无效的描述写入策略' }
+  }
+  prefRepository.set(DESCRIPTION_POLICY_KEY, String(policy))
+  return { ok: true }
+}
 /** 单次批量上限：每条都是一次付费调用，宁可让人分批发也不要手滑跑穿库 */
 const BATCH_LIMIT = 200
 
@@ -628,6 +648,27 @@ const ZERO_RESULT = (): BatchMetaResult => ({
   tokens: { prompt: 0, completion: 0 },
   requested: 0
 })
+
+/**
+ * E-12：按策略写入 AI 描述。
+ * - empty-only：仅空描述
+ * - overwrite：覆盖
+ * - append：追加一段（同文不重复追加）
+ * - keep：完全不写
+ */
+function applyDescription(id: string, generated: string, existing: string | null): void {
+  const policy = getDescriptionPolicy()
+  const old = (existing ?? '').trim()
+  const text = generated.trim()
+  if (!text || policy === 'keep') return
+  if (policy === 'empty-only' && old) return
+  if (policy === 'overwrite') {
+    photoRepository.setDescription(id, text)
+    return
+  }
+  if (old.includes(text)) return
+  photoRepository.setDescription(id, old ? `${old}\n\n${text}` : text)
+}
 
 /**
  * 批量主循环（文本链/视觉链共用）：串行单并发，每条一次请求；
@@ -654,11 +695,9 @@ async function runBatchLoop(
       else failed += 1
     } else {
       const p = photoRepository.getPhotoById(id)
-      // 描述只在为空时写入——用户自己写的备注不能被模型覆盖；
+      // E-12：描述按用户策略写入；默认只在为空时填，绝不覆盖手写备注。
       // 标签走 addTagToPhotos（同名复用 + INSERT OR IGNORE），重复跑不会长重复行
-      if (r.description && !(p?.description ?? '').trim()) {
-        photoRepository.setDescription(id, r.description)
-      }
+      if (r.description) applyDescription(id, r.description, p?.description ?? null)
       for (const t of r.tags ?? []) photoRepository.addTagToPhotos([id], t)
       done += 1
     }

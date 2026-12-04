@@ -10,10 +10,12 @@ import {
   VISION_PROBE_PNG_BASE64,
   batchVisionMeta,
   getConfig,
+  getDescriptionPolicy,
   isAllowedVisionEndpoint,
   isVisionConfigured,
   resolveVisionEndpoint,
   setApiKey,
+  setDescriptionPolicy,
   setVisionConfig,
   suggestVisionMeta,
   testVisionConnection,
@@ -65,6 +67,15 @@ const repos = vi.hoisted(() => ({
 }))
 vi.mock('../../db/repos/PhotoRepository', () => ({ photoRepository: repos.photoRepository }))
 vi.mock('../../db/repos/TagRepository', () => ({ tagRepository: repos.tagRepository }))
+vi.mock('../../db/repos/PrefRepository', () => {
+  const store = new Map<string, string>()
+  return {
+    prefRepository: {
+      get: (key: string) => store.get(key) ?? null,
+      set: (key: string, value: string) => store.set(key, value)
+    }
+  }
+})
 
 // ── 缩略图桩：视觉输入只来自这里 ──
 const thumbs = vi.hoisted(() => ({
@@ -527,5 +538,16 @@ describe('batchVisionMeta（批量看图打标）', () => {
     }
     expect(typeof raw.key).toBe('string')
     expect(raw.vision?.model).toBe('deepseek-vl2')
+  })
+})
+
+describe('E-12 AI 描述写入策略', () => {
+  it('默认 empty-only，非法值被拒且不改当前策略', () => {
+    expect(getDescriptionPolicy()).toBe('empty-only')
+    expect(setDescriptionPolicy('overwrite')).toEqual({ ok: true })
+    expect(getDescriptionPolicy()).toBe('overwrite')
+    expect(setDescriptionPolicy('garbage').ok).toBe(false)
+    expect(getDescriptionPolicy()).toBe('overwrite')
+    expect(setDescriptionPolicy('empty-only')).toEqual({ ok: true })
   })
 })

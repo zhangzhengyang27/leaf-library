@@ -4,7 +4,9 @@ import {
   batchVisionMeta,
   clearApiKey,
   getConfig,
+  getDescriptionPolicy,
   setApiKey,
+  setDescriptionPolicy,
   setVisionConfig,
   suggestMeta,
   suggestRenamePattern,
@@ -41,6 +43,10 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
           : {}
       ),
     'ai:testVision': () => testVisionConnection(),
+
+    'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
+
+    'ai:setDescriptionPolicy': (_e, policy: unknown) => setDescriptionPolicy(policy),
 
     'ai:batchMeta': async (_e, ids: unknown) => {
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []

@@ -936,6 +936,25 @@ const visionEndpointInput = ref('')
 const visionEnabledInput = ref(false)
 const visionBusy = ref(false)
 const visionTest = ref('')
+/** E-12：AI 描述写入策略 */
+const descPolicy = ref<'empty-only' | 'overwrite' | 'append' | 'keep'>('empty-only')
+const descPolicyBusy = ref(false)
+
+async function loadDescPolicy(): Promise<void> {
+  try {
+    descPolicy.value = await window.api.ai.getDescriptionPolicy()
+  } catch {
+    descPolicy.value = 'empty-only'
+  }
+}
+
+async function onSaveDescPolicy(): Promise<void> {
+  descPolicyBusy.value = true
+  const r = await window.api.ai.setDescriptionPolicy(descPolicy.value)
+  if (r.ok) useToast().success('描述写入策略已保存')
+  else useToast().error('保存失败', { description: r.error })
+  descPolicyBusy.value = false
+}
 
 async function loadAiConfig(): Promise<void> {
   try {
@@ -1179,6 +1198,7 @@ function onSaveSettings(): void {
 
 onMounted(() => {
   void loadVectorStatus()
+  void loadDescPolicy()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
   unsubscribe = window.api.update.onEvent((e: UpdateEvent) => {
@@ -2284,7 +2304,27 @@ onBeforeUnmount(() => {
               </div>
             </section>
 
-            <!-- 视觉打标（M3 看图工作流）：OpenAI 兼容端点 + DeepSeek 预设 -->
+            <!-- E-12：AI 生成描述写入策略 -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">AI 描述写入策略</h3>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                控制「AI 摘要与标签」生成的描述如何落库；标签始终按同名复用追加，不受此设置影响。
+              </p>
+              <div class="mt-3 flex items-center gap-2">
+                <select
+                  v-model="descPolicy"
+                  :disabled="descPolicyBusy"
+                  class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  @change="onSaveDescPolicy"
+                >
+                  <option value="empty-only">仅空描述时填入（默认）</option>
+                  <option value="overwrite">覆盖已有描述</option>
+                  <option value="append">追加到已有描述后</option>
+                  <option value="keep">保留描述，不写入</option>
+                </select>
+              </div>
+            </section>
+
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
                 <h3 class="text-xs font-medium text-fg-primary">视觉打标</h3>

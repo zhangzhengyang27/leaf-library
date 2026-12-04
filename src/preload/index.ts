@@ -222,6 +222,8 @@ const api: API = {
     test: () => ipcRenderer.invoke('ai:test'),
     setVisionConfig: (cfg) => ipcRenderer.invoke('ai:setVisionConfig', cfg),
     testVision: () => ipcRenderer.invoke('ai:testVision'),
+    getDescriptionPolicy: () => ipcRenderer.invoke('ai:getDescriptionPolicy'),
+    setDescriptionPolicy: (policy) => ipcRenderer.invoke('ai:setDescriptionPolicy', policy),
     batchMeta: (ids) => ipcRenderer.invoke('ai:batchMeta', ids),
     batchVision: (ids) => ipcRenderer.invoke('ai:batchVision', ids),
     onBatch: (callback): (() => void) => {
