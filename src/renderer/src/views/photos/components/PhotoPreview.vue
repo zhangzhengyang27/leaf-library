@@ -469,6 +469,45 @@
             @dblclick="toggleActualSize"
             @mousedown="onPanStart"
           />
+          <!-- F-16：预览失败诊断（盖住占位图，给原因与自救入口） -->
+          <div
+            v-if="imgFailed"
+            class="absolute inset-0 flex items-center justify-center bg-black/55 p-6"
+            @click.stop
+          >
+            <div
+              class="w-full max-w-md rounded-xl border border-white/15 bg-surface-1 p-4 text-left shadow-2xl"
+            >
+              <div class="text-sm font-medium text-fg-primary">预览打不开</div>
+              <p class="mt-1 text-xs leading-5 text-fg-secondary">{{ previewFailureReason }}</p>
+              <p class="mt-1 truncate text-[11px] text-fg-muted" :title="photo.filePath">
+                {{ photo.fileName }} · {{ photo.filePath }}
+              </p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
+                  @click="openFailedWithSystem"
+                >
+                  用系统应用打开
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
+                  @click="copyFailedPath"
+                >
+                  复制路径
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
+                  @click="retryFailedThumb"
+                >
+                  重新生成缩略图
+                </button>
+              </div>
+            </div>
+          </div>
           <!-- M1 标注 overlay：只在图片态、标注模式开着、自然尺寸已知时挂载。
                不设 z-index（DOM 序在缩放 HUD 之前），滚轮缩放经 stage 的 wheel 照常生效 -->
           <PhotoAnnotationOverlay
@@ -1786,6 +1825,43 @@ const handleImageError = (): void => {
     return
   }
   imgFailed.value = true
+}
+
+/** F-16：失败原因按已知状态分类，不再只显示“打不开” */
+const previewFailureReason = computed(() => {
+  const p = props.photo
+  if (!p) return ''
+  if (p.missingAt) return '原文件已被移动或删除（断链）。可用“复制路径”确认，或在库内重新定位。'
+  if (p.thumbError) return `解码/缩略图失败：${p.thumbError}`
+  const ext = fileExt.value.toLowerCase()
+  if (['psd', 'tif', 'tiff', 'exr', 'tga', 'dpx', 'heic', 'heif'].includes(ext)) {
+    return `Chromium 不能直接解码 .${ext} 原图；可尝试“重新生成缩略图”，或用系统应用打开。`
+  }
+  return '文件可能损坏、没有读取权限，或格式不被内置预览支持。'
+})
+
+async function openFailedWithSystem(): Promise<void> {
+  if (!props.photo) return
+  const ok = await window.api.system.openPath(props.photo.filePath)
+  if (!ok) useToast().error('系统打开失败', { description: '文件不存在或没有关联应用' })
+}
+
+async function copyFailedPath(): Promise<void> {
+  if (!props.photo) return
+  await window.api.photos.copyText(props.photo.filePath)
+  useToast().info('已复制文件路径')
+}
+
+async function retryFailedThumb(): Promise<void> {
+  if (!props.photo) return
+  try {
+    await window.api.photos.reanalyzeAssets([props.photo.id], { thumbs: true })
+    imgFailed.value = false
+    thumbFallback.value = false
+    useToast().success('已重新生成缩略图')
+  } catch (e) {
+    useToast().error('重新生成失败', { description: (e as Error).message })
+  }
 }
 
 watch(
