@@ -188,6 +188,7 @@ test('缺陷2/3：侧栏徽章与「未标签」视图都按 SQL 取数', async 
 })
 
 test('G4：Office 文档经系统通路拿到真缩略图（此前只有扩展名字母卡）', async () => {
+  test.skip(process.platform !== 'darwin', '系统缩略图通路（sips/QuickLook）只在 macOS 可用')
   const page = await getMainWindow()
   // importedId 就是 beforeAll 里导入的 sample.docx。
   // 断言用 colorDominant 而不是 width/height：主色只有在校好一张真预览 PNG 之后才算得出来，

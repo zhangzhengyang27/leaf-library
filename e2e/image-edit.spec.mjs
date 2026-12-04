@@ -152,7 +152,7 @@ test('非 legacy 库：旋转先收副本，原文件不动，派生数据全部
     expect(before.filePath.startsWith(libraryDir)).toBe(true)
 
     const r = await page.evaluate(async (pid) => await window.api.edit.rotate(pid, 90), id)
-    expect(r.ok).toBe(true)
+    expect(r.ok, r.error ?? '').toBe(true)
     // ① 原文件字节完全没动（这是整条设计的前提）
     expect(readFileSync(src).equals(srcBefore)).toBe(true)
     // ② 等"重算后的终态"：thumbStatus 回到 1 且宽高已换向。

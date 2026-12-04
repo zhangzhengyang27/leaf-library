@@ -17,7 +17,7 @@ import { test, expect } from 'playwright/test'
 import { _electron as electron } from 'playwright'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -231,26 +231,42 @@ test('导入目录镜像建夹 → 挂载点 → 粘贴位图 → 侧栏计数 �
     expect(badCp.ok).toBe(false)
     expect(badCp.error).toContain('码点')
 
-    // ── 8. 剪贴板里的中文路径：真主进程写 NSFilenamesPboardType，再走 ⌘V 那条解析 ──
+    // ── 8. 剪贴板里的中文路径：平台各自写真实格式，再走 ⌘V 那条解析 ──
     const cnFile = join(srcRoot, '红色海报', '局部', 'a2.txt')
     // 这一段动的是**系统**剪贴板：先把用户的原内容存下来，无论断言成败都必须放回去
-    const saved = await app.evaluate(({ clipboard }) => ({
-      files: clipboard.readBuffer('NSFilenamesPboardType').toString('utf8'),
-      text: clipboard.readText()
-    }))
     let parsed = []
-    try {
-      await app.evaluate(({ clipboard }, pp) => {
-        const plist = `<?xml version="1.0" encoding="UTF-8"?>\n<plist><array><string>${pp}</string></array></plist>`
-        clipboard.writeBuffer('NSFilenamesPboardType', Buffer.from(plist, 'utf8'))
-      }, cnFile)
-      parsed = await page.evaluate(() => window.api.photos.getClipboardFiles())
-    } finally {
-      await app.evaluate(({ clipboard }, prev) => {
-        if (prev.files)
-          clipboard.writeBuffer('NSFilenamesPboardType', Buffer.from(prev.files, 'utf8'))
-        if (prev.text) clipboard.writeText(prev.text)
-      }, saved)
+    if (process.platform === 'darwin') {
+      const saved = await app.evaluate(({ clipboard }) => ({
+        files: clipboard.readBuffer('NSFilenamesPboardType').toString('utf8'),
+        text: clipboard.readText()
+      }))
+      try {
+        await app.evaluate(({ clipboard }, pp) => {
+          const plist = `<?xml version="1.0" encoding="UTF-8"?>\n<plist><array><string>${pp}</string></array></plist>`
+          clipboard.writeBuffer('NSFilenamesPboardType', Buffer.from(plist, 'utf8'))
+        }, cnFile)
+        parsed = await page.evaluate(() => window.api.photos.getClipboardFiles())
+      } finally {
+        await app.evaluate(({ clipboard }, prev) => {
+          if (prev.files)
+            clipboard.writeBuffer('NSFilenamesPboardType', Buffer.from(prev.files, 'utf8'))
+          if (prev.text) clipboard.writeText(prev.text)
+        }, saved)
+      }
+    } else {
+      // Windows/Linux 没有 NSFilenamesPboardType：资源管理器文件复制是 text/uri-list
+      const savedText = await app.evaluate(({ clipboard }) => clipboard.readText())
+      try {
+        await app.evaluate(({ clipboard, ClipboardItem }, uri) => {
+          clipboard.write([new ClipboardItem({ 'text/uri-list': uri })])
+        }, pathToFileURL(cnFile).href)
+        parsed = await page.evaluate(() => window.api.photos.getClipboardFiles())
+      } finally {
+        await app.evaluate(({ clipboard }, text) => {
+          if (text) clipboard.writeText(text)
+          else clipboard.clear()
+        }, savedText)
+      }
     }
     expect(parsed, '中文路径必须整条解析出来（ASCII 白名单会把它截成三段废路径）').toContain(cnFile)
   } finally {

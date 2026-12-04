@@ -13,7 +13,7 @@
 import { test, expect } from 'playwright/test'
 import { _electron as electron } from 'playwright'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 
@@ -96,7 +96,7 @@ async function closeApp() {
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无法写 TS 返回类型
 async function openPreviewOf(page, file) {
   await page.evaluate(async (p) => await window.api.photos.importPaths([p]), file)
-  const name = file.split('/').pop()
+  const name = basename(file)
 
   // 走 IPC 直接导入不会触发渲染层那套池子刷新（拖拽路径才会），所以重加载一次
   // 让网格从库里读——wallpaper-fit 那条也是这么做的

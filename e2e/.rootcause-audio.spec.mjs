@@ -17,7 +17,7 @@ import { test } from 'playwright/test'
 import { _electron as electron } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -37,7 +37,7 @@ const TMP = realpathSync(tmpdir())
 function removeScratchDir(dir) {
   if (!dir) return
   const abs = realpathSync(dir)
-  if (!abs.startsWith(TMP + '/') || !/^leaf-rootcause-/.test(basename(abs))) {
+  if (!abs.startsWith(TMP + sep) || !/^leaf-rootcause-/.test(basename(abs))) {
     throw new Error(`拒绝删除非常规临时目录：${abs}`)
   }
   rmSync(abs, { recursive: true, force: true })
@@ -205,30 +205,35 @@ const probe = async (page, url) =>
         resolve(o)
       }, 2500)
     })
-    /** B. 协议回执：整份 + 带 Range */
-    const r0 = await fetch(u)
-    const b0 = await r0.arrayBuffer()
-    const r1 = await fetch(u, { headers: { Range: 'bytes=0-1023' } })
-    const b1 = await r1.arrayBuffer()
-    const http = {
-      get: `${r0.status}/${r0.headers.get('content-type')}/${r0.headers.get('accept-ranges')}/${b0.byteLength}`,
-      range: `${r1.status}/${r1.headers.get('content-range')}/${b1.byteLength}`
+    /** B. 协议回执：整份 + 带 Range；fetch 失败只记诊断，不让整条 probe 断在这里 */
+    let http
+    try {
+      const r0 = await fetch(u)
+      const b0 = await r0.arrayBuffer()
+      const r1 = await fetch(u, { headers: { Range: 'bytes=0-1023' } })
+      const b1 = await r1.arrayBuffer()
+      http = {
+        get: `${r0.status}/${r0.headers.get('content-type')}/${r0.headers.get('accept-ranges')}/${b0.byteLength}`,
+        range: `${r1.status}/${r1.headers.get('content-range')}/${b1.byteLength}`
+      }
+      /** C. 同字节 blob: */
+      let blobErr = 'ok'
+      const el2 = new Audio()
+      el2.src = URL.createObjectURL(new Blob([b0], { type: r0.headers.get('content-type') || '' }))
+      el2.controls = true
+      document.body.appendChild(el2)
+      await el2.play().catch((e) => {
+        blobErr = e.name
+      })
+      await new Promise((r) => setTimeout(r, 1500))
+      const blob = { blobErr, t: Number(el2.currentTime.toFixed(2)), rs: el2.readyState }
+      el2.pause()
+      el2.remove()
+      /** D. file:// 直读同一路径（绕开协议层，看是不是自定义 scheme 本身的问题） */
+      return { direct, http, blob }
+    } catch (e) {
+      return { direct, http: `fetch-error:${e?.name}:${e?.message}`, blob: null }
     }
-    /** C. 同字节 blob: */
-    let blobErr = 'ok'
-    const el2 = new Audio()
-    el2.src = URL.createObjectURL(new Blob([b0], { type: r0.headers.get('content-type') || '' }))
-    el2.controls = true
-    document.body.appendChild(el2)
-    await el2.play().catch((e) => {
-      blobErr = e.name
-    })
-    await new Promise((r) => setTimeout(r, 1500))
-    const blob = { blobErr, t: Number(el2.currentTime.toFixed(2)), rs: el2.readyState }
-    el2.pause()
-    el2.remove()
-    /** D. file:// 直读同一路径（绕开协议层，看是不是自定义 scheme 本身的问题） */
-    return { direct, http, blob }
   }, url)
 
 test('长 mp3 / 短 mp3 / m4a 三份对照', async () => {

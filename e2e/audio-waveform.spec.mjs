@@ -19,7 +19,7 @@ import { test, expect } from 'playwright/test'
 import { _electron as electron } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -110,7 +110,7 @@ function removeScratchDir(dir) {
   if (!dir) return
   const abs = realpathSync(dir)
   const ours = /^leaf-(wave|probe)-/.test(basename(abs))
-  if (!abs.startsWith(TMP + '/') || !ours) {
+  if (!abs.startsWith(TMP + sep) || !ours) {
     throw new Error(`拒绝删除非常规临时目录：${abs}（应为 ${TMP} 下 leaf-wave-* 之类的目录）`)
   }
   rmSync(abs, { recursive: true, force: true })
@@ -205,11 +205,11 @@ test('波形与 BPM 落库并回到 IPC：400 峰 + 120 BPM ±10', async () => {
 test('预览里的波形条能播、能点着 seek', async () => {
   test.setTimeout(240_000)
   if (!ffmpegPath || !existsSync(ffmpegPath)) throw new Error('找不到随包 ffmpeg')
-  const track = makeClickTrack('click-120.m4a')
+  const track = makeClickTrack('click-120.mp3')
   const page = await launch()
   try {
     await page.evaluate(async (p) => await window.api.photos.importPaths([p]), track)
-    const id = await idOf(page, 'click-120.m4a')
+    const id = await idOf(page, 'click-120.mp3')
     await expect
       .poll(
         () =>
@@ -221,7 +221,7 @@ test('预览里的波形条能播、能点着 seek', async () => {
       )
       .toBe(400)
     await page.reload({ waitUntil: 'domcontentloaded' })
-    const card = page.locator('[data-photo-id]').filter({ hasText: 'click-120.m4a' }).first()
+    const card = page.locator('[data-photo-id]').filter({ hasText: 'click-120.mp3' }).first()
     await card.waitFor({ timeout: 20_000 })
     await card.dblclick()
     const canvas = page.locator('.fixed canvas[data-waveform]')
@@ -263,9 +263,9 @@ test('预览里的波形条能播、能点着 seek', async () => {
                       src: a.src,
                       // 协议层回执：404 与「解码器不认」要分开看（/private 那条坑就是这么抓到的）
                       http: a
-                        ? await fetch(a.src).then(
-                            (r) => `${r.status}/${r.headers.get('content-type')}`
-                          )
+                        ? await fetch(a.src)
+                            .then((r) => `${r.status}/${r.headers.get('content-type')}`)
+                            .catch((e) => `fetch-error:${e?.name}`)
                         : null
                     }
                   : null,
@@ -274,7 +274,12 @@ test('预览里的波形条能播、能点着 seek', async () => {
                 // 页面不可见时 Chromium 会挂起媒体加载（fetch 不受影响），
                 // 这条就是用来把"环境不给看"和"代码坏了"分开的
                 blobPlay: await (async () => {
-                  const b = await (await fetch(a.src)).blob()
+                  let b
+                  try {
+                    b = await (await fetch(a.src)).blob()
+                  } catch (e) {
+                    return `fetch-error:${e?.name}`
+                  }
                   const el = new Audio(URL.createObjectURL(b))
                   el.controls = true
                   document.body.appendChild(el)

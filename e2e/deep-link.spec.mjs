@@ -51,7 +51,13 @@ async function launch(extraArgs = []) {
   const env = { ...process.env }
   delete env.ELECTRON_RUN_AS_NODE
   app = await electron.launch({
-    args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`, ...extraArgs],
+    // `--` 必须加：Windows Electron 会把紧跟其后的第一个 leaf:// 当成 URL 打开，
+    // 后面再跟第二条参数时整个进程会直接退出（Playwright 报 Process failed to launch）
+    args: [
+      MAIN_ENTRY,
+      `--user-data-dir=${userDataDir}`,
+      ...(extraArgs.length ? ['--', ...extraArgs] : [])
+    ],
     launchOptions: { env }
   })
   const page = await getMainWindow()
