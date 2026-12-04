@@ -39,7 +39,34 @@ export interface MergeResult {
   photosAdded: number
   photosSkipped: number
   tagsAdded: number
+  /** B-16：用户中途取消（已提交的分块保留） */
+  cancelled?: boolean
+  /** B-16：某分块失败后的可读原因（已提交的分块保留） */
+  error?: string
 }
+
+/** B-16：合并前预览，避免用户对 10 万条库“盲合并” */
+export interface MergePreview {
+  photosTotal: number
+  photosToAdd: number
+  photosSkipped: number
+  tagsTotal: number
+  tagsToAdd: number
+}
+
+export interface MergeProgress {
+  phase: 'tags' | 'photos' | 'done'
+  current: number
+  total: number
+  photosAdded: number
+  photosSkipped: number
+  tagsAdded: number
+  cancelled?: boolean
+  error?: string
+}
+
+/** 每个 webContents 同时只允许一个合并任务；取消按 sender.id 置位 */
+const mergeCancelled = new Set<number>()
 
 export function registerLibrariesIpcHandlers(): void {
   ipcMain.removeHandler('libraries:list')
@@ -91,8 +118,8 @@ export function registerLibrariesIpcHandlers(): void {
     app.quit()
   })
 
-  ipcMain.removeHandler('libraries:mergeFrom')
-  ipcMain.handle('libraries:mergeFrom', (_e, sourceId: string): MergeResult => {
+  ipcMain.removeHandler('libraries:mergePreview')
+  ipcMain.handle('libraries:mergePreview', (_e, sourceId: string): MergePreview => {
     const reg = listLibraries().find((l) => l.id === sourceId)
     if (!reg) throw new Error('源资源库不存在')
     if (reg.id === getActiveLibrary().id) throw new Error('不能合并当前资源库')
@@ -102,7 +129,81 @@ export function registerLibrariesIpcHandlers(): void {
     const source = new Database(sourcePath, { readonly: true })
     try {
       const target = database.handle
-      const result: MergeResult = { photosAdded: 0, photosSkipped: 0, tagsAdded: 0 }
+      const existsByPath = target.prepare(`SELECT 1 FROM photo_photos WHERE file_path = ? LIMIT 1`)
+      const existsBySource = target.prepare(
+        `SELECT 1 FROM photo_photos WHERE source_path = ? LIMIT 1`
+      )
+      const photos = source
+        .prepare(buildSourcePhotoSelect(source, 'deleted_at IS NULL'))
+        .all() as Array<Record<string, unknown>>
+      let skipped = 0
+      for (const row of photos) {
+        const original = String(row.file_path)
+        if (existsByPath.get(original) || existsBySource.get(original)) skipped += 1
+      }
+
+      const targetTagNames = new Set(
+        (target.prepare(`SELECT name FROM tag_tags`).all() as Array<{ name: string }>).map((t) =>
+          t.name.toLowerCase()
+        )
+      )
+      const sourceTags = source.prepare(`SELECT name FROM tag_tags`).all() as Array<{
+        name: string
+      }>
+      let tagsToAdd = 0
+      for (const t of sourceTags) {
+        if (!targetTagNames.has(t.name.toLowerCase())) tagsToAdd += 1
+      }
+      return {
+        photosTotal: photos.length,
+        photosToAdd: photos.length - skipped,
+        photosSkipped: skipped,
+        tagsTotal: sourceTags.length,
+        tagsToAdd
+      }
+    } finally {
+      source.close()
+    }
+  })
+
+  ipcMain.removeHandler('libraries:cancelMerge')
+  ipcMain.handle('libraries:cancelMerge', (event): boolean => {
+    mergeCancelled.add(event.sender.id)
+    return true
+  })
+
+  ipcMain.removeHandler('libraries:mergeFrom')
+  ipcMain.handle('libraries:mergeFrom', async (event, sourceId: string): Promise<MergeResult> => {
+    const reg = listLibraries().find((l) => l.id === sourceId)
+    if (!reg) throw new Error('源资源库不存在')
+    if (reg.id === getActiveLibrary().id) throw new Error('不能合并当前资源库')
+    const sourcePath = dbPathOf(reg)
+    if (!existsSync(sourcePath)) throw new Error('源资源库文件不存在')
+
+    const senderId = event.sender.id
+    mergeCancelled.delete(senderId)
+    const source = new Database(sourcePath, { readonly: true })
+    const sendProgress = (
+      phase: MergeProgress['phase'],
+      current: number,
+      total: number,
+      extra?: { cancelled?: boolean; error?: string }
+    ): void => {
+      if (event.sender.isDestroyed()) return
+      event.sender.send('libraries:mergeProgress', {
+        phase,
+        current,
+        total,
+        photosAdded: result.photosAdded,
+        photosSkipped: result.photosSkipped,
+        tagsAdded: result.tagsAdded,
+        ...extra
+      } satisfies MergeProgress)
+    }
+
+    const result: MergeResult = { photosAdded: 0, photosSkipped: 0, tagsAdded: 0 }
+    try {
+      const target = database.handle
 
       // 标签字典按名称映射：source tag_tags.name → target tag_tags.id
       const targetTagByName = new Map<string, string>()
@@ -119,19 +220,22 @@ export function registerLibrariesIpcHandlers(): void {
         .prepare(`SELECT id, name, created_at, updated_at FROM tag_tags`)
         .all() as Array<{ id: string; name: string; created_at: number; updated_at: number }>
       const tagIdMap = new Map<string, string>()
-      for (const st of sourceTags) {
-        const key = st.name.toLowerCase()
-        const existing = targetTagByName.get(key)
-        if (existing) {
-          tagIdMap.set(st.id, existing)
-        } else {
-          const newId = cryptoRandomId()
-          insertTag.run(newId, st.name, st.created_at, st.updated_at)
-          targetTagByName.set(key, newId)
-          tagIdMap.set(st.id, newId)
-          result.tagsAdded += 1
+      target.transaction((): void => {
+        for (const st of sourceTags) {
+          const key = st.name.toLowerCase()
+          const existing = targetTagByName.get(key)
+          if (existing) {
+            tagIdMap.set(st.id, existing)
+          } else {
+            const newId = cryptoRandomId()
+            insertTag.run(newId, st.name, st.created_at, st.updated_at)
+            targetTagByName.set(key, newId)
+            tagIdMap.set(st.id, newId)
+            result.tagsAdded += 1
+          }
         }
-      }
+      })()
+      sendProgress('tags', sourceTags.length, sourceTags.length)
 
       // 素材：按 file_path + source_path 双重去重
       const existsByPath = target.prepare(`SELECT 1 FROM photo_photos WHERE file_path = ? LIMIT 1`)
@@ -153,90 +257,108 @@ export function registerLibrariesIpcHandlers(): void {
         .all() as Array<Record<string, unknown>>
       const tagLinks = source.prepare(`SELECT tag_id FROM photo_tags WHERE photo_id = ?`)
 
-      /** 本次搬进当前库的副本；事务失败时只删确实没落库的那些 */
-      const copiedTargets: string[] = []
-      let copied = 0
       let copyFailed = 0
+      const CHUNK_SIZE = 100
+      const stillInDb = target.prepare(`SELECT 1 FROM photo_photos WHERE file_path = ? LIMIT 1`)
 
-      const tx = target.transaction((): void => {
-        for (const row of photos) {
-          const original = String(row.file_path)
-          // 先去重再拷贝：反过来会为一条本来就在库里的素材白拷一份字节
-          if (existsByPath.get(original) || existsBySource.get(original)) {
-            result.photosSkipped += 1
-            continue
-          }
-          let filePath = original
-          let sourcePath: string | null = null
-          if (!photoStore.isInsideLibrary(original) && existsSync(original)) {
-            const dest = photoStore.copyIntoLibrary(original)
-            if (dest) {
-              filePath = dest
-              sourcePath = original
-              copiedTargets.push(dest)
-              copied += 1
-            } else {
-              copyFailed += 1
+      for (let start = 0; start < photos.length; start += CHUNK_SIZE) {
+        if (mergeCancelled.has(senderId)) {
+          result.cancelled = true
+          break
+        }
+        const chunk = photos.slice(start, start + CHUNK_SIZE)
+        /** 本分块搬进当前库的副本；分块事务失败时只删确实没落库的那些 */
+        const copiedTargets: string[] = []
+        const tx = target.transaction((): void => {
+          for (const row of chunk) {
+            const original = String(row.file_path)
+            // 先去重再拷贝：反过来会为一条本来就在库里的素材白拷一份字节
+            if (existsByPath.get(original) || existsBySource.get(original)) {
+              result.photosSkipped += 1
+              continue
+            }
+            let filePath = original
+            let sourcePathValue: string | null = null
+            if (!photoStore.isInsideLibrary(original) && existsSync(original)) {
+              const dest = photoStore.copyIntoLibrary(original)
+              if (dest) {
+                filePath = dest
+                sourcePathValue = original
+                copiedTargets.push(dest)
+              } else {
+                copyFailed += 1
+              }
+            }
+            if (existsByPath.get(filePath)) {
+              result.photosSkipped += 1
+              continue
+            }
+            const newPhotoId = cryptoRandomId()
+            insertPhoto.run(
+              newPhotoId,
+              filePath,
+              row.file_name,
+              row.file_size,
+              row.width,
+              row.height,
+              row.mime_type,
+              row.taken_at,
+              row.imported_at,
+              row.updated_at,
+              row.hash,
+              row.is_favorite,
+              row.source ?? 'merged',
+              row.kind ?? 'image',
+              row.source_url,
+              row.description,
+              row.rating ?? 0,
+              row.fs_created_at,
+              row.fs_modified_at,
+              sourcePathValue
+            )
+            result.photosAdded += 1
+            const links = tagLinks.all(String(row.id)) as Array<{ tag_id: string }>
+            for (const link of links) {
+              const targetTagId = tagIdMap.get(link.tag_id)
+              if (targetTagId) insertPhotoTag.run(newPhotoId, targetTagId, Date.now())
             }
           }
-          if (existsByPath.get(filePath)) {
-            result.photosSkipped += 1
-            continue
+        })
+        try {
+          tx()
+        } catch (err) {
+          // 本分块整体回滚：只清掉本块搬进来、确实没落库的副本。
+          // 之前已提交的分块保持原样，因此合并是“分块可续”的，不是全有或全无。
+          for (const t of copiedTargets) {
+            try {
+              if (existsSync(t) && !stillInDb.get(t)) unlinkSync(t)
+            } catch {
+              /* 删不掉的留给断链扫描 */
+            }
           }
-          const newPhotoId = cryptoRandomId()
-          insertPhoto.run(
-            newPhotoId,
-            filePath,
-            row.file_name,
-            row.file_size,
-            row.width,
-            row.height,
-            row.mime_type,
-            row.taken_at,
-            row.imported_at,
-            row.updated_at,
-            row.hash,
-            row.is_favorite,
-            row.source ?? 'merged',
-            row.kind ?? 'image',
-            row.source_url,
-            row.description,
-            row.rating ?? 0,
-            row.fs_created_at,
-            row.fs_modified_at,
-            sourcePath
-          )
-          result.photosAdded += 1
-          const links = tagLinks.all(String(row.id)) as Array<{ tag_id: string }>
-          for (const link of links) {
-            const targetTagId = tagIdMap.get(link.tag_id)
-            if (targetTagId) insertPhotoTag.run(newPhotoId, targetTagId, Date.now())
-          }
+          result.error = err instanceof Error ? err.message : String(err)
+          log.error('libraries', `merge chunk failed: ${result.error}`)
+          break
         }
-      })
-      try {
-        tx()
-      } catch (err) {
-        const stillInDb = target.prepare(`SELECT 1 FROM photo_photos WHERE file_path = ? LIMIT 1`)
-        for (const t of copiedTargets) {
-          try {
-            // better-sqlite3 的 transaction 抛错即整体回滚，这里回滚后所有副本都是孤儿；
-            // 但仍按"有没有落库"过一遍——万一将来这里改成分批提交（像 addPhotos 那样），
-            // 无脑删就会把已提交行的文件删掉，那正是 D-020 审查在导入链上抓到的同一个错
-            if (existsSync(t) && !stillInDb.get(t)) unlinkSync(t)
-          } catch {
-            /* 删不掉的留给断链扫描 */
-          }
-        }
-        throw err
+        sendProgress('photos', Math.min(start + chunk.length, photos.length), photos.length)
+        // 让出事件循环：10 万条库按 100 条一块提交，UI 的进度条与取消按钮始终可响应
+        await new Promise<void>((resolve) => setImmediate(resolve))
       }
+
+      sendProgress('photos', result.cancelled ? 0 : photos.length, photos.length, {
+        cancelled: result.cancelled,
+        error: result.error
+      })
       log.info(
         'libraries',
         `merged from ${sourceId}: +${result.photosAdded} photos, ${result.photosSkipped} skipped, ` +
-          `+${result.tagsAdded} tags, 搬入副本 ${copied} 个（拷贝失败 ${copyFailed} 个，仍按原路径并入）`
+          `+${result.tagsAdded} tags, 搬入副本（拷贝失败 ${copyFailed} 个，仍按原路径并入）` +
+          (result.cancelled ? '（用户取消）' : '') +
+          (result.error ? `（中断：${result.error}）` : '')
       )
       return result
     } finally {
+      mergeCancelled.delete(senderId)
       source.close()
     }
   })

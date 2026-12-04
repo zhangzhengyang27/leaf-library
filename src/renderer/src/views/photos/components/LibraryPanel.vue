@@ -1104,7 +1104,18 @@ function onSidebarVisibility(): void {
   sidebarVis.value = loadSidebarVis()
 }
 onMounted(() => window.addEventListener('leaf:sidebar-visibility', onSidebarVisibility))
+onMounted(() => {
+  const off = window.api.libraries.onMergeProgress?.((p) => {
+    mergeProgress.value = p
+  })
+  offMergeProgress = typeof off === 'function' ? off : null
+})
 onUnmounted(() => window.removeEventListener('leaf:sidebar-visibility', onSidebarVisibility))
+onUnmounted(() => {
+  if (typeof offMergeProgress === 'function') offMergeProgress()
+  offMergeProgress = null
+  mergeProgress.value = null
+})
 
 // ── R4/R5：文件夹解锁会话缓存 + 封面/锁标记 ──
 const unlockedFolderIds = ref<Set<string>>(new Set())
@@ -1121,6 +1132,22 @@ interface LibraryView {
 const { requestPrompt, requestConfirm } = useDialogs()
 const libraryList = ref<LibraryView[]>([])
 const activeLibraryName = ref('默认资源库')
+/** B-16：合并进度（按 100 条分块提交，主进程逐块推送） */
+interface MergeProgressView {
+  phase: 'tags' | 'photos' | 'done'
+  current: number
+  total: number
+  photosAdded: number
+  photosSkipped: number
+  tagsAdded: number
+  cancelled?: boolean
+  error?: string
+}
+const mergeProgress = ref<MergeProgressView | null>(null)
+let offMergeProgress: (() => void) | null = null
+function cancelMerge(): void {
+  void window.api.libraries.cancelMerge()
+}
 
 async function reloadLibraries(): Promise<void> {
   try {
@@ -1209,17 +1236,55 @@ function openLibraryMenu(e: MouseEvent): void {
           title: '合并其它资源库',
           label: '来源资源库名称',
           initialValue: '',
-          confirmLabel: '合并',
+          confirmLabel: '预览',
           onSubmit: async (name) => {
             const source = libraryList.value.find((l) => !l.active && l.name === name.trim())
             if (!source) {
               useToast().error('未找到该资源库', { description: name })
               return
             }
-            const result = await window.api.libraries.mergeFrom(source.id)
-            useToast().success('合并完成', {
-              description: `新增 ${result.photosAdded} 项素材、${result.tagsAdded} 个标签；跳过重复 ${result.photosSkipped} 项`
-            })
+            try {
+              const preview = await window.api.libraries.mergePreview(source.id)
+              requestConfirm(
+                `合并「${source.name}」？`,
+                `共 ${preview.photosTotal} 项素材：将新增 ${preview.photosToAdd} 项、跳过重复 ${preview.photosSkipped} 项；` +
+                  `标签新增 ${preview.tagsToAdd} 个。合并会拷贝源库文件字节，可随时取消。`,
+                '开始合并',
+                async () => {
+                  mergeProgress.value = {
+                    phase: 'tags',
+                    current: 0,
+                    total: 0,
+                    photosAdded: 0,
+                    photosSkipped: 0,
+                    tagsAdded: 0
+                  }
+                  try {
+                    const result = await window.api.libraries.mergeFrom(source.id)
+                    mergeProgress.value = null
+                    if (result.error) {
+                      useToast().warning('合并中断', {
+                        description: `已新增 ${result.photosAdded} 项；${result.error}`
+                      })
+                    } else if (result.cancelled) {
+                      useToast().info('已取消合并', {
+                        description: `已保留新增的 ${result.photosAdded} 项素材、${result.tagsAdded} 个标签`
+                      })
+                    } else {
+                      useToast().success('合并完成', {
+                        description: `新增 ${result.photosAdded} 项素材、${result.tagsAdded} 个标签；跳过重复 ${result.photosSkipped} 项`
+                      })
+                    }
+                    await reloadLibraries()
+                  } catch (error) {
+                    mergeProgress.value = null
+                    throw error
+                  }
+                }
+              )
+            } catch (error) {
+              useToast().error('预览失败', { description: (error as Error).message })
+            }
           }
         })
       } else if (key === 'remove') {
@@ -1488,6 +1553,42 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           type="text"
           placeholder="筛选"
           class="h-8 w-full rounded-md border border-line-default bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
+        />
+      </div>
+    </div>
+
+    <!-- B-16：合并进度（主进程按 100 条一块提交并推送；取消只停后续块，已提交块保留） -->
+    <div
+      v-if="mergeProgress"
+      class="mx-2 mb-2 rounded-lg border border-line-default bg-surface-1 p-2 shadow-sm"
+    >
+      <div class="mb-1 flex items-center justify-between text-[11px] text-fg-secondary">
+        <span>
+          {{
+            mergeProgress.phase === 'tags'
+              ? '正在合并标签…'
+              : mergeProgress.phase === 'done'
+                ? '合并收尾…'
+                : `正在合并素材 ${mergeProgress.current}/${mergeProgress.total}`
+          }}
+        </span>
+        <button
+          type="button"
+          class="rounded px-1 text-[11px] text-fg-muted hover:text-danger-600"
+          @click="cancelMerge()"
+        >
+          取消
+        </button>
+      </div>
+      <div class="h-1 overflow-hidden rounded-full bg-surface-3">
+        <div
+          class="h-full bg-brand-500 transition-[width] duration-200"
+          :style="{
+            width:
+              mergeProgress.total > 0
+                ? `${Math.min(100, (mergeProgress.current / mergeProgress.total) * 100)}%`
+                : '8%'
+          }"
         />
       </div>
     </div>

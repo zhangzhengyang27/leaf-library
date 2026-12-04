@@ -66,11 +66,33 @@ export interface API {
     rename: (id: string, name: string) => Promise<boolean>
     unregister: (id: string) => Promise<boolean>
     switchTo: (id: string) => Promise<void>
+    mergePreview: (sourceId: string) => Promise<{
+      photosTotal: number
+      photosToAdd: number
+      photosSkipped: number
+      tagsTotal: number
+      tagsToAdd: number
+    }>
     mergeFrom: (sourceId: string) => Promise<{
       photosAdded: number
       photosSkipped: number
       tagsAdded: number
+      cancelled?: boolean
+      error?: string
     }>
+    cancelMerge: () => Promise<boolean>
+    onMergeProgress: (
+      cb: (payload: {
+        phase: 'tags' | 'photos' | 'done'
+        current: number
+        total: number
+        photosAdded: number
+        photosSkipped: number
+        tagsAdded: number
+        cancelled?: boolean
+        error?: string
+      }) => void
+    ) => () => void
     moveTo: (
       targetLibraryId: string,
       photoIds: string[]

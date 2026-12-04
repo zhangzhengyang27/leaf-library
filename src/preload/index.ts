@@ -19,7 +19,37 @@ const api: API = {
     rename: (id, name) => ipcRenderer.invoke('libraries:rename', id, name),
     unregister: (id) => ipcRenderer.invoke('libraries:unregister', id),
     switchTo: (id) => ipcRenderer.invoke('libraries:switch', id),
+    mergePreview: (sourceId) => ipcRenderer.invoke('libraries:mergePreview', sourceId),
     mergeFrom: (sourceId) => ipcRenderer.invoke('libraries:mergeFrom', sourceId),
+    cancelMerge: () => ipcRenderer.invoke('libraries:cancelMerge'),
+    onMergeProgress: (
+      cb: (payload: {
+        phase: 'tags' | 'photos' | 'done'
+        current: number
+        total: number
+        photosAdded: number
+        photosSkipped: number
+        tagsAdded: number
+        cancelled?: boolean
+        error?: string
+      }) => void
+    ) => {
+      const listener = (
+        _e: Electron.IpcRendererEvent,
+        payload: {
+          phase: 'tags' | 'photos' | 'done'
+          current: number
+          total: number
+          photosAdded: number
+          photosSkipped: number
+          tagsAdded: number
+          cancelled?: boolean
+          error?: string
+        }
+      ): void => cb(payload)
+      ipcRenderer.on('libraries:mergeProgress', listener)
+      return () => ipcRenderer.removeListener('libraries:mergeProgress', listener)
+    },
     moveTo: (targetLibraryId, photoIds) =>
       ipcRenderer.invoke('libraries:moveTo', targetLibraryId, photoIds)
   },
