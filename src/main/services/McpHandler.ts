@@ -230,6 +230,96 @@ const TOOLS: ToolDef[] = [
       return [{ type: 'image', data: buf.toString('base64'), mimeType }]
     }
   },
+  {
+    name: 'leaf_list_tags',
+    description:
+      '列出库内正在使用的标签名（去重排序）。可按 prefix 过滤前 N 个，便于选择后再写回。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prefix: { type: 'string', description: '可选前缀（不区分大小写）' },
+        limit: { type: 'number', description: '返回条数上限，默认 200，最大 1000' }
+      }
+    },
+    run: (args, ctx) => {
+      const prefix = typeof args.prefix === 'string' ? args.prefix.trim().toLowerCase() : ''
+      const limit = Math.min(Math.max(Number(args.limit) || 200, 1), 1000)
+      const all = ctx.photos.getAllTags()
+      const list = prefix ? all.filter((t) => t.toLowerCase().startsWith(prefix)) : all
+      return { total: list.length, items: list.slice(0, limit) }
+    }
+  },
+  {
+    name: 'leaf_remove_tags',
+    description: '从一个或多个素材移除标签（标签名不区分大小写）。返回实际移除的条目数。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: '素材 id 列表' },
+        tags: { type: 'array', items: { type: 'string' }, description: '要移除的标签名列表' }
+      },
+      required: ['ids', 'tags']
+    },
+    run: (args, ctx) => {
+      const ids = Array.isArray(args.ids) ? args.ids.map(String) : []
+      const tags = Array.isArray(args.tags)
+        ? args.tags
+            .map(String)
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+      let removed = 0
+      for (const id of ids) {
+        const before = ctx.photos.getPhotoById(id)
+        if (!before) continue
+        const beforeCount = before.tags.length
+        let current = before
+        for (const tag of tags) current = ctx.photos.removeTag(id, tag) ?? current
+        removed += Math.max(0, beforeCount - current.tags.length)
+      }
+      return { removed, ids: ids.length, tags: tags.length }
+    }
+  },
+  {
+    name: 'leaf_set_rating',
+    description: '设置一个或多个素材的评分（0-5，0 为清除评分）。返回命中素材数。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: '素材 id 列表' },
+        rating: { type: 'number', description: '0-5 的整数' }
+      },
+      required: ['ids', 'rating']
+    },
+    run: (args, ctx) => {
+      const ids = Array.isArray(args.ids) ? args.ids.map(String) : []
+      const raw = Number(args.rating)
+      if (!Number.isFinite(raw)) throw new Error('rating must be a number 0-5')
+      const rating = Math.max(0, Math.min(5, Math.round(raw)))
+      let applied = 0
+      for (const id of ids) if (ctx.photos.setRating(id, rating)) applied += 1
+      return { applied, rating }
+    }
+  },
+  {
+    name: 'leaf_update_description',
+    description: '更新单个素材的描述（纯文本；传空串清除）。返回更新后的摘要。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '素材 id' },
+        description: { type: 'string', description: '新描述，最长 5000 字' }
+      },
+      required: ['id', 'description']
+    },
+    run: (args, ctx) => {
+      const id = String(args.id ?? '')
+      const description = String(args.description ?? '').slice(0, 5000)
+      const updated = ctx.photos.setDescription(id, description)
+      if (!updated) throw new Error(`not found: ${id}`)
+      return photoSummary(updated)
+    }
+  },
   // —— 阶段 5.2 可写工具 ——
   {
     name: 'leaf_add_tags',
@@ -320,7 +410,38 @@ const TOOLS: ToolDef[] = [
   }
 ]
 
-const SERVER_INFO = { name: 'leaf-photos-mcp', version: '1.0.0' }
+const SERVER_INFO = { name: 'leaf-photos-mcp', version: '1.1.0' }
+
+const RESOURCES = [
+  {
+    uri: 'leaf://library/stats',
+    name: '素材库统计',
+    description: '各类型数量、收藏数、最早/最晚导入时间（JSON）',
+    mimeType: 'application/json'
+  },
+  {
+    uri: 'leaf://library/tags',
+    name: '标签列表',
+    description: '库内正在使用的标签名（JSON 数组，最多 1000 个）',
+    mimeType: 'application/json'
+  }
+]
+
+const PROMPTS = [
+  {
+    name: 'library_overview',
+    description: '让 Agent 先读库统计与标签，再给出素材库整理建议',
+    arguments: []
+  },
+  {
+    name: 'find_and_tag',
+    description: '按关键词检索、看图后给素材补标签与描述',
+    arguments: [
+      { name: 'keyword', description: '检索关键词（文件名/描述）', required: true },
+      { name: 'tag', description: '希望补充的标签名', required: false }
+    ]
+  }
+]
 
 /** 处理一条 JSON-RPC 请求；body 解析失败由 HTTP 层兜底 */
 export async function handleMcpJsonRpc(
@@ -354,11 +475,115 @@ export async function handleMcpJsonRpc(
     case 'initialize':
       return ok({
         protocolVersion: '2025-06-18',
-        capabilities: { tools: {} },
+        capabilities: {
+          tools: {},
+          resources: {},
+          prompts: {}
+        },
         serverInfo: SERVER_INFO
       })
     case 'ping':
       return ok({})
+    case 'resources/list':
+      return ok({ resources: RESOURCES })
+    case 'resources/templates/list':
+      return ok({
+        resourceTemplates: [
+          {
+            uriTemplate: 'leaf://photo/{id}',
+            name: '单个素材元数据',
+            description: '按素材 id 读取完整元数据（JSON）；id 从 leaf_photos_search 获取',
+            mimeType: 'application/json'
+          }
+        ]
+      })
+    case 'resources/read': {
+      const uri = String((body.params as { uri?: unknown } | undefined)?.uri ?? '')
+      if (uri === 'leaf://library/stats') {
+        return ok({
+          contents: [
+            {
+              uri,
+              mimeType: 'application/json',
+              text: JSON.stringify(ctx.photos.getLibraryStats(), null, 2)
+            }
+          ]
+        })
+      }
+      if (uri === 'leaf://library/tags') {
+        return ok({
+          contents: [
+            {
+              uri,
+              mimeType: 'application/json',
+              text: JSON.stringify(ctx.photos.getAllTags().slice(0, 1000), null, 2)
+            }
+          ]
+        })
+      }
+      const match = /^leaf:\/\/photo\/([0-9a-fA-F-]{36})$/.exec(uri)
+      if (match) {
+        const p = ctx.photos.getPhotoById(match[1])
+        if (!p) return err(-32004, `Resource not found: ${uri}`)
+        return ok({
+          contents: [
+            {
+              uri,
+              mimeType: 'application/json',
+              text: JSON.stringify({ ...photoSummary(p), filePath: p.filePath }, null, 2)
+            }
+          ]
+        })
+      }
+      return err(-32004, `Resource not found: ${uri.slice(0, 200)}`)
+    }
+    case 'prompts/list':
+      return ok({ prompts: PROMPTS })
+    case 'prompts/get': {
+      const params = (body.params ?? {}) as Record<string, unknown>
+      const name = String(params.name ?? '')
+      const args = (params.arguments ?? {}) as Record<string, unknown>
+      if (name === 'library_overview') {
+        const stats = ctx.photos.getLibraryStats()
+        const tags = ctx.photos.getAllTags().slice(0, 50)
+        return ok({
+          description: '素材库总览',
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text:
+                  `这是 Leaf 素材库的统计：${JSON.stringify(stats)}\n` +
+                  `常用标签（前 50）：${tags.join('、') || '（无）'}\n\n` +
+                  `请先总结库里有什么，再给出 3 条可执行的整理建议（标签合并/命名/待补元数据）。`
+              }
+            }
+          ]
+        })
+      }
+      if (name === 'find_and_tag') {
+        const keyword = String(args.keyword ?? '').trim()
+        if (!keyword) return err(-32602, 'keyword is required')
+        const tag = String(args.tag ?? '').trim()
+        return ok({
+          description: '检索并补标签',
+          messages: [
+            {
+              role: 'user',
+              content: {
+                type: 'text',
+                text:
+                  `请用 leaf_photos_search 检索「${keyword}」，对候选逐张用 leaf_get_image(size=thumb) 看图；` +
+                  `只给确实匹配的素材写标签${tag ? `「${tag}」` : ''}，必要时用 leaf_update_description 补一句客观描述。` +
+                  `写回前先告诉我你准备改哪些 id、依据是什么。`
+              }
+            }
+          ]
+        })
+      }
+      return err(-32602, `Unknown prompt: ${name}`)
+    }
     case 'tools/list':
       return ok({
         tools: TOOLS.map((t) => ({

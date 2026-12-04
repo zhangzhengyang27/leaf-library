@@ -44,7 +44,7 @@ Content-Type: application/json
 }
 ```
 
-重启客户端后，让它列出工具，应能看到 `leaf_photos_search` 等 7 个工具。
+重启客户端后，让它列出工具，应能看到 `leaf_photos_search` 等 11 个工具。
 
 ## 3. Cursor
 
@@ -71,11 +71,27 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 | `leaf_photo_detail` | 按 id 取详情（标签、评分、描述、尺寸、来源） | 读 |
 | `leaf_library_stats` | 库统计（数量、类型分布等） | 读 |
 | `leaf_get_image` | 返回缩略图（默认）或原图内容；原图上限 8MB | 读 |
+| `leaf_list_tags` | 列出库内标签，可按前缀过滤 | 读 |
 | `leaf_add_tags` | 给指定素材加标签 | 写 |
+| `leaf_remove_tags` | 从指定素材移除标签 | 写 |
+| `leaf_set_rating` | 设置评分 0–5 | 写 |
+| `leaf_update_description` | 更新单条描述（空串清除） | 写 |
 | `leaf_import_paths` | 导入本机路径（单次上限 200） | 写 |
 | `leaf_add_bookmark` | 新增网址书签 | 写 |
 
 当前没有文件夹/智能夹 CRUD、移动/删除、导出、标注工具；这些在路线图。写操作没有 dry-run 与 scoped token，执行前请让 Agent 先列出将影响的素材 id，确认后再调用。
+
+### 4.1 资源与提示
+
+服务同时实现 MCP resources / prompts，客户端支持时会自动出现：
+
+| 类型 | 名称 | 内容 |
+| --- | --- | --- |
+| resource | `leaf://library/stats` | 库统计 JSON |
+| resource | `leaf://library/tags` | 标签列表 JSON（最多 1000） |
+| resource template | `leaf://photo/{id}` | 单素材完整元数据 JSON |
+| prompt | `library_overview` | 先读统计与标签，再给 3 条整理建议 |
+| prompt | `find_and_tag` | 按关键词检索、看图后补标签/描述（写入前先确认） |
 
 ## 5. 示例提示
 

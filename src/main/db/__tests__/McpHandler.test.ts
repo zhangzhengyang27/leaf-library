@@ -71,7 +71,7 @@ describe('McpHandler', () => {
     expect(res.body).toBeNull()
   })
 
-  it('tools/list 列出 8 个工具（4 只读 + 4 可写）', async () => {
+  it('tools/list 列出 11 个工具（5 只读 + 6 可写）', async () => {
     const res = await handleMcpJsonRpc(rpc(2, 'tools/list'), ctx)
     const tools = (res.body!.result as { tools: Array<{ name: string }> }).tools
     expect(tools.map((t) => t.name)).toEqual([
@@ -79,6 +79,10 @@ describe('McpHandler', () => {
       'leaf_photo_detail',
       'leaf_library_stats',
       'leaf_get_image',
+      'leaf_list_tags',
+      'leaf_remove_tags',
+      'leaf_set_rating',
+      'leaf_update_description',
       'leaf_add_tags',
       'leaf_import_paths',
       'leaf_add_bookmark'
@@ -148,6 +152,91 @@ describe('McpHandler', () => {
     }
     expect(data.total).toBe(2)
     expect(data.byKind).toMatchObject({ image: 1, video: 1 })
+  })
+
+  it('leaf_list_tags / remove_tags / set_rating / update_description 写回生效', async () => {
+    const p = repo.addPhoto('/tmp/tagme.png', { kind: 'image' })
+    repo.addTag(p.id, '风景')
+    repo.addTag(p.id, '夜景')
+
+    const listed = await handleMcpJsonRpc(
+      rpc(20, 'tools/call', { name: 'leaf_list_tags', arguments: { prefix: '夜' } }),
+      ctx
+    )
+    const tags = JSON.parse(
+      (listed.body!.result as { content: Array<{ text: string }> }).content[0].text
+    ) as { total: number; items: string[] }
+    expect(tags.items).toEqual(['夜景'])
+
+    const removed = await handleMcpJsonRpc(
+      rpc(21, 'tools/call', {
+        name: 'leaf_remove_tags',
+        arguments: { ids: [p.id], tags: ['风景'] }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((removed.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ removed: 1 })
+    expect(repo.getPhotoById(p.id)?.tags).toEqual(['夜景'])
+
+    const rated = await handleMcpJsonRpc(
+      rpc(22, 'tools/call', {
+        name: 'leaf_set_rating',
+        arguments: { ids: [p.id], rating: 4.6 }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((rated.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ applied: 1, rating: 5 })
+    expect(repo.getPhotoById(p.id)?.rating).toBe(5)
+
+    const described = await handleMcpJsonRpc(
+      rpc(23, 'tools/call', {
+        name: 'leaf_update_description',
+        arguments: { id: p.id, description: '雨夜街景' }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((described.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ description: '雨夜街景' })
+  })
+
+  it('resources/prompts：stats/tags 资源、photo 模板与两条提示', async () => {
+    seed()
+    const init = await handleMcpJsonRpc(rpc(30, 'initialize'), ctx)
+    const caps = (init.body!.result as { capabilities: Record<string, unknown> }).capabilities
+    expect(caps).toHaveProperty('resources')
+    expect(caps).toHaveProperty('prompts')
+
+    const list = await handleMcpJsonRpc(rpc(31, 'resources/list'), ctx)
+    expect((list.body!.result as { resources: unknown[] }).resources).toHaveLength(2)
+
+    const stats = await handleMcpJsonRpc(
+      rpc(32, 'resources/read', { uri: 'leaf://library/stats' }),
+      ctx
+    )
+    const contents = (stats.body!.result as { contents: Array<{ text: string }> }).contents
+    expect(JSON.parse(contents[0].text)).toMatchObject({ total: 2 })
+
+    const prompts = await handleMcpJsonRpc(rpc(33, 'prompts/list'), ctx)
+    expect(
+      (prompts.body!.result as { prompts: Array<{ name: string }> }).prompts.map((p) => p.name)
+    ).toEqual(['library_overview', 'find_and_tag'])
+
+    const got = await handleMcpJsonRpc(
+      rpc(34, 'prompts/get', {
+        name: 'find_and_tag',
+        arguments: { keyword: 'meeting', tag: '会议' }
+      }),
+      ctx
+    )
+    const messages = (got.body!.result as { messages: Array<{ content: { text: string } }> })
+      .messages
+    expect(messages[0].content.text).toContain('leaf_photos_search')
+    expect(messages[0].content.text).toContain('会议')
   })
 
   it('leaf_get_image original：返回 image content（base64 解回 PNG 魔数，mimeType 按扩展名）', async () => {
@@ -294,7 +383,7 @@ describe('McpHandler', () => {
   it('未知工具 → -32602；未知方法 → -32601', async () => {
     const badTool = await handleMcpJsonRpc(rpc(11, 'tools/call', { name: 'nope' }), ctx)
     expect((badTool.body!.error as { code: number }).code).toBe(-32602)
-    const badMethod = await handleMcpJsonRpc(rpc(12, 'resources/list'), ctx)
+    const badMethod = await handleMcpJsonRpc(rpc(12, 'unknown/method'), ctx)
     expect((badMethod.body!.error as { code: number }).code).toBe(-32601)
   })
 })
