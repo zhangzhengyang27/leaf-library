@@ -1,0 +1,311 @@
+/**
+ * A-05 / A-06：库体检与存储分析（只读聚合，不修改任何素材）。
+ *
+ * 数据来源全部是已有表/服务：
+ * - photo_photos：总数、占用、断链标记、缩略图状态、重复哈希、按类型/扩展名/文件夹/年份
+ * - photo_vectors：已建向量数
+ * - ThumbnailService.cacheStats：缩略图缓存占用 + 孤儿目录
+ * - BackupSchedulerService.getConfig + backups 目录：备份状态/占用
+ * - database.path()：主库 + WAL/SHM 体积
+ */
+import { existsSync, readdirSync, statSync } from 'fs'
+import { join } from 'path'
+import { ipcMain } from 'electron'
+import { database } from '../db/database'
+import { getActiveLibrary, activeRoot } from '../modules/libraryRegistry'
+import { getThumbnailService } from '../services/ThumbnailService'
+import { backupSchedulerService } from '../services/BackupSchedulerService'
+
+export interface HealthIssue {
+  key: 'missing' | 'thumbFailed' | 'thumbPending' | 'duplicates' | 'vectorPending' | 'orphanThumbs'
+  label: string
+  count: number
+  hint: string
+  /** 可一键处理的动作；没有入口的项只展示 */
+  action?: 'rescanMissing' | 'openDuplicates'
+}
+
+export interface StorageBucket {
+  label: string
+  count: number
+  bytes: number
+}
+
+export interface TopFile {
+  id: string
+  fileName: string
+  filePath: string
+  size: number
+}
+
+export interface LibraryHealthReport {
+  generatedAt: number
+  libraryName: string
+  root: string
+  totals: {
+    photos: number
+    bytes: number
+    trashPhotos: number
+    trashBytes: number
+    dbBytes: number
+    backupBytes: number
+  }
+  issues: HealthIssue[]
+  storage: {
+    byKind: StorageBucket[]
+    byExt: StorageBucket[]
+    byFolder: StorageBucket[]
+    byYear: StorageBucket[]
+    topFiles: TopFile[]
+    thumbBytes: number
+    thumbFiles: number
+    orphanThumbBytes: number
+    orphanThumbDirs: number
+  }
+  backup: {
+    enabled: boolean
+    lastAt: number | null
+    intervalDays: number
+    keep: number
+    count: number
+  }
+}
+
+function num(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+}
+
+function dirBytes(dir: string): { bytes: number; count: number } {
+  let bytes = 0
+  let count = 0
+  try {
+    for (const name of readdirSync(dir)) {
+      try {
+        const st = statSync(join(dir, name))
+        if (st.isFile()) {
+          bytes += st.size
+          count += 1
+        }
+      } catch {
+        /* 扫描期间删除：忽略 */
+      }
+    }
+  } catch {
+    /* 目录不存在 */
+  }
+  return { bytes, count }
+}
+
+export function registerLibraryHealthIpcHandlers(): void {
+  ipcMain.removeHandler('libraryHealth:getReport')
+  ipcMain.handle('libraryHealth:getReport', async (): Promise<LibraryHealthReport> => {
+    const db = database.handle
+    const totalRow = db
+      .prepare(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(file_size), 0) AS bytes
+           FROM photo_photos WHERE deleted_at IS NULL`
+      )
+      .get() as { n: number; bytes: number }
+    const trashRow = db
+      .prepare(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(file_size), 0) AS bytes
+           FROM photo_photos WHERE deleted_at IS NOT NULL`
+      )
+      .get() as { n: number; bytes: number }
+    const missing = num(
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM photo_photos
+              WHERE deleted_at IS NULL AND missing_at IS NOT NULL`
+          )
+          .get() as { n: number }
+      ).n
+    )
+    const thumbFailed = num(
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM photo_photos WHERE deleted_at IS NULL AND thumb_status = 2`
+          )
+          .get() as { n: number }
+      ).n
+    )
+    const thumbPending = num(
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM photo_photos WHERE deleted_at IS NULL AND thumb_status = 0`
+          )
+          .get() as { n: number }
+      ).n
+    )
+    const duplicates = num(
+      (
+        db
+          .prepare(
+            `SELECT COALESCE(SUM(n - 1), 0) AS n FROM (
+               SELECT COUNT(*) AS n FROM photo_photos
+                WHERE deleted_at IS NULL AND hash IS NOT NULL AND hash <> ''
+                GROUP BY hash HAVING n > 1
+             )`
+          )
+          .get() as { n: number }
+      ).n
+    )
+    const vectorAnalyzed = num(
+      (db.prepare(`SELECT COUNT(*) AS n FROM photo_vectors`).get() as { n: number }).n
+    )
+    const totalPhotos = num(totalRow.n)
+    const vectorPending = Math.max(0, totalPhotos - vectorAnalyzed)
+
+    const byKind = db
+      .prepare(
+        `SELECT COALESCE(NULLIF(kind, ''), 'other') AS label, COUNT(*) AS count,
+                COALESCE(SUM(file_size), 0) AS bytes
+           FROM photo_photos WHERE deleted_at IS NULL
+          GROUP BY label ORDER BY bytes DESC`
+      )
+      .all() as StorageBucket[]
+    const byExt = db
+      .prepare(
+        `SELECT COALESCE(NULLIF(LOWER(file_ext), ''), '其他') AS label, COUNT(*) AS count,
+                COALESCE(SUM(file_size), 0) AS bytes
+           FROM photo_photos WHERE deleted_at IS NULL
+          GROUP BY label ORDER BY bytes DESC LIMIT 12`
+      )
+      .all() as StorageBucket[]
+    const byFolder = db
+      .prepare(
+        `SELECT COALESCE(f.name, '未归类') AS label, COUNT(*) AS count,
+                COALESCE(SUM(p.file_size), 0) AS bytes
+           FROM photo_photos p
+           LEFT JOIN photo_folders f ON f.id = p.folder_id
+          WHERE p.deleted_at IS NULL
+          GROUP BY p.folder_id ORDER BY bytes DESC LIMIT 8`
+      )
+      .all() as StorageBucket[]
+    const yearRows = db
+      .prepare(`SELECT imported_at, file_size FROM photo_photos WHERE deleted_at IS NULL`)
+      .all() as Array<{ imported_at: number | null; file_size: number | null }>
+    const yearMap = new Map<string, { count: number; bytes: number }>()
+    for (const r of yearRows) {
+      const y = r.imported_at ? new Date(r.imported_at).getFullYear().toString() : '未知'
+      const cur = yearMap.get(y) ?? { count: 0, bytes: 0 }
+      cur.count += 1
+      cur.bytes += num(r.file_size)
+      yearMap.set(y, cur)
+    }
+    const byYear: StorageBucket[] = [...yearMap.entries()]
+      .map(([label, v]) => ({ label, ...v }))
+      .sort((a, b) => {
+        if (a.label === '未知') return 1
+        if (b.label === '未知') return -1
+        return Number(b.label) - Number(a.label)
+      })
+
+    const topFiles = db
+      .prepare(
+        `SELECT id, file_name AS fileName, file_path AS filePath, file_size AS size
+           FROM photo_photos WHERE deleted_at IS NULL
+          ORDER BY file_size DESC LIMIT 20`
+      )
+      .all() as TopFile[]
+
+    const thumbSvc = getThumbnailService()
+    const validIds = new Set(
+      (db.prepare(`SELECT id FROM photo_photos`).all() as Array<{ id: string }>).map((r) => r.id)
+    )
+    const thumbStats = thumbSvc
+      ? await thumbSvc.cacheStats(validIds)
+      : { bytes: 0, files: 0, orphanBytes: 0, orphanDirs: 0 }
+
+    const dbPath = database.path()
+    let dbBytes = 0
+    for (const p of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+      try {
+        if (existsSync(p)) dbBytes += statSync(p).size
+      } catch {
+        /* ignore */
+      }
+    }
+    const backupCfg = backupSchedulerService.getConfig()
+    const backupDirStats = dirBytes(backupCfg.dir)
+
+    const issueList: HealthIssue[] = [
+      {
+        key: 'missing',
+        label: '断链素材',
+        count: missing,
+        hint: '原文件已不在原路径；可右键重新定位，或对文件夹批量重定位',
+        action: 'rescanMissing' as const
+      },
+      {
+        key: 'thumbFailed',
+        label: '缩略图失败',
+        count: thumbFailed,
+        hint: '损坏/无法解码的文件；智能夹勾“仅看缩略图失败”可筛出并处理'
+      },
+      {
+        key: 'thumbPending',
+        label: '待生成缩略图',
+        count: thumbPending,
+        hint: '后台队列还没处理到；大库首次导入后会逐步消化'
+      },
+      {
+        key: 'duplicates',
+        label: '疑似重复',
+        count: duplicates,
+        hint: '按内容哈希统计的多余副本数；可在查重面板逐组确认',
+        action: 'openDuplicates' as const
+      },
+      {
+        key: 'vectorPending',
+        label: '未建向量',
+        count: vectorPending,
+        hint: '不影响基础搜索；启用语义搜索/以图找图前建议先建索引'
+      },
+      {
+        key: 'orphanThumbs',
+        label: '孤儿缩略图',
+        count: thumbStats.orphanDirs,
+        hint: '素材记录已删除但缓存目录还在；只占空间，不影响使用'
+      }
+    ]
+    const issues = issueList.filter((i) => i.count > 0)
+
+    const active = getActiveLibrary()
+    return {
+      generatedAt: Date.now(),
+      libraryName: active.name,
+      root: activeRoot() ?? '',
+      totals: {
+        photos: totalPhotos,
+        bytes: num(totalRow.bytes),
+        trashPhotos: num(trashRow.n),
+        trashBytes: num(trashRow.bytes),
+        dbBytes,
+        backupBytes: backupDirStats.bytes
+      },
+      issues,
+      storage: {
+        byKind,
+        byExt,
+        byFolder,
+        byYear,
+        topFiles,
+        thumbBytes: thumbStats.bytes,
+        thumbFiles: thumbStats.files,
+        orphanThumbBytes: thumbStats.orphanBytes,
+        orphanThumbDirs: thumbStats.orphanDirs
+      },
+      backup: {
+        enabled: backupCfg.enabled,
+        lastAt: backupCfg.lastAt,
+        intervalDays: backupCfg.intervalDays,
+        keep: backupCfg.keep,
+        count: backupDirStats.count
+      }
+    }
+  })
+}

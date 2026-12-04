@@ -1,0 +1,356 @@
+/** * A-05 / A-06：库体检与存储分析弹窗。 *
+只读展示；唯一写动作是复用现有“重新扫描断链”，不在这里删文件。 */
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useToast } from '@composables/useToast'
+
+const props = defineProps<{ open: boolean }>()
+const emit = defineEmits<{ close: []; openDuplicates: [] }>()
+
+type Report = Awaited<ReturnType<typeof window.api.libraryHealth.getReport>>
+
+const loading = ref(false)
+const error = ref('')
+const report = ref<Report | null>(null)
+const busyAction = ref('')
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let n = bytes
+  let i = 0
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024
+    i += 1
+  }
+  return `${n >= 100 || i === 0 ? Math.round(n) : n.toFixed(1)} ${units[i]}`
+}
+
+function formatDate(ts: number | null): string {
+  if (!ts) return '从未'
+  return new Date(ts).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+const maxKindBytes = computed(() =>
+  Math.max(1, ...(report.value?.storage.byKind.map((b) => b.bytes) ?? [0]))
+)
+const maxFolderBytes = computed(() =>
+  Math.max(1, ...(report.value?.storage.byFolder.map((b) => b.bytes) ?? [0]))
+)
+const maxExtBytes = computed(() =>
+  Math.max(1, ...(report.value?.storage.byExt.map((b) => b.bytes) ?? [0]))
+)
+
+const kindLabel: Record<string, string> = {
+  image: '图片',
+  video: '视频',
+  audio: '音频',
+  document: '文档',
+  font: '字体',
+  other: '其它'
+}
+
+async function load(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    report.value = await window.api.libraryHealth.getReport()
+  } catch (e) {
+    error.value = (e as Error).message || '读取失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) void load()
+  },
+  { immediate: true }
+)
+
+async function runAction(action: 'rescanMissing' | 'openDuplicates'): Promise<void> {
+  if (action === 'openDuplicates') {
+    emit('openDuplicates')
+    emit('close')
+    return
+  }
+  busyAction.value = action
+  try {
+    await window.api.storage.scanMissing()
+    useToast().success('断链扫描完成', { description: '报告已刷新' })
+    await load()
+  } catch (e) {
+    useToast().error('扫描失败', { description: (e as Error).message })
+  } finally {
+    busyAction.value = ''
+  }
+}
+
+async function copyPath(path: string): Promise<void> {
+  await window.api.photos.copyText(path)
+  useToast().info('已复制路径')
+}
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6"
+      @click.self="emit('close')"
+    >
+      <div
+        class="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl"
+      >
+        <div
+          class="flex shrink-0 items-center justify-between border-b border-line-subtle px-5 py-3"
+        >
+          <div>
+            <div class="text-base font-medium text-fg-primary">库体检与存储分析</div>
+            <div v-if="report" class="mt-0.5 text-[11px] text-fg-muted">
+              {{ report.libraryName }} · {{ report.root }}
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+              :disabled="loading"
+              @click="load"
+            >
+              {{ loading ? '扫描中…' : '重新体检' }}
+            </button>
+            <button
+              type="button"
+              class="rounded-md px-2 py-1 text-lg leading-none text-fg-muted hover:bg-surface-hover hover:text-fg-primary"
+              title="关闭"
+              @click="emit('close')"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <div v-if="error" class="p-8 text-center text-sm text-danger-600">{{ error }}</div>
+        <div v-else-if="loading && !report" class="p-10 text-center text-sm text-fg-muted">
+          正在统计库内文件与缓存…
+        </div>
+
+        <div v-else-if="report" class="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <!-- 总览 -->
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
+              <div class="text-[11px] text-fg-muted">素材总数</div>
+              <div class="mt-1 text-xl font-medium text-fg-primary">
+                {{ report.totals.photos.toLocaleString() }}
+              </div>
+              <div class="text-[11px] text-fg-secondary">
+                {{ formatBytes(report.totals.bytes) }}
+              </div>
+            </div>
+            <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
+              <div class="text-[11px] text-fg-muted">回收站</div>
+              <div class="mt-1 text-xl font-medium text-fg-primary">
+                {{ report.totals.trashPhotos.toLocaleString() }}
+              </div>
+              <div class="text-[11px] text-fg-secondary">
+                {{ formatBytes(report.totals.trashBytes) }} · 可清理
+              </div>
+            </div>
+            <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
+              <div class="text-[11px] text-fg-muted">数据库 + 备份</div>
+              <div class="mt-1 text-xl font-medium text-fg-primary">
+                {{ formatBytes(report.totals.dbBytes + report.totals.backupBytes) }}
+              </div>
+              <div class="text-[11px] text-fg-secondary">
+                库 {{ formatBytes(report.totals.dbBytes) }} / 备份
+                {{ formatBytes(report.totals.backupBytes) }}
+              </div>
+            </div>
+            <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
+              <div class="text-[11px] text-fg-muted">缩略图缓存</div>
+              <div class="mt-1 text-xl font-medium text-fg-primary">
+                {{ formatBytes(report.storage.thumbBytes) }}
+              </div>
+              <div class="text-[11px] text-fg-secondary">
+                {{ report.storage.thumbFiles.toLocaleString() }} 个文件
+              </div>
+            </div>
+          </div>
+
+          <!-- 问题清单 -->
+          <section>
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-sm font-medium text-fg-primary">需要处理</h3>
+              <span v-if="report.issues.length === 0" class="text-xs text-emerald-600">
+                未发现明显问题
+              </span>
+            </div>
+            <div
+              v-if="report.issues.length === 0"
+              class="rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-700"
+            >
+              断链、缩略图失败、重复与未建向量均为 0。建议定期体检并保留一份备份。
+            </div>
+            <div v-else class="space-y-2">
+              <div
+                v-for="issue in report.issues"
+                :key="issue.key"
+                class="flex items-start justify-between gap-3 rounded-lg border border-line-subtle p-3"
+              >
+                <div class="min-w-0">
+                  <div class="text-sm text-fg-primary">
+                    {{ issue.label }}
+                    <span class="ml-1 font-medium text-amber-600">{{ issue.count }}</span>
+                  </div>
+                  <div class="mt-0.5 text-[11px] leading-5 text-fg-muted">{{ issue.hint }}</div>
+                </div>
+                <button
+                  v-if="issue.action"
+                  type="button"
+                  class="shrink-0 rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="busyAction === issue.action"
+                  @click="runAction(issue.action)"
+                >
+                  {{
+                    busyAction === issue.action
+                      ? '处理中…'
+                      : issue.action === 'openDuplicates'
+                        ? '打开查重'
+                        : '重新扫描'
+                  }}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- 存储分布 -->
+          <section class="grid gap-4 md:grid-cols-3">
+            <div>
+              <h3 class="mb-2 text-sm font-medium text-fg-primary">按类型</h3>
+              <div class="space-y-2">
+                <div v-for="b in report.storage.byKind" :key="b.label">
+                  <div class="flex justify-between text-[11px] text-fg-secondary">
+                    <span>{{ kindLabel[b.label] ?? b.label }} · {{ b.count }}</span>
+                    <span>{{ formatBytes(b.bytes) }}</span>
+                  </div>
+                  <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      class="h-full bg-brand-500"
+                      :style="{ width: `${Math.max(2, (b.bytes / maxKindBytes) * 100)}%` }"
+                    />
+                  </div>
+                </div>
+                <div v-if="report.storage.byKind.length === 0" class="text-xs text-fg-muted">
+                  暂无素材
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3 class="mb-2 text-sm font-medium text-fg-primary">按文件夹</h3>
+              <div class="space-y-2">
+                <div v-for="b in report.storage.byFolder" :key="b.label">
+                  <div class="flex justify-between text-[11px] text-fg-secondary">
+                    <span class="truncate pr-2">{{ b.label }} · {{ b.count }}</span>
+                    <span>{{ formatBytes(b.bytes) }}</span>
+                  </div>
+                  <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      class="h-full bg-sky-500"
+                      :style="{ width: `${Math.max(2, (b.bytes / maxFolderBytes) * 100)}%` }"
+                    />
+                  </div>
+                </div>
+                <div v-if="report.storage.byFolder.length === 0" class="text-xs text-fg-muted">
+                  暂无文件夹
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3 class="mb-2 text-sm font-medium text-fg-primary">按格式</h3>
+              <div class="space-y-2">
+                <div v-for="b in report.storage.byExt" :key="b.label">
+                  <div class="flex justify-between text-[11px] text-fg-secondary">
+                    <span>{{ b.label }} · {{ b.count }}</span>
+                    <span>{{ formatBytes(b.bytes) }}</span>
+                  </div>
+                  <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3">
+                    <div
+                      class="h-full bg-violet-500"
+                      :style="{ width: `${Math.max(2, (b.bytes / maxExtBytes) * 100)}%` }"
+                    />
+                  </div>
+                </div>
+                <div v-if="report.storage.byExt.length === 0" class="text-xs text-fg-muted">
+                  暂无素材
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 最大文件 -->
+          <section>
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-sm font-medium text-fg-primary">占用最大的 20 个文件</h3>
+              <span class="text-[11px] text-fg-muted">点击可复制路径</span>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-line-subtle">
+              <button
+                v-for="f in report.storage.topFiles"
+                :key="f.id"
+                type="button"
+                class="flex w-full items-center justify-between gap-3 border-b border-line-subtle px-3 py-2 text-left last:border-b-0 hover:bg-surface-hover"
+                :title="f.filePath"
+                @click="copyPath(f.filePath)"
+              >
+                <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{
+                  f.fileName
+                }}</span>
+                <span class="shrink-0 text-[11px] text-fg-secondary">{{
+                  formatBytes(f.size)
+                }}</span>
+              </button>
+              <div v-if="report.storage.topFiles.length === 0" class="p-4 text-xs text-fg-muted">
+                暂无素材
+              </div>
+            </div>
+          </section>
+
+          <!-- 备份与缓存 -->
+          <section class="grid gap-3 md:grid-cols-2">
+            <div class="rounded-lg border border-line-subtle p-3 text-xs text-fg-secondary">
+              <div class="mb-1 font-medium text-fg-primary">备份</div>
+              <div>
+                {{ report.backup.enabled ? '自动备份已开启' : '自动备份未开启' }} · 每
+                {{ report.backup.intervalDays }} 天 · 保留 {{ report.backup.keep }} 份
+              </div>
+              <div class="mt-1 text-fg-muted">
+                上次备份 {{ formatDate(report.backup.lastAt) }} · 当前 {{ report.backup.count }} 份
+                /
+                {{ formatBytes(report.totals.backupBytes) }}
+              </div>
+            </div>
+            <div class="rounded-lg border border-line-subtle p-3 text-xs text-fg-secondary">
+              <div class="mb-1 font-medium text-fg-primary">缩略图缓存</div>
+              <div>
+                {{ report.storage.thumbFiles.toLocaleString() }} 个文件 ·
+                {{ formatBytes(report.storage.thumbBytes) }}
+              </div>
+              <div class="mt-1 text-fg-muted">
+                孤儿目录 {{ report.storage.orphanThumbDirs }} 个 ·
+                {{ formatBytes(report.storage.orphanThumbBytes) }}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </Teleport>
+</template>

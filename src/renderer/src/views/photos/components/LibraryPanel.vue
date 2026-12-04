@@ -23,6 +23,7 @@ import { usePhotoActions } from '../composables/usePhotoActions'
 import { usePhotoImport } from '../composables/usePhotoImport'
 import PanelRow from './LibraryPanelRow.vue'
 import AutoTagModal from './AutoTagModal.vue'
+import LibraryHealthModal from './LibraryHealthModal.vue'
 import type { PhotoFolder, SmartAlbum } from '../../../types/photo'
 
 const router = useRouter()
@@ -1145,6 +1146,11 @@ interface MergeProgressView {
 }
 const mergeProgress = ref<MergeProgressView | null>(null)
 let offMergeProgress: (() => void) | null = null
+/** A-05/A-06：库体检弹窗 */
+const healthOpen = ref(false)
+function openDuplicatesFromHealth(): void {
+  window.dispatchEvent(new CustomEvent('leaf:open-duplicates'))
+}
 function cancelMerge(): void {
   void window.api.libraries.cancelMerge()
 }
@@ -1175,6 +1181,7 @@ function openLibraryMenu(e: MouseEvent): void {
       { key: 'd1', divider: true },
       { key: 'create', label: '新建资源库…', icon: 'ic-library-panel-create' },
       { key: 'rename', label: '重命名当前资源库…', icon: 'ic-manage-device-edit' },
+      { key: 'health', label: '库体检与存储分析…', icon: 'ic_cog' },
       {
         key: 'merge',
         label: '合并其它资源库…',
@@ -1231,6 +1238,8 @@ function openLibraryMenu(e: MouseEvent): void {
             await reloadLibraries()
           }
         })
+      } else if (key === 'health') {
+        healthOpen.value = true
       } else if (key === 'merge') {
         requestPrompt({
           title: '合并其它资源库',
@@ -1592,6 +1601,12 @@ function onDrop(item: TreeItem, e: DragEvent): void {
         />
       </div>
     </div>
+
+    <LibraryHealthModal
+      :open="healthOpen"
+      @close="healthOpen = false"
+      @open-duplicates="openDuplicatesFromHealth"
+    />
 
     <!-- 二十四轮：自动标签可视化编辑器（Eagle 设置自动标签对话框） -->
     <AutoTagModal

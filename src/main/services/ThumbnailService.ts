@@ -11,6 +11,7 @@
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'fs'
+import { promises as fsPromises } from 'fs'
 import { join } from 'path'
 import sharp from 'sharp'
 import { convertHeicToPng, isHeicPath } from '../utils/imageConvert'
@@ -34,6 +35,61 @@ export class ThumbnailService {
     const dir = join(this.rootDir, photoId)
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
     return dir
+  }
+
+  /** A-05：健康报告要扫缓存根目录（只读，不建目录） */
+  get rootPath(): string {
+    return this.rootDir
+  }
+
+  /**
+   * A-05：缩略图缓存占用与孤儿目录统计。
+   * 孤儿 = 目录名已不在 photo_photos（含回收站）里，通常是崩溃/历史删除留下的。
+   * 只读扫描，不删除；清理动作留给后续显式入口。
+   */
+  async cacheStats(validIds: Set<string>): Promise<{
+    bytes: number
+    files: number
+    orphanBytes: number
+    orphanDirs: number
+  }> {
+    let bytes = 0
+    let files = 0
+    let orphanBytes = 0
+    let orphanDirs = 0
+    let dirs: import('fs').Dirent[] = []
+    try {
+      dirs = await fsPromises.readdir(this.rootDir, { withFileTypes: true })
+    } catch {
+      return { bytes: 0, files: 0, orphanBytes: 0, orphanDirs: 0 }
+    }
+    for (const d of dirs) {
+      if (!d.isDirectory()) continue
+      const dirPath = join(this.rootDir, d.name)
+      let dirBytes = 0
+      try {
+        const names = await fsPromises.readdir(dirPath)
+        for (const name of names) {
+          try {
+            const st = await fsPromises.stat(join(dirPath, name))
+            if (st.isFile()) {
+              dirBytes += st.size
+              files += 1
+            }
+          } catch {
+            /* 扫描期间被清理：忽略 */
+          }
+        }
+      } catch {
+        continue
+      }
+      bytes += dirBytes
+      if (!validIds.has(d.name)) {
+        orphanBytes += dirBytes
+        orphanDirs += 1
+      }
+    }
+    return { bytes, files, orphanBytes, orphanDirs }
   }
 
   pathFor(photoId: string, size: ThumbSize): string {

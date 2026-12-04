@@ -1549,6 +1549,13 @@ const refreshHandler = (): void => void data.loadPhotos()
 /** 十八轮 P3：已安装的第三方文件管理器（Eagle「打开文件所在的位置▸」等价） */
 const fileManagers = ref<Array<{ name: string; appPath: string }>>([])
 
+/** A-05：库体检里“打开查重”走全局事件，避免 LibraryPanel 反向依赖 index 的筛选实例 */
+function openDuplicatesFromHealth(): void {
+  tabs.setView('duplicates', '查重')
+}
+onMounted(() => window.addEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
+onUnmounted(() => window.removeEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
+
 onMounted(async () => {
   unbindKeyboard = keyboard.bindWindow()
   unbindAiBatch = aiBatch.bind()

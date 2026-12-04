@@ -17,6 +17,7 @@ import {
   registerDeepSeekIpcHandlers,
   registerWallpaperIpcHandlers,
   registerLibrariesIpcHandlers,
+  registerLibraryHealthIpcHandlers,
   registerWatchedFoldersIpcHandlers,
   registerClipboardWatchIpcHandlers,
   registerStorageIpcHandlers,
@@ -207,6 +208,7 @@ if (!gotTheLock) {
     registerDeepSeekIpcHandlers(() => mainWindow)
     registerWallpaperIpcHandlers()
     registerLibrariesIpcHandlers()
+    registerLibraryHealthIpcHandlers()
     registerWatchedFoldersIpcHandlers()
     registerPluginsIpcHandlers(() => mainWindow)
     registerScreenshotIpcHandlers(() => mainWindow)

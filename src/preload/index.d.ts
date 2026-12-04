@@ -101,6 +101,53 @@ export interface API {
       skipped: number
     }>
   }
+  /** A-05/A-06 库体检与存储分析 */
+  libraryHealth: {
+    getReport: () => Promise<{
+      generatedAt: number
+      libraryName: string
+      root: string
+      totals: {
+        photos: number
+        bytes: number
+        trashPhotos: number
+        trashBytes: number
+        dbBytes: number
+        backupBytes: number
+      }
+      issues: Array<{
+        key:
+          | 'missing'
+          | 'thumbFailed'
+          | 'thumbPending'
+          | 'duplicates'
+          | 'vectorPending'
+          | 'orphanThumbs'
+        label: string
+        count: number
+        hint: string
+        action?: 'rescanMissing' | 'openDuplicates'
+      }>
+      storage: {
+        byKind: Array<{ label: string; count: number; bytes: number }>
+        byExt: Array<{ label: string; count: number; bytes: number }>
+        byFolder: Array<{ label: string; count: number; bytes: number }>
+        byYear: Array<{ label: string; count: number; bytes: number }>
+        topFiles: Array<{ id: string; fileName: string; filePath: string; size: number }>
+        thumbBytes: number
+        thumbFiles: number
+        orphanThumbBytes: number
+        orphanThumbDirs: number
+      }
+      backup: {
+        enabled: boolean
+        lastAt: number | null
+        intervalDays: number
+        keep: number
+        count: number
+      }
+    }>
+  }
   /** 阶段 5.1 插件系统 */
   plugins: {
     list: () => Promise<

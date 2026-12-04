@@ -28,7 +28,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:smoke": "playwright test e2e/launch-smoke.spec.mjs",
+    "test:e2e:smoke": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs",
     "rebuild:native": "electron-rebuild -f -o leaf-macos-share",
     "build:unpack": "pnpm run build && electron-builder --dir",
     "build:win": "pnpm run build && electron-builder --win",
