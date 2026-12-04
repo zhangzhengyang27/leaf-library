@@ -511,6 +511,7 @@ export interface API {
     lockSetPassword: (password: string, oldPassword?: string) => Promise<void>
     lockVerify: (password: string) => Promise<boolean>
     lockClear: (password: string) => Promise<boolean>
+    lockLock: () => Promise<void>
     fontInfo: (
       filePath: string
     ) => Promise<{ familyName: string; subfamilyName: string; fullName: string } | null>

@@ -8,6 +8,7 @@ import { convertHeicToPng, isHeicPath } from '../utils/imageConvert'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { getThumbnailService, type ThumbSize } from '../services/ThumbnailService'
 import { getPdfjsDistRoot, PDFJS_RESOURCE_KINDS } from '../utils/pdfjsResources'
+import { isLibraryLocked } from '../services/PhotosLockService'
 
 /**
  * 素材路径归属校验（代码审查 P0-1）。
@@ -84,6 +85,11 @@ function withCors(resp: Response): Response {
   headers.set('Access-Control-Allow-Origin', '*')
   headers.set('Access-Control-Expose-Headers', 'content-range, accept-ranges, content-length')
   return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers })
+}
+
+/** I-01：锁启用且本会话未解锁时，素材协议一律拒绝（403，不泄露路径是否存在） */
+function lockedResponse(): Response {
+  return withCors(new Response('Library Locked', { status: 403 }))
 }
 
 /**
@@ -228,6 +234,7 @@ async function serveFileWithRange(filePath: string, request: Request): Promise<R
 export function registerProtocols(): void {
   // 注册 image:// 协议（使用现代 protocol.handle API，原生支持异步）
   protocol.handle('image', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       // 移除 'image://' 前缀
       const url = request.url.replace(/^image:\/\//, '')
@@ -280,6 +287,7 @@ export function registerProtocols(): void {
   // 注册 thumb:// 协议：thumb://<size>/<photoId>（256/1024）
   // 命中缩略图缓存直返；未命中现场生成（等待后台管线亦可，按需生成保证网格永不缺图）
   protocol.handle('thumb', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       const raw = request.url.replace(/^thumb:\/\//, '')
       const slashIdx = raw.indexOf('/')
@@ -308,6 +316,7 @@ export function registerProtocols(): void {
 
   // 注册 rawfile:// 协议：加载入库素材原文件（字体 FontFace 预览等渲染层消费场景）
   protocol.handle('rawfile', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       const filePath = resolveAssetPath(
         decodeProtocolPath(request.url.replace(/^rawfile:\/\//, ''))
@@ -324,6 +333,7 @@ export function registerProtocols(): void {
 
   // 注册 video:// 协议（用于加载本地视频文件）
   protocol.handle('video', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       const url = request.url.replace(/^video:\/\//, '')
       const filePath = resolveAssetPath(decodeProtocolPath(url))

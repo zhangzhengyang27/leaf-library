@@ -101,6 +101,25 @@ describe('McpHandler', () => {
     expect(data.items[0].id).not.toBe(imgId)
   })
 
+  it('锁定时 tools/call 返回 403，不进入工具执行', async () => {
+    seed()
+    const lockedCtx: McpContext = { ...ctx, isLocked: () => true }
+    const res = await handleMcpJsonRpc(
+      rpc(16, 'tools/call', {
+        name: 'leaf_photos_search',
+        arguments: { keyword: 'a' }
+      }),
+      lockedCtx
+    )
+    expect(res.status).toBe(403)
+    expect(res.body).toMatchObject({
+      error: { code: -32001, message: 'Library is locked' }
+    })
+    // 元数据接口仍可用于探活/能力协商
+    const listed = await handleMcpJsonRpc(rpc(17, 'tools/list'), lockedCtx)
+    expect(listed.status).toBe(200)
+  })
+
   it('tools/call detail：完整元数据；未知 id 报 not found', async () => {
     const [imgId] = seed().split(',')
     const res = await handleMcpJsonRpc(

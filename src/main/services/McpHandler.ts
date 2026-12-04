@@ -68,6 +68,11 @@ export interface McpContext {
    * 素材不存在 / 文件已丢失时回 null，由工具侧转成 isError。
    */
   resolveImage: (photoId: string, size: 'thumb' | 'original') => Promise<string | null>
+  /**
+   * I-01：库锁启用且未解锁时返回 true。tools/call 在进入工具前统一拒绝，
+   * 避免 MCP 绕过 UI 锁读取素材；initialize/ping/tools/list 仍可用。
+   */
+  isLocked?: () => boolean
 }
 
 interface ToolDef {
@@ -367,6 +372,16 @@ export async function handleMcpJsonRpc(
       const name = String(params.name ?? '')
       const tool = TOOLS.find((t) => t.name === name)
       if (!tool) return err(-32602, `Unknown tool: ${name}`)
+      if (ctx.isLocked?.()) {
+        return {
+          status: 403,
+          body: {
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32001, message: 'Library is locked' }
+          }
+        }
+      }
       try {
         const result = await tool.run((params.arguments ?? {}) as Record<string, unknown>, ctx)
         // get_image 等工具的返回值已是 MCP content 数组（image content 不能包成 text）

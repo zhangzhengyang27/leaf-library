@@ -1,0 +1,76 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest'
+import { randomUUID } from 'crypto'
+import { PHOTO_IPC_SCHEMAS } from '../photosSchemas'
+import { IpcValidationError, validateIpcArgs } from '../validation'
+
+describe('I-07 · IPC schema 校验', () => {
+  const id = randomUUID()
+
+  it('删除文件夹：uuid + 可选 boolean；缺参/坏 id 拒绝', () => {
+    expect(
+      validateIpcArgs('photos:deletePhotoFolder', PHOTO_IPC_SCHEMAS.deletePhotoFolder, [id, true])
+    ).toEqual([id, true])
+    expect(() =>
+      validateIpcArgs('photos:deletePhotoFolder', PHOTO_IPC_SCHEMAS.deletePhotoFolder, ['../../x'])
+    ).toThrow(IpcValidationError)
+  })
+
+  it('批量删除：uuid 数组；非数组/非 uuid 项拒绝', () => {
+    expect(
+      validateIpcArgs('photos:deleteMultiple', PHOTO_IPC_SCHEMAS.deleteMultiple, [
+        [id, randomUUID()]
+      ])
+    ).toHaveLength(1)
+    expect(() =>
+      validateIpcArgs('photos:deleteMultiple', PHOTO_IPC_SCHEMAS.deleteMultiple, [id])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:deleteMultiple', PHOTO_IPC_SCHEMAS.deleteMultiple, [['not-uuid']])
+    ).toThrow(IpcValidationError)
+  })
+
+  it('导入路径：只校验形状；空数组/超长路径拒绝', () => {
+    expect(
+      validateIpcArgs('photos:importPaths', PHOTO_IPC_SCHEMAS.importPaths, [['/tmp/a.png'], null])
+    ).toEqual([['/tmp/a.png'], null])
+    expect(() =>
+      validateIpcArgs('photos:importPaths', PHOTO_IPC_SCHEMAS.importPaths, [[], null])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:importPaths', PHOTO_IPC_SCHEMAS.importPaths, [['x'.repeat(4097)]])
+    ).toThrow(IpcValidationError)
+  })
+
+  it('文件夹改名 trim 后不能为空；锁定口令不能为空', () => {
+    expect(
+      validateIpcArgs('photos:renamePhotoFolder', PHOTO_IPC_SCHEMAS.renamePhotoFolder, [
+        id,
+        '  旅行  '
+      ])
+    ).toEqual([id, '旅行'])
+    expect(() =>
+      validateIpcArgs('photos:renamePhotoFolder', PHOTO_IPC_SCHEMAS.renamePhotoFolder, [id, '   '])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:lockSetPassword', PHOTO_IPC_SCHEMAS.lockSetPassword, [''])
+    ).toThrow(IpcValidationError)
+  })
+
+  it('校验错误只带字段名/规则，不回显原始入参', () => {
+    const secret = 'super-secret-password'
+    try {
+      validateIpcArgs('photos:lockVerify', PHOTO_IPC_SCHEMAS.lockVerify, [12345])
+      expect.unreachable('应当抛错')
+    } catch (error) {
+      const msg = (error as Error).message
+      expect(msg).toContain('IPC_INVALID_ARGS photos:lockVerify')
+      expect(msg).not.toContain(String(secret))
+      expect(msg).not.toContain('12345')
+    }
+  })
+
+  it('高危通道覆盖数不少于 10 个', () => {
+    expect(Object.keys(PHOTO_IPC_SCHEMAS).length).toBeGreaterThanOrEqual(10)
+  })
+})

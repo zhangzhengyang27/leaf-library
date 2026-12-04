@@ -738,7 +738,8 @@ function build() {
   async function refreshLockState(): Promise<void> {
     try {
       lockEnabled.value = await window.api.photos.lockIsEnabled()
-      if (lockEnabled.value) locked.value = true
+      // 启用锁时进程启动默认锁定；移除锁后必须同步放开，不能残留 locked=true
+      locked.value = lockEnabled.value
     } catch {
       // 主进程未就绪等场景静默
     }
@@ -749,10 +750,15 @@ function build() {
     lockModalOpen.value = true
   }
 
-  function handleQuickLock(): void {
-    lockModalOpen.value = false
-    locked.value = true
-    unlockPassword.value = ''
+  async function handleQuickLock(): Promise<void> {
+    try {
+      await window.api.photos.lockLock()
+      lockModalOpen.value = false
+      locked.value = true
+      unlockPassword.value = ''
+    } catch (error) {
+      toast.error('锁定失败', { description: (error as Error).message })
+    }
   }
 
   async function handleUnlock(): Promise<void> {

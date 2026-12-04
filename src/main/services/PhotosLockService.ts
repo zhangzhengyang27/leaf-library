@@ -12,6 +12,22 @@ import { prefRepository } from '../db/repos/PrefRepository'
 
 const KEY = 'photos.lock.password.v1'
 
+/**
+ * 主进程会话解锁态：进程启动默认锁定（启用锁时）。UI 的 locked ref 只是镜像，
+ * 协议/MCP/ClipServer 一律以这里为准，避免「UI 锁了但 API 还能读」。
+ */
+let sessionUnlocked = false
+
+/** 锁启用且当前会话未解锁 → 拒绝素材读取/写入 */
+export function isLibraryLocked(): boolean {
+  return lockIsEnabled() && !sessionUnlocked
+}
+
+/** UI「立即锁定」：清掉会话解锁态（不动已存密码） */
+export function lockLock(): void {
+  sessionUnlocked = false
+}
+
 /** verify 失败退避（审查 P2-4）：主进程侧防暴力破解，内存计数即可 */
 const verifyAttempts = { fails: 0, blockedUntil: 0 }
 const VERIFY_MAX_FAILS = 5
@@ -32,12 +48,17 @@ export function lockSetPassword(password: string, oldPassword?: string): void {
     throw new Error('修改密码需先验证当前密码')
   }
   prefRepository.set(KEY, safeStorage.encryptString(password).toString('base64'))
+  // 设/改密码后立刻回到锁定态：UI 的 changed 会显示锁屏
+  sessionUnlocked = false
 }
 
 /** 校验；未启用锁时恒为 true（无需解锁）。连续失败进入退避（审查 P2-4） */
 export function lockVerify(password: string): boolean {
   const raw = prefRepository.get(KEY)
-  if (raw == null) return true
+  if (raw == null) {
+    sessionUnlocked = true
+    return true
+  }
   if (verifyAttempts.blockedUntil > Date.now()) return false
   let ok = false
   try {
@@ -54,6 +75,7 @@ export function lockVerify(password: string): boolean {
   } else {
     verifyAttempts.fails = 0
     verifyAttempts.blockedUntil = 0
+    sessionUnlocked = true
   }
   return ok
 }
@@ -62,5 +84,6 @@ export function lockVerify(password: string): boolean {
 export function lockClear(password: string): boolean {
   if (!lockVerify(password)) return false
   prefRepository.delete(KEY)
+  sessionUnlocked = true
   return true
 }

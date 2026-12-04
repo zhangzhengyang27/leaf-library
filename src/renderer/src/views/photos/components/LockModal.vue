@@ -28,7 +28,8 @@
           />
         </div>
         <p class="text-xs text-fg-muted">
-          密码经系统钥匙串（Keychain/DPAPI）加密存储；仅锁定素材库视图，不加密素材文件本身。
+          密码经系统钥匙串（Keychain/DPAPI）加密存储；锁定后素材预览协议、剪藏与 MCP
+          接口也会拒绝读取。素材文件本身不加密。
         </p>
       </template>
       <template v-else>

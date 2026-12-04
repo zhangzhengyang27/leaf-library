@@ -1,6 +1,7 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { homedir } from 'node:os'
 import { log } from '../services/LogService'
+import { validateIpcArgs, type IpcArgsSchema } from './validation'
 
 // IPC 边界：参数由各 handler 自行收窄，这里只能表达任意入参/返回值
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,14 +59,18 @@ export function registerHandlers(map: Record<string, IpcHandler>): void {
 export function registerPrefixedHandlers(
   prefix: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  methods: Record<string, (...args: any[]) => any | Promise<any>>
+  methods: Record<string, (...args: any[]) => any | Promise<any>>,
+  /** 可选：按方法名校验参数元组；未列出的通道保持原行为（I-07 渐进覆盖） */
+  schemas: Record<string, IpcArgsSchema> = {}
 ): void {
   for (const [name, fn] of Object.entries(methods)) {
     const channel = `${prefix}:${name}`
+    const schema = schemas[name]
     ipcMain.removeHandler(channel)
     ipcMain.handle(channel, async (_event, ...args) => {
       try {
-        return await fn(...args)
+        const parsed = schema ? validateIpcArgs(channel, schema, args) : args
+        return await fn(...parsed)
       } catch (err) {
         log.error('ipc', `${channel} failed`, err)
         throw sanitizeError(err)

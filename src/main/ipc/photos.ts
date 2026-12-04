@@ -19,6 +19,7 @@ import { showOpenDialogFor, showSaveDialogFor } from '../modules/dialogs'
 import { getActiveLibrary, activeSubdir } from '../modules/libraryRegistry'
 import { screenshotFileName } from '../utils/screenshotFile'
 import { registerPrefixedHandlers, sanitizeIpcMessage } from './utils'
+import { PHOTO_IPC_SCHEMAS } from './photosSchemas'
 import { PhotoDataStore, type Photo, type SmartAlbumRules } from '../stores/PhotoDataStore'
 import { photoRepository } from '../db/repos'
 import type { AssetProcessingService } from '../services/AssetProcessingService'
@@ -56,9 +57,14 @@ import type { ImportDeps } from '../services/ImportFolderTree'
 import {
   lockClear,
   lockIsEnabled,
+  lockLock,
   lockSetPassword,
   lockVerify
 } from '../services/PhotosLockService'
+
+/** I-07：photos 前缀的通道统一挂 schema，避免第三个实参把整段 handler 缩进重排 */
+const registerPhotoHandlers = (methods: Parameters<typeof registerPrefixedHandlers>[1]): void =>
+  registerPrefixedHandlers('photos', methods, PHOTO_IPC_SCHEMAS)
 
 export function registerPhotoIpcHandlers(
   getMainWindow: () => BrowserWindow | null,
@@ -92,7 +98,7 @@ export function registerPhotoIpcHandlers(
   }
 
   // 直接映射到数据存储的方法
-  registerPrefixedHandlers('photos', {
+  registerPhotoHandlers({
     getAll: () => photoStore.getPhotos(),
     // —— 六期：书签收集 / 反地理编码 / 素材库密码锁 ——
     addBookmark: (url: string, title?: string) => addBookmarkService(url, title),
@@ -102,6 +108,8 @@ export function registerPhotoIpcHandlers(
       lockSetPassword(password, oldPassword),
     lockVerify: (password: string) => lockVerify(password),
     lockClear: (password: string) => lockClear(password),
+    /** I-01：UI 立即锁定后同步主进程会话态，协议/MCP 随之拒绝 */
+    lockLock: () => lockLock(),
     // D-008：右键菜单「在 Finder 显示」（showItemInFolder 自带文件管理器差异处理）
     // 路径白名单：userData/应用目录/已登记库根目录/已入库素材（与 system:openPath 同策略）
     showInFolder: (filePath: string) => {

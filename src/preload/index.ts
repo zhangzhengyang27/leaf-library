@@ -285,6 +285,7 @@ const api: API = {
       ipcRenderer.invoke('photos:lockSetPassword', password, oldPassword),
     lockVerify: (password) => ipcRenderer.invoke('photos:lockVerify', password),
     lockClear: (password) => ipcRenderer.invoke('photos:lockClear', password),
+    lockLock: () => ipcRenderer.invoke('photos:lockLock'),
     fontInfo: (filePath) => ipcRenderer.invoke('photos:fontInfo', filePath),
     fontGlyphs: (filePath, codePoints) =>
       ipcRenderer.invoke('photos:fontGlyphs', filePath, codePoints),

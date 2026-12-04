@@ -25,6 +25,7 @@ import { photoFolderRepository } from '../db/repos/PhotoFolderRepository'
 import { addBookmark as addBookmarkService } from './BookmarkService'
 import { handleMcpJsonRpc, type McpContext } from './McpHandler'
 import { getThumbnailService } from './ThumbnailService'
+import { isLibraryLocked } from './PhotosLockService'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { assertPublicUrl } from '../utils/netSafety'
 import { IMAGE_EXTENSIONS as SHARED_IMAGE_EXT, RASTER_EXTENSIONS } from '@shared/assetTypes'
@@ -212,6 +213,11 @@ export class ClipServer {
     res.end(JSON.stringify(body))
   }
 
+  /** I-01：锁启用且未解锁时，剪藏/MCP 的读写入口统一 403（ping 仍可用） */
+  private lockedReply(res: ServerResponse): void {
+    this.reply(res, 403, { ok: false, code: 'LIBRARY_LOCKED', error: 'library locked' })
+  }
+
   private async readBody(req: IncomingMessage): Promise<string> {
     const chunks: Buffer[] = []
     let size = 0
@@ -329,6 +335,7 @@ export class ClipServer {
       // F7.1：文件夹清单（扩展剪藏时选目标文件夹）
       if (url.pathname === '/api/v1/folders') {
         if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        if (isLibraryLocked()) return this.lockedReply(res)
         const folders = photoFolderRepository.list().map((f) => ({
           id: f.id,
           name: f.name,
@@ -342,11 +349,13 @@ export class ClipServer {
         if (req.method !== 'POST')
           return this.reply(res, 405, { ok: false, error: 'method not allowed' })
         if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        if (isLibraryLocked()) return this.lockedReply(res)
         const rpc = JSON.parse(await this.readBody(req)) as Record<string, unknown>
         const mcpCtx: McpContext = {
           photos: photoRepository,
           addBookmark: addBookmarkService,
           enqueue: (id) => getAssetProcessingRef()?.enqueue(id),
+          isLocked: isLibraryLocked,
           // get_image（AI 看图工作流 M1）：照 thumb:// 协议同语义解析图片路径——
           // 缩略图缓存未命中现场生成；original 直取库里登记的 file_path
           // （客户端只传 id，白名单语义 = 路径只来自 DB，不接受外部传路径）
@@ -373,6 +382,7 @@ export class ClipServer {
       if (req.method !== 'POST')
         return this.reply(res, 405, { ok: false, error: 'method not allowed' })
       if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+      if (isLibraryLocked()) return this.lockedReply(res)
 
       const body = JSON.parse(await this.readBody(req)) as Record<string, string>
 

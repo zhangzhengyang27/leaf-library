@@ -1,0 +1,54 @@
+import { z } from 'zod'
+import type { IpcArgsSchema } from './validation'
+
+/**
+ * I-07：先覆盖高危写/删/导入/锁通道（Wave 0 口径：10 个起）。
+ *
+ * 这里只校验形状与范围，不替代业务校验：
+ * - 路径仍由 pathPolicy / 已入库素材白名单判定；
+ * - id 存在性、环路、密码正确性仍由 repo/service 判定；
+ * - 数量上限按 UI 单次批量上限放宽，超限直接拒绝而不是静默截断。
+ */
+const id = z.uuid()
+const ids = z.array(id).max(5000)
+const path = z.string().min(1).max(4096)
+
+export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
+  // 删除 / 回收站（不可逆或批量破坏）
+  delete: z.tuple([id]),
+  deleteMultiple: z.tuple([ids]),
+  restoreMultiple: z.tuple([ids]),
+  clearRecycleBin: z.tuple([]),
+  clearAll: z.tuple([z.number().int().nonnegative().optional()]),
+
+  // 文件夹结构（删除整棵子树 / 移动 / 改名）
+  getFolderDeleteImpact: z.tuple([id]),
+  deletePhotoFolder: z.tuple([id, z.boolean().optional()]),
+  restorePhotoFolder: z.tuple([id]),
+  assignPhotosToFolder: z.tuple([id.nullable(), ids]),
+  movePhotoFolder: z.tuple([id, id.nullable()]),
+  renamePhotoFolder: z.tuple([id, z.string().trim().min(1).max(200)]),
+
+  // 导入 / 改名 / 导出（批量文件与路径）
+  importPaths: z.tuple([z.array(path).min(1).max(5000), id.nullable().optional()]),
+  renamePhotos: z.tuple([
+    z
+      .array(
+        z.object({
+          id,
+          pattern: z.string().max(256).optional(),
+          start: z.number().int().nonnegative().optional(),
+          name: z.string().max(255).optional()
+        })
+      )
+      .min(1)
+      .max(1000)
+  ]),
+  exportCsv: z.tuple([ids]),
+
+  // 密码锁（口令长度给足，但不接受空串/超长）
+  lockSetPassword: z.tuple([z.string().min(1).max(256), z.string().max(256).optional()]),
+  lockVerify: z.tuple([z.string().max(256)]),
+  lockClear: z.tuple([z.string().max(256)]),
+  lockLock: z.tuple([])
+}
