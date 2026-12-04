@@ -1,4 +1,6 @@
 import { isAbsolute, join } from 'node:path'
+import { existsSync } from 'fs'
+import { photoRepository } from '../db/repos/PhotoRepository'
 
 /**
  * electron-vite `?asset` 产物路径有两种形态：build/dev 的多数版本发「相对 out 目录」
@@ -9,15 +11,13 @@ import { isAbsolute, join } from 'node:path'
 export function assetPath(p: string, dirname: string): string {
   return isAbsolute(p) ? p : join(dirname, p)
 }
+
 /**
  * I-06：自定义协议路径解析与归属校验（从 modules/protocols.ts 抽出，便于 fuzz 单测）。
  *
  * 安全边界只有一条：传入路径必须命中**已入库素材**的 file_path，且文件仍存在。
  * 路径穿越、UNC、编码变体、超长路径最终都落到这条精确匹配上，不靠字符串前缀判断。
  */
-import { existsSync } from 'fs'
-import { photoRepository } from '../db/repos/PhotoRepository'
-
 export function resolveAssetPath(rawPath: string): string | null {
   if (!rawPath) return null
   try {
