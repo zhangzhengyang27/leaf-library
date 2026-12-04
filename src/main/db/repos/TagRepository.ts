@@ -13,6 +13,14 @@ import type Database from 'better-sqlite3'
 import { database } from '../database'
 import { now, chunkIds } from '../repo'
 
+/** B-04：标签名统一 NFC、折叠连续空白；大小写仅用于比较键，不改变展示名 */
+function normalizeTagName(name: string): string {
+  return name.trim().normalize('NFC').replace(/\s+/g, ' ')
+}
+function tagKey(name: string): string {
+  return normalizeTagName(name).toLocaleLowerCase('en-US')
+}
+
 export interface TagRow {
   id: string
   name: string
@@ -54,13 +62,15 @@ export class TagRepository {
     )
   }
 
-  /** 按 name 取（不区分大小写） */
+  /** 按 name 取（不区分大小写；B-04：NFC + casefold，SQLite LOWER 只覆盖 ASCII） */
   getByName(name: string): TagRow | null {
-    return (
+    const bySql =
       (this.db
         .prepare('SELECT * FROM tag_tags WHERE LOWER(name) = LOWER(?) AND deleted_at IS NULL')
         .get(name) as TagRow | undefined) ?? null
-    )
+    if (bySql) return bySql
+    const key = tagKey(name)
+    return this.all().find((t) => tagKey(t.name) === key) ?? null
   }
 
   /** 按 ids 批量取（分块防 IN 参数超限） */
@@ -86,7 +96,7 @@ export class TagRepository {
     name: string,
     opts?: { color?: string; icon?: string; parentId?: string; isGroup?: boolean }
   ): TagRow {
-    const trimmed = name.trim()
+    const trimmed = normalizeTagName(name)
     if (!trimmed) throw new Error('[TagRepository] name is required')
     // 审查补齐：与 update 对齐，父不存在直接报错，不写悬挂引用
     if (opts?.parentId && !this.getById(opts.parentId)) {
@@ -159,7 +169,7 @@ export class TagRepository {
     if (!existing) return null
 
     if (updates.name !== undefined) {
-      const trimmed = updates.name.trim()
+      const trimmed = normalizeTagName(updates.name)
       if (!trimmed) throw new Error('[TagRepository] name cannot be empty')
       const conflict = this.getByName(trimmed)
       if (conflict && conflict.id !== id) return null
@@ -255,6 +265,12 @@ export class TagRepository {
         )
         .run(ts, ts, id)
       if (result.changes === 0) return 0
+      // B-04：父标签删除后子标签提升到顶层，避免 parent_id 悬挂成孤儿
+      this.db
+        .prepare(
+          'UPDATE tag_tags SET parent_id = NULL, updated_at = ? WHERE parent_id = ? AND deleted_at IS NULL'
+        )
+        .run(ts, id)
       this.db.prepare('DELETE FROM photo_tags WHERE tag_id = ?').run(id)
       this.db.prepare('UPDATE tag_tags SET usage_count = 0 WHERE id = ?').run(id)
       return result.changes
@@ -328,7 +344,7 @@ export class TagRepository {
    * 目标 usage_count 按关联行重算。返回目标行；ids 为空或名为空返回 null。
    */
   mergeTags(ids: string[], name: string): TagRow | null {
-    const trimmed = name.trim()
+    const trimmed = normalizeTagName(name)
     if (!trimmed) return null
     // 按入参顺序重排（getByIds 的 SQL 返回顺序不保证，目标必须是「第一个选中项」）
     const rowMap = new Map(this.getByIds(ids).map((r) => [r.id, r]))

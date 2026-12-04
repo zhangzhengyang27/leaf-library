@@ -66,6 +66,14 @@ describe('TagRepository', () => {
       expect(repo.getByName('JAVASCRIPT')?.name).toBe('JavaScript')
     })
 
+    it('B-04：NFC 归一化 + 连续空白折叠，等价名不建第二份', () => {
+      const a = repo.create('Café')
+      const b = repo.create('Cafe\u0301')
+      expect(b.id).toBe(a.id)
+      expect(repo.create('  hello   world ').name).toBe('hello world')
+      expect(repo.getByName('HELLO WORLD')?.name).toBe('hello world')
+    })
+
     it('getByIds 批量取', () => {
       const a = repo.create('a')
       const b = repo.create('b')
@@ -183,6 +191,13 @@ describe('TagRepository', () => {
       const t = repo.create('a')
       repo.softDelete(t.id)
       expect(repo.softDelete(t.id)).toBe(false)
+    })
+
+    it('B-04：删父标签把子标签提升到顶层，不留悬挂 parent_id', () => {
+      const parent = repo.create('父')
+      const child = repo.create('子', { parentId: parent.id })
+      repo.softDelete(parent.id)
+      expect(repo.getById(child.id)?.parent_id).toBeNull()
     })
   })
 
