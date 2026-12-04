@@ -5,7 +5,7 @@
  * 数据源 = usePhotoData.childFolders（parentId === 活动文件夹，数据库序）；
  * 计数徽标 = PhotoFolder.photoCount（直属素材数、不含后代/回收站，与侧栏树行同源）。
  * 交互（useFolderCardActions 单点出口，全部照侧栏既有链路）：
- * - 单击 = 选中高亮（v1 边界：不进多选集，不参与框选橡皮筋/键盘全选/连选）；
+ * - 单击 = 选中高亮（B-12：支持 ⌘/Ctrl 切换、Shift 连选；多选态由宿主记账）；
  * - 双击 = 进入该文件夹（= 侧栏 openItem 的导航语义，含密码解锁前置）；
  * - 右键 = 文件夹上下文菜单（打开/重命名/在父文件夹显示子文件夹内容/删除）；
  * - 拖拽素材到卡片 = 移入该文件夹（库内载荷走 addToFolder；外部文件走导入漏斗）。
@@ -19,7 +19,7 @@ import { useFolderCardActions } from '../composables/useFolderCardActions'
 const props = withDefaults(
   defineProps<{
     folder: PhotoFolder
-    /** 单击选中的高亮态（宿主组件记账，v1 不进多选集） */
+    /** 单击选中的高亮态（宿主组件记账，支持多选） */
     selected?: boolean
     /** card = 网格单元形态（方格裁切）；row = 列表布局行形态 */
     variant?: 'card' | 'row'
@@ -28,16 +28,23 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  /** 单击选中（宿主记录 selectedFolderId） */
-  select: [folderId: string]
+  /** 单击选中（宿主记录选中集合；modifiers 供 ⌘/Ctrl 切换、Shift 连选） */
+  select: [
+    folderId: string,
+    modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+  ]
 }>()
 
 const cardActions = useFolderCardActions()
 /** 拖拽悬停高亮（照侧栏行 dragOver 落点提示） */
 const dragOver = ref(false)
 
-function onClick(): void {
-  emit('select', props.folder.id)
+function onClick(e: MouseEvent): void {
+  emit('select', props.folder.id, {
+    metaKey: e.metaKey,
+    ctrlKey: e.ctrlKey,
+    shiftKey: e.shiftKey
+  })
 }
 function onDblClick(): void {
   cardActions.openFolderView(props.folder.id)

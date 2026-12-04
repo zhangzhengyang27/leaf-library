@@ -121,8 +121,8 @@
             v-for="f in folders"
             :key="`folder-${f.id}`"
             :folder="f"
-            :selected="selectedFolderId === f.id"
-            @select="emit('select-folder', $event)"
+            :selected="selectedFolderIds.includes(f.id)"
+            @select="onFolderSelect"
           />
         </div>
       </div>
@@ -495,8 +495,8 @@ const props = withDefaults(
     hasMore?: boolean
     /** 特性：子文件夹卡片（父文件夹视图、includeSubfolders 关闭时由 index.vue 传入） */
     folders?: PhotoFolder[]
-    /** 子文件夹卡片选中态（由 index.vue 统一持有，跨网格/列表布局保持） */
-    selectedFolderId?: string | null
+    /** 子文件夹卡片选中态（由 index.vue 统一持有，支持多选/连选） */
+    selectedFolderIds?: string[]
   }>(),
   {
     mode: 'normal',
@@ -506,7 +506,7 @@ const props = withDefaults(
     display: makeDisplayOptions,
     renamingId: null,
     folders: () => [],
-    selectedFolderId: null
+    selectedFolderIds: () => []
   }
 )
 
@@ -1334,7 +1334,10 @@ const emit = defineEmits<{
   'load-more': []
   'select-photo': [photoId: string, selected: boolean]
   /** 子文件夹卡片单击（与素材点击同权：上层清素材选中并打开文件夹检查器） */
-  'select-folder': [folderId: string]
+  'select-folder': [
+    folderId: string,
+    modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+  ]
   'preview-photo': [photo: Photo]
   /** 设置页「操控·双击文件=在默认应用打开」 */
   'open-photo': [photo: Photo]
@@ -1357,6 +1360,14 @@ const emit = defineEmits<{
   'import-folder': []
   'install-extension': []
 }>()
+
+/** B-12：卡片点击透传修饰键，选中集合由 index.vue 统一维护 */
+function onFolderSelect(
+  folderId: string,
+  modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+): void {
+  emit('select-folder', folderId, modifiers)
+}
 
 // —— 框选橡皮筋（D-012）——
 // 几何缓存 + 贴边自动滚动在 useMarquee 内；masonry/justified 几何以 .photo-item 矩形为准

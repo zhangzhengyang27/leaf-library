@@ -32,10 +32,16 @@ const props = withDefaults(
     renamingId?: string | null
     /** 特性：子文件夹卡片（父文件夹视图、includeSubfolders 关闭时由 index.vue 传入） */
     folders?: PhotoFolder[]
-    /** 子文件夹卡片选中态（index.vue 统一持有，跨网格/列表布局保持） */
-    selectedFolderId?: string | null
+    /** 子文件夹卡片选中态（index.vue 统一持有，支持多选/连选） */
+    selectedFolderIds?: string[]
   }>(),
-  { mode: 'normal', navActiveId: null, renamingId: null, folders: () => [], selectedFolderId: null }
+  {
+    mode: 'normal',
+    navActiveId: null,
+    renamingId: null,
+    folders: () => [],
+    selectedFolderIds: () => []
+  }
 )
 
 // F1：剪切态（Eagle：已剪切素材半透明）
@@ -51,7 +57,10 @@ const emit = defineEmits<{
   'load-more': []
   'select-photo': [photoId: string, selected: boolean]
   /** 子文件夹卡片单击（与素材点击同权：上层清素材选中并打开文件夹检查器） */
-  'select-folder': [folderId: string]
+  'select-folder': [
+    folderId: string,
+    modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+  ]
   'preview-photo': [photo: Photo]
   /** 设置页「操控·双击文件=在默认应用打开」 */
   'open-photo': [photo: Photo]
@@ -68,6 +77,14 @@ const emit = defineEmits<{
   'rename-commit': [photo: Photo, newName: string]
   'rename-cancel': []
 }>()
+
+/** B-12：卡片点击透传修饰键，选中集合由 index.vue 统一维护 */
+function onFolderSelect(
+  folderId: string,
+  modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+): void {
+  emit('select-folder', folderId, modifiers)
+}
 
 const isSelected = (photoId: string): boolean => props.selectedSet.has(photoId)
 
@@ -493,8 +510,8 @@ defineExpose({ scrollToPhoto })
             :key="`folder-${f.id}`"
             :folder="f"
             variant="row"
-            :selected="selectedFolderId === f.id"
-            @select="emit('select-folder', $event)"
+            :selected="selectedFolderIds.includes(f.id)"
+            @select="onFolderSelect"
           />
         </div>
       </div>
