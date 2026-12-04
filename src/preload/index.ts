@@ -335,7 +335,7 @@ const api: API = {
     getRecentViewed: (limit) => ipcRenderer.invoke('photos:getRecentViewed', limit),
     setLastViewed: (id) => ipcRenderer.invoke('photos:setLastViewed', id),
     getSidebarCounts: () => ipcRenderer.invoke('photos:getSidebarCounts'),
-    exportSelected: (photoIds) => ipcRenderer.invoke('photos:exportSelected', photoIds),
+    exportSelected: (photoIds, opts) => ipcRenderer.invoke('photos:exportSelected', photoIds, opts),
     exportCsv: (photoIds) => ipcRenderer.invoke('photos:exportCsv', photoIds),
     // D-012 二轮 R2/R4/R5
     copyText: (text) => ipcRenderer.invoke('photos:copyText', text),

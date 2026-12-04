@@ -44,6 +44,7 @@ import { reverseGeocode as reverseGeocodeService } from '../services/GeoCoder'
 import { ocrService } from '../services/OcrService'
 import { listZipEntries, extractZipEntryDataUrl } from '../utils/zipBrowse'
 import { uniqueFilePath } from '../utils/screenshotFile'
+import { sanitizeFileNameBase } from '@shared/filename'
 import { getReverseSearchEngine, openReverseSearchEngine } from '../utils/reverseSearch'
 import {
   isOpenPathAllowed,
@@ -432,32 +433,147 @@ export function registerPhotoIpcHandlers(
     setLastViewed: (id: string) => photoStore.setLastViewed(id),
     /** 侧栏固定项计数（全部/未标签/最近查看）：走 SQL 聚合，不吃分页窗口 */
     getSidebarCounts: () => photoStore.sidebarCounts(),
-    /** §2.D 导出/打包：选目录后把选中素材拷贝出去 */
-    exportSelected: async (photoIds: string[]): Promise<number> => {
-      if (photoIds.length === 0) return 0
+    /**
+     * §2.D / B-23 导出/交付包：
+     * - original：原文件拷贝，重名自动加序号
+     * - web：图片最长边 2048 + WebP q82；非图片原样拷贝
+     * - delivery：原图 + manifest.csv/json（交付清单）
+     * layout=flat|folder 控制平铺或按素材文件夹分目录；nameMode 控制命名。
+     */
+    exportSelected: async (
+      photoIds: string[],
+      opts?: {
+        preset?: 'original' | 'web' | 'delivery'
+        layout?: 'flat' | 'folder'
+        nameMode?: 'original' | 'sequence' | 'prefix-folder'
+      }
+    ): Promise<{
+      ok: boolean
+      exported: number
+      failed: Array<{ id: string; fileName: string; reason: string }>
+      dir?: string
+      manifest?: string
+      error?: string
+    }> => {
+      if (photoIds.length === 0) {
+        return { ok: true, exported: 0, failed: [] }
+      }
       const result = await dialog.showOpenDialog({
         title: '导出到…',
         properties: ['openDirectory', 'createDirectory']
       })
       const dir = result.filePaths?.[0]
-      if (!dir) return 0
+      if (!dir) return { ok: false, exported: 0, failed: [], error: '已取消' }
+
+      const preset = opts?.preset ?? 'original'
+      const layout = opts?.layout ?? 'flat'
+      const nameMode = opts?.nameMode ?? 'original'
       const photos = photoStore.getPhotosByIds(photoIds)
-      let n = 0
-      for (const p of photos) {
-        if (existsSync(p.filePath)) {
-          try {
-            // 重名不覆盖：自动追加序号（file (1).ext），防止覆盖用户目录里的既有文件
-            copyFileSync(
-              p.filePath,
-              uniqueFilePath(dir, basename(p.fileName, extname(p.fileName)), extname(p.fileName))
-            )
-            n++
-          } catch {
-            /* 跳过不可读文件 */
+      const folderNames = new Map(photoStore.listPhotoFolders().map((f) => [f.id, f.name]))
+      const failed: Array<{ id: string; fileName: string; reason: string }> = []
+      const manifestRows: Array<Record<string, string | number>> = []
+      let exported = 0
+      const sharp = preset === 'web' ? (await import('sharp')).default : null
+
+      for (let i = 0; i < photos.length; i++) {
+        const p = photos[i]
+        if (!existsSync(p.filePath)) {
+          failed.push({ id: p.id, fileName: p.fileName, reason: '源文件不存在' })
+          continue
+        }
+        try {
+          const folderName = p.folderId ? (folderNames.get(p.folderId) ?? '') : ''
+          const subDir = layout === 'folder' && folderName ? sanitizeFileNameBase(folderName) : ''
+          const targetDir = subDir ? join(dir, subDir) : dir
+          mkdirSync(targetDir, { recursive: true })
+
+          const ext = extname(p.fileName)
+          const rawBase = basename(p.fileName, ext)
+          let base = sanitizeFileNameBase(rawBase) || 'file'
+          if (nameMode === 'sequence') base = `${String(i + 1).padStart(4, '0')}_${base}`
+          else if (nameMode === 'prefix-folder')
+            base = `${sanitizeFileNameBase(folderName) || '未分类'}_${base}`
+
+          // web 只压图片；GIF/SVG 等走原样拷贝，避免只导出首帧或栅格化失真
+          const compressible =
+            preset === 'web' &&
+            p.kind === 'image' &&
+            /\.(jpe?g|png|webp|avif|heic|heif|bmp|tiff?)$/i.test(ext)
+          const outExt = compressible ? '.webp' : ext
+          const outPath = uniqueFilePath(targetDir, base, outExt)
+
+          if (compressible && sharp) {
+            let pipeline = sharp(p.filePath)
+            const meta = await pipeline.metadata()
+            if (meta.width && meta.width > 2048) {
+              pipeline = pipeline.resize({ width: 2048, withoutEnlargement: true })
+            }
+            await pipeline.webp({ quality: 82 }).toFile(outPath)
+          } else {
+            copyFileSync(p.filePath, outPath)
           }
+          exported += 1
+          manifestRows.push({
+            id: p.id,
+            fileName: p.fileName,
+            exportedName: subDir ? `${subDir}/${basename(outPath)}` : basename(outPath),
+            folder: folderName,
+            width: p.width ?? '',
+            height: p.height ?? '',
+            fileSize: p.fileSize ?? '',
+            rating: p.rating ?? 0,
+            tags: (p.tags ?? []).join('; '),
+            description: p.description ?? '',
+            capturedAt: p.takenAt ? new Date(p.takenAt).toISOString() : ''
+          })
+        } catch (error) {
+          failed.push({
+            id: p.id,
+            fileName: p.fileName,
+            reason: sanitizeIpcMessage(error)
+          })
         }
       }
-      return n
+
+      let manifest: string | undefined
+      if (preset === 'delivery' && manifestRows.length > 0) {
+        const headers = [
+          'id',
+          'fileName',
+          'exportedName',
+          'folder',
+          'width',
+          'height',
+          'fileSize',
+          'rating',
+          'tags',
+          'description',
+          'capturedAt'
+        ]
+        const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`
+        const csv =
+          '\uFEFF' +
+          [headers, ...manifestRows.map((r) => headers.map((h) => r[h] ?? ''))]
+            .map((row) => row.map(esc).join(','))
+            .join('\r\n')
+        const json = JSON.stringify(
+          {
+            exportedAt: new Date().toISOString(),
+            preset,
+            layout,
+            nameMode,
+            total: manifestRows.length,
+            items: manifestRows
+          },
+          null,
+          2
+        )
+        writeFileSync(join(dir, 'manifest.csv'), csv, 'utf8')
+        writeFileSync(join(dir, 'manifest.json'), json, 'utf8')
+        manifest = join(dir, 'manifest.csv')
+      }
+
+      return { ok: true, exported, failed, dir, manifest }
     },
     getById: (id: string) => photoStore.getPhotoById(id),
     getByPath: (filePath: string) => photoStore.getPhotoByPath(filePath),

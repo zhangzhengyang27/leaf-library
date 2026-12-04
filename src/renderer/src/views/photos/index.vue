@@ -228,6 +228,7 @@
 
     <!-- F3：格式转换（质量/尺寸自定） -->
     <ConvertModal v-if="convertIds" :ids="convertIds" @close="convertIds = null" />
+    <ExportPresetModal />
 
     <!-- F5：查重扫描设置（模式 × 范围） -->
     <DuplicateScanModal v-if="scan.scanModalOpen.value" @close="scan.scanModalOpen.value = false" />
@@ -290,6 +291,7 @@ import PhotoMapView from '@views/photos/components/PhotoMapView.vue'
 import FolderModal from '@views/photos/components/FolderModal.vue'
 import BatchRenameModal from '@views/photos/components/BatchRenameModal.vue'
 import ConvertModal from '@views/photos/components/ConvertModal.vue'
+import ExportPresetModal from '@views/photos/components/ExportPresetModal.vue'
 import DuplicateScanModal from '@views/photos/components/DuplicateScanModal.vue'
 import ExtensionGuideModal from '@views/photos/components/ExtensionGuideModal.vue'
 import ImportReportModal from '@views/photos/components/ImportReportModal.vue'

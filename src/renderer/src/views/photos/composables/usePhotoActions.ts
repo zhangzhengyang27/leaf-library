@@ -11,7 +11,9 @@ import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo, SmartAlbum, SmartAlbumRules } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
 import { usePhotoData } from './usePhotoData'
+import { usePhotoFilters } from './usePhotoFilters'
 import { useImportReport } from './useImportReport'
+import { useExportPreset } from './useExportPreset'
 import { usePhotoImport } from './usePhotoImport'
 import { loadImportPolicy } from './importPolicy'
 
@@ -34,9 +36,11 @@ const renamingFolderId = ref<string | null>(null)
 function build() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()
+  const filters = usePhotoFilters()
   const { requestConfirm, requestPrompt } = useDialogs()
   const importReport = useImportReport()
   const photoImport = usePhotoImport()
+  const exportPreset = useExportPreset()
 
   // ── 导入 ──
 
@@ -362,6 +366,16 @@ function build() {
     const target = parentId ?? null
     try {
       const folder = await window.api.photos.createPhotoFolder('未命名文件夹', target)
+      // B-03：新文件夹继承当前生效视图（布局/排序/显示），不再让用户重复设置
+      try {
+        await window.api.photos.setFolderViewSettings(folder.id, {
+          layout: filters.viewLayout.value,
+          sort: filters.viewSortBy.value,
+          display: JSON.stringify(filters.viewDisplay.value)
+        })
+      } catch (error) {
+        console.warn('[folders] 继承视图设置失败:', error)
+      }
       await data.loadFolders()
       renamingFolderId.value = folder.id
     } catch (error) {
@@ -726,18 +740,52 @@ function build() {
     }
   }
 
-  /** §2.D 导出/打包：选目录后拷贝选中素材到外部 */
-  async function exportSelected(ids: string[]): Promise<void> {
+  /** B-23：右键“导出…”先打开预设对话框，不再直接弹目录 */
+  function exportSelected(ids: string[]): void {
     if (ids.length === 0) {
       toast.info('没有选中可导出的素材')
       return
     }
+    exportPreset.present(ids)
+  }
+
+  /** B-23：对话框确认后真正执行导出 */
+  async function exportNow(
+    ids: string[],
+    opts: {
+      preset: 'original' | 'web' | 'delivery'
+      layout: 'flat' | 'folder'
+      nameMode: 'original' | 'sequence' | 'prefix-folder'
+    }
+  ): Promise<void> {
+    data.loading.value = true
     try {
-      const count = await window.api.photos.exportSelected(ids)
-      if (count > 0) toast.success(`已导出 ${count} 个素材`)
-      else toast.info('已取消导出或文件不可读')
+      const r = await window.api.photos.exportSelected(ids, opts)
+      if (!r.ok) {
+        if (r.error !== '已取消') toast.error('导出失败', { description: r.error })
+        return
+      }
+      if (r.exported > 0) {
+        toast.success(`已导出 ${r.exported} 个素材`, {
+          description: r.manifest ? `交付清单：${r.manifest}` : undefined
+        })
+      } else {
+        toast.info('没有可导出的素材')
+      }
+      if (r.failed.length > 0) {
+        const preview = r.failed
+          .slice(0, 5)
+          .map((f) => `${f.fileName}（${f.reason}）`)
+          .join('、')
+        toast.warning(`${r.failed.length} 个素材导出失败`, {
+          description: r.failed.length > 5 ? `${preview} 等` : preview
+        })
+      }
+      exportPreset.close()
     } catch (error) {
       toast.error('导出失败', { description: (error as Error).message })
+    } finally {
+      data.loading.value = false
     }
   }
 
@@ -866,6 +914,7 @@ function build() {
     handleConvertToWebP,
     convertTo,
     exportSelected,
+    exportNow,
     exportCsv,
     // 锁
     lockEnabled,

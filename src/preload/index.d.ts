@@ -634,8 +634,22 @@ export interface API {
       untagged: number
       recentViewed: number
     }>
-    // —— §2.D 导出/打包 ——
-    exportSelected: (photoIds: string[]) => Promise<number>
+    // —— §2.D 导出/打包（B-23 预设 + 交付清单） ——
+    exportSelected: (
+      photoIds: string[],
+      opts?: {
+        preset?: 'original' | 'web' | 'delivery'
+        layout?: 'flat' | 'folder'
+        nameMode?: 'original' | 'sequence' | 'prefix-folder'
+      }
+    ) => Promise<{
+      ok: boolean
+      exported: number
+      failed: Array<{ id: string; fileName: string; reason: string }>
+      dir?: string
+      manifest?: string
+      error?: string
+    }>
     exportCsv: (photoIds: string[]) => Promise<{ ok: boolean; error?: string; count?: number }>
     copyText: (text: string) => Promise<boolean>
     getClipboardText: () => Promise<string>
