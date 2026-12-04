@@ -382,6 +382,8 @@ const api: API = {
     getSidebarCounts: () => ipcRenderer.invoke('photos:getSidebarCounts'),
     exportSelected: (photoIds, opts) => ipcRenderer.invoke('photos:exportSelected', photoIds, opts),
     exportCsv: (photoIds) => ipcRenderer.invoke('photos:exportCsv', photoIds),
+    exportMetadata: (opts) => ipcRenderer.invoke('photos:exportMetadata', opts),
+    importMetadata: () => ipcRenderer.invoke('photos:importMetadata'),
     // D-012 二轮 R2/R4/R5
     copyText: (text) => ipcRenderer.invoke('photos:copyText', text),
     // B-24：Alt+拖动时交给系统原生拖拽（CF_HDROP / macOS file promise）

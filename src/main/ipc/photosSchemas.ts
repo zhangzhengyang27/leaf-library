@@ -72,6 +72,18 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
       .max(1000)
   ]),
   exportCsv: z.tuple([ids]),
+  // M-04 元数据清单：导出可限定格式/范围；导入是整表写，参数为空靠文件选择
+  exportMetadata: z.tuple([
+    z
+      .object({
+        format: z.enum(['csv', 'json']).optional(),
+        scope: z.enum(['all', 'selected']).optional(),
+        ids: ids.optional()
+      })
+      .strict()
+      .optional()
+  ]),
+  importMetadata: z.tuple([]),
 
   // 密码锁（口令长度给足，但不接受空串/超长）
   lockSetPassword: z.tuple([z.string().min(1).max(256), z.string().max(256).optional()]),

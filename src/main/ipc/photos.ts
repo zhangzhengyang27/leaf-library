@@ -43,6 +43,14 @@ import {
 import { photoFolderRepository } from '../db/repos'
 import { reverseGeocode as reverseGeocodeService } from '../services/GeoCoder'
 import { ocrService } from '../services/OcrService'
+import {
+  buildMetadataRows,
+  parseMetadata,
+  planMetadataImport,
+  serializeMetadata,
+  type MetadataFormat,
+  type MetadataImportStrategy
+} from '../services/MetadataTransferService'
 import { listZipEntries, extractZipEntryDataUrl } from '../utils/zipBrowse'
 import { uniqueFilePath } from '../utils/screenshotFile'
 import { sanitizeFileNameBase } from '@shared/filename'
@@ -1406,6 +1414,137 @@ export function registerPhotoIpcHandlers(
         return { ok: true, count: photos.length }
       } catch (err) {
         return { ok: false, error: sanitizeIpcMessage(err) }
+      }
+    },
+
+    // —— M-04：元数据清单导出/导入（不搬文件，只搬可匹配元数据） ——
+    exportMetadata: async (opts?: {
+      format?: MetadataFormat
+      scope?: 'all' | 'selected'
+      ids?: string[]
+    }): Promise<{ ok: boolean; count?: number; path?: string; error?: string }> => {
+      const format = opts?.format === 'json' ? 'json' : 'csv'
+      const scope = opts?.scope === 'selected' ? 'selected' : 'all'
+      const photos =
+        scope === 'selected' ? photoStore.getPhotosByIds(opts?.ids ?? []) : photoStore.getPhotos()
+      if (photos.length === 0) return { ok: false, error: '没有可导出的素材' }
+      const win = getMainWindow()
+      const stamp = new Date().toISOString().slice(0, 10)
+      const result = await showSaveDialogFor(win, {
+        title: `导出元数据清单（${format.toUpperCase()}）`,
+        defaultPath: `leaf-metadata-${stamp}.${format}`,
+        filters: [
+          {
+            name: format === 'json' ? 'JSON' : 'CSV',
+            extensions: [format]
+          }
+        ]
+      })
+      if (result.canceled || !result.filePath) return { ok: false, error: '已取消' }
+      try {
+        const folders = new Map(photoStore.listPhotoFolders().map((f) => [f.id, f.name]))
+        const rows = buildMetadataRows(photos, folders)
+        writeFileSync(result.filePath, serializeMetadata(rows, format), 'utf8')
+        return { ok: true, count: rows.length, path: result.filePath }
+      } catch (err) {
+        return { ok: false, error: sanitizeIpcMessage(err) }
+      }
+    },
+
+    importMetadata: async (): Promise<{
+      ok: boolean
+      canceled?: boolean
+      error?: string
+      strategy?: MetadataImportStrategy
+      summary?: {
+        total: number
+        updated: number
+        unmatched: number
+        ambiguous: number
+        invalid: number
+        fieldErrors: number
+        failed: Array<{ row: number; reason: string }>
+      }
+    }> => {
+      const win = getMainWindow()
+      const picked = await showOpenDialogFor(win, {
+        title: '导入元数据清单',
+        properties: ['openFile'],
+        filters: [{ name: '元数据清单', extensions: ['csv', 'json'] }]
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
+      const filePath = picked.filePaths[0]
+      const format: MetadataFormat = filePath.toLowerCase().endsWith('.json') ? 'json' : 'csv'
+      let rows
+      try {
+        rows = parseMetadata(readFileSync(filePath, 'utf8'), format)
+      } catch (err) {
+        return { ok: false, error: `清单解析失败：${sanitizeIpcMessage(err)}` }
+      }
+      if (rows.length === 0) return { ok: false, error: '清单没有数据行' }
+
+      const photos = photoStore.getPhotos()
+      const overwritePlan = planMetadataImport(rows, photos, 'overwrite')
+      const fillPlan = planMetadataImport(rows, photos, 'fill-empty')
+      const confirm = await (win
+        ? dialog.showMessageBox(win, {
+            type: 'question',
+            message: '导入元数据清单',
+            detail:
+              `共 ${rows.length} 行，可匹配 ${overwritePlan.items.length} 个素材` +
+              `（其中仅补空值会改 ${fillPlan.items.length} 个）。` +
+              `\n未匹配 ${overwritePlan.unmatched.length} 行，同名歧义 ${overwritePlan.ambiguous.length} 行，` +
+              `无效 ${overwritePlan.invalid.length} 行。` +
+              `\n\n只更新评分/收藏/描述/标签，不新建素材、不移动文件夹。`,
+            buttons: ['覆盖清单值', '只补空值', '取消'],
+            defaultId: 0,
+            cancelId: 2,
+            noLink: true
+          })
+        : dialog.showMessageBox({
+            type: 'question',
+            message: '导入元数据清单',
+            detail: `共 ${rows.length} 行，可匹配 ${overwritePlan.items.length} 个素材。`,
+            buttons: ['覆盖清单值', '只补空值', '取消'],
+            defaultId: 0,
+            cancelId: 2,
+            noLink: true
+          }))
+      if (confirm.response === 2) return { ok: false, canceled: true }
+      const strategy: MetadataImportStrategy = confirm.response === 1 ? 'fill-empty' : 'overwrite'
+      const plan = strategy === 'fill-empty' ? fillPlan : overwritePlan
+
+      let updated = 0
+      const failed: Array<{ row: number; reason: string }> = []
+      for (const item of plan.items) {
+        try {
+          const updates: Partial<Photo> = {}
+          if (item.patch.rating !== undefined) updates.rating = item.patch.rating
+          if (item.patch.isFavorite !== undefined) updates.isFavorite = item.patch.isFavorite
+          if (item.patch.description !== undefined) updates.description = item.patch.description
+          if (Object.keys(updates).length > 0) photoStore.updatePhotos([item.photo.id], updates)
+          if (item.patch.tags !== undefined) photoRepository.setTags(item.photo.id, item.patch.tags)
+          updated += 1
+        } catch (err) {
+          failed.push({ row: updated + failed.length + 1, reason: sanitizeIpcMessage(err) })
+        }
+      }
+      log.info(
+        'photos',
+        `metadata import ${filePath}: ${updated}/${rows.length} updated (${strategy})`
+      )
+      return {
+        ok: true,
+        strategy,
+        summary: {
+          total: rows.length,
+          updated,
+          unmatched: plan.unmatched.length,
+          ambiguous: plan.ambiguous.length,
+          invalid: plan.invalid.length,
+          fieldErrors: plan.fieldErrors.length,
+          failed
+        }
       }
     },
 

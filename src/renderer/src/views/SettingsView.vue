@@ -866,6 +866,47 @@ async function onFactoryReset(): Promise<void> {
   }
 }
 
+// ── M-04：元数据清单导出/导入 ──
+const metadataBusy = ref<'csv' | 'json' | 'import' | null>(null)
+const metadataMsg = ref('')
+
+async function onExportMetadata(format: 'csv' | 'json'): Promise<void> {
+  metadataBusy.value = format
+  metadataMsg.value = ''
+  try {
+    const r = await window.api.photos.exportMetadata({ format, scope: 'all' })
+    metadataMsg.value = r.ok ? `已导出 ${r.count ?? 0} 条：${r.path ?? ''}` : r.error || '导出失败'
+  } catch (error) {
+    useToast().error('元数据导出失败', { description: (error as Error).message })
+  } finally {
+    metadataBusy.value = null
+  }
+}
+
+async function onImportMetadata(): Promise<void> {
+  metadataBusy.value = 'import'
+  metadataMsg.value = ''
+  try {
+    const r = await window.api.photos.importMetadata()
+    if (r.canceled) {
+      metadataMsg.value = '已取消导入'
+    } else if (!r.ok || !r.summary) {
+      metadataMsg.value = r.error || '导入失败'
+    } else {
+      const s = r.summary
+      metadataMsg.value =
+        `更新 ${s.updated}/${s.total} 条（${r.strategy === 'fill-empty' ? '只补空值' : '覆盖清单值'}）` +
+        `；未匹配 ${s.unmatched}，同名歧义 ${s.ambiguous}，无效 ${s.invalid}` +
+        `，字段错误 ${s.fieldErrors}，写入失败 ${s.failed.length}`
+      if (s.updated > 0) window.dispatchEvent(new CustomEvent('leaf:refresh-photos'))
+    }
+  } catch (error) {
+    useToast().error('元数据导入失败', { description: (error as Error).message })
+  } finally {
+    metadataBusy.value = null
+  }
+}
+
 // ── 截图设置（快捷键开关/格式/质量/保存路径/自动标签） ──
 const screenshotSettings = ref<ScreenshotSettings | null>(null)
 
@@ -1692,6 +1733,45 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                 {{ backupMsg }}
+              </p>
+            </section>
+
+            <!-- M-04：元数据清单（CSV/JSON 导出 + 回填） -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">元数据清单</h3>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                导出全库清单（id、路径、评分、收藏、描述、标签等）供 Excel/脚本审计或迁移； 导入时按
+                id → 绝对路径 → 唯一文件名匹配已有素材，只回填评分/收藏/描述/标签，
+                不新建素材、不搬文件夹。CSV 支持中文表头，字段按列名识别。
+              </p>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <UButton
+                  size="sm"
+                  variant="secondary"
+                  :loading="metadataBusy === 'csv'"
+                  @click="onExportMetadata('csv')"
+                >
+                  导出 CSV
+                </UButton>
+                <UButton
+                  size="sm"
+                  variant="secondary"
+                  :loading="metadataBusy === 'json'"
+                  @click="onExportMetadata('json')"
+                >
+                  导出 JSON
+                </UButton>
+                <UButton
+                  size="sm"
+                  variant="secondary"
+                  :loading="metadataBusy === 'import'"
+                  @click="onImportMetadata"
+                >
+                  导入并回填…
+                </UButton>
+              </div>
+              <p v-if="metadataMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+                {{ metadataMsg }}
               </p>
             </section>
           </template>

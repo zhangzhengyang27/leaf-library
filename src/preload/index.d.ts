@@ -763,6 +763,28 @@ export interface API {
       error?: string
     }>
     exportCsv: (photoIds: string[]) => Promise<{ ok: boolean; error?: string; count?: number }>
+    /** M-04：导出元数据清单（CSV/JSON，全部或选中） */
+    exportMetadata: (opts?: {
+      format?: 'csv' | 'json'
+      scope?: 'all' | 'selected'
+      ids?: string[]
+    }) => Promise<{ ok: boolean; count?: number; path?: string; error?: string }>
+    /** M-04：导入元数据清单；只更新评分/收藏/描述/标签，不新建/不移动 */
+    importMetadata: () => Promise<{
+      ok: boolean
+      canceled?: boolean
+      error?: string
+      strategy?: 'overwrite' | 'fill-empty'
+      summary?: {
+        total: number
+        updated: number
+        unmatched: number
+        ambiguous: number
+        invalid: number
+        fieldErrors: number
+        failed: Array<{ row: number; reason: string }>
+      }
+    }>
     copyText: (text: string) => Promise<boolean>
     /** B-24：Alt+拖动走系统原生文件拖拽；只接受库内已登记路径 */
     startDrag: (filePaths: string[]) => Promise<boolean>

@@ -1647,6 +1647,35 @@ export class PhotoRepository {
     return tx(ids)
   }
 
+  /**
+   * M-04：把一张素材的标签集合设为给定值（导入元数据清单用）。
+   * 按不区分大小写比较，保留库内已有标签的原始大小写；多余的移除、缺的补上。
+   */
+  setTags(id: string, tagNames: string[]): Photo | undefined {
+    const existing = this.getPhotoById(id)
+    if (!existing) return undefined
+    const desired: string[] = []
+    const desiredKeys = new Set<string>()
+    for (const raw of tagNames) {
+      const name = raw.trim().slice(0, 50)
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (desiredKeys.has(key)) continue
+      desiredKeys.add(key)
+      desired.push(name)
+      if (desired.length >= 50) break
+    }
+    const currentKeys = new Set((existing.tags ?? []).map((t) => t.toLowerCase()))
+    const toRemove = (existing.tags ?? []).filter((t) => !desiredKeys.has(t.toLowerCase()))
+    const toAdd = desired.filter((t) => !currentKeys.has(t.toLowerCase()))
+    if (toRemove.length === 0 && toAdd.length === 0) return existing
+    this.db.transaction(() => {
+      for (const name of toRemove) this.removeTag(id, name)
+      for (const name of toAdd) this.linkTag(id, name)
+    })()
+    return this.getPhotoById(id)
+  }
+
   removeTagFromPhotos(ids: string[], tagName: string): number {
     const tx = this.db.transaction((idList: string[]) => {
       let count = 0
