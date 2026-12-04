@@ -132,6 +132,22 @@ test('主题切换：点击主题按钮后 html.dark 变化', async () => {
   expect(lightTheme).toBe('light')
 })
 
+test('搜索面板提供全库/当前视图切换（D-08）', async () => {
+  if (!app) throw new Error('app not launched')
+  const page = await getMainWindow()
+  // 首启向导可能仍盖在 Hub 上，先跳过
+  const skip = page.getByRole('button', { name: '跳过引导' })
+  if (await skip.isVisible().catch(() => false)) {
+    await skip.click()
+    await page.waitForTimeout(300)
+  }
+  await page.locator('[aria-label="搜索范围"]').first().click()
+  await expect(page.getByText('搜索位置:')).toBeVisible()
+  await expect(page.getByText('全库', { exact: true })).toBeVisible()
+  await expect(page.getByText('当前视图与筛选', { exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+})
+
 test('命令面板覆盖导入、布局与选中动作（G-01）', async () => {
   if (!app) throw new Error('app not launched')
   const page = await getMainWindow()

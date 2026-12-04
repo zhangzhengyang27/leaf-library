@@ -29,7 +29,19 @@
       <template v-if="emptySearch">
         <div class="mb-4 text-6xl">🔍</div>
         <div class="mb-2 text-xl text-fg-primary">没有找到素材</div>
-        <div class="text-sm">换个关键词，或减少筛选条件试试</div>
+        <div class="max-w-md text-center text-sm leading-6">
+          检查拼写或缩短关键词；确认搜索范围勾选了对应字段；减少标签/时间/类型筛选；
+          需要按画面找时，试试 AI 语义搜索。
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
+          <button
+            type="button"
+            class="rounded-md border border-line-default px-3 py-1.5 text-fg-secondary hover:bg-surface-hover"
+            @click="emit('clear-search')"
+          >
+            清除搜索与筛选
+          </button>
+        </div>
       </template>
       <template v-else-if="mode === 'trash'">
         <div class="mb-4 text-6xl">📷</div>
@@ -1367,6 +1379,8 @@ const emit = defineEmits<{
   /** 二十四轮（Eagle 空文件夹页）：导入本地文件夹 / 安装浏览器扩展 */
   'import-folder': []
   'install-extension': []
+  /** D-08：零结果时一键清空关键词与全部维度筛选 */
+  'clear-search': []
 }>()
 
 /** B-12：卡片点击透传修饰键，选中集合由 index.vue 统一维护 */

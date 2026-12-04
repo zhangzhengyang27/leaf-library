@@ -88,6 +88,8 @@ const emit = defineEmits<{
   /** D-012 就地重命名（与 PhotoGrid 同一契约，父层 onRenameCommit 复用） */
   'rename-commit': [photo: Photo, newName: string]
   'rename-cancel': []
+  /** D-08：零结果时一键清空关键词与全部维度筛选 */
+  'clear-search': []
 }>()
 
 /** B-12：卡片点击透传修饰键，选中集合由 index.vue 统一维护 */
@@ -509,14 +511,14 @@ defineExpose({ scrollToPhoto })
       :title="emptySearch ? '没有找到素材' : mode === 'trash' ? '回收站是空的' : '还没有素材'"
       :description="
         emptySearch
-          ? '换个关键词，或减少筛选条件试试'
+          ? '检查拼写、缩短关键词、确认搜索范围；或减少标签/时间/类型筛选。'
           : mode === 'trash'
             ? ''
             : '导入本地文件，或从浏览器/剪贴板收集'
       "
-      :primary-label="emptySearch || mode === 'trash' ? '' : '导入素材'"
+      :primary-label="emptySearch ? '清除搜索与筛选' : mode === 'trash' ? '' : '导入素材'"
       :secondary-label="emptySearch || mode === 'trash' ? '' : '从剪贴板粘贴'"
-      @primary="importFromEmptyState"
+      @primary="emptySearch ? emit('clear-search') : importFromEmptyState()"
       @secondary="photoImport.pasteFromClipboard"
     />
 

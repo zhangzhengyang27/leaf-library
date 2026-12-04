@@ -35,6 +35,11 @@ import {
   toggleSearchScope,
   useSearchScopes
 } from '@views/photos/constants/searchScopes'
+import {
+  searchLocation,
+  setSearchLocation,
+  type SearchLocation
+} from '@views/photos/constants/searchLocation'
 import { usePhotoData } from '@views/photos/composables/usePhotoData'
 import { usePhotoFilters } from '@views/photos/composables/usePhotoFilters'
 import { usePhotoActions } from '@views/photos/composables/usePhotoActions'
@@ -57,6 +62,9 @@ const aiBatch = useAiBatch()
 const runInLib = useRunInLibrary()
 /** 二十七轮：搜索范围勾选集（Eagle ˅ 面板；与 usePhotoFilters 匹配共享单例） */
 const searchScopes = useSearchScopes()
+function onSetSearchLocation(next: SearchLocation): void {
+  setSearchLocation(next)
+}
 // G1 文搜图：开关与状态在 constants/semanticSearch（模块级单例，与范围勾选集同构）
 const semantic = useSemanticSearch()
 const toast = useToast()
@@ -176,7 +184,7 @@ const handleSearchInput = (): void => {
 // 输入右缘 ⊗ 替换相机按钮（Eagle 同形态）。AI 开关与最近搜索收纳在范围面板底部（Leaf 增值区）。
 
 const HISTORY_KEY = 'leaf.search-history'
-const HISTORY_MAX = 10
+const HISTORY_MAX = 20
 const searchPanelOpen = ref(false)
 const searchHistory = ref<string[]>(loadSearchHistory())
 
@@ -646,6 +654,30 @@ const iconBtn =
           v-if="searchPanelOpen"
           class="absolute right-0 top-9 z-50 max-h-[70vh] w-[150px] overflow-y-auto rounded-md border border-line-default bg-surface-1 py-1 shadow-lg app-scroll"
         >
+          <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索位置:</p>
+          <button
+            v-for="loc in [
+              { id: 'library' as const, label: '全库' },
+              { id: 'current' as const, label: '当前视图与筛选' }
+            ]"
+            :key="loc.id"
+            type="button"
+            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
+            :title="
+              loc.id === 'library'
+                ? '在主进程搜索全库，支持分页与高级语法'
+                : '只在当前文件夹/智能夹与已生效筛选中搜索'
+            "
+            @click="onSetSearchLocation(loc.id)"
+          >
+            <span class="min-w-0 flex-1 truncate">{{ loc.label }}</span>
+            <AppIcon
+              icon="context-menu/ic-context-menu-checkbox"
+              :size="12"
+              :class="searchLocation === loc.id ? 'text-fg-primary' : 'text-fg-primary opacity-20'"
+            />
+          </button>
+          <div class="my-1 border-t border-line-default" />
           <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索范围:</p>
           <button
             v-for="scope in SEARCH_SCOPES"

@@ -120,6 +120,7 @@
               @rename-commit="onRenameCommit"
               @rename-cancel="renamingId = null"
               @load-more="onLoadMore"
+              @clear-search="clearSearchAndFilters"
             />
             <PhotoGrid
               v-else
@@ -154,6 +155,7 @@
               @add-tag="onAddTag"
               @click-select="handleClickSelectOrFolder"
               @marquee-select="replaceSelection"
+              @clear-search="clearSearchAndFilters"
             />
           </div>
         </div>
@@ -1552,6 +1554,13 @@ const fileManagers = ref<Array<{ name: string; appPath: string }>>([])
 /** A-05：库体检里“打开查重”走全局事件，避免 LibraryPanel 反向依赖 index 的筛选实例 */
 function openDuplicatesFromHealth(): void {
   tabs.setView('duplicates', '查重')
+}
+
+/** D-08：零结果页一键回到“无关键词 + 无维度筛选” */
+function clearSearchAndFilters(): void {
+  search.handleSearch('')
+  tabs.clearDimensionFilters()
+  toast.info('已清除搜索与筛选')
 }
 onMounted(() => window.addEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
 onUnmounted(() => window.removeEventListener('leaf:open-duplicates', openDuplicatesFromHealth))

@@ -22,6 +22,7 @@ import { usePhotoData } from './usePhotoData'
 import { searchMatch, type SearchScopeOptions } from './useAdvancedSearch'
 import { useQueryWords } from './useQueryWords'
 import { useSearchScopes } from '../constants/searchScopes'
+import { searchLocation } from '../constants/searchLocation'
 import { buildFiltersSpec, buildSearchSpec, RESOLUTION_MIN } from './usePhotoFilterSpec'
 import type { PhotoFolder } from '@renderer/types/photo'
 
@@ -739,8 +740,13 @@ function build() {
     if (isSearchMode.value) {
       // 阶段 3：全局搜索池（FTS/scope 下推；默认范围 + 无高级语法时启用）。
       // 池与关键词同步校验防错页（防抖窗口内旧池不显示）。
-      // 高级语法已下推（advancedAst），与普通词同池
-      if (data.usePagedSearch() && data.searchPoolQuery.value === tab.value.searchKeyword) {
+      // 高级语法已下推（advancedAst），与普通词同池。
+      // D-08：搜索位置切到“当前”时强制走客户端分支，保留当前文件夹/智能夹/快筛条件。
+      if (
+        searchLocation.value === 'library' &&
+        data.usePagedSearch() &&
+        data.searchPoolQuery.value === tab.value.searchKeyword
+      ) {
         return groupByDate(data.searchPoolPhotos.value).map((s) => ({
           ...s,
           photos: sortForView(s.photos)
