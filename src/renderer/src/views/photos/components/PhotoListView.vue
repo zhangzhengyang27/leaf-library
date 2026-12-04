@@ -7,6 +7,7 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
+import EmptyState from '@components/ui/EmptyState.vue'
 import { KIND_LABELS } from '@shared/assetTypes'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'
@@ -14,6 +15,7 @@ import AssetThumb from './AssetThumb.vue'
 import FolderCard from './FolderCard.vue'
 import { useMarquee } from '../composables/useMarquee'
 import { usePhotoClipboard } from '../composables/usePhotoClipboard'
+import { usePhotoImport } from '../composables/usePhotoImport'
 import { findVirtualWindow } from '../composables/virtualGrid'
 
 const props = withDefaults(
@@ -24,6 +26,8 @@ const props = withDefaults(
     isSelectionMode: boolean
     loading: boolean
     mode?: 'normal' | 'trash'
+    /** A-04：搜索零结果时给“换关键词”而不是“导入素材” */
+    emptySearch?: boolean
     /** 键盘导航高亮项 */
     navActiveId?: string | null
     /** 分页化阶段 1：数据源还有下一页（触底后 emit load-more） */
@@ -37,6 +41,7 @@ const props = withDefaults(
   }>(),
   {
     mode: 'normal',
+    emptySearch: false,
     navActiveId: null,
     renamingId: null,
     folders: () => [],
@@ -46,6 +51,13 @@ const props = withDefaults(
 
 // F1：剪切态（Eagle：已剪切素材半透明）
 const clipboard = usePhotoClipboard()
+const photoImport = usePhotoImport()
+
+/** A-04：空列表主 CTA 走统一导入漏斗（与工具栏/拖拽同一策略） */
+async function importFromEmptyState(): Promise<void> {
+  const paths = await window.api.photos.selectFiles()
+  if (paths.length > 0) await photoImport.importPaths(paths)
+}
 
 /**
  * 子文件夹卡片选中态由上层统一持有：卡片与素材同权——点击卡片清空素材选中、
@@ -490,15 +502,23 @@ defineExpose({ scrollToPhoto })
     <!-- 加载状态 -->
     <div v-if="loading" class="flex items-center justify-center py-20 text-fg-muted">加载中...</div>
 
-    <!-- 空状态（有子文件夹卡片时不算空——卡片本身就是内容） -->
-    <div
+    <!-- 空状态（A-04 统一空态：主 CTA 导入 + 次要粘贴；有子文件夹卡片时不算空） -->
+    <EmptyState
       v-else-if="flatCount === 0 && folders.length === 0"
-      class="flex flex-col items-center justify-center py-20 text-fg-muted"
-    >
-      <div class="mb-4 text-6xl">📷</div>
-      <div class="mb-2 text-xl">{{ mode === 'trash' ? '回收站是空的' : '还没有素材' }}</div>
-      <div class="text-sm">{{ mode === 'trash' ? '' : '点击工具栏导入，或从浏览器剪藏收集' }}</div>
-    </div>
+      :emoji="emptySearch ? '🔍' : '📷'"
+      :title="emptySearch ? '没有找到素材' : mode === 'trash' ? '回收站是空的' : '还没有素材'"
+      :description="
+        emptySearch
+          ? '换个关键词，或减少筛选条件试试'
+          : mode === 'trash'
+            ? ''
+            : '导入本地文件，或从浏览器/剪贴板收集'
+      "
+      :primary-label="emptySearch || mode === 'trash' ? '' : '导入素材'"
+      :secondary-label="emptySearch || mode === 'trash' ? '' : '从剪贴板粘贴'"
+      @primary="importFromEmptyState"
+      @secondary="photoImport.pasteFromClipboard"
+    />
 
     <div v-else class="space-y-6">
       <!-- 特性：子文件夹卡片行（Eagle 标志性交互，「显示子文件夹内容」关闭时显示；

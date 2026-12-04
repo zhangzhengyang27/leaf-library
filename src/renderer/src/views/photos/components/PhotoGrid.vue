@@ -26,7 +26,12 @@
       v-else-if="sections.length === 0 && folders.length === 0"
       class="flex flex-col items-center justify-center py-20 text-fg-muted"
     >
-      <template v-if="mode === 'trash'">
+      <template v-if="emptySearch">
+        <div class="mb-4 text-6xl">🔍</div>
+        <div class="mb-2 text-xl text-fg-primary">没有找到素材</div>
+        <div class="text-sm">换个关键词，或减少筛选条件试试</div>
+      </template>
+      <template v-else-if="mode === 'trash'">
         <div class="mb-4 text-6xl">📷</div>
         <div class="text-xl">回收站是空的</div>
       </template>
@@ -481,6 +486,8 @@ const props = withDefaults(
     loading: boolean
     /** normal = 图库；trash = 回收站（点击/选择禁用，悬停出现恢复按钮） */
     mode?: 'normal' | 'trash'
+    /** A-04：搜索零结果时给“换关键词”而不是“拖文件进来” */
+    emptySearch?: boolean
     /** grid = 方格裁切；waterfall = 等宽列 masonry；auto = justified 行式（Eagle 自适应） */
     layout?: 'grid' | 'waterfall' | 'auto'
     /** 键盘导航高亮项 */
@@ -500,6 +507,7 @@ const props = withDefaults(
   }>(),
   {
     mode: 'normal',
+    emptySearch: false,
     layout: 'waterfall',
     navActiveId: null,
     thumbSize: 'md',

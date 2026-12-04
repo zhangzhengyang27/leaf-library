@@ -109,16 +109,18 @@
             <!-- 空态（Eagle 三变体：全空 / 分类完成 / 搜索无结果）。
                  群组焦点视图例外：Eagle 空群组仍显示「群组名 (0) ＋ 描述」（用户截图
                  「未命名群组（0）＋」形态），组内空态由 TagGroupSection 的行内提示承担 -->
-            <div
+            <EmptyState
               v-else-if="
                 !m.currentGroupId.value && m.sections.value.every((s) => s.tags.length === 0)
               "
-              class="empty-state"
-            >
-              <div class="mb-3 text-5xl">{{ emptyArt }}</div>
-              <h2 class="mb-2 text-lg text-fg-primary">{{ emptyTitle }}</h2>
-              <p class="text-sm text-fg-secondary">{{ emptyDesc }}</p>
-            </div>
+              :emoji="emptyArt"
+              :title="emptyTitle"
+              :description="emptyDesc"
+              :primary-label="isSearchEmpty || emptyTitle === '太棒了！' ? '' : '新建标签'"
+              :secondary-label="isSearchEmpty ? '清除搜索' : ''"
+              @primary="promptCreateTag"
+              @secondary="clearTagSearch"
+            />
 
             <template v-else>
               <TagGroupSection
@@ -174,6 +176,7 @@ import { useRouter } from 'vue-router'
 import TitleBar from '@components/shell/TitleBar.vue'
 import AppIcon from '@components/AppIcon.vue'
 import UButton from '@components/ui/UButton.vue'
+import EmptyState from '@components/ui/EmptyState.vue'
 import UContextMenu from '@components/ui/UContextMenu.vue'
 import LibraryPanel from '@views/photos/components/LibraryPanel.vue'
 import { useMarquee } from '@views/photos/composables/useMarquee'
@@ -253,6 +256,10 @@ const emptyDesc = computed(() => {
   if (m.viewMode.value === 'unfiled' && m.tags.value.length > 0) return '所有标签都整理完成啦！'
   return '为项目添加标签，方便管理与查找。'
 })
+/** A-04：搜索空态给“清除搜索”，非搜索空态给“新建标签” */
+function clearTagSearch(): void {
+  m.keyword.value = ''
+}
 
 // ── 工具行 ──
 
