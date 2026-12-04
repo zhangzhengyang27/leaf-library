@@ -355,4 +355,19 @@ export function registerLibraryHealthIpcHandlers(): void {
       checkpoint: checkpoint[0] ?? null
     }
   })
+
+  // H-06：缩略图缓存治理。先清孤儿；给了 maxBytes 再按 mtime 做 LRU。
+  ipcMain.handle('libraryHealth:pruneThumbs', async (_e, opts?: { maxBytes?: number }) => {
+    const svc = getThumbnailService()
+    if (!svc) throw new Error('缩略图服务未就绪')
+    const maxBytes =
+      typeof opts?.maxBytes === 'number' && Number.isFinite(opts.maxBytes) && opts.maxBytes > 0
+        ? Math.floor(opts.maxBytes)
+        : undefined
+    const rows = database.handle.prepare(`SELECT id FROM photo_photos`).all() as Array<{
+      id: string
+    }>
+    const ids = new Set(rows.map((r) => r.id))
+    return svc.prune(ids, maxBytes)
+  })
 }

@@ -96,6 +96,96 @@ export class ThumbnailService {
     return join(this.rootDir, photoId, `${size}.jpg`)
   }
 
+  /**
+   * H-06：缓存治理。先删孤儿目录，再按 maxBytes 做 LRU（按文件 mtime 从旧到新）。
+   * 缩略图可重建，所以这里删文件是安全动作；不碰原图。
+   * maxBytes 省略时只清孤儿。返回删除量，供 UI 反馈。
+   */
+  async prune(
+    validIds: Set<string>,
+    maxBytes?: number
+  ): Promise<{
+    removedOrphanDirs: number
+    removedFiles: number
+    freedBytes: number
+    totalBytes: number
+  }> {
+    let removedOrphanDirs = 0
+    let removedFiles = 0
+    let freedBytes = 0
+    let totalBytes = 0
+    const valid: Array<{ path: string; size: number; mtimeMs: number }> = []
+
+    let dirs: import('fs').Dirent[] = []
+    try {
+      dirs = await fsPromises.readdir(this.rootDir, { withFileTypes: true })
+    } catch {
+      return { removedOrphanDirs, removedFiles, freedBytes, totalBytes }
+    }
+
+    for (const d of dirs) {
+      if (!d.isDirectory()) continue
+      const dirPath = join(this.rootDir, d.name)
+      if (!validIds.has(d.name)) {
+        let bytes = 0
+        try {
+          const names = await fsPromises.readdir(dirPath)
+          for (const name of names) {
+            try {
+              const st = await fsPromises.stat(join(dirPath, name))
+              if (st.isFile()) bytes += st.size
+            } catch {
+              /* ignore */
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        try {
+          rmSync(dirPath, { recursive: true, force: true })
+          removedOrphanDirs += 1
+          freedBytes += bytes
+        } catch {
+          /* 正在被读取/占用：下次再清 */
+        }
+        continue
+      }
+      try {
+        const names = await fsPromises.readdir(dirPath)
+        for (const name of names) {
+          try {
+            const st = await fsPromises.stat(join(dirPath, name))
+            if (!st.isFile()) continue
+            valid.push({ path: join(dirPath, name), size: st.size, mtimeMs: st.mtimeMs })
+            totalBytes += st.size
+          } catch {
+            /* ignore */
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    if (maxBytes && maxBytes > 0 && totalBytes > maxBytes) {
+      valid.sort((a, b) => a.mtimeMs - b.mtimeMs)
+      const target = Math.floor(maxBytes * 0.8)
+      for (const f of valid) {
+        if (totalBytes <= target) break
+        try {
+          rmSync(f.path, { force: true })
+          removedFiles += 1
+          freedBytes += f.size
+          totalBytes -= f.size
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    return { removedOrphanDirs, removedFiles, freedBytes, totalBytes }
+  }
+
   has(photoId: string, size: ThumbSize): boolean {
     return existsSync(this.pathFor(photoId, size))
   }

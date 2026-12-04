@@ -17,6 +17,8 @@ type DbCheck = Awaited<ReturnType<typeof window.api.libraryHealth.checkDb>>
 const dbCheck = ref<DbCheck | null>(null)
 const dbBusy = ref<'check' | 'optimize' | ''>('')
 const dbMsg = ref('')
+const cacheBusy = ref(false)
+const cacheMsg = ref('')
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
@@ -122,6 +124,22 @@ async function runOptimize(): Promise<void> {
     dbMsg.value = `整理失败：${(e as Error).message}`
   } finally {
     dbBusy.value = ''
+  }
+}
+
+async function runPruneCache(maxBytes?: number): Promise<void> {
+  cacheBusy.value = true
+  cacheMsg.value = ''
+  try {
+    const r = await window.api.libraryHealth.pruneThumbs(maxBytes ? { maxBytes } : undefined)
+    cacheMsg.value = `已释放 ${formatBytes(r.freedBytes)}：孤儿目录 ${r.removedOrphanDirs} 个${
+      r.removedFiles ? `，LRU 删除 ${r.removedFiles} 个文件` : ''
+    }；缓存现有 ${formatBytes(r.totalBytes)}`
+    await load()
+  } catch (e) {
+    cacheMsg.value = `清理失败：${(e as Error).message}`
+  } finally {
+    cacheBusy.value = false
   }
 }
 
@@ -379,6 +397,25 @@ async function copyPath(path: string): Promise<void> {
                 孤儿目录 {{ report.storage.orphanThumbDirs }} 个 ·
                 {{ formatBytes(report.storage.orphanThumbBytes) }}
               </div>
+              <div class="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="cacheBusy"
+                  @click="runPruneCache()"
+                >
+                  {{ cacheBusy ? '清理中…' : '清理孤儿缩略图' }}
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="cacheBusy"
+                  @click="runPruneCache(2 * 1024 * 1024 * 1024)"
+                >
+                  按 2GB 上限整理
+                </button>
+              </div>
+              <p v-if="cacheMsg" class="mt-1 text-[11px] text-fg-secondary">{{ cacheMsg }}</p>
             </div>
           </section>
 

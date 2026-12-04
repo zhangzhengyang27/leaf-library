@@ -87,6 +87,10 @@ test('数据库完整性检查与整理可用（H-10）', async () => {
 
   const optimized = await win.evaluate(() => window.api.libraryHealth.optimizeDb())
   expect(optimized.ok).toBe(true)
+
+  const pruned = await win.evaluate(() => window.api.libraryHealth.pruneThumbs())
+  expect(pruned.removedOrphanDirs).toBeGreaterThanOrEqual(0)
+  expect(pruned.totalBytes).toBeGreaterThanOrEqual(0)
 })
 
 test('库名菜单可打开体检弹窗并渲染总览', async () => {

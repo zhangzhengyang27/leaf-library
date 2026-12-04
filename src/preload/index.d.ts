@@ -168,6 +168,12 @@ export interface API {
       elapsedMs: number
       checkpoint: { busy: number; log: number; checkpointed: number } | null
     }>
+    pruneThumbs: (opts?: { maxBytes?: number }) => Promise<{
+      removedOrphanDirs: number
+      removedFiles: number
+      freedBytes: number
+      totalBytes: number
+    }>
   }
   /** 阶段 5.1 插件系统 */
   plugins: {
