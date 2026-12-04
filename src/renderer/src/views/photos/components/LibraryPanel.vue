@@ -24,6 +24,7 @@ import { usePhotoImport } from '../composables/usePhotoImport'
 import PanelRow from './LibraryPanelRow.vue'
 import AutoTagModal from './AutoTagModal.vue'
 import LibraryHealthModal from './LibraryHealthModal.vue'
+import OperationHistoryModal from './OperationHistoryModal.vue'
 import type { PhotoFolder, SmartAlbum } from '../../../types/photo'
 
 const router = useRouter()
@@ -1148,6 +1149,8 @@ const mergeProgress = ref<MergeProgressView | null>(null)
 let offMergeProgress: (() => void) | null = null
 /** A-05/A-06：库体检弹窗 */
 const healthOpen = ref(false)
+/** A-08：本地批量操作历史 */
+const historyOpen = ref(false)
 /** A-09：切库是 relaunch，先给一个可见的“正在切换”遮罩，避免点完像没反应 */
 const switchingTo = ref<string | null>(null)
 
@@ -1196,6 +1199,7 @@ function openLibraryMenu(e: MouseEvent): void {
       { key: 'create', label: '新建资源库…', icon: 'ic-library-panel-create' },
       { key: 'rename', label: '重命名当前资源库…', icon: 'ic-manage-device-edit' },
       { key: 'health', label: '库体检与存储分析…', icon: 'ic_cog' },
+      { key: 'history', label: '操作历史…', icon: 'ic_clock' },
       {
         key: 'merge',
         label: '合并其它资源库…',
@@ -1254,6 +1258,8 @@ function openLibraryMenu(e: MouseEvent): void {
         })
       } else if (key === 'health') {
         healthOpen.value = true
+      } else if (key === 'history') {
+        historyOpen.value = true
       } else if (key === 'merge') {
         requestPrompt({
           title: '合并其它资源库',
@@ -1621,6 +1627,8 @@ function onDrop(item: TreeItem, e: DragEvent): void {
       @close="healthOpen = false"
       @open-duplicates="openDuplicatesFromHealth"
     />
+
+    <OperationHistoryModal :open="historyOpen" @close="historyOpen = false" />
 
     <!-- 二十四轮：自动标签可视化编辑器（Eagle 设置自动标签对话框） -->
     <AutoTagModal

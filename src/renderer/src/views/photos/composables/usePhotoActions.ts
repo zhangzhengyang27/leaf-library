@@ -15,6 +15,7 @@ import { usePhotoFilters } from './usePhotoFilters'
 import { useImportReport } from './useImportReport'
 import { useExportPreset } from './useExportPreset'
 import { usePhotoImport } from './usePhotoImport'
+import { useOperationLog } from './useOperationLog'
 import { loadImportPolicy } from './importPolicy'
 
 const SIMILARITY_THRESHOLD = 10
@@ -41,6 +42,7 @@ function build() {
   const importReport = useImportReport()
   const photoImport = usePhotoImport()
   const exportPreset = useExportPreset()
+  const operationLog = useOperationLog()
 
   // ── 导入 ──
 
@@ -209,6 +211,13 @@ function build() {
       await data.loadPhotos()
       // 主进程 linkTag 会为全新名称建标签，字典不刷新则筛选面板看不到它（审查 P3-37）
       void data.loadDictionaryTags()
+      operationLog.logOperation({
+        action: 'tag-add',
+        label: '批量添加标签',
+        detail: `为 ${ids.length} 项添加标签「${tag.trim()}」`,
+        affected: ids.length,
+        undo: { kind: 'removeTag', ids: [...ids], tag: tag.trim() }
+      })
       toast.success(`已为 ${ids.length} 项添加标签「${tag.trim()}」`)
     } catch (error) {
       toast.error('添加标签失败', { description: (error as Error).message })
@@ -228,6 +237,13 @@ function build() {
       toast.error('删除失败', { description: (error as Error).message })
       return
     }
+    operationLog.logOperation({
+      action: 'delete',
+      label: '移入回收站',
+      detail: `${ids.length} 项从素材库移除，可在回收站恢复`,
+      affected: ids.length,
+      undo: { kind: 'restorePhotos', ids: [...ids] }
+    })
     toast.success(`已移除 ${ids.length} 张图片`, {
       description: '已移入回收站',
       duration: 10000,

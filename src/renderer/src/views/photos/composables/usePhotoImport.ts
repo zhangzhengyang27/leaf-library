@@ -15,6 +15,7 @@ import { usePhotoClipboard } from './usePhotoClipboard'
 import { usePhotoData } from './usePhotoData'
 import { useImportReport } from './useImportReport'
 import { loadImportPolicy } from './importPolicy'
+import { useOperationLog } from './useOperationLog'
 
 const toast = useToast()
 
@@ -50,6 +51,7 @@ function build() {
   }
 
   const importReport = useImportReport()
+  const operationLog = useOperationLog()
 
   /** 把系统文件路径交给后台管线入库（拖拽/粘贴共用）；
    *  目录在主进程按磁盘层级镜像建夹（Eagle 口径），folderId 是挂载点：
@@ -63,6 +65,13 @@ function build() {
       // 建夹/归组都已在主进程完成，侧栏计数与文件夹树要跟着刷新
       await data.loadFolders()
       if (result.photos.length > 0) {
+        operationLog.logOperation({
+          action: 'import',
+          label: '导入素材',
+          detail: `从 ${filePaths.length} 个路径导入 ${result.photos.length} 项`,
+          affected: result.photos.length,
+          undo: { kind: 'deletePhotos', ids: result.photos.map((p) => p.id) }
+        })
         toast.success(`成功导入 ${result.photos.length} 个素材`)
       }
       // C-15：有逐文件失败/扫描截断时拉起结果面板（可重试失败项、导出 CSV）

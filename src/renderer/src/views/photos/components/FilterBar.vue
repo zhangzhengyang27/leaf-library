@@ -22,6 +22,8 @@ import { saveSearchScopes } from '../constants/searchScopes'
 import { useSemanticSearch } from '../constants/semanticSearch'
 import { useLibraryUI } from '@composables/useLibraryUI'
 import SavedFiltersPopover from './SavedFiltersPopover.vue'
+import WorkspaceScenesPopover from './WorkspaceScenesPopover.vue'
+import type { WorkspaceScene } from '../constants/workspaceScenes'
 import {
   DIMENSION_LABEL,
   ensurePinned,
@@ -690,6 +692,15 @@ function applySavedFilterRules(rules: SmartAlbumRules): void {
   if (unsupported.length > 0) {
     useToast().info(`预设里有 ${unsupported.length} 项没法在筛选行显示：${unsupported.join('、')}`)
   }
+}
+
+/** A-07：应用工作区场景 = 视图 + 布局 + 排序 + 筛选一次恢复 */
+function applyWorkspaceScene(scene: WorkspaceScene): void {
+  tabs.setView(scene.view, scene.title, { history: true })
+  tabs.active.layout = scene.layout
+  tabs.active.sortBy = scene.sortBy
+  applySavedFilterRules(scene.rules)
+  useToast().success(`已切换到场景「${scene.name}」`)
 }
 
 // ── 未固定但已激活的维度 → chips 提示 + 一键清除（对齐 Eagle 行为） ──
@@ -1398,6 +1409,15 @@ watch(
 
     <!-- 筛选预设（不依赖当前有无筛选：应用预设本身就是入口） -->
     <SavedFiltersPopover :current-rules="buildFiltersSpec()" @apply="applySavedFilterRules" />
+    <!-- A-07：工作区场景 = 视图 + 布局 + 排序 + 筛选 -->
+    <WorkspaceScenesPopover
+      :current-rules="buildFiltersSpec()"
+      :current-view="tabs.active.view"
+      :current-title="tabs.active.title"
+      :layout="tabs.active.layout"
+      :sort-by="tabs.active.sortBy"
+      @apply="applyWorkspaceScene"
+    />
 
     <!-- ── 生效态行尾动作（Eagle：保存筛选 / 锁定筛选 / 清除全部） ── -->
     <template v-if="showKindChips && (hasFilters || tabs.filterLocked)">
