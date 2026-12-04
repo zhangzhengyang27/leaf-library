@@ -1,5 +1,8 @@
 # 第三方资产声明
 
+生产依赖的完整包名/版本/许可证清单见 [`docs/第三方依赖许可证.md`](docs/第三方依赖许可证.md)（由 `pnpm run licenses` 生成，CI 校验）。
+本文件说明随仓库分发的图标资产。
+
 本仓库的 `src/renderer/src/assets/lucide-icons/` 由 Lucide（https://lucide.dev）图标生成，
 用于替代 D-026 开源清理中不随仓库分发的 Eagle 原始图标。生成脚本见
 `scripts/generate-app-icons.mjs`，映射表见 `scripts/app-icon-map.mjs`。

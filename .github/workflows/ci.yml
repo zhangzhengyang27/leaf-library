@@ -50,6 +50,9 @@ jobs:
       - name: Lint (ESLint)
         run: pnpm run lint
 
+      - name: Third-party license list (L-06)
+        run: pnpm run licenses:check
+
       - name: Lint (Stylelint)
         run: pnpm run lint:css || true
 

@@ -15,6 +15,8 @@
     "check:source": "node scripts/check-source-integrity.mjs",
     "check:docs": "node scripts/check-doc-consistency.mjs",
     "check:worktree": "node scripts/check-worktree-state.mjs",
+    "licenses": "node scripts/generate-third-party-notices.mjs",
+    "licenses:check": "node scripts/generate-third-party-notices.mjs --check",
     "audit:prod": "pnpm audit --prod --audit-level high --registry=https://registry.npmjs.org",
     "sbom": "node scripts/generate-sbom.mjs --out sbom.cdx.json",
     "lint:all": "pnpm run lint && pnpm run lint:css",

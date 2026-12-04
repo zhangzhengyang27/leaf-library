@@ -64,6 +64,13 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 - 壳层（D-011 Eagle 布局）：`TitleBar`（hiddenInset 单行工具栏：导入/布局/面包屑/缩略图滑块）+ `LibraryPanel`（树形资源侧栏），视图状态在 `stores/libraryTabs.ts`（单状态 + 视图历史栈）
 - 共享：`src/shared/assetTypes.ts`（六类资源类型真理源）
 
+## 文档
+
+- 新用户：[用户手册](docs/用户手册.md) · [常见问题](docs/FAQ.md)
+- 接入：[MCP 接入](docs/MCP接入.md) · [插件开发](docs/插件开发.md)
+- 规划：[公开路线图](docs/ROADMAP.md) · [Backlog](docs/BACKLOG.md)
+- 快捷键：[docs/SHORTCUTS.md](docs/SHORTCUTS.md)；数据库结构：[docs/DB_SCHEMA.md](docs/DB_SCHEMA.md)
+
 ## 参与与合规
 
 - 参与开发：[CONTRIBUTING.md](CONTRIBUTING.md)；行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
