@@ -50,6 +50,19 @@ export interface ImportMeta {
   fsCreatedAt?: number
 }
 
+/** C-14：重复导入策略（skip = 旧行为） */
+export type { ImportDuplicatePolicy } from '@shared/importTypes'
+import type { ImportDuplicatePolicy } from '@shared/importTypes'
+
+/** C-15：逐文件导入失败回调 */
+export interface ImportAddOptions {
+  duplicatePolicy?: ImportDuplicatePolicy
+  /** 被拒绝/拷贝失败/不可达的逐文件原因 */
+  onFailure?: (path: string, reason: string) => void
+  /** 命中已存在（skip / metadataOnly）或被替换的逐文件结果 */
+  onSkipped?: (path: string, reason: string) => void
+}
+
 /** 路径存在且是普通文件（非目录/设备/失效路径）；目录拖入库会成为无法预览的死条目 */
 function isRegularFile(p: string): boolean {
   try {
@@ -106,33 +119,48 @@ export class PhotoDataStore {
     return photoRepository.addPhoto(filePath, metadata)
   }
 
-  addPhotos(filePaths: string[], metadataMap?: Map<string, ImportMeta>): Photo[] {
+  addPhotos(
+    filePaths: string[],
+    metadataMap?: Map<string, ImportMeta>,
+    options?: ImportAddOptions
+  ): Photo[] {
     // 入口统一校验：非字符串/相对路径/目录与失效路径跳过；凭据/私钥类敏感文件
     // 拒绝入库（防「先入库再经 image:// 读内容」绕过协议白名单）。单个不合法不中断整批。
-    const importable = filePaths.filter((p) => {
+    const importable: string[] = []
+    for (const p of filePaths) {
       if (typeof p !== 'string' || !isAbsolute(p)) {
         console.warn('[PhotoDataStore] addPhotos 跳过非法路径:', p)
-        return false
+        options?.onFailure?.(String(p), '不是绝对路径')
+        continue
       }
       if (isSensitiveImportPath(p)) {
         console.warn('[PhotoDataStore] addPhotos 拒绝导入敏感文件:', p)
-        return false
+        options?.onFailure?.(p, '凭据/私钥类文件禁止导入')
+        continue
       }
       // bundle（.app/.framework/…）按单个素材项入库，不是普通文件
       if (!isRegularFile(p) && !isBundlePath(p)) {
         console.warn('[PhotoDataStore] addPhotos 跳过非普通文件:', p)
-        return false
+        options?.onFailure?.(p, '不是可导入的普通文件（目录/设备/失效路径）')
+        continue
       }
-      return true
-    })
-    return this.addPhotosInner(importable, metadataMap)
+      importable.push(p)
+    }
+    return this.addPhotosInner(importable, metadataMap, options)
   }
 
-  private addPhotosInner(filePaths: string[], metadataMap?: Map<string, ImportMeta>): Photo[] {
+  private addPhotosInner(
+    filePaths: string[],
+    metadataMap?: Map<string, ImportMeta>,
+    options?: ImportAddOptions
+  ): Photo[] {
     // D-020：入库即拷贝进库（Eagle 语义）。库内已有文件与不可达文件保持原样
+    const policy = options?.duplicatePolicy ?? 'skip'
     const mapped: string[] = []
     /** 本次调用新拷贝进库的目标文件（只删确实没落库的那些） */
     const copiedTargets: string[] = []
+    /** C-14 replace：已存在的行换绑到新副本（保留标签/评分/文件夹等元数据） */
+    const replacedPhotos: Photo[] = []
     // 元数据按「目标路径」重键：拷贝项补 source_path，未拷贝项透传原元数据。
     // 注意 metadataMap 常为 undefined（拖拽/监控导入），此时也要建表——否则 source_path 丢失。
     const remappedMeta = new Map<string, ImportMeta>()
@@ -140,7 +168,8 @@ export class PhotoDataStore {
     // 同批内同一路径先去重：不去重会拷出两份副本、建出两行（mapped=[c1,c2]）
     for (const p of new Set(filePaths)) {
       const origMeta = metadataMap?.get(p)
-      if (this.isInsideLibrary(p) || !existsSync(p)) {
+      // 库内文件 + keepBoth：仍然允许再拷一份副本（用户明确要「保留两者」）
+      if ((this.isInsideLibrary(p) && policy !== 'keepBoth') || !existsSync(p)) {
         if (origMeta) remappedMeta.set(p, origMeta)
         mapped.push(p)
         continue
@@ -151,9 +180,36 @@ export class PhotoDataStore {
         photoRepository.getPhotoByPathIncludingDeleted(p) ??
         photoRepository.getPhotoBySourcePathIncludingDeleted(p)
       if (known) {
-        mapped.push(known.filePath)
-        if (origMeta) remappedMeta.set(known.filePath, origMeta)
-        continue
+        if (policy === 'skip') {
+          options?.onSkipped?.(p, '已在库中，已跳过')
+          mapped.push(known.filePath)
+          if (origMeta) remappedMeta.set(known.filePath, origMeta)
+          continue
+        }
+        if (policy === 'metadataOnly') {
+          // 只补缺失的宽高，不新建行、不动文件
+          if (origMeta?.width != null || origMeta?.height != null) {
+            photoRepository.updatePhoto(known.id, {
+              width: known.width ?? origMeta?.width,
+              height: known.height ?? origMeta?.height
+            })
+          }
+          options?.onSkipped?.(p, '已在库中，仅更新元数据')
+          mapped.push(known.filePath)
+          if (origMeta) remappedMeta.set(known.filePath, origMeta)
+          continue
+        }
+        if (policy === 'replace') {
+          const replied = this.replaceExistingFromSource(known, p, origMeta)
+          if (replied) {
+            replacedPhotos.push(replied)
+            options?.onSkipped?.(p, '已替换库中同源素材（保留原标签/评分）')
+          } else {
+            options?.onFailure?.(p, '替换失败：无法拷贝或写入库')
+          }
+          continue
+        }
+        // keepBoth 落到下面：强制再拷一份新副本
       }
       // 副本的 birthtime 是"这一刻"，直接 stat 会把创建日期/修改日期改写成导入时间
       // （「创建日期」排序与「修改日期」条件都吃这两列）→ 原文件的出生时间随元数据带进去，
@@ -172,15 +228,17 @@ export class PhotoDataStore {
         anyCopied = true
         remappedMeta.set(copied, { ...origMeta, sourcePath: p, fsCreatedAt: originBirth })
       } else {
-        if (origMeta) remappedMeta.set(p, origMeta)
-        mapped.push(p)
+        // C-15：拷贝失败不再回退成库外引用行——那会让「导入成功」的条目一点开就断链。
+        console.warn('[PhotoDataStore] 拷贝入库失败，跳过:', p)
+        options?.onFailure?.(p, '复制到素材库失败（权限/磁盘/文件被占用）')
       }
     }
     try {
-      return photoRepository.addPhotos(
+      const added = photoRepository.addPhotos(
         mapped,
         anyCopied || remappedMeta.size > 0 ? remappedMeta : undefined
       )
+      return [...replacedPhotos, ...added]
     } catch (err) {
       // 只删「确实没落库」的副本：addPhotos 按 200 条一批分别提交，无条件回滚会把
       // 已提交行的文件一起删掉，那些行当场变断链
@@ -193,6 +251,39 @@ export class PhotoDataStore {
       }
       throw err
     }
+  }
+
+  /** C-14 replace：把已有行换绑到源文件的新副本，保留标签/评分/文件夹/描述 */
+  private replaceExistingFromSource(
+    existing: Photo,
+    srcPath: string,
+    meta?: ImportMeta
+  ): Photo | undefined {
+    const copied = this.copyIntoLibrary(srcPath)
+    if (!copied) return undefined
+    let size = 0
+    try {
+      size = statSync(copied).size
+    } catch {
+      /* 0 也可入库 */
+    }
+    const updated = photoRepository.replaceFile(existing.id, {
+      filePath: copied,
+      fileName: basename(copied),
+      fileSize: size,
+      width: meta?.width,
+      height: meta?.height
+    })
+    if (!updated) return undefined
+    // 旧副本在库内且换绑成功才删，避免误删用户的原文件
+    if (existing.filePath !== copied && this.isInsideLibrary(existing.filePath)) {
+      try {
+        if (existsSync(existing.filePath)) unlinkSync(existing.filePath)
+      } catch {
+        /* 留给断链扫描 */
+      }
+    }
+    return updated
   }
 
   // —— D-020：拷贝式入库 / 断链 ——

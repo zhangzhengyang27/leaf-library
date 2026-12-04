@@ -53,7 +53,11 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
   renamePhotoFolder: z.tuple([id, z.string().trim().min(1).max(200)]),
 
   // 导入 / 改名 / 导出（批量文件与路径）
-  importPaths: z.tuple([z.array(path).min(1).max(5000), id.nullable().optional()]),
+  importPaths: z.tuple([
+    z.array(path).min(1).max(5000),
+    id.nullable().optional(),
+    z.enum(['skip', 'replace', 'keepBoth', 'metadataOnly']).optional()
+  ]),
   renamePhotos: z.tuple([
     z
       .array(

@@ -53,7 +53,9 @@ import {
 } from '../utils/pathPolicy'
 import { docTextService } from '../services/DocTextService'
 import { importDirectoryTree, SCAN_LIMIT as FOLDER_SCAN_LIMIT } from '../services/ImportFolderTree'
-import type { ImportDeps } from '../services/ImportFolderTree'
+import { MAX_FAILURE_LIST, type ImportDeps, type ScanFailure } from '../services/ImportFolderTree'
+import type { ImportAddOptions, ImportDuplicatePolicy, ImportMeta } from '../stores/PhotoDataStore'
+import type { ImportFailure, ImportReport } from '@shared/importTypes'
 import {
   lockClear,
   lockIsEnabled,
@@ -66,6 +68,86 @@ import {
 const registerPhotoHandlers = (methods: Parameters<typeof registerPrefixedHandlers>[1]): void =>
   registerPrefixedHandlers('photos', methods, PHOTO_IPC_SCHEMAS)
 
+/** C-15：一次导入的计数与失败清单（主进程侧汇总后回给渲染层） */
+interface ImportCounters {
+  failures: ImportFailure[]
+  skipped: number
+  replaced: number
+  metadataOnly: number
+}
+
+const newImportCounters = (): ImportCounters => ({
+  failures: [],
+  skipped: 0,
+  replaced: 0,
+  metadataOnly: 0
+})
+
+const pushImportFailure = (counters: ImportCounters, path: string, reason: string): void => {
+  if (counters.failures.some((f) => f.path === path && f.reason === reason)) return
+  counters.failures.push({ path, reason })
+}
+
+const importAddOptions = (
+  policy: ImportDuplicatePolicy,
+  counters: ImportCounters
+): ImportAddOptions => ({
+  duplicatePolicy: policy,
+  onFailure: (path, reason) => pushImportFailure(counters, path, reason),
+  onSkipped: (_path, _reason) => {
+    if (policy === 'replace') counters.replaced += 1
+    else if (policy === 'metadataOnly') counters.metadataOnly += 1
+    else counters.skipped += 1
+  }
+})
+
+const buildImportReport = (
+  photos: Photo[],
+  counters: ImportCounters,
+  extra: {
+    truncated?: boolean
+    failedPaths?: ScanFailure[]
+    failedDirs?: number
+    fileCount?: number
+  } = {}
+): ImportReport<Photo> => ({
+  photos,
+  failures: counters.failures,
+  skipped: counters.skipped,
+  replaced: counters.replaced,
+  metadataOnly: counters.metadataOnly,
+  truncated: extra.truncated ?? false,
+  failedPaths: extra.failedPaths ?? [],
+  failedDirs: extra.failedDirs ?? 0,
+  fileCount: extra.fileCount ?? photos.length
+})
+
+/**
+ * C-15：批量写库失败时逐文件重试，隔离出具体坏文件。
+ * 批量 200/批事务中途抛错会回滚当前批；逐条重试对已提交项是幂等（addPhoto 命中即返回）。
+ */
+const safeAddPhotos = (
+  store: PhotoDataStore,
+  paths: string[],
+  metadataMap: Map<string, ImportMeta> | undefined,
+  options: ImportAddOptions
+): Photo[] => {
+  try {
+    return store.addPhotos(paths, metadataMap, options)
+  } catch (err) {
+    const out: Photo[] = []
+    for (const p of paths) {
+      try {
+        out.push(...store.addPhotos([p], metadataMap, options))
+      } catch (oneErr) {
+        options.onFailure?.(p, `写库失败：${(oneErr as Error).message}`)
+      }
+    }
+    console.error('[photos:import] 批量写库失败，已逐文件重试:', (err as Error).message)
+    return out
+  }
+}
+
 export function registerPhotoIpcHandlers(
   getMainWindow: () => BrowserWindow | null,
   photoStore: PhotoDataStore,
@@ -76,15 +158,19 @@ export function registerPhotoIpcHandlers(
     typeof raw === 'string' && raw && photoFolderRepository.getById(raw) ? raw : null
 
   /** 目录镜像建夹所需的依赖（ImportFolderTree 服务不直接 import 仓库，方便单测注入） */
-  const importDeps = (): ImportDeps<Photo> => {
+  const importDeps = (
+    policy: ImportDuplicatePolicy = 'skip',
+    counters: ImportCounters = newImportCounters()
+  ): ImportDeps<Photo> => {
     const processing = getAssetProcessing()
+    const options = importAddOptions(policy, counters)
     return {
       findByName: (parentId: string | null, name: string) =>
         photoFolderRepository.findByName(name, parentId),
       create: (parentId: string | null, name: string) =>
         photoFolderRepository.create(name, parentId).id,
       addFiles: (paths: string[]) => {
-        const created = photoStore.addPhotos(paths)
+        const created = safeAddPhotos(photoStore, paths, undefined, options)
         for (const p of created) processing?.enqueue(p.id)
         return created
       },
@@ -188,27 +274,43 @@ export function registerPhotoIpcHandlers(
     },
     addMultiple: (
       filePaths: string[],
-      metadataMap?: Record<string, { width?: number; height?: number }>
-    ) => {
+      metadataMap?: Record<string, { width?: number; height?: number }>,
+      duplicatePolicy: ImportDuplicatePolicy = 'skip'
+    ): ImportReport<Photo> => {
       const map = metadataMap ? new Map(Object.entries(metadataMap)) : undefined
-      const newPhotos = photoStore.addPhotos(filePaths, map)
+      const counters = newImportCounters()
+      const newPhotos = safeAddPhotos(
+        photoStore,
+        filePaths,
+        map,
+        importAddOptions(duplicatePolicy, counters)
+      )
       const processing = getAssetProcessing()
       for (const p of newPhotos) processing?.enqueue(p.id)
-      return newPhotos
+      return buildImportReport(newPhotos, counters, { fileCount: filePaths.length })
     },
     /** §2.A 拖拽/粘贴入库：与 addMultiple 同一管线（后台缩略图/EXIF）。
      *  拖入目录 = 镜像磁盘层级建夹（Eagle 口径），散装文件与镜像树的根都挂在
      *  parentId（当前文件夹视图）下面，null = 侧栏根级 */
-    importPaths: async (filePaths: string[], parentId?: string | null): Promise<Photo[]> => {
+    importPaths: async (
+      filePaths: string[],
+      parentId?: string | null,
+      duplicatePolicy: ImportDuplicatePolicy = 'skip'
+    ): Promise<ImportReport<Photo>> => {
       if (!Array.isArray(filePaths)) throw new Error('importPaths: filePaths 必须是数组')
       const under = resolveParentFolder(parentId)
-      const deps = importDeps()
+      const counters = newImportCounters()
       const processing = getAssetProcessing()
       const files: string[] = []
       const mirrored: Photo[] = []
+      const failedPaths: ScanFailure[] = []
+      let truncated = false
+      let failedDirs = 0
+      let fileCount = 0
       for (const p of filePaths) {
         if (typeof p !== 'string' || !p) {
           console.warn(`[photos:importPaths] 忽略非法路径项:`, JSON.stringify(p))
+          pushImportFailure(counters, String(p), '不是有效路径')
           continue
         }
         let st
@@ -216,6 +318,7 @@ export function registerPhotoIpcHandlers(
           st = await fsPromises.stat(p)
         } catch (err) {
           console.warn(`[photos:importPaths] 跳过不可达路径: ${p} (${(err as Error).message})`)
+          pushImportFailure(counters, p, `路径不可达：${(err as Error).message}`)
           continue
         }
         // bundle（.app/.framework/…）按「单个素材项」入库，绝不钻进包里把 Mach-O
@@ -223,12 +326,28 @@ export function registerPhotoIpcHandlers(
         if (st.isFile() || (st.isDirectory() && isBundlePath(p))) {
           files.push(p)
         } else if (st.isDirectory()) {
-          const r = await importDirectoryTree(p, under, deps)
-          if (r.truncated) console.warn(`[photos:importPaths] 目录 ${p} 扫描达上限已截断`)
+          const r = await importDirectoryTree(p, under, importDeps(duplicatePolicy, counters))
+          if (r.truncated) {
+            truncated = true
+            console.warn(`[photos:importPaths] 目录 ${p} 扫描达上限已截断`)
+          }
+          failedDirs += r.failedDirs
+          for (const f of r.failedPaths) {
+            if (failedPaths.length >= MAX_FAILURE_LIST) break
+            failedPaths.push(f)
+          }
+          fileCount += r.fileCount
           mirrored.push(...r.photos)
+        } else {
+          pushImportFailure(counters, p, '不是可导入的普通文件或目录')
         }
       }
-      const loose = photoStore.addPhotos(files)
+      const loose = safeAddPhotos(
+        photoStore,
+        files,
+        undefined,
+        importAddOptions(duplicatePolicy, counters)
+      )
       for (const p of loose) processing?.enqueue(p.id)
       if (under && loose.length > 0) {
         photoStore.assignPhotosToFolder(
@@ -236,7 +355,12 @@ export function registerPhotoIpcHandlers(
           loose.map((p) => p.id)
         )
       }
-      return [...loose, ...mirrored]
+      return buildImportReport([...loose, ...mirrored], counters, {
+        truncated,
+        failedPaths,
+        failedDirs,
+        fileCount: fileCount + files.length
+      })
     },
     /** §2.A ⌘V 粘贴：从系统剪贴板读取文件路径（Electron 44 剪贴板异步化+MIME 化：
      *  文件=uri-list，回退纯文本；旧 NSFilenamesPboardType/public.file-url 同步 API 已移除） */
@@ -1249,11 +1373,21 @@ export function registerPhotoIpcHandlers(
    *  目录白名单：只放行用户对话框选过的目录 / userData / 已登记库根 */
   ipcMain.handle(
     'photos:importFolderTree',
-    async (_event, folderPath: string, parentId?: string | null) => {
+    async (
+      _event,
+      folderPath: string,
+      parentId?: string | null,
+      duplicatePolicy: ImportDuplicatePolicy = 'skip'
+    ) => {
       if (typeof folderPath !== 'string' || !folderPath || !isScanDirAllowed(folderPath)) {
         throw new Error('目录不在允许扫描的白名单内（请通过「选择文件夹」对话框选取）')
       }
-      const r = await importDirectoryTree(folderPath, resolveParentFolder(parentId), importDeps())
+      const counters = newImportCounters()
+      const r = await importDirectoryTree(
+        folderPath,
+        resolveParentFolder(parentId),
+        importDeps(duplicatePolicy, counters)
+      )
       if (r.truncated) {
         console.warn(
           `[photos:importFolderTree] 扫描达到上限 ${FOLDER_SCAN_LIMIT}，已截断（目录可能远大于此）`
@@ -1263,10 +1397,13 @@ export function registerPhotoIpcHandlers(
         console.warn(`[photos:importFolderTree] ${r.failedDirs} 个子目录读取失败（可能未授权）`)
       }
       return {
-        photos: r.photos,
-        folders: r.folders,
-        truncated: r.truncated,
-        fileCount: r.fileCount
+        ...buildImportReport(r.photos, counters, {
+          truncated: r.truncated,
+          failedPaths: r.failedPaths,
+          failedDirs: r.failedDirs,
+          fileCount: r.fileCount
+        }),
+        folders: r.folders
       }
     }
   )

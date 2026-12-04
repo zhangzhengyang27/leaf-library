@@ -30,6 +30,8 @@ const POLL_MS = 1000
 const FREEZE_MS = 2500
 /** 单次文本解析路径上限 */
 const MAX_PATHS = 200
+/** C-09：单张剪贴板图片上限（避免超大截图长期占内存/磁盘） */
+const MAX_IMAGE_BYTES = 50 * 1024 * 1024
 
 export class ClipboardWatcherService {
   private timer: ReturnType<typeof setInterval> | null = null
@@ -142,6 +144,15 @@ export class ClipboardWatcherService {
         return
       }
       if (snap.png) {
+        if (snap.png.length > MAX_IMAGE_BYTES) {
+          this.freeze()
+          NotificationService.getInstance().show(
+            NotificationType.WARNING,
+            '剪贴板图片过大',
+            `图片超过 ${Math.round(MAX_IMAGE_BYTES / 1024 / 1024)}MB，已跳过自动导入`
+          )
+          return
+        }
         const file = this.saveImage(snap.png)
         this.import([file], '剪贴板图片')
       }

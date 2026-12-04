@@ -10,10 +10,11 @@
  */
 import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
-import type { Photo } from '@renderer/types/photo'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoClipboard } from './usePhotoClipboard'
 import { usePhotoData } from './usePhotoData'
+import { useImportReport } from './useImportReport'
+import { loadImportPolicy } from './importPolicy'
 
 const toast = useToast()
 
@@ -48,19 +49,33 @@ function build() {
     return v.startsWith('folder:') ? v.slice(7) : null
   }
 
+  const importReport = useImportReport()
+
   /** 把系统文件路径交给后台管线入库（拖拽/粘贴共用）；
    *  目录在主进程按磁盘层级镜像建夹（Eagle 口径），folderId 是挂载点：
    *  散装文件与镜像树的根都归进它（并触发其自动标签规则），null = 侧栏根级 */
   const importPaths = async (filePaths: string[], folderId?: string | null): Promise<void> => {
     if (filePaths.length === 0) return
+    const policy = loadImportPolicy()
     importing.value = true
     try {
-      const newPhotos: Photo[] = await window.api.photos.importPaths(filePaths, folderId ?? null)
+      const result = await window.api.photos.importPaths(filePaths, folderId ?? null, policy)
       // 建夹/归组都已在主进程完成，侧栏计数与文件夹树要跟着刷新
       await data.loadFolders()
-      toast.success(`成功导入 ${newPhotos.length} 个素材`)
+      if (result.photos.length > 0) {
+        toast.success(`成功导入 ${result.photos.length} 个素材`)
+      }
+      // C-15：有逐文件失败/扫描截断时拉起结果面板（可重试失败项、导出 CSV）
+      const hadIssues = importReport.present(result, async (retryPaths) => {
+        await importPaths(retryPaths, folderId)
+      })
+      if (hadIssues) {
+        toast.warning(`有 ${result.failures.length + result.failedPaths.length} 项未导入或需确认`, {
+          description: '已打开导入结果面板，可重试失败项或导出 CSV'
+        })
+      }
       // 并发刷新全库相关池（避免多次串行整库拉取）
-      await data.refreshAllPools()
+      if (result.photos.length > 0) await data.refreshAllPools()
     } catch (error) {
       console.error('导入失败:', error)
       toast.error('导入失败', { description: (error as Error).message })
@@ -252,6 +267,7 @@ function build() {
     importing,
     dragActive,
     importPaths,
+    importReport,
     dropFilesTo,
     pasteFromClipboard,
     bindWindowDrag,

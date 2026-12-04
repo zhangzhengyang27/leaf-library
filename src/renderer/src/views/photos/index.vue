@@ -240,6 +240,16 @@
       @lock="actions.handleQuickLock"
     />
 
+    <!-- C-15：导入失败清单 / 截断报告（重试 + 导出 CSV） -->
+    <ImportReportModal
+      v-if="importReportOpen"
+      :report="importReportData"
+      :busy="importing"
+      @close="photoImport.importReport.close()"
+      @retry="photoImport.importReport.retryFailed()"
+      @export="photoImport.importReport.exportCsv()"
+    />
+
     <!-- 危险操作二次确认 / prompt 输入框已全局化（App.vue） -->
     <UContextMenu />
   </div>
@@ -274,6 +284,7 @@ import BatchRenameModal from '@views/photos/components/BatchRenameModal.vue'
 import ConvertModal from '@views/photos/components/ConvertModal.vue'
 import DuplicateScanModal from '@views/photos/components/DuplicateScanModal.vue'
 import ExtensionGuideModal from '@views/photos/components/ExtensionGuideModal.vue'
+import ImportReportModal from '@views/photos/components/ImportReportModal.vue'
 import FreeformCanvas from '@views/photos/components/FreeformCanvas.vue'
 import type { Photo } from '../../types/photo'
 import { usePhotoData, bindProcessingProgress, bindViewWatcher } from './composables/usePhotoData'
@@ -304,6 +315,9 @@ const photoImport = usePhotoImport()
 const clipboard = usePhotoClipboard()
 const wallpaper = useWallpaper()
 const importDragActive = photoImport.dragActive
+const importReportOpen = photoImport.importReport.open
+const importReportData = photoImport.importReport.report
+const importing = photoImport.importing
 
 // ── 数据与逻辑层（模块单例 composables）──
 const data = usePhotoData()

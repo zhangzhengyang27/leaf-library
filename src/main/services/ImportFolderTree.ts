@@ -31,12 +31,23 @@ export interface DirTree {
   folders: DirTree[]
 }
 
+/** C-07/C-08：可定位的扫描/读取失败项（路径 + 原因） */
+export interface ScanFailure {
+  path: string
+  reason: string
+}
+
+/** 失败清单上限：避免一次超深目录把 IPC 返回撑爆；总数仍用 failedDirs 记 */
+export const MAX_FAILURE_LIST = 500
+
 export interface TreeScan {
   tree: DirTree
-  /** 达到 SCAN_LIMIT 被截断 */
+  /** 达到 SCAN_LIMIT / 最大深度被截断 */
   truncated: boolean
   /** 读取失败的子目录数（未授权/瞬间被删） */
   failedDirs: number
+  /** 读取失败/被跳过的具体路径（最多 MAX_FAILURE_LIST 条） */
+  failedPaths: ScanFailure[]
   /** 全树文件总数 */
   fileCount: number
 }
@@ -52,14 +63,19 @@ export async function buildDirectoryTree(root: string): Promise<TreeScan> {
   let truncated = false
   let failedDirs = 0
   let fileCount = 0
+  const failedPaths: ScanFailure[] = []
+  const addFailure = (path: string, reason: string): void => {
+    if (failedPaths.length < MAX_FAILURE_LIST) failedPaths.push({ path, reason })
+  }
 
   const walk = async (dir: string, depth: number): Promise<DirTree> => {
     const node: DirTree = { dir, name: basename(dir), files: [], folders: [] }
     let items: import('fs').Dirent[]
     try {
       items = await fsp.readdir(dir, { withFileTypes: true })
-    } catch {
+    } catch (err) {
       failedDirs += 1
+      addFailure(dir, `读取目录失败：${(err as Error).message}`)
       return node
     }
     const dirs: string[] = []
@@ -70,6 +86,7 @@ export async function buildDirectoryTree(root: string): Promise<TreeScan> {
       if (item.isFile()) {
         if (fileCount >= SCAN_LIMIT) {
           truncated = true
+          addFailure(full, `超过单次扫描上限 ${SCAN_LIMIT} 个文件，未导入`)
           continue
         }
         fileCount += 1
@@ -79,6 +96,7 @@ export async function buildDirectoryTree(root: string): Promise<TreeScan> {
         if (isBundlePath(item.name)) {
           if (fileCount >= SCAN_LIMIT) {
             truncated = true
+            addFailure(full, `超过单次扫描上限 ${SCAN_LIMIT} 个文件，未导入`)
             continue
           }
           fileCount += 1
@@ -92,6 +110,7 @@ export async function buildDirectoryTree(root: string): Promise<TreeScan> {
       if (truncated) break
       if (depth >= MAX_DEPTH) {
         truncated = true
+        addFailure(sub, `超过最大目录深度 ${MAX_DEPTH} 层，未继续扫描`)
         break
       }
       node.folders.push(await walk(sub, depth + 1))
@@ -102,7 +121,7 @@ export async function buildDirectoryTree(root: string): Promise<TreeScan> {
   }
 
   const tree = await walk(root, 0)
-  return { tree, truncated, failedDirs, fileCount }
+  return { tree, truncated, failedDirs, failedPaths, fileCount }
 }
 
 export interface ImportDeps<P extends { id: string } = { id: string }> {
@@ -123,6 +142,8 @@ export interface ImportTreeResult<P extends { id: string } = { id: string }> {
   folders: string[]
   truncated: boolean
   failedDirs: number
+  /** C-08：读取失败的目录/超限路径清单（最多 MAX_FAILURE_LIST 条） */
+  failedPaths: ScanFailure[]
   fileCount: number
 }
 
@@ -138,10 +159,10 @@ export async function importDirectoryTree<P extends { id: string }>(
   parentId: string | null,
   deps: ImportDeps<P>
 ): Promise<ImportTreeResult<P>> {
-  const { tree, truncated, failedDirs, fileCount } = await buildDirectoryTree(root)
+  const { tree, truncated, failedDirs, failedPaths, fileCount } = await buildDirectoryTree(root)
   const photos: P[] = []
   const folders: string[] = []
-  if (fileCount === 0) return { photos, folders, truncated, failedDirs, fileCount }
+  if (fileCount === 0) return { photos, folders, truncated, failedDirs, failedPaths, fileCount }
 
   const place = (node: DirTree, under: string | null): void => {
     const existing = deps.findByName(under, node.name)
@@ -166,5 +187,5 @@ export async function importDirectoryTree<P extends { id: string }>(
     for (const id of folders) deps.remove(id)
     folders.length = 0
   }
-  return { photos, folders, truncated, failedDirs, fileCount }
+  return { photos, folders, truncated, failedDirs, failedPaths, fileCount }
 }

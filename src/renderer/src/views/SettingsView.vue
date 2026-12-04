@@ -11,6 +11,12 @@ import USwitch from '@components/ui/USwitch.vue'
 import { useToast } from '@composables/useToast'
 import { useTheme, type Theme } from '../composables/useTheme'
 import { usePhotoActions } from './photos/composables/usePhotoActions'
+import {
+  IMPORT_POLICY_OPTIONS,
+  loadImportPolicy,
+  saveImportPolicy
+} from './photos/composables/importPolicy'
+import type { ImportDuplicatePolicy } from '@shared/importTypes'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { loadDoubleClickAction, type DoubleClickAction } from './photos/constants/appPreferences'
 import type { UpdateStatus, UpdateEvent } from '../types/update'
@@ -247,6 +253,13 @@ function goPrivacySettings(): void {
 const watchedFolders = ref<string[]>([])
 // 主进程无 getEnabled，用 localStorage 影子值还原上次选择（默认开）
 const watchedEnabled = ref(loadWatchedEnabled())
+// C-14：重复导入策略（localStorage 记住；导入入口读取）
+const importPolicy = ref<ImportDuplicatePolicy>(loadImportPolicy())
+
+function setImportPolicy(v: ImportDuplicatePolicy): void {
+  importPolicy.value = v
+  saveImportPolicy(v)
+}
 
 function loadWatchedEnabled(): boolean {
   try {
@@ -1653,6 +1666,34 @@ onBeforeUnmount(() => {
                 “自动导入”功能可监控指定的文件夹，发现新文件后自动导入素材库。设置之后，只需将文件放入被监控的文件夹，Leaf
                 便会自动将这些文件导入到素材库中。
               </p>
+              <p class="mt-1 text-[11px] leading-5 text-fg-tertiary">
+                C-06
+                语义说明：这是“只增不改”的导入模式——库里已有素材不会被删除、重命名或跟随源文件夹变化；
+                需要反向同步请手动处理。
+              </p>
+
+              <div class="mt-4 rounded-md border border-line-subtle bg-surface-1 p-3">
+                <label class="mb-1.5 block text-xs font-medium text-fg-primary" for="import-policy">
+                  C-14 重复导入策略
+                </label>
+                <select
+                  id="import-policy"
+                  :value="importPolicy"
+                  class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  @change="
+                    setImportPolicy(
+                      ($event.target as HTMLSelectElement).value as ImportDuplicatePolicy
+                    )
+                  "
+                >
+                  <option v-for="opt in IMPORT_POLICY_OPTIONS" :key="opt.value" :value="opt.value">
+                    {{ opt.label }}
+                  </option>
+                </select>
+                <p class="mt-1.5 text-[11px] leading-5 text-fg-tertiary">
+                  {{ IMPORT_POLICY_OPTIONS.find((o) => o.value === importPolicy)?.description }}
+                </p>
+              </div>
 
               <template v-if="watchedEnabled">
                 <button

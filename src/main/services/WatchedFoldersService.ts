@@ -23,7 +23,7 @@ import type { PrefRepository } from '../db/repos/PrefRepository'
 import { photoStore } from '../stores'
 import type { PhotoDataStore } from '../stores/PhotoDataStore'
 import { getAssetProcessingRef } from './assetProcessingRef'
-import { NotificationService } from './NotificationService'
+import { NotificationService, NotificationType } from './NotificationService'
 
 const PREF_KEY = 'watched:folders'
 const SUPPORTED_EXT = new Set([
@@ -52,6 +52,8 @@ export class WatchedFoldersService {
   /** 已就「监控中断」通知过用户的目录（避免每次事件刷屏） */
   private notifiedFailure = new Set<string>()
   private enabled = true
+  /** C-07：本轮扫描是否因 2000 文件 / 8 层深度被截断 */
+  private scanTruncated = false
 
   constructor(
     private readonly prefs: Pick<PrefRepository, 'get' | 'set'> = prefRepository,
@@ -185,7 +187,10 @@ export class WatchedFoldersService {
 
   /** 递归收集受支持扩展名的文件（最多 SCAN_LIMIT 个） */
   private async collect(folder: string, depth = 0): Promise<string[]> {
-    if (depth > MAX_DEPTH) return []
+    if (depth > MAX_DEPTH) {
+      this.scanTruncated = true
+      return []
+    }
     const out: string[] = []
     let entries
     try {
@@ -194,7 +199,10 @@ export class WatchedFoldersService {
       return out
     }
     for (const entry of entries) {
-      if (out.length >= SCAN_LIMIT) break
+      if (out.length >= SCAN_LIMIT) {
+        this.scanTruncated = true
+        break
+      }
       if (entry.isDirectory()) {
         out.push(...(await this.collect(join(folder, entry.name), depth + 1)))
       } else if (entry.isFile()) {
@@ -209,10 +217,18 @@ export class WatchedFoldersService {
   private async scan(folder: string): Promise<void> {
     this.timers.delete(folder)
     if (!this.enabled) return
+    this.scanTruncated = false
     const files = await this.collect(folder)
     // collect 可能耗时数秒：期间用户关闭开关（unwatchAll 只清 watcher/定时器）
     // 时不得再导入「幽灵批次」（审查 P3-16）
     if (!this.enabled) return
+    if (this.scanTruncated) {
+      NotificationService.getInstance().show(
+        NotificationType.WARNING,
+        '监控文件夹扫描被截断',
+        `${folder} 超过 ${SCAN_LIMIT} 个文件或 ${MAX_DEPTH} 层深度，只导入了前 ${files.length} 个`
+      )
+    }
     if (files.length === 0) return
     try {
       const added = this.photos.addPhotos(files)

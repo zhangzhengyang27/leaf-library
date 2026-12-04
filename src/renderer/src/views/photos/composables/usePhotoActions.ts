@@ -11,6 +11,9 @@ import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo, SmartAlbum, SmartAlbumRules } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
 import { usePhotoData } from './usePhotoData'
+import { useImportReport } from './useImportReport'
+import { usePhotoImport } from './usePhotoImport'
+import { loadImportPolicy } from './importPolicy'
 
 const SIMILARITY_THRESHOLD = 10
 
@@ -32,6 +35,8 @@ function build() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()
   const { requestConfirm, requestPrompt } = useDialogs()
+  const importReport = useImportReport()
+  const photoImport = usePhotoImport()
 
   // ── 导入 ──
 
@@ -45,21 +50,24 @@ function build() {
       // Eagle 口径：镜像磁盘层级建夹，当前在文件夹视图内则整棵树挂在它下面
       const activeView = tabs.activeView
       const parentId = activeView.startsWith('folder:') ? activeView.slice(7) : null
-      const {
-        photos: newPhotos,
-        folders,
-        truncated,
-        fileCount
-      } = await window.api.photos.importFolderTree(folderPath, parentId)
+      const policy = loadImportPolicy()
+      const result = await window.api.photos.importFolderTree(folderPath, parentId, policy)
+      const { photos: newPhotos, folders, truncated, fileCount, failures, failedPaths } = result
 
       if (fileCount === 0) {
         // 二十四轮（对齐 Eagle）：任意类型均入库；扫描为空通常是空目录/仅隐藏系统文件/未授权
         toast.warning('该文件夹里没有可导入的文件', {
           description: `${folderPath}（空目录、仅隐藏或系统文件、或系统未授权读取）`
         })
+        // 空目录但子目录读取失败（未授权）时仍要给失败清单，否则用户不知道为什么是 0
+        if (failedPaths.length > 0 || failures.length > 0) {
+          importReport.present(result, async (retryPaths) => {
+            await photoImport.importPaths(retryPaths, parentId)
+          })
+        }
         return
       }
-      if (newPhotos.length === 0) {
+      if (newPhotos.length === 0 && failures.length === 0 && failedPaths.length === 0) {
         toast.info(`目录里的 ${fileCount} 个文件都已在库中`)
         return
       }
@@ -70,15 +78,43 @@ function build() {
       }
 
       await data.loadFolders()
-      toast.success(
-        `成功导入 ${newPhotos.length} 个素材`,
-        folders.length > 0
-          ? { description: `按目录结构新建了 ${folders.length} 个文件夹` }
-          : undefined
-      )
+      if (newPhotos.length > 0) {
+        toast.success(
+          `成功导入 ${newPhotos.length} 个素材`,
+          folders.length > 0
+            ? { description: `按目录结构新建了 ${folders.length} 个文件夹` }
+            : undefined
+        )
+      }
+      // C-07/C-08/C-15：截断、读取失败、逐文件失败都进结果面板
+      importReport.present(result, async (retryPaths) => {
+        await photoImport.importPaths(retryPaths, parentId)
+      })
       await data.loadPhotos()
     } catch (error) {
       console.error('导入文件夹失败:', error)
+      toast.error('导入失败', { description: (error as Error).message })
+    } finally {
+      data.loading.value = false
+    }
+  }
+
+  /** 已选文件走同一管线；paths 供结果面板「重试失败项」复用 */
+  const runImportFiles = async (filePaths: string[]): Promise<void> => {
+    if (filePaths.length === 0) return
+    data.loading.value = true
+    try {
+      const policy = loadImportPolicy()
+      const result = await window.api.photos.addMultiple(filePaths, undefined, policy)
+      if (result.photos.length > 0) {
+        toast.success(`成功导入 ${result.photos.length} 个素材`)
+      }
+      importReport.present(result, async (retryPaths) => {
+        await runImportFiles(retryPaths)
+      })
+      await data.loadPhotos()
+    } catch (error) {
+      console.error('导入文件失败:', error)
       toast.error('导入失败', { description: (error as Error).message })
     } finally {
       data.loading.value = false
@@ -89,16 +125,10 @@ function build() {
     try {
       const filePaths = await window.api.photos.selectFiles()
       if (filePaths.length === 0) return
-
-      data.loading.value = true
-      const newPhotos = await window.api.photos.addMultiple(filePaths)
-      toast.success(`成功导入 ${newPhotos.length} 个素材`)
-      await data.loadPhotos()
+      await runImportFiles(filePaths)
     } catch (error) {
       console.error('导入文件失败:', error)
       toast.error('导入失败', { description: (error as Error).message })
-    } finally {
-      data.loading.value = false
     }
   }
 

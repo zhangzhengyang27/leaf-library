@@ -8,6 +8,9 @@ import type {
   WallpaperSetOptions,
   WallpaperSetResult
 } from '@shared/wallpaper'
+import type { ImportDuplicatePolicy, ImportFailure, ImportReport } from '@shared/importTypes'
+
+export type { ImportDuplicatePolicy, ImportFailure, ImportReport }
 
 export interface Tag {
   id: string
@@ -369,8 +372,9 @@ export interface API {
     add: (filePath: string, metadata?: { width?: number; height?: number }) => Promise<Photo>
     addMultiple: (
       filePaths: string[],
-      metadataMap?: Record<string, { width?: number; height?: number }>
-    ) => Promise<Photo[]>
+      metadataMap?: Record<string, { width?: number; height?: number }>,
+      duplicatePolicy?: ImportDuplicatePolicy
+    ) => Promise<ImportReport<Photo>>
     getById: (id: string) => Promise<Photo | undefined>
     getByPath: (filePath: string) => Promise<Photo | undefined>
     update: (
@@ -589,15 +593,15 @@ export interface API {
     /** 导入目录：镜像磁盘层级建夹（Eagle 口径），parentId = 挂载点（当前文件夹视图） */
     importFolderTree: (
       folderPath: string,
-      parentId?: string | null
-    ) => Promise<{
-      photos: Photo[]
-      folders: string[]
-      truncated: boolean
-      fileCount: number
-    }>
+      parentId?: string | null,
+      duplicatePolicy?: ImportDuplicatePolicy
+    ) => Promise<ImportReport<Photo> & { folders: string[] }>
     // —— §2.A 收集入口 ——
-    importPaths: (filePaths: string[], parentId?: string | null) => Promise<Photo[]>
+    importPaths: (
+      filePaths: string[],
+      parentId?: string | null,
+      duplicatePolicy?: ImportDuplicatePolicy
+    ) => Promise<ImportReport<Photo>>
     getClipboardFiles: () => Promise<string[]>
     /** ⌘V 粘贴内存位图（截图/网页图）直接入库 */
     importBlob: (payload: { mime?: string; base64: string }) => Promise<{
