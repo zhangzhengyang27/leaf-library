@@ -148,7 +148,9 @@ function readVisionConfig(): VisionConfig {
 /** 视觉链入口判定：模型名 + 开关 + 主 Key 三者齐了才算配置好（缺 Key 视觉请求也发不出去） */
 export function isVisionConfigured(): boolean {
   const v = readVisionConfig()
-  return v.enabled && !!v.model.trim() && readStoredKey() !== null
+  return (
+    v.enabled && !!v.model.trim() && readStoredKey() !== null && isAllowedVisionEndpoint(v.endpoint)
+  )
 }
 
 function writeVisionConfig(cfg: VisionConfig): { ok: true } | { ok: false; error: string } {
@@ -164,10 +166,31 @@ function writeVisionConfig(cfg: VisionConfig): { ok: true } | { ok: false; error
   }
 }
 
+/**
+ * E-15：非本机端点必须 HTTPS，防 API Key 与缩略图明文走公网。
+ * 仅放行 localhost / 127.0.0.1 / [::1] 的 http（本机 Ollama、LM Studio 等）。
+ */
+export function isAllowedVisionEndpoint(endpoint: string): boolean {
+  const raw = endpoint.trim()
+  if (!raw) return true
+  try {
+    const url = new URL(raw)
+    if (url.protocol === 'https:') return true
+    if (url.protocol !== 'http:') return false
+    const host = url.hostname.toLowerCase()
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1'
+  } catch {
+    return false
+  }
+}
+
 /** 端点覆盖归一：接受 base（…/v1）或完整 URL，统一补到 /chat/completions */
 export function resolveVisionEndpoint(endpointOverride: string): string {
   const base = endpointOverride.trim().replace(/\/+$/, '')
   if (!base) return ENDPOINT
+  if (!isAllowedVisionEndpoint(base)) {
+    throw new Error('AI 端点不安全：非 localhost 必须使用 HTTPS')
+  }
   return /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`
 }
 
@@ -180,8 +203,8 @@ export function setVisionConfig(input: {
   const model = (typeof input.model === 'string' ? input.model : '').trim().slice(0, 120)
   const endpoint = (typeof input.endpoint === 'string' ? input.endpoint : '').trim().slice(0, 300)
   const enabled = input.enabled === true
-  if (endpoint && !/^https?:\/\//i.test(endpoint)) {
-    return { ok: false, error: '端点必须是 http(s) URL' }
+  if (endpoint && !isAllowedVisionEndpoint(endpoint)) {
+    return { ok: false, error: '非 localhost 的 AI 端点必须使用 HTTPS' }
   }
   if (enabled && !model) {
     return { ok: false, error: '要先填视觉模型名才能开启' }

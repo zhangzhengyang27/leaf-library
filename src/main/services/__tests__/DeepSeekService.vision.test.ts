@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -10,6 +10,7 @@ import {
   VISION_PROBE_PNG_BASE64,
   batchVisionMeta,
   getConfig,
+  isAllowedVisionEndpoint,
   isVisionConfigured,
   resolveVisionEndpoint,
   setApiKey,
@@ -205,6 +206,19 @@ describe('resolveVisionEndpoint（端点覆盖归一）', () => {
       'https://x.example/v1/chat/completions'
     )
   })
+
+  it('E-15：http 只允许本机回环；非 localhost 明文端点请求前拒绝', () => {
+    expect(isAllowedVisionEndpoint('http://localhost:11434/v1')).toBe(true)
+    expect(isAllowedVisionEndpoint('http://127.0.0.1:1234/v1')).toBe(true)
+    expect(isAllowedVisionEndpoint('http://[::1]:8080/v1')).toBe(true)
+    expect(isAllowedVisionEndpoint('http://api.example.com/v1')).toBe(false)
+    expect(isAllowedVisionEndpoint('http://localhost.evil.com/v1')).toBe(false)
+    expect(isAllowedVisionEndpoint('ftp://localhost/v1')).toBe(false)
+    expect(resolveVisionEndpoint('http://localhost:11434/v1')).toBe(
+      'http://localhost:11434/v1/chat/completions'
+    )
+    expect(() => resolveVisionEndpoint('http://api.example.com/v1')).toThrow('必须使用 HTTPS')
+  })
 })
 
 describe('视觉配置存储与入口判定', () => {
@@ -231,10 +245,24 @@ describe('视觉配置存储与入口判定', () => {
     expect(isVisionConfigured()).toBe(true)
   })
 
-  it('校验：enabled 缺模型名拒绝、非 http(s) 端点拒绝、保存后 getConfig 回读', () => {
+  it('校验：enabled 缺模型名拒绝、非 http(s)/非本机明文端点拒绝、保存后 getConfig 回读', () => {
     expect(setApiKey('sk-vision-test-key-12345678').ok).toBe(true)
     expect(setVisionConfig({ model: '', endpoint: '', enabled: true }).ok).toBe(false)
     expect(setVisionConfig({ model: 'm', endpoint: 'ftp://x', enabled: true }).ok).toBe(false)
+    expect(
+      setVisionConfig({
+        model: 'm',
+        endpoint: 'http://api.example.com/v1',
+        enabled: true
+      }).ok
+    ).toBe(false)
+    expect(
+      setVisionConfig({
+        model: 'm',
+        endpoint: 'http://localhost:11434/v1',
+        enabled: true
+      }).ok
+    ).toBe(true)
     expect(
       setVisionConfig({
         model: 'deepseek-vl2',
@@ -247,6 +275,17 @@ describe('视觉配置存储与入口判定', () => {
     expect(cfg.vision.endpoint).toBe('https://api.siliconflow.cn/v1')
     expect(cfg.vision.enabled).toBe(true)
     expect(cfg.vision.configured).toBe(true)
+  })
+
+  it('旧配置里的 http 非本机端点：入口判定直接 false（不会拿 Key 去明文请求）', () => {
+    expect(setApiKey('sk-vision-test-key-12345678').ok).toBe(true)
+    const raw = JSON.parse(readFileSync(cfgDir(), 'utf-8')) as Record<string, unknown>
+    raw.vision = { model: 'deepseek-vl2', endpoint: 'http://api.example.com/v1', enabled: true }
+    writeFileSync(cfgDir(), JSON.stringify(raw), { mode: 0o600 })
+
+    expect(getConfig().vision.configured).toBe(false)
+    expect(isVisionConfigured()).toBe(false)
+    expect(() => resolveVisionEndpoint('http://api.example.com/v1')).toThrow('必须使用 HTTPS')
   })
 
   it('Key 与视觉档互不覆盖：setApiKey 不清 vision，setVisionConfig 不清 Key', () => {

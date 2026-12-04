@@ -1950,6 +1950,10 @@ onBeforeUnmount(() => {
                   class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
               </div>
+              <p class="col-start-2 text-[11px] leading-relaxed text-fg-tertiary">
+                非 localhost 端点必须使用 HTTPS；http 仅允许 127.0.0.1 / localhost / [::1]（本机
+                Ollama、LM Studio 等）。
+              </p>
               <div class="mt-2 flex items-center gap-2">
                 <UButton
                   size="sm"
