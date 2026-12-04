@@ -14,7 +14,9 @@
 - **183 个图标空白槽**：D-026 清理后 `assets/eagle-icons` 不再入库，源码里仍有 183 个
   引用（侧栏、右键菜单、插件中心等）解析不到。用 Lucide 单色图标补齐到
   `assets/lucide-icons/`（ISC，见 `THIRD_PARTY_NOTICES.md`），仍走 CSS mask，
-  颜色随主题；`ic-hover-zoom` 由多色白名单改为单色染色。
+  颜色随主题；`ic-hover-zoom` 由多色白名单改为单色染色。Lucide 的 24 画布不沿用
+  Eagle masks 的 40px 画布，超过 24px 的声明尺寸统一按 20px 视觉盒渲染，避免侧栏图标
+  放大到跨行重叠。
 - **「检查更新」流程多处失效**：electron-updater 6 的 `getFeedURL()` 固定返回弃用字符串，
   旧守卫是死代码；改为检查打包后的 `app-update.yml` 是否仍是 example.com 占位。
   下载完成后菜单直接弹安装（不再等下一次检查），检查期间菜单项置灰并显示「正在检查更新…」。
@@ -24,6 +26,12 @@
 - **剪贴板监听重复读取与同毫秒落盘重名**：每秒轮询改为一次读取同时取内容与指纹，
   上一轮未完成时跳过；补上 `text/uri-list` 读取（资源管理器复制文件也能自动导入）；
   剪藏、书签截图、转格式输出文件名加随机后缀，避免同一毫秒覆盖。
+- **音频在 Windows 上只能走系统播放器**：`video://` 只注册了 `supportFetchAPI`，
+  没有 `corsEnabled`，`AudioPlayer` 首次坏加载后的 blob 兜底 `fetch` 必失败，
+  MediaError 4 直接落到「应用内播放失败」。补 CORS 与 Range 响应头暴露后，
+  blob 兜底可用，mp3 预览可正常播放。
+- **旋转图片偶发报错但原图已改**：Windows 上 1024 缩略图可能被预览/索引短暂占用，
+  `rmSync` 抛 EPERM 会让整次编辑返回失败。清理改为重试，仍失败只告警并交给后续重建。
 
 ### 变更
 

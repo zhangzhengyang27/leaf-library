@@ -275,3 +275,21 @@
   为空，旧监听因此完全看不到文件；现在按 URI 列表走路径导入
 - `ClipServer`、`BookmarkService`、`PhotoDataStore` 的落盘名只有毫秒时间戳，同一毫秒内
   可能覆盖；统一追加 `randomUUID().slice(0, 8)`
+
+### C7 Lucide 兜底图标在 40px 槽位被放大（已修）
+- C3 补齐资产后，Lucide 24×24 画布直接套用 Eagle masks 的 `icon-sizes`（40×40 画布、
+  实际墨迹约 20px）；侧栏行高 26px，图标被撑到两行并互相重叠
+- `AppIcon.nativeSize()` 对 `kind === 'lucide'` 且声明尺寸 >24 的条目统一按 20px 渲染，
+  显式 `size` 仍原样生效
+
+### C8 `video://` 缺 CORS，音频 blob 兜底失效（已修）
+- `AudioPlayer` 在自定义协议首次加载报 MediaError 4 后，会 `fetch` 同一 URL 转 blob；
+  `video` scheme 只注册 `supportFetchAPI` 未注册 `corsEnabled`，Windows 上 fetch 直接失败
+- 补 `corsEnabled` 并给 video 响应加 `Access-Control-Allow-Origin` /
+  `Access-Control-Expose-Headers`（content-range/accept-ranges/content-length）
+
+### C9 旋转图片时缩略图清理 EPERM 拖垮整次编辑（已修）
+- `invalidateDerived()` 对 256/1024 缩略图直接 `rmSync`；Windows 上文件被预览/索引
+  短暂占用时抛 EPERM，此时原图已经写回，IPC 却返回失败
+- 改为 `maxRetries: 10, retryDelay: 50`，仍失败只 `console.warn`，状态置 0 后由处理
+  管线重建覆盖
