@@ -73,4 +73,27 @@ describe('I-07 · IPC schema 校验', () => {
   it('高危通道覆盖数不少于 10 个', () => {
     expect(Object.keys(PHOTO_IPC_SCHEMAS).length).toBeGreaterThanOrEqual(10)
   })
+
+  it('分页请求：view 枚举 / limit 1..500 / filters 透传，越界与未知字段拒绝', () => {
+    const req = {
+      view: 'all',
+      sort: 'imported',
+      desc: true,
+      limit: 500,
+      filters: { kinds: ['image'] }
+    }
+    expect(validateIpcArgs('photos:getPage', PHOTO_IPC_SCHEMAS.getPage, [req])).toEqual([req])
+    expect(() =>
+      validateIpcArgs('photos:getPage', PHOTO_IPC_SCHEMAS.getPage, [{ view: 'nope' }])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:getPage', PHOTO_IPC_SCHEMAS.getPage, [{ view: 'all', limit: 0 }])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:getPage', PHOTO_IPC_SCHEMAS.getPage, [{ view: 'all', limit: 501 }])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:getPage', PHOTO_IPC_SCHEMAS.getPage, [{ view: 'all', where: '1=1' }])
+    ).toThrow(IpcValidationError)
+  })
 })

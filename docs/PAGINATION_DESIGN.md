@@ -1,6 +1,9 @@
 # 素材列表分页化改造 · 前置设计
 
-> 状态：阶段 0（主进程原语）已实现并有测试；阶段 1-3 待渲染层接手。
+> 状态（2026-12-04）：阶段 0 主进程原语已实现；阶段 1–3 渲染层已接线
+> （主视图 / 回收站 / 收藏 / 文件夹 / 搜索默认走 `getPage`，筛选下推 SQL，
+> 逐视图回滚开关保留）。H-02 剩余的是**规模实测验收**与派生视图的边界说明，
+> 不是“从零接分页”。
 > 关联：审查报告「10 万级素材库」规模化项；DB 审查 P1-9（无分页/无 FTS）。
 > FTS 部分已先行落地（m014 + `searchPhotos` 混合搜索），本文只覆盖分页。
 
@@ -35,12 +38,14 @@ usePhotoFilters.displaySections → 全池 15 谓词过滤 + 排序 + 按日期�
 
 ## 3. 游标协议
 
-- 游标 = `base64url(JSON { c: <排序键值>, r: <rowid> })`，对渲染层不透明。
-- WHERE 续页条件（DESC）：`(col < :c) OR (col = :c AND rowid < :r)`；ASC 反号。
-- **只开放 NOT NULL 排序列**：`imported_at / file_name / file_size`。
-  `taken_at` 可空，NULL 与游标比较在 keyset 下是经典坑，暂不开放
-  （需要时用 `ORDER BY taken_at IS NULL, taken_at` 显式分组再议）。
-- 非法游标：降级为首页 + console.warn（不抛错，列表永不因游标损坏而空白）。
+- 游标 = `base64url(JSON { p, ks: [...], r })`：`p` 为置顶分组，`ks` 为本次
+  排序键值数组，`r` 为 rowid；对渲染层不透明。
+- 元组比较：`(pinned, k0[, k1], rowid)` 字典序；key 表达式由主进程按本次
+  sort 查表取得，渲染层不能注入 SQL 片段。
+- **排序列使用非空表达式**（`COALESCE` / 派生列）；`taken_at` 等可空列暂不
+  直接开放（keyset 下 NULL 比较是经典坑）。
+- 非法游标 / 键值数量不匹配：降级为首页 + console.warn（不抛错，列表永不因
+  游标损坏而空白）。
 - 排序一致性约束：游标比较的 COLLATE 必须与 ORDER BY 完全一致
   （当前全部 BINARY，无 NOCASE 特例）。
 
@@ -51,7 +56,8 @@ interface PhotoPage { items: Photo[]; nextCursor: string | null; total: number }
 
 getPhotosPage(opts: {
   where: string; params?: unknown[]      // 主进程内部构造，不透出到 IPC
-  sort?: 'imported_at' | 'file_name' | 'file_size'
+  sort?: PageSortCol                     // imported_at/file_name/file_size/rating/
+                                         // modified/created/extension/dimensions/duration/deleted_at
   desc?: boolean                         // 默认 true
   cursor?: string | null
   limit?: number                         // 1..500，默认 100（fetch limit+1 探测 hasMore）
@@ -64,8 +70,8 @@ getPhotosPage(opts: {
 'photos:getPage' (req: {
   view: 'all' | 'trash' | 'favorites' | 'folder' | 'search'
   folderId?: string; query?: string
-  sort?: 'imported_at' | 'file_name' | 'file_size'
-  desc?: boolean; cursor?: string; limit?: number
+  sort?: string; desc?: boolean; cursor?: string; limit?: number
+  filters?: SmartAlbumRules              // 维度筛选语义 spec，不含 SQL
 }) => PhotoPage
 ```
 
@@ -74,12 +80,34 @@ getPhotosPage(opts: {
 
 ## 5. 分阶段迁移
 
-| 阶段 | 内容 | 判定标准 |
-|---|---|---|
-| 0（已完成） | 仓储原语 + 测试；设计文档 | 游标遍历无重无漏 |
-| 1 | IPC `photos:getPage` 接线；「全部」视图改为窗口取数（日期分组改为取相邻页聚合或按 fetched 顺序分组）；其余视图暂维持全量 | 10 万库冷启动 < 500ms、内存 < 300MB |
-| 2 | 回收站/收藏/文件夹/搜索四视图换 getPage（search 直接复用 FTS where 构造器）；池缩小 | 各视图内存同「窗口大小」成正比 |
-| 3 | usePhotoFilters 只保留「窗口内二次过滤」（智能收藏夹等仍在主进程 queryByRules 内下推）；删除整表 getAll/loadPhotos | IPC 克隆峰值 < 5MB |
+| 阶段 | 内容                                                                                                               | 状态 / 判定标准                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| 0    | 仓储原语 + 测试；设计文档                                                                                          | 已完成；游标遍历无重无漏                                                                                           |
+| 1    | IPC `photos:getPage` 接线；「全部」视图改为窗口取数（按 fetched 顺序就地分组）；回收站/收藏/文件夹/搜索暂维持全量  | 已完成；主池默认 `MAIN_PAGE_SIZE=500`，`leaf:use-paged-main=0` 回滚                                                |
+| 2    | 回收站/收藏/文件夹/搜索四视图换 getPage（search 复用 FTS/筛选 where 构造器）；池缩小                               | 已完成；四个池各有独立游标与 `leaf:use-paged-<view>` 回滚开关                                                      |
+| 3    | usePhotoFilters 只保留「窗口内二次过滤」（智能收藏夹等仍在主进程 queryByRules 内下推）；删除整表 getAll/loadPhotos | 已接线；维度筛选 `buildFiltersSpec → getPage.filters` 下推 SQL。回滚路径与地图/查重/相似/随机仍保留全量派生，见 §7 |
+
+**当前实现落点（2026-12-04）：**
+
+- 渲染层：`usePhotoData.ts`（五个池的 `load*Page` / `loadMore*`）、
+  `usePhotoFilters.ts`（`canPageMain` 门控、`reloadPagedPoolForSpec`）、
+  `index.vue`（滚动触底 → `onLoadMore`）。
+- 主进程：`photos:getPage` 只收语义参数；`PhotoRepository.getPhotosPage`
+  负责 keyset 游标、排序白名单、`fetch limit+1` 探测 hasMore。
+- IPC 形状：`photosSchemas.getPage` 校验 view 枚举、limit 1..500、拒绝未知字段
+  （渲染层不可注入 `where`）。
+- 回滚：`leaf:use-paged-main` / `-trash` / `-favorites` / `-folder` / `-search`
+  设为 `'0'` 即逐视图回退全量路径；H-01 行虚拟滚动（网格 + 自适应）
+  另有 `leaf:use-virtual-grid=0` 回退到 300 张增量窗口。瀑布流/列表仍是
+  增量窗口 + `content-visibility`，不在本轮真虚拟化范围内。
+
+**H-02 尚未收口：**
+
+- 5 万 / 10 万库的冷启动时间与内存峰值需要在真实库上实测，当前只有单测与
+  类型/构建门禁，不能把“目标”写成“结论”。
+- 地图 / 查重 / 相似 / 随机视图从全库派生，仍依赖 `allPhotos` 全量池；
+  它们不是列表分页漏接，而是算法本身需要全库候选（后续若要压内存，
+  需把这些视图改成独立的分页/采样接口）。
 
 ## 6. 不变式（阶段 1-3 必须守住）
 

@@ -13,7 +13,30 @@ const id = z.uuid()
 const ids = z.array(id).max(5000)
 const path = z.string().min(1).max(4096)
 
+/**
+ * H-02：分页请求也是「语义参数进、SQL 不出」的边界。
+ * 这里只校验枚举/范围/长度；filters 的语义由 buildSmartAlbumWhere 继续校验。
+ */
+const pageView = z.enum(['all', 'trash', 'favorites', 'folder', 'search'])
+const pageFilters = z.record(z.string(), z.unknown())
+
 export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
+  // 分页取数（渲染层只传语义参数）
+  getPage: z.tuple([
+    z
+      .object({
+        view: pageView,
+        folderId: z.string().min(1).max(128).optional(),
+        query: z.string().max(512).optional(),
+        sort: z.string().max(32).optional(),
+        desc: z.boolean().optional(),
+        cursor: z.string().max(4096).optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+        filters: pageFilters.optional()
+      })
+      .strict()
+  ]),
+
   // 删除 / 回收站（不可逆或批量破坏）
   delete: z.tuple([id]),
   deleteMultiple: z.tuple([ids]),

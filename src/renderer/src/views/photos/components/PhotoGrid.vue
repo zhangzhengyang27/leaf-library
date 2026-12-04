@@ -126,167 +126,52 @@
           />
         </div>
       </div>
-      <div v-for="section in cappedSections" :key="section.dateSection" class="photo-section">
-        <!-- ── 网格：正方形裁切（Eagle 网格）── -->
-        <div v-if="layout === 'grid'" :class="gridColsClass">
+      <!-- H-01（自适应）：justified 行按行虚拟化；行高由布局算法给出，实测只修正名称换行 -->
+      <div
+        v-if="virtualAutoActive"
+        ref="virtualAutoHost"
+        class="relative"
+        :style="{ height: `${virtualAutoTotalSize}px` }"
+      >
+        <div
+          v-for="row in virtualAutoRows"
+          :key="row.key"
+          :ref="(el) => setAutoRowEl(row.key, el as HTMLElement | null)"
+          class="absolute inset-x-0"
+          :style="{ transform: `translateY(${row.start}px)` }"
+        >
           <div
-            v-for="photo in section.photos"
-            :key="photo.id"
-            :data-photo-id="photo.id"
-            class="photo-item group relative flex cursor-pointer flex-col"
-            :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
-            draggable="true"
-            @click="handleClick(photo, $event)"
-            @dblclick="handleDblClick(photo, $event)"
-            @contextmenu.prevent="
-              emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
-            "
-            @dragstart="onDragStart(photo, $event)"
-          >
-            <div
-              :class="[
-                'thumb-wrap relative aspect-square w-full overflow-hidden rounded-[3px] border-2 transition-all duration-fast',
-                thumbBgClass,
-                isSelected(photo.id) || navActiveId === photo.id
-                  ? 'border-brand-500'
-                  : 'border-transparent'
-              ]"
-              :title="cardTooltip(photo)"
-            >
-              <HoverPreview :photo="photo" />
-              <PhotoGridOverlay
-                :photo="photo"
-                :selected="isSelected(photo.id)"
-                :mode="mode"
-                :show-bar="display.showHoverBar"
-                @restore="$emit('restore-photo', photo.id)"
-                @preview="$emit('preview-photo', photo)"
-              />
-            </div>
-            <CardMeta
-              :selected="isSelected(photo.id)"
-              :show-name="display.showName"
-              :show-summary="display.showSummary !== 'none'"
-              :renaming="renamingPhotoId === photo.id"
-              :rename-value="renameValue"
-              :name="visibleName(photo)"
-              :summary="summaryText(photo)"
-              @update:rename-value="renameValue = $event"
-              @rename-commit="commitRename(photo)"
-              @rename-cancel="emit('rename-cancel')"
-            />
-          </div>
-        </div>
-
-        <!-- ── 瀑布流（Eagle：等宽列 masonry，图片原始比例不裁切）── -->
-        <div v-else-if="layout === 'waterfall'" class="flex items-start gap-1.5">
-          <div
-            v-for="(col, ci) in cachedMasonryColumns(section.photos)"
-            :key="`col-${ci}`"
-            class="flex min-w-0 flex-1 flex-col gap-1.5"
-          >
-            <div
-              v-for="photo in col"
-              :key="photo.id"
-              :data-photo-id="photo.id"
-              class="photo-item group relative flex cursor-pointer flex-col"
-              :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
-              draggable="true"
-              @click="handleClick(photo, $event)"
-              @dblclick="handleDblClick(photo, $event)"
-              @contextmenu.prevent="
-                emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
-              "
-              @dragstart="onDragStart(photo, $event)"
-            >
-              <div
-                :class="[
-                  'thumb-wrap relative w-full overflow-hidden rounded-[3px] border-2 transition-all duration-fast',
-                  thumbBgClass,
-                  isSelected(photo.id) || navActiveId === photo.id
-                    ? 'border-brand-500'
-                    : 'border-transparent'
-                ]"
-                :style="{ aspectRatio: `${aspectOf(photo)}` }"
-                :title="cardTooltip(photo)"
-              >
-                <HoverPreview :photo="photo" />
-                <PhotoGridOverlay
-                  :photo="photo"
-                  :selected="isSelected(photo.id)"
-                  :mode="mode"
-                  :show-bar="display.showHoverBar"
-                  @restore="$emit('restore-photo', photo.id)"
-                  @preview="$emit('preview-photo', photo)"
-                />
-              </div>
-              <CardMeta
-                :selected="isSelected(photo.id)"
-                :show-name="display.showName"
-                :show-summary="display.showSummary !== 'none'"
-                :renaming="renamingPhotoId === photo.id"
-                :rename-value="renameValue"
-                :name="visibleName(photo)"
-                :summary="summaryText(photo)"
-                @update:rename-value="renameValue = $event"
-                @rename-commit="commitRename(photo)"
-                @rename-cancel="emit('rename-cancel')"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- ── 自适应（Eagle justified：行高≈基准微调，行内宽度按比例，整行填满）── -->
-        <div v-else class="flex flex-col gap-1.5">
-          <div
-            v-for="(row, ri) in cachedJustifiedRows(section.photos)"
-            :key="`row-${ri}`"
             class="flex items-start justify-start gap-1.5"
+            :style="{
+              paddingTop: row.sectionStart ? '32px' : undefined,
+              paddingBottom: '6px'
+            }"
           >
             <div
               v-for="photo in row.photos"
               :key="photo.id"
-              :data-photo-id="photo.id"
-              class="photo-item group relative flex cursor-pointer flex-col"
-              :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
-              :style="{ width: Math.round(row.height * aspectOf(photo)) + 'px' }"
-              draggable="true"
-              @click="handleClick(photo, $event)"
-              @dblclick="handleDblClick(photo, $event)"
-              @contextmenu.prevent="
-                emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
-              "
-              @dragstart="onDragStart(photo, $event)"
+              :style="{ width: `${Math.round(row.height * aspectOf(photo))}px`, flex: '0 0 auto' }"
             >
-              <div
-                :class="[
-                  'thumb-wrap relative w-full overflow-hidden rounded-[3px] border-2 transition-all duration-fast',
-                  thumbBgClass,
-                  isSelected(photo.id) || navActiveId === photo.id
-                    ? 'border-brand-500'
-                    : 'border-transparent'
-                ]"
-                :style="{ height: row.height + 'px' }"
-                :title="cardTooltip(photo)"
-              >
-                <HoverPreview :photo="photo" />
-                <PhotoGridOverlay
-                  :photo="photo"
-                  :selected="isSelected(photo.id)"
-                  :mode="mode"
-                  :show-bar="display.showHoverBar"
-                  @restore="$emit('restore-photo', photo.id)"
-                  @preview="$emit('preview-photo', photo)"
-                />
-              </div>
-              <CardMeta
+              <PhotoGridTile
+                :photo="photo"
                 :selected="isSelected(photo.id)"
-                :show-name="display.showName"
-                :show-summary="display.showSummary !== 'none'"
-                :renaming="renamingPhotoId === photo.id"
-                :rename-value="renameValue"
+                :nav-active="navActiveId === photo.id"
+                :cut="cutIdsSet.has(photo.id)"
+                :mode="mode"
+                :display="display"
+                :thumb-bg-class="thumbBgClass"
+                :thumb-height="row.height"
                 :name="visibleName(photo)"
                 :summary="summaryText(photo)"
+                :tooltip="cardTooltip(photo)"
+                :renaming="renamingPhotoId === photo.id"
+                :rename-value="renameValue"
+                @click="handleClick($event.photo, $event.e)"
+                @dblclick="handleDblClick($event.photo, $event.e)"
+                @contextmenu="emit('context-menu', $event)"
+                @dragstart="onDragStart($event.photo, $event.e)"
+                @restore="emit('restore-photo', $event)"
+                @preview="emit('preview-photo', $event)"
                 @update:rename-value="renameValue = $event"
                 @rename-commit="commitRename(photo)"
                 @rename-cancel="emit('rename-cancel')"
@@ -295,10 +180,211 @@
           </div>
         </div>
       </div>
+
+      <!-- H-01：网格真虚拟滚动。只挂载视口附近的行；总高度由行高实测值累计，
+           其余行用「列宽 + 卡片元信息」估算占位，滚动时再回填实测值。 -->
+      <div
+        v-else-if="virtualGridActive"
+        ref="virtualHost"
+        class="relative"
+        :style="{ height: `${virtualTotalSize}px` }"
+      >
+        <div
+          v-for="row in virtualRows"
+          :key="row.key"
+          :ref="(el) => setRowEl(row.key, el as HTMLElement | null)"
+          class="absolute inset-x-0"
+          :style="{ transform: `translateY(${row.start}px)` }"
+        >
+          <div
+            :class="gridColsClass"
+            :style="{
+              paddingTop: row.sectionStart ? '32px' : undefined,
+              paddingBottom: '6px'
+            }"
+          >
+            <PhotoGridTile
+              v-for="photo in row.photos"
+              :key="photo.id"
+              :photo="photo"
+              :selected="isSelected(photo.id)"
+              :nav-active="navActiveId === photo.id"
+              :cut="cutIdsSet.has(photo.id)"
+              :mode="mode"
+              :display="display"
+              :thumb-bg-class="thumbBgClass"
+              :name="visibleName(photo)"
+              :summary="summaryText(photo)"
+              :tooltip="cardTooltip(photo)"
+              :renaming="renamingPhotoId === photo.id"
+              :rename-value="renameValue"
+              @click="handleClick($event.photo, $event.e)"
+              @dblclick="handleDblClick($event.photo, $event.e)"
+              @contextmenu="emit('context-menu', $event)"
+              @dragstart="onDragStart($event.photo, $event.e)"
+              @restore="emit('restore-photo', $event)"
+              @preview="emit('preview-photo', $event)"
+              @update:rename-value="renameValue = $event"
+              @rename-commit="commitRename(photo)"
+              @rename-cancel="emit('rename-cancel')"
+            />
+          </div>
+        </div>
+      </div>
+
+      <template v-else>
+        <div v-for="section in cappedSections" :key="section.dateSection" class="photo-section">
+          <!-- ── 网格：正方形裁切（Eagle 网格）── -->
+          <div v-if="layout === 'grid'" :class="gridColsClass">
+            <PhotoGridTile
+              v-for="photo in section.photos"
+              :key="photo.id"
+              :photo="photo"
+              :selected="isSelected(photo.id)"
+              :nav-active="navActiveId === photo.id"
+              :cut="cutIdsSet.has(photo.id)"
+              :mode="mode"
+              :display="display"
+              :thumb-bg-class="thumbBgClass"
+              :name="visibleName(photo)"
+              :summary="summaryText(photo)"
+              :tooltip="cardTooltip(photo)"
+              :renaming="renamingPhotoId === photo.id"
+              :rename-value="renameValue"
+              @click="handleClick($event.photo, $event.e)"
+              @dblclick="handleDblClick($event.photo, $event.e)"
+              @contextmenu="emit('context-menu', $event)"
+              @dragstart="onDragStart($event.photo, $event.e)"
+              @restore="emit('restore-photo', $event)"
+              @preview="emit('preview-photo', $event)"
+              @update:rename-value="renameValue = $event"
+              @rename-commit="commitRename(photo)"
+              @rename-cancel="emit('rename-cancel')"
+            />
+          </div>
+
+          <!-- ── 瀑布流（Eagle：等宽列 masonry，图片原始比例不裁切）── -->
+          <div v-else-if="layout === 'waterfall'" class="flex items-start gap-1.5">
+            <div
+              v-for="(col, ci) in cachedMasonryColumns(section.photos)"
+              :key="`col-${ci}`"
+              class="flex min-w-0 flex-1 flex-col gap-1.5"
+            >
+              <div
+                v-for="photo in col"
+                :key="photo.id"
+                :data-photo-id="photo.id"
+                class="photo-item group relative flex cursor-pointer flex-col"
+                :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
+                draggable="true"
+                @click="handleClick(photo, $event)"
+                @dblclick="handleDblClick(photo, $event)"
+                @contextmenu.prevent="
+                  emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
+                "
+                @dragstart="onDragStart(photo, $event)"
+              >
+                <div
+                  :class="[
+                    'thumb-wrap relative w-full overflow-hidden rounded-[3px] border-2 transition-all duration-fast',
+                    thumbBgClass,
+                    isSelected(photo.id) || navActiveId === photo.id
+                      ? 'border-brand-500'
+                      : 'border-transparent'
+                  ]"
+                  :style="{ aspectRatio: `${aspectOf(photo)}` }"
+                  :title="cardTooltip(photo)"
+                >
+                  <HoverPreview :photo="photo" />
+                  <PhotoGridOverlay
+                    :photo="photo"
+                    :selected="isSelected(photo.id)"
+                    :mode="mode"
+                    :show-bar="display.showHoverBar"
+                    @restore="$emit('restore-photo', photo.id)"
+                    @preview="$emit('preview-photo', photo)"
+                  />
+                </div>
+                <CardMeta
+                  :selected="isSelected(photo.id)"
+                  :show-name="display.showName"
+                  :show-summary="display.showSummary !== 'none'"
+                  :renaming="renamingPhotoId === photo.id"
+                  :rename-value="renameValue"
+                  :name="visibleName(photo)"
+                  :summary="summaryText(photo)"
+                  @update:rename-value="renameValue = $event"
+                  @rename-commit="commitRename(photo)"
+                  @rename-cancel="emit('rename-cancel')"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- ── 自适应（Eagle justified：行高≈基准微调，行内宽度按比例，整行填满）── -->
+          <div v-else class="flex flex-col gap-1.5">
+            <div
+              v-for="(row, ri) in cachedJustifiedRows(section.photos)"
+              :key="`row-${ri}`"
+              class="flex items-start justify-start gap-1.5"
+            >
+              <div
+                v-for="photo in row.photos"
+                :key="photo.id"
+                :data-photo-id="photo.id"
+                class="photo-item group relative flex cursor-pointer flex-col"
+                :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
+                :style="{ width: Math.round(row.height * aspectOf(photo)) + 'px' }"
+                draggable="true"
+                @click="handleClick(photo, $event)"
+                @dblclick="handleDblClick(photo, $event)"
+                @contextmenu.prevent="
+                  emit('context-menu', { photo, x: $event.clientX, y: $event.clientY })
+                "
+                @dragstart="onDragStart(photo, $event)"
+              >
+                <div
+                  :class="[
+                    'thumb-wrap relative w-full overflow-hidden rounded-[3px] border-2 transition-all duration-fast',
+                    thumbBgClass,
+                    isSelected(photo.id) || navActiveId === photo.id
+                      ? 'border-brand-500'
+                      : 'border-transparent'
+                  ]"
+                  :style="{ height: row.height + 'px' }"
+                  :title="cardTooltip(photo)"
+                >
+                  <HoverPreview :photo="photo" />
+                  <PhotoGridOverlay
+                    :photo="photo"
+                    :selected="isSelected(photo.id)"
+                    :mode="mode"
+                    :show-bar="display.showHoverBar"
+                    @restore="$emit('restore-photo', photo.id)"
+                    @preview="$emit('preview-photo', photo)"
+                  />
+                </div>
+                <CardMeta
+                  :selected="isSelected(photo.id)"
+                  :show-name="display.showName"
+                  :show-summary="display.showSummary !== 'none'"
+                  :renaming="renamingPhotoId === photo.id"
+                  :rename-value="renameValue"
+                  :name="visibleName(photo)"
+                  :summary="summaryText(photo)"
+                  @update:rename-value="renameValue = $event"
+                  @rename-commit="commitRename(photo)"
+                  @rename-cancel="emit('rename-cancel')"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
     </div>
     <!-- ③ 窗口化渲染：触底增量加载更多 -->
     <div
-      v-if="visibleCount < totalCount || hasMore"
+      v-if="virtualActive ? hasMore : visibleCount < totalCount || hasMore"
       ref="sentinel"
       class="h-px w-full"
       aria-hidden="true"
@@ -317,10 +403,18 @@ import {
 } from '@renderer/stores/libraryTabs'
 import HoverPreview from './HoverPreview.vue'
 import PhotoGridOverlay from './PhotoGridOverlay.vue'
+import PhotoGridTile from './PhotoGridTile.vue'
 import CardMeta from './CardMeta.vue'
 import FolderCard from './FolderCard.vue'
 import { useMarquee } from '../composables/useMarquee'
 import { usePhotoClipboard } from '../composables/usePhotoClipboard'
+import {
+  buildGridRows,
+  estimateGridRowHeight,
+  findVirtualWindow,
+  gridColumnCount,
+  gridColumnWidth
+} from '../composables/virtualGrid'
 
 const props = withDefaults(
   defineProps<{
@@ -377,6 +471,12 @@ onMounted(() => {
     if (w > 0) containerW.value = w
   })
   resizeObserver.observe(gridEl.value)
+  bindVirtualScroll()
+  void nextTick(() => {
+    updateVirtualViewport()
+    measureVirtualRows()
+    measureAutoVirtualRows()
+  })
 })
 onBeforeUnmount(() => resizeObserver?.disconnect())
 
@@ -620,6 +720,327 @@ const cappedSections = computed<PhotoSection[]>(() => {
   return out
 })
 
+// ── H-01：网格布局真虚拟滚动 ──
+// 只渲染视口附近的行；行高先按列宽/元信息估算，渲染后用实测值回填。
+// 瀑布流/自适应仍走上面的 300 张增量窗口（变高布局不适合按固定行虚拟化）。
+const VIRTUAL_GRID_MIN_COL: Record<ThumbSize, number> = {
+  sm: 110,
+  md: 150,
+  lg: 200,
+  xl: 260
+}
+const VIRTUAL_GRID_GAP = 6
+const VIRTUAL_GRID_OVERSCAN = 800
+const virtualGridSwitchOn = (): boolean => {
+  try {
+    return localStorage.getItem('leaf:use-virtual-grid') !== '0'
+  } catch {
+    return true
+  }
+}
+const virtualGridEnabled = computed(() => props.layout === 'grid' && virtualGridSwitchOn())
+const gridColumns = computed(() =>
+  gridColumnCount(containerW.value, VIRTUAL_GRID_MIN_COL[props.thumbSize], VIRTUAL_GRID_GAP)
+)
+const gridColWidth = computed(() =>
+  gridColumnWidth(containerW.value, gridColumns.value, VIRTUAL_GRID_GAP)
+)
+/** 卡片元信息估算高度：名称按常见单行 16 + 根间距 7 + 简介 20；两行名称由实测值修正 */
+const gridMetaHeight = computed(() => {
+  if (!props.display.showName && props.display.showSummary === 'none') return 0
+  return (props.display.showName ? 23 : 0) + (props.display.showSummary !== 'none' ? 20 : 0)
+})
+const gridRowEstimate = computed(() =>
+  estimateGridRowHeight(gridColWidth.value, gridMetaHeight.value, VIRTUAL_GRID_GAP)
+)
+const gridRows = computed(() => buildGridRows(props.sections, gridColumns.value))
+
+/** 行高缓存：key = 行 key，避免分页追加后行索引变化导致高度错位 */
+const rowHeights = new Map<string, number>()
+const rowHeightRev = ref(0)
+const rowEls = new Map<string, HTMLElement>()
+watch(gridRowEstimate, () => {
+  rowHeights.clear()
+  rowHeightRev.value++
+})
+
+const gridOffsets = computed<number[]>(() => {
+  void rowHeightRev.value
+  const rows = gridRows.value
+  const out = new Array<number>(rows.length + 1)
+  out[0] = 0
+  for (let i = 0; i < rows.length; i++) {
+    out[i + 1] = out[i] + (rowHeights.get(rows[i].key) ?? gridRowEstimate.value)
+  }
+  return out
+})
+const virtualTotalSize = computed(() => gridOffsets.value[gridOffsets.value.length - 1] ?? 0)
+
+const virtualHost = ref<HTMLElement | null>(null)
+const gridScrollTop = ref(0)
+const gridViewportH = ref(0)
+const virtualHostTop = ref(0)
+const virtualGridActive = computed(
+  () => virtualGridEnabled.value && gridRows.value.length > 0 && gridColumns.value > 0
+)
+const virtualWindow = computed(() =>
+  findVirtualWindow(
+    gridOffsets.value,
+    gridScrollTop.value - virtualHostTop.value,
+    gridViewportH.value,
+    VIRTUAL_GRID_OVERSCAN
+  )
+)
+const virtualRows = computed(() => {
+  const { start, end } = virtualWindow.value
+  const offsets = gridOffsets.value
+  return gridRows.value.slice(start, end).map((row, i) => ({
+    ...row,
+    index: start + i,
+    start: offsets[start + i] ?? 0
+  }))
+})
+
+// ── H-01（自适应）：justified 行也是固定行高，同样按行虚拟化 ──
+// 默认布局是 auto/waterfall；auto 的每行高度由 justifiedRows 直接给出，
+// 因此可以精确算总高度，只有名称换行等细节靠实测修正。
+interface AutoVirtualRow {
+  key: string
+  photos: Photo[]
+  height: number
+  sectionStart: boolean
+}
+
+const autoVirtualModel = computed<AutoVirtualRow[]>(() => {
+  if (props.layout !== 'auto' || containerW.value <= 0) return []
+  const rows: AutoVirtualRow[] = []
+  props.sections.forEach((section, sectionIndex) => {
+    const justified = cachedJustifiedRows(section.photos)
+    justified.forEach((row, rowIndex) => {
+      rows.push({
+        key: `${section.dateSection}:${sectionIndex}:${rowIndex}`,
+        photos: row.photos,
+        height: row.height,
+        sectionStart: rowIndex === 0 && sectionIndex > 0
+      })
+    })
+  })
+  return rows
+})
+const autoRowHeights = new Map<string, number>()
+const autoHeightRev = ref(0)
+const autoRowEls = new Map<string, HTMLElement>()
+const autoRowEstimate = (row: AutoVirtualRow): number =>
+  row.height + gridMetaHeight.value + VIRTUAL_GRID_GAP + (row.sectionStart ? 32 : 0)
+const autoOffsets = computed<number[]>(() => {
+  void autoHeightRev.value
+  const rows = autoVirtualModel.value
+  const out = new Array<number>(rows.length + 1)
+  out[0] = 0
+  for (let i = 0; i < rows.length; i++) {
+    out[i + 1] = out[i] + (autoRowHeights.get(rows[i].key) ?? autoRowEstimate(rows[i]))
+  }
+  return out
+})
+const virtualAutoTotalSize = computed(() => autoOffsets.value[autoOffsets.value.length - 1] ?? 0)
+const virtualAutoHost = ref<HTMLElement | null>(null)
+const virtualAutoActive = computed(
+  () =>
+    props.layout === 'auto' &&
+    virtualGridSwitchOn() &&
+    containerW.value > 0 &&
+    autoVirtualModel.value.length > 0
+)
+const virtualAutoWindow = computed(() =>
+  findVirtualWindow(
+    autoOffsets.value,
+    gridScrollTop.value - virtualHostTop.value,
+    gridViewportH.value,
+    VIRTUAL_GRID_OVERSCAN
+  )
+)
+const virtualAutoRows = computed(() => {
+  const { start, end } = virtualAutoWindow.value
+  const offsets = autoOffsets.value
+  return autoVirtualModel.value.slice(start, end).map((row, i) => ({
+    ...row,
+    index: start + i,
+    start: offsets[start + i] ?? 0
+  }))
+})
+const virtualActive = computed(() => virtualGridActive.value || virtualAutoActive.value)
+
+function measureAutoRow(key: string, el: HTMLElement): void {
+  if (!el.isConnected) return
+  const h = el.getBoundingClientRect().height
+  if (h <= 0) return
+  const old = autoRowHeights.get(key)
+  if (old === undefined || Math.abs(old - h) > 0.5) {
+    autoRowHeights.set(key, h)
+    autoHeightRev.value++
+  }
+}
+
+function setAutoRowEl(key: string, el: HTMLElement | null): void {
+  if (el) {
+    autoRowEls.set(key, el)
+    measureAutoRow(key, el)
+  } else {
+    autoRowEls.delete(key)
+  }
+}
+
+function measureAutoVirtualRows(): void {
+  for (const [key, el] of autoRowEls) {
+    if (!el.isConnected) {
+      autoRowEls.delete(key)
+      continue
+    }
+    measureAutoRow(key, el)
+  }
+}
+
+function updateVirtualViewport(): void {
+  const el = gridEl.value
+  if (!el) return
+  gridScrollTop.value = el.scrollTop
+  gridViewportH.value = el.clientHeight
+  // 用 rect 差值而非 offsetTop：space-y-8 的 margin 不计入 offsetTop，会把行整体上移
+  const host = virtualHost.value ?? virtualAutoHost.value
+  if (host) {
+    const hostRect = host.getBoundingClientRect()
+    const gridRect = el.getBoundingClientRect()
+    virtualHostTop.value = hostRect.top - gridRect.top + el.scrollTop
+  } else {
+    virtualHostTop.value = 0
+  }
+}
+
+function measureRow(key: string, el: HTMLElement): void {
+  if (!el.isConnected) return
+  const h = el.getBoundingClientRect().height
+  if (h <= 0) return
+  const old = rowHeights.get(key)
+  if (old === undefined || Math.abs(old - h) > 0.5) {
+    rowHeights.set(key, h)
+    rowHeightRev.value++
+  }
+}
+
+function setRowEl(key: string, el: HTMLElement | null): void {
+  if (el) {
+    rowEls.set(key, el)
+    measureRow(key, el)
+  } else {
+    rowEls.delete(key)
+  }
+}
+
+function measureVirtualRows(): void {
+  for (const [key, el] of rowEls) {
+    if (!el.isConnected) {
+      rowEls.delete(key)
+      continue
+    }
+    measureRow(key, el)
+  }
+}
+
+let gridScrollBound: HTMLElement | null = null
+let lastLoadMoreAt = 0
+function requestLoadMore(): void {
+  if (!props.hasMore) return
+  const now = Date.now()
+  if (now - lastLoadMoreAt < 400) return
+  lastLoadMoreAt = now
+  emit('load-more')
+}
+
+function bindVirtualScroll(): void {
+  const el = gridEl.value
+  if (!el || gridScrollBound === el) return
+  gridScrollBound?.removeEventListener('scroll', updateVirtualViewport)
+  gridScrollBound = el
+  el.addEventListener('scroll', updateVirtualViewport, { passive: true })
+  updateVirtualViewport()
+  void nextTick(measureVirtualRows)
+}
+
+watch(virtualHost, (el) => {
+  if (!el) return
+  void nextTick(() => {
+    bindVirtualScroll()
+    updateVirtualViewport()
+    measureVirtualRows()
+  })
+})
+watch(virtualAutoHost, (el) => {
+  if (!el) return
+  void nextTick(() => {
+    bindVirtualScroll()
+    updateVirtualViewport()
+    measureAutoVirtualRows()
+  })
+})
+watch(virtualRows, () => void nextTick(measureVirtualRows))
+watch(virtualAutoRows, () => void nextTick(measureAutoVirtualRows))
+watch([gridMetaHeight, containerW, () => props.thumbSize], () => {
+  autoRowHeights.clear()
+  autoHeightRev.value++
+})
+watch(
+  () => props.sections,
+  () => {
+    void nextTick(() => {
+      updateVirtualViewport()
+      measureVirtualRows()
+      measureAutoVirtualRows()
+    })
+  },
+  { flush: 'post' }
+)
+watch(
+  () => props.folders.length,
+  () => {
+    void nextTick(() => {
+      updateVirtualViewport()
+      measureVirtualRows()
+      measureAutoVirtualRows()
+    })
+  },
+  { flush: 'post' }
+)
+
+/** 键盘导航/父层定位：把目标行滚进视口，目标未挂载也可定位 */
+function scrollToPhoto(id: string): void {
+  const auto = virtualAutoActive.value
+  const rows = auto ? autoVirtualModel.value : gridRows.value
+  const offsets = auto ? autoOffsets.value : gridOffsets.value
+  const rowIndex = rows.findIndex((row) => row.photos.some((p) => p.id === id))
+  const el = gridEl.value
+  if (rowIndex < 0 || !el) {
+    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+    return
+  }
+  if (!virtualActive.value) {
+    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+    return
+  }
+  updateVirtualViewport()
+  const top = virtualHostTop.value + (offsets[rowIndex] ?? 0)
+  el.scrollTo({ top: Math.max(0, top - 24), behavior: 'auto' })
+  updateVirtualViewport()
+  void nextTick(() => {
+    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
+      block: 'nearest'
+    })
+  })
+}
+
 function scrollParentOf(el: HTMLElement): HTMLElement | null {
   let node: HTMLElement | null = el.parentElement
   while (node) {
@@ -663,6 +1084,11 @@ watch(
     io = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return
+        if (virtualActive.value) {
+          // 虚拟网格/自适应的总高度已经是整池高度：触底直接请求下一页，不再扩 visibleCount
+          requestLoadMore()
+          return
+        }
         if (visibleCount.value < totalCount.value) {
           visibleCount.value += RENDER_STEP
         } else if (props.hasMore) {
@@ -698,6 +1124,12 @@ let scrollCleanup: (() => void) | null = null
 onUnmounted(() => {
   io?.disconnect()
   scrollCleanup?.()
+  gridScrollBound?.removeEventListener('scroll', updateVirtualViewport)
+  gridScrollBound = null
+  rowEls.clear()
+  rowHeights.clear()
+  autoRowEls.clear()
+  autoRowHeights.clear()
 })
 
 const emit = defineEmits<{
@@ -769,7 +1201,7 @@ const onDragStart = (photo: Photo, e: DragEvent): void => {
   emit('drag-photos', { photo, e })
 }
 
-defineExpose({ startRename, flatPhotos })
+defineExpose({ startRename, flatPhotos, scrollToPhoto })
 </script>
 
 <style scoped>
