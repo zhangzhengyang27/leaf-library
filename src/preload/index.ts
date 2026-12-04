@@ -175,6 +175,7 @@ const api: API = {
   // 日志 / 反馈
   log: {
     export: () => ipcRenderer.invoke('log:export'),
+    exportDiagnostics: () => ipcRenderer.invoke('log:exportDiagnostics'),
     getMode: () => ipcRenderer.invoke('log:getMode'),
     setMode: (mode) => ipcRenderer.invoke('log:setMode', mode)
   },

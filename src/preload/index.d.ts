@@ -387,6 +387,8 @@ export interface API {
   }
   log: {
     export: () => Promise<string | null>
+    /** K-08：诊断包（运行环境 + 脱敏日志 + DB 摘要） */
+    exportDiagnostics: () => Promise<string | null>
     getMode: () => Promise<TelemetryMode>
     setMode: (mode: TelemetryMode) => Promise<TelemetryMode>
   }

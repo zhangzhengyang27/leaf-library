@@ -11,7 +11,9 @@
 
 import { app } from 'electron'
 import { writeFile, mkdir } from 'node:fs/promises'
+import { statSync } from 'node:fs'
 import { join } from 'node:path'
+import { release as osRelease, type as osType } from 'node:os'
 import type { LogEntry, LogExportPayload, TelemetryMode } from '../../shared/types'
 import { database } from '../db/database'
 import { redactLogText, type LogRedactionOptions } from './logRedaction'
@@ -232,6 +234,63 @@ class LogService {
   /** 内存里的最近 N 条 */
   recent(n = 100): LogEntry[] {
     return this.buffer.slice(-n)
+  }
+
+  /**
+   * K-08：导出诊断包（单 JSON，可直接发给维护者）。
+   * 含运行环境、脱敏后的日志与数据库体量/完整性摘要；不含素材路径、API Key。
+   */
+  async exportDiagnostics(): Promise<string> {
+    await this.flushToDisk()
+    const db: Record<string, unknown> = { ok: false }
+    try {
+      const handle = database.handle
+      const dbPath = database.resolvePath()
+      const stat = statSync(dbPath)
+      const pragma = (name: string): unknown =>
+        (handle.pragma(name) as Array<Record<string, unknown>>)[0] ?? null
+      const count = (table: string): number => {
+        try {
+          return (handle.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+        } catch {
+          return -1
+        }
+      }
+      const version = handle.prepare('SELECT MAX(version) AS v FROM meta').get() as {
+        v: number | null
+      }
+      db.ok = true
+      db.path = dbPath
+      db.bytes = stat.size
+      db.schemaVersion = version.v ?? 0
+      db.photoCount = count('photo_photos')
+      db.tagCount = count('tag_tags')
+      db.folderCount = count('photo_folders')
+      db.pageCount = pragma('page_count')
+      db.freePages = pragma('freelist_count')
+      db.integrity = handle.pragma('quick_check', { simple: true })
+    } catch (e) {
+      db.error = (e as Error).message
+    }
+
+    const payload = {
+      kind: 'leaf-diagnostics',
+      generatedAt: new Date().toISOString(),
+      app: { version: app.getVersion(), packaged: app.isPackaged },
+      runtime: {
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        node: process.versions.node
+      },
+      os: { platform: process.platform, arch: process.arch, type: osType(), release: osRelease() },
+      db,
+      logs: this.buffer.slice()
+    }
+    const dir = this.ensureDiskDir()
+    const file = join(dir, `diagnostics-${Date.now()}.json`)
+    const redacted = redactLogText(JSON.stringify(payload, null, 2), this.getRedactionOptions())
+    await writeFile(file, redacted, { flag: 'w' })
+    return file
   }
 }
 

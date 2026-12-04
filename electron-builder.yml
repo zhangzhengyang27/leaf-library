@@ -76,6 +76,9 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  # K-08：卸载默认保留 %APPDATA%/Leaf 素材库（库/缩略图/插件/设置），重装即续用；
+  # 不静默删用户数据。需要彻底清理时由用户手动删目录，或用便携版（数据在 exe 同目录）。
+  deleteAppDataOnUninstall: false
 mac:
   # 产物名必须带 ${arch}：arm64/x64 两个矩阵任务各自上传，无架构号会互相
   # 覆盖（后收尾者留下）；ASCII 同因（GitHubPublisher 拼 API 路径不转义）

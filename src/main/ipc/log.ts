@@ -31,6 +31,22 @@ export function registerLogIpcHandlers(): void {
     return filePath
   })
 
+  ipcMain.handle('log:exportDiagnostics', async (): Promise<string | null> => {
+    const filePath = await log.exportDiagnostics()
+    const result = await dialog.showMessageBox({
+      type: 'info',
+      message: '诊断包已导出（已脱敏）',
+      detail: `${filePath}\n\n包含运行环境、最近日志、数据库体量与 quick_check 结果；不含素材路径与 API Key。`,
+      buttons: ['打开所在目录', '确定'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    if (result.response === 0) {
+      shell.showItemInFolder(filePath)
+    }
+    return filePath
+  })
+
   ipcMain.handle('log:getMode', (): TelemetryMode => log.getMode())
   ipcMain.handle('log:setMode', (_e, mode: TelemetryMode): TelemetryMode => {
     log.setMode(mode)

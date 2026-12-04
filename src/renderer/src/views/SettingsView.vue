@@ -1127,6 +1127,14 @@ const onExportLogs = async (): Promise<void> => {
   }
 }
 
+const onExportDiagnostics = async (): Promise<void> => {
+  try {
+    await window.api.log.exportDiagnostics()
+  } catch (e) {
+    useToast().error('诊断包导出失败', { description: (e as Error).message })
+  }
+}
+
 // ── 自动更新 ──
 
 const updateStatus = ref<UpdateStatus>('idle')
@@ -2559,6 +2567,15 @@ onBeforeUnmount(() => {
               <div class="flex items-center justify-between py-1.5">
                 <span class="text-xs text-fg-secondary">导出日志</span>
                 <UButton size="sm" variant="secondary" @click="onExportLogs">导出</UButton>
+              </div>
+              <div class="flex items-center justify-between py-1.5">
+                <div class="min-w-0">
+                  <span class="text-xs text-fg-secondary">诊断包</span>
+                  <p class="mt-0.5 text-[11px] text-fg-tertiary">
+                    运行环境 + 脱敏日志 + 数据库体量与 quick_check
+                  </p>
+                </div>
+                <UButton size="sm" variant="secondary" @click="onExportDiagnostics">导出</UButton>
               </div>
             </section>
 

@@ -71,6 +71,8 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 
 - 数据库：`<userData>/leaf.db`（SQLite/WAL），schema 见 `docs/DB_SCHEMA.md`
 - 缩略图缓存：`<userData>/thumbs/`；书签截图：`<userData>/bookmarks/`；剪藏：`<userData>/clips/`
+- **卸载不会删除数据**：NSIS 安装包默认保留 `<userData>`（含库、缩略图、插件与设置），重装后可直接继续用；需要彻底清理时手动删除该目录，或改用便携版把数据留在 exe 同目录 `LeafData/`
+- **导出诊断包**：设置 → 开发者选项 → 诊断包；包含版本/系统/最近日志/库体量与 `quick_check`，日志中的家目录、用户名与 API Key 已脱敏，可直接贴到 issue
 - **从工具箱迁移旧库**：见 `docs/数据迁移-从工具箱.md`
 
 ## 架构速览
