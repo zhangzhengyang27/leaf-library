@@ -19,8 +19,8 @@ export function registerLogIpcHandlers(): void {
     // 友好地弹一个「保存到…」对话框，让用户主动选路径
     const result = await dialog.showMessageBox({
       type: 'info',
-      message: '日志已导出',
-      detail: filePath,
+      message: '日志已导出（已脱敏）',
+      detail: `${filePath}\n\n导出前已把 home/userData 路径、URL token、Authorization/Bearer 替换为 ~ / <userData> / <redacted>。`,
       buttons: ['打开所在目录', '确定'],
       defaultId: 0,
       cancelId: 1

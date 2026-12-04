@@ -29,6 +29,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # I-15：只对随包发布的生产依赖做高危阻断；devDependency 的构建链告警
+      # 由 Dependabot 与 docs/SECURITY_RESPONSE.md 跟踪，不阻塞功能 PR。
+      - name: Audit production dependencies (high+)
+        run: pnpm run audit:prod
+
+      - name: Generate CycloneDX SBOM
+        run: pnpm run sbom
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 30
+
       - name: Lint (ESLint)
         run: pnpm run lint
 

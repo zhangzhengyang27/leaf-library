@@ -664,7 +664,8 @@ async function onBackupNow(): Promise<void> {
   try {
     const r = await window.api.backup.runNow()
     if (r.ok) {
-      backupMsg.value = `备份完成：${r.file}`
+      const mode = r.encrypted ? '已用系统密钥加密' : '未加密（系统密钥环不可用）'
+      backupMsg.value = `备份完成（${mode}）：${r.file}${r.sha256 ? ` · SHA256 ${r.sha256}` : ''}${r.warning ? ` · ${r.warning}` : ''}`
       await loadBackupConfig()
     } else {
       backupMsg.value = `备份失败：${r.error}`
@@ -1244,6 +1245,8 @@ onBeforeUnmount(() => {
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
                 定期把数据库备份到资源库 backups/
                 目录（素材引用模式下的原文件不在备份范围内）。备份在后台静默进行，不阻塞素材操作。
+                有系统密钥环时自动 AES-256-GCM 加密（仅当前系统用户可恢复）；同时写 SHA256
+                manifest，导入前会校验。
               </p>
               <template v-if="backupCfg?.enabled">
                 <div class="mt-3 flex items-center gap-2">

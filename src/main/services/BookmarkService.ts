@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, session } from 'electron'
 import { photoRepository, type Photo } from '../db/repos/PhotoRepository'
 import { getAssetProcessingRef } from './assetProcessingRef'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { assertPublicUrl } from '../utils/netSafety'
+import {
+  BOOKMARK_CAPTURE_PARTITION,
+  bookmarkCaptureWebPreferences,
+  isAllowedBookmarkNavigation
+} from './bookmarkCapturePolicy'
 
 /**
  * BookmarkService — 六期书签收集（Karakeep 模式本地化）。
@@ -88,6 +93,17 @@ async function readBodyLimited(resp: Response, limit: number): Promise<string> {
   return out.slice(0, limit)
 }
 
+/** offscreen 专用会话：权限/下载只收紧一次，避免重复挂监听。 */
+let captureSessionHardened = false
+function hardenCaptureSession(): void {
+  if (captureSessionHardened) return
+  captureSessionHardened = true
+  const ses = session.fromPartition(BOOKMARK_CAPTURE_PARTITION)
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
+  ses.setPermissionCheckHandler(() => false)
+  ses.on('will-download', (event) => event.preventDefault())
+}
+
 /** offscreen 窗口截图；失败返回 null */
 export async function capturePageScreenshot(url: string): Promise<Buffer | null> {
   // 代码审查 P0-4：拒绝内网/回环目标，防 SSRF（offscreen 渲染可比 fetch 更危险）
@@ -95,22 +111,23 @@ export async function capturePageScreenshot(url: string): Promise<Buffer | null>
   if (!app.isReady()) return null
   let win: BrowserWindow | null = null
   try {
+    hardenCaptureSession()
     win = new BrowserWindow({
       show: false,
       width: 1280,
       height: 800,
-      webPreferences: { offscreen: true }
+      webPreferences: bookmarkCaptureWebPreferences()
     })
-    // 页面级跳转同样受限（审查 P2-5）：只允许同主机导航，跨主机跳转一律拦截，
-    // 防止公网 URL 经页面跳转把 offscreen 会话引向内网目标
-    const initialHost = new URL(url).hostname
-    win.webContents.on('will-navigate', (e, target) => {
-      try {
-        if (new URL(target).hostname !== initialHost) e.preventDefault()
-      } catch {
-        e.preventDefault()
-      }
-    })
+    win.webContents.setAudioMuted(true)
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    win.webContents.on('will-attach-webview', (event) => event.preventDefault())
+    // 页面级跳转与重定向同样受限：只允许同主机 http(s)，跨主机一律拦截，
+    // 防止公网 URL 经页面跳转把 offscreen 会话引向内网目标。
+    const guardNavigation = (event: Electron.Event, target: string): void => {
+      if (!isAllowedBookmarkNavigation(url, target)) event.preventDefault()
+    }
+    win.webContents.on('will-navigate', guardNavigation)
+    win.webContents.on('will-redirect', guardNavigation)
     await Promise.race([
       win.loadURL(url),
       new Promise((_, reject) => setTimeout(() => reject(new Error('load timeout')), SHOT_TIMEOUT))

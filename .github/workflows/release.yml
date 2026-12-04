@@ -126,6 +126,10 @@ jobs:
         shell: bash
         run: node scripts/write-release-checksums.mjs --dir dist --out "dist/SHA256SUMS-${{ matrix.target }}.txt"
 
+      - name: Generate CycloneDX SBOM
+        shell: bash
+        run: node scripts/generate-sbom.mjs --out "dist/SBOM-${{ matrix.target }}.cdx.json"
+
       # 无证书时把“未签名”写成 Release 附件，避免用户把未签名包当已签名包。
       - name: Write unsigned-build notice (when no certificate)
         shell: bash
@@ -158,7 +162,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          files=(dist/SHA256SUMS-*.txt dist/UNSIGNED-BUILD-*.txt)
+          files=(dist/SHA256SUMS-*.txt dist/UNSIGNED-BUILD-*.txt dist/SBOM-*.cdx.json)
           if [ ${#files[@]} -eq 0 ]; then
             echo "没有校验和/说明可上传"
             exit 0

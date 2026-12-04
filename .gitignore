@@ -38,6 +38,7 @@ src/renderer/src/assets/eagle-icons/illustrations/
 /build-snapshot-*/
 /scripts/_probes/
 *.tsbuildinfo
+/sbom.cdx.json
 *.alt-from-snapshot
 # 反编译参考件专用后缀：真源码不得命名为 *.bundle.ts（会被这里静默忽略，见 AGENTS.md 第三节）
 *.bundle.ts

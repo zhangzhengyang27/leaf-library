@@ -14,6 +14,7 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LogEntry, LogExportPayload, TelemetryMode } from '../../shared/types'
 import { database } from '../db/database'
+import { redactLogText, type LogRedactionOptions } from './logRedaction'
 
 const MAX_INMEM = 500
 const FLUSH_THRESHOLD = 50
@@ -26,6 +27,8 @@ class LogService {
   private diskDir: string | null = null
   /** 当前上报模式；默认 'local'，从 pref_preferences 覆盖。 */
   private mode: TelemetryMode = 'local'
+  /** I-13：路径脱敏口径只解析一次（app.getPath 在启动早期可能未就绪）。 */
+  private redactionOptions: LogRedactionOptions | null = null
 
   /** 从 pref_preferences 读 telemetry_mode 并覆盖默认值。必须在 installDatabase() 之后调一次。 */
   loadTelemetryMode(): TelemetryMode {
@@ -79,13 +82,28 @@ class LogService {
     return dir
   }
 
+  private getRedactionOptions(): LogRedactionOptions {
+    if (this.redactionOptions) return this.redactionOptions
+    try {
+      this.redactionOptions = {
+        homeDir: app.getPath('home'),
+        userDataDir: app.getPath('userData')
+      }
+    } catch {
+      this.redactionOptions = {}
+    }
+    return this.redactionOptions
+  }
+
   log(level: LogEntry['level'], scope: string, msg: string, error?: unknown): void {
+    const redaction = this.getRedactionOptions()
     const entry: LogEntry = {
       ts: Date.now(),
       level,
       scope,
-      msg,
-      stack: error instanceof Error ? error.stack : undefined
+      msg: redactLogText(msg, redaction),
+      stack:
+        error instanceof Error && error.stack ? redactLogText(error.stack, redaction) : undefined
     }
     this.buffer.push(entry)
     if (this.buffer.length > MAX_INMEM) {

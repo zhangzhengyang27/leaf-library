@@ -168,7 +168,14 @@ export interface API {
       lastAt: number | null
       dir: string
     }>
-    runNow: () => Promise<{ ok: boolean; file?: string; error?: string }>
+    runNow: () => Promise<{
+      ok: boolean
+      file?: string
+      error?: string
+      encrypted?: boolean
+      sha256?: string
+      warning?: string
+    }>
     openDir: () => Promise<boolean>
   }
   /** F8：剪贴板常驻监听自动导入 */

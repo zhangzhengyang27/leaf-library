@@ -14,6 +14,8 @@
     "check:sfc": "node scripts/check-sfc-integrity.mjs",
     "check:source": "node scripts/check-source-integrity.mjs",
     "check:docs": "node scripts/check-doc-consistency.mjs",
+    "audit:prod": "pnpm audit --prod --audit-level high --registry=https://registry.npmjs.org",
+    "sbom": "node scripts/generate-sbom.mjs --out sbom.cdx.json",
     "lint:all": "pnpm run lint && pnpm run lint:css",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
@@ -52,7 +54,7 @@
     "jieba-wasm": "^2.4.0",
     "leaf-macos-share": "link:native/macos-share",
     "maplibre-gl": "^6.6.0",
-    "markdown-it": "^15.0.2",
+    "markdown-it": "^15.0.3",
     "markdown-it-task-lists": "^2.1.1",
     "marked": "^18.0.13",
     "officeparser": "^8.0.0",
@@ -63,7 +65,7 @@
     "pinyin-pro": "^3.29.4",
     "safe-regex2": "^5.1.2",
     "sanitize-html": "^2.17.7",
-    "sharp": "^0.35.4",
+    "sharp": "^0.35.5",
     "sharp-phash": "^2.2.0",
     "supercluster": "^9.0.0",
     "tesseract.js": "^7.0.0",
@@ -92,7 +94,7 @@
     "@vitest/coverage-v8": "^1.6.0",
     "@vue/test-utils": "^2.5.0",
     "autoprefixer": "^10.4.20",
-    "electron": "^44.4.5",
+    "electron": "^44.9.1",
     "electron-builder": "^26.15.3",
     "electron-vite": "^4.0.1",
     "eslint": "^9.36.0",
@@ -121,7 +123,9 @@
       "esbuild"
     ],
     "overrides": {
-      "node-gyp": "^11.0.0"
+      "node-gyp": "^11.0.0",
+      "source-map-js@<1.2.2": "1.2.2",
+      "undici@<7.30.1": "7.30.3"
     }
   },
   "packageManager": "pnpm@9.12.3+sha512.cce0f9de9c5a7c95bef944169cc5dfe8741abfb145078c0d508b868056848a87c81e626246cb60967cbd7fd29a6c062ef73ff840d96b3c86c40ac92cf4a813ee"

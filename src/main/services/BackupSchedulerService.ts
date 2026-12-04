@@ -17,6 +17,8 @@ import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
 import { selectBackupsToDelete } from '../utils/backupRetention'
 import { NotificationService } from './NotificationService'
+import { encryptBackupFile, isBackupEncryptionAvailable } from './BackupEncryption'
+import { sha256File, writeBackupManifest } from './BackupIntegrity'
 
 const K_ENABLED = 'backup:auto-enabled'
 const K_INTERVAL = 'backup:interval-days'
@@ -83,7 +85,14 @@ export class BackupSchedulerService {
   }
 
   /** 立即执行一次在线备份；超保留数清理旧份 */
-  async runNow(): Promise<{ ok: boolean; file?: string; error?: string }> {
+  async runNow(): Promise<{
+    ok: boolean
+    file?: string
+    error?: string
+    encrypted?: boolean
+    sha256?: string
+    warning?: string
+  }> {
     if (this.running) return { ok: false, error: '备份进行中' }
     this.running = true
     try {
@@ -91,12 +100,32 @@ export class BackupSchedulerService {
       mkdirSync(dir, { recursive: true })
       // 精确到毫秒：秒级时间戳同秒并发会写同一文件
       const ts = new Date().toISOString().replace(/[:.]/g, '-')
-      const file = join(dir, `leaf-backup-${ts}.db`)
-      await database.handle.backup(file)
-      if (!existsSync(file)) throw new Error('备份文件未生成')
+      const dbFile = join(dir, `leaf-backup-${ts}.db`)
+      await database.handle.backup(dbFile)
+      if (!existsSync(dbFile)) throw new Error('备份文件未生成')
+
+      let finalFile = dbFile
+      let encrypted = false
+      let warning: string | undefined
+      // I-03：有系统密钥环才加密；没有就保持明文并在 UI 明确提示，不假装已加密。
+      if (isBackupEncryptionAvailable()) {
+        try {
+          const encFile = dbFile.replace(/\.db$/, '.leafbak')
+          encryptBackupFile(dbFile, encFile)
+          unlinkSync(dbFile)
+          finalFile = encFile
+          encrypted = true
+        } catch (err) {
+          warning = `备份已生成，但系统密钥加密失败：${(err as Error).message}`
+          console.warn('[Backup] encrypt failed, keeping plaintext:', err)
+        }
+      }
+
+      const sha256 = await sha256File(finalFile)
+      writeBackupManifest(finalFile, sha256, encrypted)
       this.prune(dir, this.getConfig().keep)
       this.prefs.set(K_LAST, String(Date.now()))
-      return { ok: true, file }
+      return { ok: true, file: finalFile, encrypted, sha256, warning }
     } catch (err) {
       console.error('[Backup] run failed:', err)
       return { ok: false, error: (err as Error).message }
@@ -105,11 +134,13 @@ export class BackupSchedulerService {
     }
   }
 
-  /** 清理超出保留数的旧备份（按 mtime 旧→新删） */
+  /** 清理超出保留数的旧备份（按 mtime 旧→新删；同时删 manifest） */
   private prune(dir: string, keep: number): void {
     try {
       const files = readdirSync(dir)
-        .filter((n) => n.startsWith('leaf-backup-') && n.endsWith('.db'))
+        .filter(
+          (n) => n.startsWith('leaf-backup-') && (n.endsWith('.db') || n.endsWith('.leafbak'))
+        )
         .map((name) => {
           try {
             return { name, mtimeMs: statSync(join(dir, name)).mtimeMs }
@@ -120,6 +151,8 @@ export class BackupSchedulerService {
       for (const name of selectBackupsToDelete(files, keep)) {
         try {
           unlinkSync(join(dir, name))
+          const manifest = join(dir, `${name}.json`)
+          if (existsSync(manifest)) unlinkSync(manifest)
         } catch {
           /* 文件被占用等：下次再清 */
         }

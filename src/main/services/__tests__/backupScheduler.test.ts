@@ -19,6 +19,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   utimesSync,
   writeFileSync
@@ -183,9 +184,18 @@ describe('BackupSchedulerService · runNow（立即备份）', () => {
     const r = await svc.runNow()
     expect(r.ok).toBe(true)
     expect(r.file && existsSync(r.file)).toBe(true)
+    expect(r.encrypted).toBe(false) // node 测试环境没有 safeStorage，明确降级明文
+    expect(r.sha256).toMatch(/^[a-f0-9]{64}$/)
+    // I-03：manifest 与备份同目录，记录同一 SHA256
+    const manifest = JSON.parse(readFileSync(`${r.file}.json`, 'utf8')) as {
+      sha256: string
+      encrypted: boolean
+    }
+    expect(manifest.sha256).toBe(r.sha256)
+    expect(manifest.encrypted).toBe(false)
     // 三份 leaf-backup 里最旧的 old1 被清掉（保留策略的选择逻辑归 backupRetention 单测）
     const remaining = readdirSync(dir)
-      .filter((n) => n.startsWith('leaf-backup-'))
+      .filter((n) => n.startsWith('leaf-backup-') && (n.endsWith('.db') || n.endsWith('.leafbak')))
       .sort()
     expect(remaining.length).toBe(2)
     expect(remaining).not.toContain('leaf-backup-2020-01-01T00-00-00-000Z.db')
@@ -260,7 +270,11 @@ describe('BackupSchedulerService · checkDue（到期判定与失败通知节流
 
   const backupFiles = (): string[] => {
     const dir = join(root, 'backups')
-    return existsSync(dir) ? readdirSync(dir).filter((n) => n.startsWith('leaf-backup-')) : []
+    return existsSync(dir)
+      ? readdirSync(dir).filter(
+          (n) => n.startsWith('leaf-backup-') && (n.endsWith('.db') || n.endsWith('.leafbak'))
+        )
+      : []
   }
 
   it('未启用：到期判定直接短路，不产生任何备份', async () => {
