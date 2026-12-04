@@ -24,6 +24,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -423,6 +424,81 @@ export class PhotoDataStore {
       console.warn('[PhotoDataStore] relink 拷贝入库失败，退回换绑原路径:', newPath)
     }
     return photoRepository.relinkPhoto(id, newPath)
+  }
+
+  /**
+   * B-15：批量重定位——选一个目录，按文件名（大小写不敏感）匹配断链素材；
+   * 同名多份时优先文件大小一致的那份。匹配到的走单条 relinkPhoto（保留元数据）。
+   */
+  relinkMissingFromFolder(root: string): {
+    matched: number
+    unmatched: number
+    failed: number
+    unmatchedNames: string[]
+  } {
+    if (!existsSync(root)) throw new Error('目录不存在')
+    const files: Array<{ path: string; name: string; size: number }> = []
+    const walk = (dir: string, depth: number): void => {
+      if (depth > 8 || files.length >= 20_000) return
+      let entries: Array<{ name: string; isDirectory(): boolean; isFile(): boolean }>
+      try {
+        entries = readdirSync(dir, { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const entry of entries) {
+        const p = join(dir, entry.name)
+        if (entry.isDirectory()) walk(p, depth + 1)
+        else if (entry.isFile()) {
+          try {
+            const st = statSync(p)
+            files.push({ path: p, name: entry.name.normalize('NFC').toLowerCase(), size: st.size })
+          } catch {
+            /* 单文件读不到不阻塞整批 */
+          }
+        }
+      }
+    }
+    walk(root, 0)
+
+    const byName = new Map<string, Array<{ path: string; size: number }>>()
+    for (const f of files) {
+      const arr = byName.get(f.name)
+      if (arr) arr.push({ path: f.path, size: f.size })
+      else byName.set(f.name, [{ path: f.path, size: f.size }])
+    }
+
+    const missing = photoRepository.listMissingDetails()
+    let matched = 0
+    let failed = 0
+    const unmatchedNames: string[] = []
+    for (const row of missing) {
+      const key = row.fileName.normalize('NFC').toLowerCase()
+      const candidates = byName.get(key)
+      if (!candidates || candidates.length === 0) {
+        unmatchedNames.push(row.fileName)
+        continue
+      }
+      // 大小一致优先；没有大小信息时取第一份
+      let idx = 0
+      if (row.fileSize && row.fileSize > 0) {
+        const exact = candidates.findIndex((c) => c.size === row.fileSize)
+        if (exact >= 0) idx = exact
+      }
+      const chosen = candidates.splice(idx, 1)[0]
+      try {
+        this.relinkPhoto(row.id, chosen.path)
+        matched += 1
+      } catch {
+        failed += 1
+      }
+    }
+    return {
+      matched,
+      unmatched: unmatchedNames.length,
+      failed,
+      unmatchedNames: unmatchedNames.slice(0, 50)
+    }
   }
 
   /**

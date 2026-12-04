@@ -46,6 +46,7 @@ const api: API = {
   storage: {
     scanMissing: () => ipcRenderer.invoke('storage:scanMissing'),
     relinkPhoto: (id) => ipcRenderer.invoke('storage:relinkPhoto', id),
+    relinkMissingFromFolder: () => ipcRenderer.invoke('storage:relinkMissingFromFolder'),
     moveMissingToTrash: () => ipcRenderer.invoke('storage:moveMissingToTrash'),
     migrateIntoLibrary: (dryRun) => ipcRenderer.invoke('storage:migrateIntoLibrary', dryRun),
     repairMovedLibrary: (oldRoot, dryRun) =>

@@ -327,8 +327,51 @@ async function removeAnnotation(id: string): Promise<void> {
   }
 }
 
-// —— 检查器 ↔ 预览 overlay 选中联动（写端在 useAnnotationOverlay / 读端在两端模板）——
-// 预览关着时 hover/click 只高亮列表项自身（不去开预览）；预览开着时共享单例里的 id
+/** B-10：当前素材标注导出（JSON 归档 / CSV 给表格）；字段与 PhotoAnnotation 对齐 */
+function exportAnnotations(format: 'json' | 'csv'): void {
+  const p = single.value
+  if (!p || annotations.value.length === 0) return
+  const base = p.fileName.replace(/\.[^.]+$/, '') || 'photo'
+  let body = ''
+  let mime = 'application/json'
+  if (format === 'json') {
+    body = JSON.stringify(
+      {
+        photoId: p.id,
+        fileName: p.fileName,
+        exportedAt: new Date().toISOString(),
+        annotations: annotations.value
+      },
+      null,
+      2
+    )
+  } else {
+    mime = 'text/csv;charset=utf-8'
+    const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const rows: Array<Array<string | number>> = [
+      ['id', 'body', 'rect', 'atMs', 'createdAt', 'updatedAt']
+    ]
+    for (const a of annotations.value) {
+      rows.push([
+        a.id,
+        a.body,
+        a.rect ? `${a.rect.x},${a.rect.y},${a.rect.w},${a.rect.h}` : '',
+        a.atMs ?? '',
+        new Date(a.createdAt).toISOString(),
+        new Date(a.updatedAt).toISOString()
+      ])
+    }
+    body = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\r\n')
+  }
+  const url = URL.createObjectURL(new Blob([body], { type: mime }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `${base}-annotations.${format}`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+// —— 检查器 ↔ 预览 overlay 选中联动（写端在 useAnnotationOverlay / 读端在两端模板）——// 预览关着时 hover/click 只高亮列表项自身（不去开预览）；预览开着时共享单例里的 id
 // 同时点亮 overlay 对应框。反向：overlay 点框选中 → 这里高亮并滚到可见（检查器被
 // 预览弹窗盖住时滚动无害，关掉预览即可看到留痕的选中项）。
 const {
@@ -867,7 +910,28 @@ function pickWallpaper(event: MouseEvent): void {
 
         <!-- 标注 comments[]：素材级批注可直接增删；区域/时间点等 overlay 落地后再填 -->
         <div class="mt-3 border-t border-line-default pt-3">
-          <p class="mb-2 text-xs text-fg-tertiary">标注（{{ annotations.length }}）</p>
+          <div class="mb-2 flex items-center gap-2">
+            <p class="text-xs text-fg-tertiary">标注（{{ annotations.length }}）</p>
+            <span class="flex-1" />
+            <button
+              v-if="annotations.length"
+              type="button"
+              class="text-[11px] text-fg-muted hover:text-fg-primary"
+              title="导出当前素材标注 JSON"
+              @click="exportAnnotations('json')"
+            >
+              JSON
+            </button>
+            <button
+              v-if="annotations.length"
+              type="button"
+              class="text-[11px] text-fg-muted hover:text-fg-primary"
+              title="导出当前素材标注 CSV"
+              @click="exportAnnotations('csv')"
+            >
+              CSV
+            </button>
+          </div>
           <ul v-if="annotations.length" ref="annotationListEl" class="mb-2 flex flex-col gap-1">
             <li
               v-for="a in annotations"

@@ -135,6 +135,7 @@
                 @menu="openChipMenu"
                 @add-tags="promptAddTagsToGroup"
                 @save-description="m.setGroupDescription"
+                @move-tags="m.moveTagsToGroup"
                 @dragstart="onChipDragStart"
                 @dragend="onChipDragEnd"
               />

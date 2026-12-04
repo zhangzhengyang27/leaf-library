@@ -27,6 +27,7 @@ const emit = defineEmits<{
   menu: [tag: TagSummary, x: number, y: number]
   addTags: [groupId: string]
   saveDescription: [groupId: string, text: string]
+  moveTags: [tagIds: string[], groupId: string]
   dragstart: [tag: TagSummary]
   dragend: []
 }>()
@@ -34,6 +35,37 @@ const emit = defineEmits<{
 const editingDesc = ref(false)
 const descDraft = ref('')
 const descInput = ref<HTMLInputElement | null>(null)
+/** B-05：标签拖到群组行时整节高亮，明确“这是容器不是标签” */
+const dragOver = ref(false)
+
+function onGroupDragOver(e: DragEvent): void {
+  if (props.section.kind !== 'group' || !props.section.groupId) return
+  if (!e.dataTransfer?.types.includes('application/x-leaf-tag-ids')) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  dragOver.value = true
+}
+function onGroupDragLeave(e: DragEvent): void {
+  const section = e.currentTarget as HTMLElement | null
+  const next = e.relatedTarget as Node | null
+  if (section && next && section.contains(next)) return
+  dragOver.value = false
+}
+function onGroupDrop(e: DragEvent): void {
+  dragOver.value = false
+  if (props.section.kind !== 'group' || !props.section.groupId) return
+  const raw = e.dataTransfer?.getData('application/x-leaf-tag-ids')
+  if (!raw) return
+  e.preventDefault()
+  try {
+    const ids = JSON.parse(raw) as unknown
+    if (Array.isArray(ids) && ids.every((id) => typeof id === 'string')) {
+      emit('moveTags', ids, props.section.groupId)
+    }
+  } catch {
+    /* 非法载荷不落库 */
+  }
+}
 
 watch(
   () => props.section.description,
@@ -62,11 +94,20 @@ async function commitDesc(): Promise<void> {
 </script>
 
 <template>
-  <section class="tag-group-section">
+  <section
+    class="tag-group-section"
+    :class="{ 'is-drop-target': dragOver }"
+    @dragover="onGroupDragOver"
+    @dragleave="onGroupDragLeave"
+    @drop="onGroupDrop"
+  >
     <!-- 群组名行（Eagle .group-name 16px + count + 加号） -->
     <div class="group-header">
       <span class="group-title">{{ section.title }}</span>
-      <span class="group-count">({{ section.count }})</span>
+      <span v-if="section.kind === 'group'" class="group-kind"
+        >组 · 含 {{ section.count }} 个标签</span
+      >
+      <span v-else class="group-count">({{ section.count }})</span>
       <button
         v-if="section.kind === 'group'"
         type="button"
@@ -127,6 +168,13 @@ async function commitDesc(): Promise<void> {
   border-bottom: 1px solid var(--line-subtle);
 }
 
+.tag-group-section.is-drop-target {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--brand-500) 8%, transparent);
+  outline: 1px dashed var(--brand-500);
+  outline-offset: -1px;
+}
+
 .group-header {
   display: flex;
   align-items: center;
@@ -144,6 +192,12 @@ async function commitDesc(): Promise<void> {
   font-family: var(--font-family-mono, ui-monospace);
   font-size: 12px;
   opacity: 0.5;
+}
+
+.group-kind {
+  font-size: 11px;
+  color: var(--fg-tertiary);
+  font-family: var(--font-family-mono, ui-monospace);
 }
 
 .add-btn {

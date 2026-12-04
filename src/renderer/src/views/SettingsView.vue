@@ -361,6 +361,27 @@ async function onScanMissing(): Promise<void> {
   }
 }
 
+/** B-15：批量重新定位——选目录后按文件名/大小匹配所有断链素材 */
+async function onRelinkMissingFromFolder(): Promise<void> {
+  migrating.value = true
+  try {
+    const r = await window.api.storage.relinkMissingFromFolder()
+    if (!r.ok) {
+      if (r.error !== '已取消') storageMsg.value = `重新定位失败：${r.error ?? '未知错误'}`
+      return
+    }
+    const names = r.unmatchedNames?.slice(0, 5).join('、') ?? ''
+    storageMsg.value =
+      `已重新定位 ${r.matched ?? 0} 个，失败 ${r.failed ?? 0} 个，未匹配 ${r.unmatched ?? 0} 个。` +
+      (names ? `\n未匹配示例：${names}` : '')
+    missingTotal.value = Math.max(0, (r.unmatched ?? 0) + (r.failed ?? 0))
+  } catch (error) {
+    storageMsg.value = `重新定位失败：${(error as Error).message}`
+  } finally {
+    migrating.value = false
+  }
+}
+
 /** 断链素材批量移入回收站：软删可还原，找回文件后仍可从回收站还原 + 重新定位 */
 async function onMoveMissingToTrash(): Promise<void> {
   const n = missingTotal.value
@@ -1237,6 +1258,15 @@ onBeforeUnmount(() => {
                 </UButton>
                 <UButton size="sm" variant="ghost" @click="onRepairMovedLibrary">
                   库目录已移动？修复…
+                </UButton>
+                <UButton
+                  v-if="missingTotal > 0"
+                  size="sm"
+                  variant="secondary"
+                  :loading="migrating"
+                  @click="onRelinkMissingFromFolder"
+                >
+                  批量重新定位…
                 </UButton>
                 <!-- 只有扫出断链才出现：这条入口的存在意义就是处理那一堆 -->
                 <UButton

@@ -44,6 +44,22 @@ export function registerStorageIpcHandlers(): void {
     }
   })
 
+  // B-15：批量重新定位——选目录，按文件名/大小匹配所有断链素材
+  ipcMain.handle('storage:relinkMissingFromFolder', async () => {
+    try {
+      const result = await showOpenDialogFor(BrowserWindow.getFocusedWindow(), {
+        title: '选择包含缺失素材的目录',
+        properties: ['openDirectory']
+      })
+      if (result.canceled || result.filePaths.length === 0) {
+        return { ok: false, error: '已取消' }
+      }
+      return { ok: true, ...photoStore.relinkMissingFromFolder(result.filePaths[0]) }
+    } catch (err) {
+      return { ok: false, error: sanitizeIpcMessage(err) }
+    }
+  })
+
   // 断链素材批量处置：软删进回收站（可还原），给"库里几千条丢失"一个出口
   ipcMain.handle('storage:moveMissingToTrash', () => {
     try {

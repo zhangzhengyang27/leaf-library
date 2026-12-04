@@ -195,6 +195,28 @@ function build() {
     // 字母键一律用 e.code 判定：macOS 上 ⌥（Alt）会改写 e.key（⌥⌘C 是 'ç'），
     // 按 key 匹配会让 ⌥⌘C 这类组合永远匹配不上
     const meta = e.metaKey || e.ctrlKey
+
+    // B-06：0–5 批量评分 / F 批量收藏（仅无修饰键，避免和 ⌘F 搜索冲突）
+    const selected = ctx?.selectedIds.value ?? []
+    if (selected.length > 0 && !filters.isTrashView.value && !meta && !e.altKey && !e.shiftKey) {
+      const digit = /^Digit([0-5])$/.exec(e.code)
+      if (digit) {
+        e.preventDefault()
+        void actions.handleBatchUpdate([...selected], { rating: Number(digit[1]) })
+        return
+      }
+      if (e.code === 'KeyF') {
+        e.preventDefault()
+        const selectedPhotos = flat().filter((p) => selected.includes(p.id))
+        const makeFavorite = selectedPhotos.some((p) => !p.isFavorite)
+        void actions.handleBatchUpdate([...selected], { isFavorite: makeFavorite })
+        return
+      }
+    }
+
+    // 弹窗/表单之外的窗口级快捷键。
+    // 字母键一律用 e.code 判定：macOS 上 ⌥（Alt）会改写 e.key（⌥⌘C 是 'ç'），
+    // 按 key 匹配会让 ⌥⌘C 这类组合永远匹配不上
     if (meta && e.code === 'KeyA') {
       e.preventDefault()
       if (filters.isTrashView.value || filters.isMapView.value) return

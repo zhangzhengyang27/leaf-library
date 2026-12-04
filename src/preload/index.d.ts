@@ -198,6 +198,14 @@ export interface API {
       error?: string
     }>
     relinkPhoto: (id: string) => Promise<{ ok: boolean; photo?: unknown; error?: string }>
+    relinkMissingFromFolder: () => Promise<{
+      ok: boolean
+      matched?: number
+      unmatched?: number
+      failed?: number
+      unmatchedNames?: string[]
+      error?: string
+    }>
     moveMissingToTrash: () => Promise<{ ok: boolean; removed: number; error?: string }>
     migrateIntoLibrary: (dryRun: boolean) => Promise<{
       ok: boolean
