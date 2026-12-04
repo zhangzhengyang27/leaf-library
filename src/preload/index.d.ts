@@ -431,6 +431,8 @@ export interface API {
     }) => Promise<PhotoPage>
     restoreMultiple: (ids: string[]) => Promise<number>
     clearRecycleBin: () => Promise<string[]>
+    /** B-13：按保留期清理回收站，days<=0 = 关闭 */
+    purgeOldTrash: (days: number) => Promise<string[]>
     listSmartAlbums: () => Promise<SmartAlbum[]>
     /** M4 嵌套智能夹：create/update 带 parent（null = 根级）；moveSmartAlbum 供侧栏右键移动 */
     createSmartAlbum: (

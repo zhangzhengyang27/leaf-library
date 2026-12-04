@@ -101,6 +101,33 @@ describe('PhotoDataStore · C-14 重复导入策略 / C-15 失败回调', () => 
     expect(new PhotoRepository(db).getPhotoCount()).toBe(1)
   })
 
+  it('B-20: 0 字节文件在入口被拒绝并给原因', () => {
+    const empty = join(srcDir, 'empty.png')
+    writeFileSync(empty, '')
+    const reasons: string[] = []
+    const out = store.addPhotos([empty], undefined, {
+      onFailure: (_p, reason) => reasons.push(reason)
+    })
+    expect(out).toHaveLength(0)
+    expect(reasons.some((r) => r.includes('0 字节'))).toBe(true)
+    expect(new PhotoRepository(db).getPhotoCount()).toBe(0)
+  })
+
+  it('B-13: 超过保留期的回收站素材被清理，未超期的保留', () => {
+    const old = store.addPhotos([src])[0]
+    const freshSrc = join(srcDir, 'fresh.png')
+    writeFileSync(freshSrc, 'fresh')
+    const fresh = store.addPhotos([freshSrc])[0]
+    store.deletePhotos([old.id, fresh.id])
+    const oldTs = Date.now() - 40 * 24 * 60 * 60 * 1000
+    db.prepare('UPDATE photo_photos SET deleted_at = ? WHERE id = ?').run(oldTs, old.id)
+    const purged = store.purgeRecycleBinOlderThan(30)
+    expect(purged).toContain(old.id)
+    expect(purged).not.toContain(fresh.id)
+    const left = new PhotoRepository(db).getRecycleBinPhotos().map((p) => p.id)
+    expect(left).toEqual([fresh.id])
+  })
+
   it('不可达/敏感路径走 onFailure，不静默', () => {
     const failures: string[] = []
     store.addPhotos([join(srcDir, 'missing.png'), join(srcDir, '.ssh', 'id_rsa')], undefined, {

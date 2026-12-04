@@ -39,6 +39,16 @@ describe('uniqueFilePath', () => {
     writeFileSync(join(dir, 'Shot 2.png'), 'x')
     expect(uniqueFilePath(dir, 'Shot', '.png')).toBe(join(dir, 'Shot 3.png'))
   })
+  it('B-18: 大小写不同也视为同名，追加序号', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'leaf-shot-'))
+    writeFileSync(join(dir, 'shot.png'), 'x')
+    expect(uniqueFilePath(dir, 'Shot', '.png')).toBe(join(dir, 'Shot 2.png'))
+  })
+  it('B-18: NFC/NFD 归一化后同名，追加序号', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'leaf-shot-'))
+    writeFileSync(join(dir, 'e\u0301.png'), 'x') // e + combining acute（NFD）
+    expect(uniqueFilePath(dir, '\u00e9', '.png')).toBe(join(dir, '\u00e9 2.png')) // é（NFC）
+  })
   it('Windows 长文件名压进 MAX_PATH，保留扩展名', () => {
     if (process.platform !== 'win32') return
     const dir = mkdtempSync(join(tmpdir(), 'leaf-shot-'))

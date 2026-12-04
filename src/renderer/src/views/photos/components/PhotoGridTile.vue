@@ -41,6 +41,17 @@
       @rename-commit="emit('rename-commit')"
       @rename-cancel="emit('rename-cancel')"
     />
+    <!-- D-07：搜索页命中字段（title 里是片段，不额外占一行） -->
+    <div v-if="photo.searchHits?.length" class="mt-0.5 flex flex-wrap gap-1 px-0.5">
+      <span
+        v-for="hit in photo.searchHits"
+        :key="hit.field"
+        :title="hit.snippet"
+        class="rounded-sm bg-brand-500/10 px-1 py-px text-[10px] leading-4 text-brand-600"
+      >
+        {{ hit.label }}
+      </span>
+    </div>
   </div>
 </template>
 

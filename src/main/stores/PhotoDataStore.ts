@@ -144,6 +144,17 @@ export class PhotoDataStore {
         options?.onFailure?.(p, '不是可导入的普通文件（目录/设备/失效路径）')
         continue
       }
+      // B-20：0 字节文件入库只会得到空缩略图/坏卡片，入口直接拒绝并给原因
+      try {
+        if (statSync(p).size === 0) {
+          console.warn('[PhotoDataStore] addPhotos 跳过空文件:', p)
+          options?.onFailure?.(p, '文件为空（0 字节）')
+          continue
+        }
+      } catch {
+        options?.onFailure?.(p, '无法读取文件大小（不可达/权限不足）')
+        continue
+      }
       importable.push(p)
     }
     return this.addPhotosInner(importable, metadataMap, options)
@@ -681,6 +692,24 @@ export class PhotoDataStore {
     const ids = photoRepository.clearRecycleBin()
     for (const p of doomed) {
       if (!this.isInsideLibrary(p.filePath)) continue
+      try {
+        if (lstatSync(p.filePath).isFile()) unlinkSync(p.filePath)
+      } catch {
+        /* 删不掉留给断链扫描标记 */
+      }
+    }
+    return ids
+  }
+
+  /** B-13：按保留期清理回收站（days<=0 = 不清理），字节删除口径与 clearRecycleBin 一致 */
+  purgeRecycleBinOlderThan(days: number): string[] {
+    if (!Number.isFinite(days) || days <= 0) return []
+    const doomed = photoRepository.getRecycleBinPhotos()
+    const ids = photoRepository.purgeRecycleBinOlderThan(days)
+    if (ids.length === 0) return []
+    const set = new Set(ids)
+    for (const p of doomed) {
+      if (!set.has(p.id) || !this.isInsideLibrary(p.filePath)) continue
       try {
         if (lstatSync(p.filePath).isFile()) unlinkSync(p.filePath)
       } catch {

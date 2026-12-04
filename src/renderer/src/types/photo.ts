@@ -5,6 +5,7 @@
  * 与主进程 src/main/db/repos/PhotoRepository.ts 的 Photo 字段一致
  * （主进程存的是 SQLite row，前端展示层是对象）。
  */
+import type { SearchHit } from '@shared/searchTypes'
 
 export interface Photo {
   id: string
@@ -61,6 +62,8 @@ export interface Photo {
   fps?: number
   /** 音频 BPM（024；主进程只在测出正数时挂上，检查器据此决定显不显示） */
   bpm?: number
+  /** D-07：搜索页命中字段/片段（主进程内存态，不落库） */
+  searchHits?: SearchHit[]
 }
 
 export interface PhotoSection {

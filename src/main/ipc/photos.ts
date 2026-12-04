@@ -52,6 +52,7 @@ import {
   isBundlePath
 } from '../utils/pathPolicy'
 import { docTextService } from '../services/DocTextService'
+import { explainSearchHits } from '../services/searchExplain'
 import { importDirectoryTree, SCAN_LIMIT as FOLDER_SCAN_LIMIT } from '../services/ImportFolderTree'
 import { MAX_FAILURE_LIST, type ImportDeps, type ScanFailure } from '../services/ImportFolderTree'
 import type { ImportAddOptions, ImportDuplicatePolicy, ImportMeta } from '../stores/PhotoDataStore'
@@ -517,6 +518,8 @@ export function registerPhotoIpcHandlers(
         rating: 'rating',
         modified: 'modified',
         created: 'created',
+        taken: 'taken',
+        taken_at: 'taken',
         extension: 'extension',
         dimensions: 'dimensions',
         duration: 'duration',
@@ -556,7 +559,18 @@ export function registerPhotoIpcHandlers(
         ? `${where}${filterWhere.whereSql.trim() ? ` AND (${filterWhere.whereSql})` : ''}`
         : where
       const mergedParams = filterWhere ? [...params, ...filterWhere.params] : params
-      return photoRepository.getPhotosPage({
+      const q = req.query?.trim() ?? ''
+      if (req.view === 'search' && req.sort === 'relevance' && q) {
+        const ranked = photoRepository.getSearchPageRanked({
+          where: mergedWhere,
+          params: mergedParams,
+          query: q,
+          limit: req.limit
+        })
+        ranked.items = ranked.items.map((p) => ({ ...p, searchHits: explainSearchHits(p, q) }))
+        return ranked
+      }
+      const page = photoRepository.getPhotosPage({
         where: mergedWhere,
         params: mergedParams,
         sort,
@@ -564,6 +578,14 @@ export function registerPhotoIpcHandlers(
         cursor: req.cursor,
         limit: req.limit
       })
+      // D-07：搜索页给每条结果补内存态命中字段/片段（不落库、不参与排序）
+      if (req.view === 'search' && req.query?.trim()) {
+        page.items = page.items.map((p) => ({
+          ...p,
+          searchHits: explainSearchHits(p, req.query!.trim())
+        }))
+      }
+      return page
     },
 
     // —— 回收站 ——
@@ -571,6 +593,13 @@ export function registerPhotoIpcHandlers(
     restoreMultiple: (ids: string[]) => photoStore.restorePhotos(ids),
     clearRecycleBin: () => {
       const purgedIds = photoStore.clearRecycleBin()
+      const thumbs = getThumbnailService()
+      for (const id of purgedIds) thumbs.remove(id)
+      return purgedIds
+    },
+    /** B-13：按保留期清理（0 = 关闭；返回清掉的 id，UI 负责提示数量） */
+    purgeOldTrash: (days: number) => {
+      const purgedIds = photoStore.purgeRecycleBinOlderThan(days)
       const thumbs = getThumbnailService()
       for (const id of purgedIds) thumbs.remove(id)
       return purgedIds

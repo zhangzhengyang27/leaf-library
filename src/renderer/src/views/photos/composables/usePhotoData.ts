@@ -16,8 +16,31 @@ import type {
 } from '@renderer/types/photo'
 import { useToast } from '@composables/useToast'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
+import { loadTrashRetentionDays } from './trashRetention'
 
 const toast = useToast()
+
+/** B-13：启动时按保留期清一次回收站（只跑一次；0=永久保留） */
+let trashRetentionRan = false
+function runTrashRetentionOnce(): void {
+  if (trashRetentionRan) return
+  trashRetentionRan = true
+  const days = loadTrashRetentionDays()
+  if (days <= 0) return
+  void window.api.photos
+    .purgeOldTrash(days)
+    .then((ids) => {
+      if (ids.length > 0) toast.info(`已自动清理 ${ids.length} 个超过 ${days} 天的回收站素材`)
+    })
+    .catch((err) => console.warn('[trash] 自动清理失败:', err))
+}
+
+if (
+  typeof window !== 'undefined' &&
+  (window.api as unknown as { photos?: { purgeOldTrash?: unknown } })?.photos?.purgeOldTrash
+) {
+  runTrashRetentionOnce()
+}
 
 const loading = ref(false)
 const sections = ref<PhotoSection[]>([])
@@ -487,7 +510,9 @@ const loadSearchPage = async (
       view: 'search',
       query,
       filters: filters as never,
-      sort: 'imported',
+      // D-02：搜索首屏按相关性（文件名精确 > 前缀 > 包含 > 标签 > 备注 > OCR > 正文；
+      // 置顶/近期加分）。相关性排序不带 keyset 游标，先给最相关的一页。
+      sort: 'relevance',
       desc: true,
       cursor: reset ? undefined : (searchCursor.value ?? undefined),
       limit: SEARCH_PAGE_SIZE

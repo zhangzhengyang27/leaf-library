@@ -30,6 +30,7 @@ import { extOfFileName, hueBucketOf } from '../../../shared/colorHue'
 import { clusterDuplicates, findSimilar, type PhashItem } from '../photoSimilarity'
 import { kindOfExt, DOC_TEXT_QUERY_EXTENSIONS, type AssetKind } from '@shared/assetTypes'
 import { evaluateRenameTokens, sanitizeFileNameBase } from '@shared/filename'
+import type { SearchHit } from '@shared/searchTypes'
 
 export interface Photo {
   id: string
@@ -78,6 +79,8 @@ export interface Photo {
   missingAt?: number // F11：断链标记（扫描时置位，重定位/恢复后清除）
   ocrText?: string // F12：图片内文字（tesseract，搜索/检查器用）
   docText?: string // 迁移 018：文档正文（officeparser，搜索/检查器用）
+  /** D-07：仅搜索页内存态，不落库；卡片显示命中字段/片段 */
+  searchHits?: SearchHit[]
 }
 
 /** 处理管线回填的数据（exifr / sharp / sharp-phash 产物） */
@@ -170,6 +173,7 @@ export type PageSortCol =
   | 'rating'
   | 'modified'
   | 'created'
+  | 'taken'
   | 'extension'
   | 'dimensions'
   | 'duration'
@@ -184,6 +188,8 @@ const PAGE_SORT_KEYS: Record<PageSortCol, string[]> = {
   modified: ['COALESCE(fs_modified_at, updated_at)'],
   // 表上没有 created_at（Photo.createdAt 映射自 imported_at），别照模型字段名写列名
   created: ['COALESCE(fs_created_at, taken_at, imported_at)'],
+  // D-10：拍摄时间单独排序；NULL 归到 0（无 EXIF）不参与 keyset 的 NULL 比较
+  taken: ['COALESCE(taken_at, 0)'],
   extension: ['file_ext', 'file_name'],
   dimensions: ['(COALESCE(width, 0) * COALESCE(height, 0))'],
   duration: ['COALESCE(duration_ms, 0)']
@@ -866,9 +872,20 @@ export class PhotoRepository {
    * （调用方负责清理缩略图目录）
    */
   clearRecycleBin(): string[] {
+    return this.purgeRecycleBinWhere('deleted_at IS NOT NULL', [])
+  }
+
+  /** B-13：按保留期清理回收站（0 = 关闭自动清理；调用方负责清缩略图） */
+  purgeRecycleBinOlderThan(days: number): string[] {
+    if (!Number.isFinite(days) || days <= 0) return []
+    const cutoff = now() - Math.trunc(days) * 24 * 60 * 60 * 1000
+    return this.purgeRecycleBinWhere('deleted_at IS NOT NULL AND deleted_at < ?', [cutoff])
+  }
+
+  private purgeRecycleBinWhere(where: string, params: unknown[]): string[] {
     const purged = this.db
-      .prepare(`SELECT id FROM photo_photos WHERE deleted_at IS NOT NULL`)
-      .all() as Array<{ id: string }>
+      .prepare(`SELECT id FROM photo_photos WHERE ${where}`)
+      .all(...params) as Array<{ id: string }>
     if (purged.length === 0) return []
     const ids = purged.map((r) => r.id)
     const tx = this.db.transaction(() => {
@@ -1071,6 +1088,59 @@ export class PhotoRepository {
       'imported_at DESC',
       [kwLike, kwLike, kwLike, kwLike, kwLike]
     )
+  }
+
+  /**
+   * D-02：搜索相关性排序（首屏，无 keyset 游标）。
+   *
+   * 关键词权重：文件名精确 > 文件名前缀 > 文件名包含 > 标签 > 备注 > OCR > 文档正文 > URL；
+   * 置顶 + 最近 30 天导入作为加分项。只用于搜索视图首页（limit ≤ 500），
+   * 避免把动态 score 塞进 keyset 游标导致跨页错位。
+   */
+  getSearchPageRanked(opts: {
+    where: string
+    params?: unknown[]
+    query: string
+    limit?: number
+  }): PhotoPage {
+    const q = opts.query.trim().toLowerCase()
+    const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 100), 1), 500)
+    if (!q) return { items: [], nextCursor: null, total: 0 }
+    const like = `%${escapeLike(q)}%`
+    const prefix = `${escapeLike(q)}%`
+    const recentCutoff = now() - 30 * 24 * 60 * 60 * 1000
+    const scoreParams = [q, prefix, like, like, like, like, like, like, recentCutoff]
+    const scoreSql = `(
+      CASE WHEN LOWER(file_name) = ? THEN 120
+           WHEN LOWER(file_name) LIKE ? ESCAPE '\\' THEN 80
+           WHEN LOWER(file_name) LIKE ? ESCAPE '\\' THEN 45
+           ELSE 0 END
+      + CASE WHEN EXISTS (
+          SELECT 1 FROM photo_tags pt JOIN tag_tags tt ON tt.id = pt.tag_id AND tt.deleted_at IS NULL
+          WHERE pt.photo_id = photo_photos.id AND LOWER(tt.name) LIKE ? ESCAPE '\\'
+        ) THEN 55 ELSE 0 END
+      + CASE WHEN LOWER(COALESCE(description, '')) LIKE ? ESCAPE '\\' THEN 20 ELSE 0 END
+      + CASE WHEN LOWER(COALESCE(ocr_text, '')) LIKE ? ESCAPE '\\' THEN 10 ELSE 0 END
+      + CASE WHEN LOWER(COALESCE(doc_text, '')) LIKE ? ESCAPE '\\' THEN 6 ELSE 0 END
+      + CASE WHEN LOWER(COALESCE(source_url, '')) LIKE ? ESCAPE '\\' THEN 3 ELSE 0 END
+      + CASE WHEN pinned_at IS NOT NULL THEN 25 ELSE 0 END
+      + CASE WHEN imported_at > ? THEN 5 ELSE 0 END
+    )`
+    const whereParams = opts.params ?? []
+    const total = (
+      this.db
+        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${opts.where}`)
+        .get(...whereParams) as { n: number }
+    ).n
+    const rows = this.db
+      .prepare(
+        `SELECT photo_photos.* FROM photo_photos
+         WHERE ${opts.where}
+         ORDER BY (pinned_at IS NOT NULL) DESC, ${scoreSql} DESC, imported_at DESC
+         LIMIT ?`
+      )
+      .all(...whereParams, ...scoreParams, limit) as PhotoRow[]
+    return { items: this.loadPhotos(rows), nextCursor: null, total }
   }
 
   /**

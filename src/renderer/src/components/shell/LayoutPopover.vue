@@ -68,6 +68,7 @@ const SORTS: Array<{ key: LibrarySort; label: string }> = [
   { key: 'imported', label: '添加日期' },
   { key: 'modified', label: '修改日期' },
   { key: 'created', label: '创建日期' },
+  { key: 'taken', label: '拍摄日期' },
   { key: 'name', label: '标题' },
   { key: 'extension', label: '扩展名' },
   { key: 'size', label: '文件大小' },
@@ -84,6 +85,7 @@ const sortValue = computed<
   | 'rating'
   | 'modified'
   | 'created'
+  | 'taken'
   | 'extension'
   | 'dimensions'
   | 'duration'

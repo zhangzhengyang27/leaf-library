@@ -28,6 +28,7 @@ export type LibrarySort =
   | 'rating'
   | 'modified'
   | 'created'
+  | 'taken'
   | 'extension'
   | 'dimensions'
   | 'duration'

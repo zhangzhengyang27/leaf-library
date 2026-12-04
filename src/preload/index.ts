@@ -228,6 +228,7 @@ const api: API = {
     getPage: (req) => ipcRenderer.invoke('photos:getPage', req),
     restoreMultiple: (ids) => ipcRenderer.invoke('photos:restoreMultiple', ids),
     clearRecycleBin: () => ipcRenderer.invoke('photos:clearRecycleBin'),
+    purgeOldTrash: (days) => ipcRenderer.invoke('photos:purgeOldTrash', days),
     listSmartAlbums: () => ipcRenderer.invoke('photos:listSmartAlbums'),
     // M4 嵌套智能夹：create 带 parent（null = 根级）；moveSmartAlbum 供侧栏右键移动
     createSmartAlbum: (name, rules, parentId) =>

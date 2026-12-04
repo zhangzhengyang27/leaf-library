@@ -17,6 +17,11 @@ import {
   saveImportPolicy
 } from './photos/composables/importPolicy'
 import type { ImportDuplicatePolicy } from '@shared/importTypes'
+import {
+  TRASH_RETENTION_OPTIONS,
+  loadTrashRetentionDays,
+  saveTrashRetentionDays
+} from './photos/composables/trashRetention'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { loadDoubleClickAction, type DoubleClickAction } from './photos/constants/appPreferences'
 import type { UpdateStatus, UpdateEvent } from '../types/update'
@@ -255,10 +260,23 @@ const watchedFolders = ref<string[]>([])
 const watchedEnabled = ref(loadWatchedEnabled())
 // C-14：重复导入策略（localStorage 记住；导入入口读取）
 const importPolicy = ref<ImportDuplicatePolicy>(loadImportPolicy())
+// B-13：回收站保留期（0 = 永久）
+const trashRetentionDays = ref(loadTrashRetentionDays())
 
 function setImportPolicy(v: ImportDuplicatePolicy): void {
   importPolicy.value = v
   saveImportPolicy(v)
+}
+
+async function setTrashRetention(v: number): Promise<void> {
+  trashRetentionDays.value = v
+  saveTrashRetentionDays(v)
+  if (v > 0) {
+    const purged = await window.api.photos.purgeOldTrash(v)
+    if (purged.length > 0) {
+      useToast().info(`已清理 ${purged.length} 个超过 ${v} 天的回收站素材`)
+    }
+  }
 }
 
 function loadWatchedEnabled(): boolean {
@@ -1242,6 +1260,24 @@ onBeforeUnmount(() => {
               <p v-if="storageMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                 {{ storageMsg }}
               </p>
+            </section>
+
+            <!-- B-13：回收站保留期 -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">回收站保留期</h3>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                超过保留期的回收站素材会在下次启动/修改设置时自动清理（库内副本字节一起删）。
+                默认永久保留；清理前可随时恢复。
+              </p>
+              <select
+                :value="trashRetentionDays"
+                class="mt-3 h-8 w-full max-w-48 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                @change="setTrashRetention(Number(($event.target as HTMLSelectElement).value))"
+              >
+                <option v-for="opt in TRASH_RETENTION_OPTIONS" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
             </section>
 
             <!-- F16：库定时备份 -->

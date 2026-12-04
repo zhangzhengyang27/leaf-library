@@ -8,10 +8,14 @@ import safeRegex from 'safe-regex2'
  * 全部字段可选，空对象 = 不限。
  */
 /** 高级搜索 AST 序列化形态（渲染层 parseSearchQuery 的 JSON 视图） */
+export type SearchField = 'name' | 'tag' | 'kind' | 'ext' | 'note' | 'ocr' | 'doc'
+
 export interface SearchAstNode {
   type: 'term' | 'phrase' | 'and' | 'or'
   value?: string
   exclude?: boolean
+  /** D-01 字段限定：tag:foo / kind:image / ext:png / name:foo / note:foo / ocr:foo / doc:foo */
+  field?: SearchField
   children?: SearchAstNode[]
 }
 

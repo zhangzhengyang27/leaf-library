@@ -475,6 +475,16 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
     // a) 高级语法：AST 递归转 SQL（term → INSTR haystack；and/or 递归；exclude → NOT）
     if (rules.advancedAst) {
       const haystackExpr = scopes.map((s) => scopeColExpr[s]).join(' || char(10) || ')
+      // D-01 字段限定：name:/tag:/kind:/ext:/note:/ocr:/doc:
+      const fieldColExpr: Record<NonNullable<SearchAstNode['field']>, string> = {
+        name: scopeColExpr.name,
+        tag: scopeColExpr.tags,
+        kind: 'LOWER(kind)',
+        ext: scopeColExpr.ext,
+        note: scopeColExpr.note,
+        ocr: scopeColExpr.ocr,
+        doc: scopeColExpr.docText
+      }
       const astToCond = (node: SearchAstNode): string => {
         if (node.type === 'and' || node.type === 'or') {
           const joiner = node.type === 'and' ? ' AND ' : ' OR '
@@ -483,9 +493,12 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
         }
         const value = (node.value ?? '').toLowerCase()
         if (value === '') return '1=1'
+        // 字段限定只搜指定列；未限定仍搜搜索范围拼出的 haystack
+        const target = node.field ? fieldColExpr[node.field] : haystackExpr
+        if (!target) return '1=1'
         // INSTR 是字面子串定位、不认 LIKE 通配：绑定原值（scope 列已 LOWER，故大小写不敏感）
         params.push(value)
-        const cond = `INSTR(${haystackExpr}, ?) > 0`
+        const cond = `INSTR(${target}, ?) > 0`
         return node.exclude ? `NOT ${cond}` : cond
       }
       conds.push(astToCond(rules.advancedAst))
