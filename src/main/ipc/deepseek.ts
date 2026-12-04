@@ -2,9 +2,13 @@ import type { BrowserWindow } from 'electron'
 import {
   batchMeta,
   batchVisionMeta,
+  cancelBatch,
   clearApiKey,
+  getBatchState,
   getConfig,
   getDescriptionPolicy,
+  pauseBatch,
+  resumeBatch,
   setApiKey,
   setDescriptionPolicy,
   setVisionConfig,
@@ -57,6 +61,12 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
       return batchVisionMeta(list, sendBatchProgress)
     },
+
+    // E-08：批量任务暂停/继续/取消；状态供标题栏进度 chip 切换按钮
+    'ai:batchState': () => getBatchState(),
+    'ai:pauseBatch': () => pauseBatch(),
+    'ai:resumeBatch': () => resumeBatch(),
+    'ai:cancelBatch': () => cancelBatch(),
 
     'ai:tagStructure': () => suggestTagStructure(),
 

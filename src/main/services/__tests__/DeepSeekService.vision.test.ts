@@ -9,8 +9,12 @@ import {
   VISION_MAX_EDGE,
   VISION_PROBE_PNG_BASE64,
   batchVisionMeta,
+  cancelBatch,
+  getBatchState,
   getConfig,
   getDescriptionPolicy,
+  pauseBatch,
+  resumeBatch,
   isAllowedVisionEndpoint,
   isVisionConfigured,
   parseSuggest,
@@ -529,6 +533,33 @@ describe('batchVisionMeta（批量看图打标）', () => {
     expect(r.requested).toBe(200)
     expect(fetchMock).toHaveBeenCalledTimes(200)
   }, 60000)
+
+  it('E-08 取消在飞任务：当前条完成后停止，已完成部分保留', async () => {
+    await configureVision()
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) => makePhoto({ id }))
+    let calls = 0
+    fetchMock.mockImplementation(async () => {
+      calls += 1
+      if (calls === 2) await new Promise((resolve) => setTimeout(resolve, 150))
+      return chatResponse(SUGGEST_JSON)
+    })
+    const p = batchVisionMeta(['i1', 'i2', 'i3', 'i4'])
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(cancelBatch()).toEqual({ ok: true })
+    expect(getBatchState().cancelled).toBe(true)
+    const r = await p
+    expect(r.cancelled).toBe(true)
+    expect(r.done).toBe(2)
+    expect(getBatchState()).toMatchObject({ running: false, paused: false })
+  })
+
+  it('E-08 空闲时暂停/继续/取消给出可读错误，不会置脏状态', async () => {
+    expect(getBatchState().running).toBe(false)
+    expect(pauseBatch()).toMatchObject({ ok: false })
+    expect(resumeBatch()).toMatchObject({ ok: false })
+    expect(cancelBatch()).toMatchObject({ ok: false })
+    expect(getBatchState()).toMatchObject({ running: false, paused: false, cancelled: false })
+  })
 
   it('写盘文件里 Key 密文与 vision 明文配置共存（setApiKey 不清 vision）', () => {
     expect(configureVisionSync()).toBe(true)

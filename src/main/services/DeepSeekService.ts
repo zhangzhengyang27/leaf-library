@@ -621,10 +621,51 @@ export interface BatchMetaResult {
   tokens: ChatUsage
   /** 计划处理条数（入参截断到 BATCH_LIMIT 之后） */
   requested: number
+  /** E-08：用户取消；已完成的部分保留 */
+  cancelled: boolean
+}
+
+/** E-08：批量任务运行态（暂停/继续/取消），IPC 可读用于标题栏按钮 */
+export interface BatchRuntimeState {
+  running: boolean
+  paused: boolean
+  cancelled: boolean
+  done: number
+  total: number
 }
 
 /** 在飞标记：IPC 可重复触发，重入会让两条进度流互相覆盖计数（文本/视觉两路共用一把锁） */
-let batchRunning = false
+let batchState: BatchRuntimeState = {
+  running: false,
+  paused: false,
+  cancelled: false,
+  done: 0,
+  total: 0
+}
+
+export function getBatchState(): BatchRuntimeState {
+  return { ...batchState }
+}
+
+export function pauseBatch(): { ok: boolean; error?: string } {
+  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  if (batchState.cancelled) return { ok: false, error: '任务正在取消' }
+  batchState.paused = true
+  return { ok: true }
+}
+
+export function resumeBatch(): { ok: boolean; error?: string } {
+  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  batchState.paused = false
+  return { ok: true }
+}
+
+export function cancelBatch(): { ok: boolean; error?: string } {
+  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  batchState.cancelled = true
+  batchState.paused = false
+  return { ok: true }
+}
 /** E-12：AI 描述写入策略（默认只填空描述，绝不覆盖用户手写备注） */
 export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
 const DESCRIPTION_POLICY_KEY = 'ai:descriptionPolicy'
@@ -652,7 +693,8 @@ const ZERO_RESULT = (): BatchMetaResult => ({
   skipped: 0,
   failed: 0,
   tokens: { prompt: 0, completion: 0 },
-  requested: 0
+  requested: 0,
+  cancelled: false
 })
 
 /**
@@ -693,6 +735,11 @@ async function runBatchLoop(
   const tokens: ChatUsage = { prompt: 0, completion: 0 }
   notify?.({ done: 0, total: targets.length, phase: 'running' })
   for (const id of targets) {
+    // E-08：每处理一条前检查暂停/取消；暂停用短轮询等待，取消立即生效
+    while (batchState.paused && !batchState.cancelled) {
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    if (batchState.cancelled) break
     const r = await runItem(id)
     tokens.prompt += r.tokens?.prompt ?? 0
     tokens.completion += r.tokens?.completion ?? 0
@@ -707,9 +754,18 @@ async function runBatchLoop(
       for (const t of r.tags ?? []) photoRepository.addTagToPhotos([id], t)
       done += 1
     }
-    notify?.({ done: done + skipped + failed, total: targets.length, phase: 'running' })
+    const processed = done + skipped + failed
+    batchState.done = processed
+    notify?.({ done: processed, total: targets.length, phase: 'running' })
   }
-  return { done, skipped, failed, tokens, requested: targets.length }
+  return {
+    done,
+    skipped,
+    failed,
+    tokens,
+    requested: targets.length,
+    cancelled: batchState.cancelled
+  }
 }
 
 /**
@@ -720,13 +776,13 @@ export async function batchMeta(
   photoIds: string[],
   notify?: (p: BatchMetaProgress) => void
 ): Promise<BatchMetaResult> {
-  if (batchRunning) return ZERO_RESULT()
+  if (batchState.running) return ZERO_RESULT()
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
-  batchRunning = true
+  batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
   try {
     return await runBatchLoop(targets, notify, suggestMeta, (e) => /文字不足/.test(e))
   } finally {
-    batchRunning = false
+    batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
   }
 }
@@ -742,16 +798,16 @@ export async function batchVisionMeta(
   photoIds: string[],
   notify?: (p: BatchMetaProgress) => void
 ): Promise<BatchMetaResult> {
-  if (batchRunning) return ZERO_RESULT()
+  if (batchState.running) return ZERO_RESULT()
   if (!isVisionConfigured()) {
     throw new Error('未配置视觉模型（设置 › AI 助手 › 视觉打标）')
   }
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
-  batchRunning = true
+  batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
   try {
     return await runBatchLoop(targets, notify, suggestVisionMeta, (e) => /不是位图/.test(e))
   } finally {
-    batchRunning = false
+    batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
   }
 }

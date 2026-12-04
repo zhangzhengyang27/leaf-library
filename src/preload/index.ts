@@ -236,6 +236,10 @@ const api: API = {
     setDescriptionPolicy: (policy) => ipcRenderer.invoke('ai:setDescriptionPolicy', policy),
     batchMeta: (ids) => ipcRenderer.invoke('ai:batchMeta', ids),
     batchVision: (ids) => ipcRenderer.invoke('ai:batchVision', ids),
+    batchState: () => ipcRenderer.invoke('ai:batchState'),
+    pauseBatch: () => ipcRenderer.invoke('ai:pauseBatch'),
+    resumeBatch: () => ipcRenderer.invoke('ai:resumeBatch'),
+    cancelBatch: () => ipcRenderer.invoke('ai:cancelBatch'),
     onBatch: (callback): (() => void) => {
       const listener = (_e, p): void => callback(p)
       ipcRenderer.on('ai:batch', listener)

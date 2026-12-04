@@ -44,6 +44,7 @@ function build() {
           const parts = [`已生成 ${r.done} 条`]
           if (r.skipped) parts.push(`无文字跳过 ${r.skipped}`)
           if (r.failed) parts.push(`失败 ${r.failed}`)
+          if (r.cancelled) parts.push('已取消，已完成部分保留')
           if (r.requested < ids.length)
             parts.push(`超上限，本次只处理 ${r.requested}/${ids.length}`)
           // token 数按 API 回的 usage 累加：这是唯一能就地看见成本的地方
@@ -93,6 +94,7 @@ function build() {
           let failed = 0
           let prompt = 0
           let completion = 0
+          let cancelled = false
           for (const [fn, ids] of [
             [window.api.ai.batchVision, visionIds],
             [window.api.ai.batchMeta, textIds]
@@ -104,11 +106,16 @@ function build() {
             failed += r.failed
             prompt += r.tokens.prompt
             completion += r.tokens.completion
+            if (r.cancelled) {
+              cancelled = true
+              break
+            }
           }
           await data.loadPhotos()
           const parts = [`已生成 ${done} 条`]
           if (skipped) parts.push(`跳过 ${skipped}`)
           if (failed) parts.push(`失败 ${failed}`)
+          if (cancelled) parts.push('已取消，已完成部分保留')
           const used = prompt + completion
           toast.success(parts.join(' · '), {
             description:

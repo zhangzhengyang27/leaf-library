@@ -59,6 +59,37 @@ const filters = usePhotoFilters()
 const actions = usePhotoActions()
 const search = usePhotoSearch()
 const aiBatch = useAiBatch()
+/** E-08：标题栏进度 chip 的暂停/继续/取消；批量结束后自动复位 */
+const aiPaused = ref(false)
+
+async function toggleAiPause(): Promise<void> {
+  try {
+    const r = aiPaused.value ? await window.api.ai.resumeBatch() : await window.api.ai.pauseBatch()
+    if (!r.ok) {
+      useToast().error(r.error || '操作失败')
+      return
+    }
+    aiPaused.value = !aiPaused.value
+  } catch (e) {
+    useToast().error('AI 批量任务操作失败', { description: (e as Error).message })
+  }
+}
+
+async function cancelAiBatch(): Promise<void> {
+  try {
+    const r = await window.api.ai.cancelBatch()
+    if (!r.ok) useToast().error(r.error || '取消失败')
+  } catch (e) {
+    useToast().error('取消 AI 批量任务失败', { description: (e as Error).message })
+  }
+}
+
+watch(
+  () => aiBatch.progress.value,
+  (p) => {
+    if (!p) aiPaused.value = false
+  }
+)
 const runInLib = useRunInLibrary()
 /** 二十七轮：搜索范围勾选集（Eagle ˅ 面板；与 usePhotoFilters 匹配共享单例） */
 const searchScopes = useSearchScopes()
@@ -527,6 +558,22 @@ const iconBtn =
           />
         </svg>
         AI {{ aiBatch.progress.value.done }}/{{ aiBatch.progress.value.total }}
+        <button
+          type="button"
+          class="rounded px-1 text-[11px] text-brand-600 hover:bg-brand-500/15 dark:text-brand-400"
+          :title="aiPaused ? '继续批量任务' : '暂停批量任务（当前条完成后停）'"
+          @click.stop="toggleAiPause"
+        >
+          {{ aiPaused ? '继续' : '暂停' }}
+        </button>
+        <button
+          type="button"
+          class="rounded px-1 text-[11px] text-danger-600 hover:bg-danger-500/15"
+          title="取消剩余条目（已完成保留）"
+          @click.stop="cancelAiBatch"
+        >
+          取消
+        </button>
       </div>
 
       <!-- 工具按钮组：🧩插件 ⚡动作 ▦布局 ▽筛选（Eagle 顺序与图形） -->

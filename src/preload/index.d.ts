@@ -479,6 +479,7 @@ export interface API {
       failed: number
       tokens: { prompt: number; completion: number }
       requested: number
+      cancelled: boolean
     }>
     batchVision: (ids: string[]) => Promise<{
       done: number
@@ -486,7 +487,18 @@ export interface API {
       failed: number
       tokens: { prompt: number; completion: number }
       requested: number
+      cancelled: boolean
     }>
+    batchState: () => Promise<{
+      running: boolean
+      paused: boolean
+      cancelled: boolean
+      done: number
+      total: number
+    }>
+    pauseBatch: () => Promise<{ ok: boolean; error?: string }>
+    resumeBatch: () => Promise<{ ok: boolean; error?: string }>
+    cancelBatch: () => Promise<{ ok: boolean; error?: string }>
     onBatch: (callback: (p: { done: number; total: number; phase: string }) => void) => () => void
     tagStructure: () => Promise<
       | {
