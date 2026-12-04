@@ -13,6 +13,7 @@ import {
   getDescriptionPolicy,
   isAllowedVisionEndpoint,
   isVisionConfigured,
+  parseSuggest,
   resolveVisionEndpoint,
   setApiKey,
   setDescriptionPolicy,
@@ -549,5 +550,31 @@ describe('E-12 AI 描述写入策略', () => {
     expect(setDescriptionPolicy('garbage').ok).toBe(false)
     expect(getDescriptionPolicy()).toBe('overwrite')
     expect(setDescriptionPolicy('empty-only')).toEqual({ ok: true })
+  })
+})
+
+describe('E-13 AI 输出白名单', () => {
+  it('描述截断 300 字，标签去重/去包裹字符/限 6 个', () => {
+    const long = '猫'.repeat(400)
+    const r = parseSuggest(
+      JSON.stringify({
+        description: long,
+        tags: ['猫', '猫', '<script>', '  ', 'a'.repeat(40), 'b', 'c', 'd', 'e']
+      })
+    )
+    expect(r?.description).toHaveLength(300)
+    expect(r?.tags).toHaveLength(6)
+    expect(r?.tags).not.toContain('<script>')
+    expect(r?.tags).toContain('script')
+    expect(new Set(r?.tags).size).toBe(r?.tags.length)
+    expect(r?.tags.every((t) => t.length <= 20)).toBe(true)
+  })
+
+  it('围栏 JSON 与纯 JSON 都能解析；无有效内容返回 null', () => {
+    expect(parseSuggest('```json\n{"description":"一只布偶猫","tags":["猫"]}\n```')).toMatchObject({
+      description: '一只布偶猫',
+      tags: ['猫']
+    })
+    expect(parseSuggest('{"description":"","tags":["  "]}')).toBeNull()
   })
 })
