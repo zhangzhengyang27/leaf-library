@@ -6,7 +6,12 @@ import {
   type PhotoRepository
 } from '../db/repos/PhotoRepository'
 import { smartAlbumRepository, type SmartAlbum } from '../db/repos/SmartAlbumRepository'
-import { photoFolderRepository, type PhotoFolder } from '../db/repos/PhotoFolderRepository'
+import {
+  photoFolderRepository,
+  type FolderDeleteSnapshot,
+  type PhotoFolder
+} from '../db/repos/PhotoFolderRepository'
+import type { FolderDeleteImpact, FolderDeleteResult } from '@shared/types'
 import {
   buildSmartAlbumWhere,
   type CompiledWhere,
@@ -71,6 +76,14 @@ function assertImportablePath(p: string): void {
  * PhotoDataStore — 5-7 纯转发层。
  */
 export class PhotoDataStore {
+  private readonly folderDeleteUndo = new Map<
+    string,
+    { snapshot: FolderDeleteSnapshot; expiresAt: number; libraryRoot: string }
+  >()
+  /** 提示条承诺 10 秒；主进程多留 2 秒，兜住渲染层排队/IPC 延迟 */
+  private static readonly FOLDER_DELETE_UNDO_TTL_MS = 12_000
+  private static readonly FOLDER_DELETE_UNDO_MAX = 10
+
   getPhotos(): Photo[] {
     return photoRepository.getPhotos()
   }
@@ -661,8 +674,53 @@ export class PhotoDataStore {
     return photoFolderRepository.update(id, { name })
   }
 
-  deletePhotoFolder(id: string, deleteImages = false): boolean {
-    return photoFolderRepository.remove(id, deleteImages)
+  getFolderDeleteImpact(id: string): FolderDeleteImpact | null {
+    return photoFolderRepository.getDeleteImpact(id)
+  }
+
+  /**
+   * 删除文件夹并生成撤销快照（B-02，提示条 10 秒）。
+   * 快照只在主进程内存里，密码密文不跨 IPC；撤销窗口过后自动淘汰。
+   */
+  deletePhotoFolder(id: string, deleteImages = false): FolderDeleteResult {
+    const impact = photoFolderRepository.getDeleteImpact(id)
+    if (!impact) return { ok: false }
+    const snapshot = photoFolderRepository.snapshotForDelete(id)
+    const ok = photoFolderRepository.remove(id, deleteImages)
+    if (!ok || !snapshot) return { ok }
+
+    this.pruneFolderDeleteUndo()
+    const undoToken = randomUUID()
+    this.folderDeleteUndo.set(undoToken, {
+      snapshot,
+      expiresAt: Date.now() + PhotoDataStore.FOLDER_DELETE_UNDO_TTL_MS,
+      // 撤销 token 只在删它的那个库里有效：切库后不能把旧库结构写进新库
+      libraryRoot: activeRoot()
+    })
+    // 只保留最近 N 个快照：批量删文件夹时不无限占内存
+    while (this.folderDeleteUndo.size > PhotoDataStore.FOLDER_DELETE_UNDO_MAX) {
+      const oldest = this.folderDeleteUndo.keys().next().value
+      if (!oldest) break
+      this.folderDeleteUndo.delete(oldest)
+    }
+    return { ok: true, undoToken, impact }
+  }
+
+  /** 撤销文件夹删除：快照不存在/过期/已切库/目标 id 已被占用时返回 false */
+  restorePhotoFolder(undoToken: string): boolean {
+    const entry = this.folderDeleteUndo.get(undoToken)
+    if (!entry) return false
+    this.folderDeleteUndo.delete(undoToken)
+    if (entry.expiresAt < Date.now()) return false
+    if (entry.libraryRoot !== activeRoot()) return false
+    return photoFolderRepository.restoreDeleteSnapshot(entry.snapshot)
+  }
+
+  private pruneFolderDeleteUndo(): void {
+    const ts = Date.now()
+    for (const [token, entry] of this.folderDeleteUndo) {
+      if (entry.expiresAt < ts) this.folderDeleteUndo.delete(token)
+    }
   }
 
   assignPhotosToFolder(folderId: string | null, photoIds: string[]): number {

@@ -1,5 +1,6 @@
 import type { UpdateEvent, UpdateStatus } from '../renderer/src/types/update'
 import type { SmartAlbumRules } from '@shared/smartAlbumRules'
+import type { FolderDeleteImpact, FolderDeleteResult } from '@shared/types'
 import type { VectorStatus } from '@shared/vectorTypes'
 import type { AnnotationInput, PhotoAnnotation } from '@shared/annotations'
 import type {
@@ -449,7 +450,10 @@ export interface API {
     listPhotoFolders: () => Promise<PhotoFolder[]>
     createPhotoFolder: (name: string, parentId?: string | null) => Promise<PhotoFolder>
     renamePhotoFolder: (id: string, name: string) => Promise<PhotoFolder | undefined>
-    deletePhotoFolder: (id: string, deleteImages: boolean) => Promise<boolean>
+    /** 删除文件夹：返回 10 秒撤销 token 与影响数 */
+    deletePhotoFolder: (id: string, deleteImages: boolean) => Promise<FolderDeleteResult>
+    getFolderDeleteImpact: (id: string) => Promise<FolderDeleteImpact | null>
+    restorePhotoFolder: (undoToken: string) => Promise<boolean>
     movePhotoFolder: (id: string, parentId: string | null) => Promise<void>
     setFolderIcon: (id: string, icon: string | null) => Promise<void>
     getFolderAutoTags: (id: string) => Promise<string[]>

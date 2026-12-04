@@ -31,3 +31,22 @@ export interface LogExportPayload {
  * 用户在 Settings → 「日志 / 反馈」里切换；持久化到 pref_preferences。
  */
 export type TelemetryMode = 'off' | 'local' | 'remote'
+
+/** 文件夹删除影响预览（B-02：删除前让用户看到代价） */
+export interface FolderDeleteImpact {
+  /** 整棵子树文件夹数（含自身） */
+  folderCount: number
+  /** 子文件夹数（不含自身） */
+  childFolderCount: number
+  /** 子树内未删除素材数 */
+  photoCount: number
+  /** 子树内已在回收站的素材数（删除后会脱离文件夹） */
+  trashedPhotoCount: number
+}
+
+/** 文件夹删除结果：undoToken 用于 10 秒内撤销 */
+export interface FolderDeleteResult {
+  ok: boolean
+  undoToken?: string
+  impact?: FolderDeleteImpact
+}

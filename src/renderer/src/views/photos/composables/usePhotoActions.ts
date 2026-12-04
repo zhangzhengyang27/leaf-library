@@ -400,23 +400,42 @@ function build() {
    * 确认后整棵子树连带删除，素材走软删除进回收站（磁盘原文件不动）。
    */
   function deleteFolderById(folderId: string, name: string): void {
-    const doomed = folderSubtreeIds(folderId)
-    const folder = data.folders.value.find((f) => f.id === folderId)
-    const hasContent = doomed.length > 1 || (folder?.photoCount ?? 0) > 0
-    if (!hasContent) {
-      // Eagle：空文件夹不弹确认，直接删
-      void runFolderDelete(folderId, name, false, doomed)
-      return
-    }
-    requestConfirm(
-      '删除文件夹',
-      `这个操作无法进行复原，确认要删除“${name}”文件夹吗？`,
-      '确认删除',
-      async (toTrash) => {
-        await runFolderDelete(folderId, name, toTrash, doomed)
-      },
-      { label: '把文件夹内项目丢到回收站', checked: true }
-    )
+    void (async () => {
+      try {
+        const doomed = folderSubtreeIds(folderId)
+        const impact = await window.api.photos.getFolderDeleteImpact(folderId)
+        if (!impact) {
+          toast.error('删除失败', { description: '文件夹不存在或已被删除' })
+          return
+        }
+        // 空文件夹（无子文件夹、无素材）保持 Eagle 的“不弹确认”行为
+        if (impact.folderCount <= 1 && impact.photoCount === 0 && impact.trashedPhotoCount === 0) {
+          await runFolderDelete(folderId, name, false, doomed)
+          return
+        }
+
+        const lines = [
+          `将删除「${name}」${impact.childFolderCount > 0 ? `及 ${impact.childFolderCount} 个子文件夹` : ''}。`,
+          `子树内共 ${impact.photoCount} 个素材${impact.photoCount > 0 ? '，会按下方选项处理' : ''}。`
+        ]
+        if (impact.trashedPhotoCount > 0) {
+          lines.push(`另有 ${impact.trashedPhotoCount} 个已在回收站的素材会脱离文件夹。`)
+        }
+        lines.push('删除后 10 秒内可在提示条里撤销。')
+
+        requestConfirm(
+          '删除文件夹',
+          lines.join('\n'),
+          '确认删除',
+          async (toTrash) => {
+            await runFolderDelete(folderId, name, toTrash, doomed)
+          },
+          { label: '把文件夹内项目丢到回收站', checked: true }
+        )
+      } catch (error) {
+        toast.error('删除失败', { description: (error as Error).message })
+      }
+    })()
   }
 
   /** 自身 + 全部后代（子文件夹随父级一起删，不再上提） */
@@ -448,9 +467,13 @@ function build() {
     )
     const idx = siblings.findIndex((f) => f.id === folderId)
     const prevSibling = idx > 0 ? siblings[idx - 1] : null
+    const wasActive = tabs.activeView === `folder:${folderId}`
     try {
-      const wasActive = tabs.activeView === `folder:${folderId}`
-      await window.api.photos.deletePhotoFolder(folderId, toTrash)
+      const result = await window.api.photos.deletePhotoFolder(folderId, toTrash)
+      if (!result.ok) {
+        toast.error('删除失败', { description: '文件夹不存在或已被删除' })
+        return
+      }
       // 整棵子树的视图都要失效（含停在子文件夹里的标签页）
       tabs.invalidateViews((v) => v.startsWith('folder:') && doomed.includes(v.slice(7)))
       if (wasActive && prevSibling) {
@@ -461,13 +484,58 @@ function build() {
       if (toTrash) {
         await data.loadRecycleBin()
         await data.loadPhotos()
-        toast.success(`「${name}」已删除`, { description: '文件夹内的素材已移入回收站' })
       } else {
         await data.loadUnsorted()
-        toast.success(`「${name}」已删除`, { description: '文件夹内的素材已归入未分类' })
       }
+
+      const count = result.impact?.photoCount ?? 0
+      const token = result.undoToken
+      toast.success(`「${name}」已删除`, {
+        description: toTrash
+          ? count > 0
+            ? `文件夹内 ${count} 个素材已移入回收站`
+            : '文件夹已删除'
+          : count > 0
+            ? `文件夹内 ${count} 个素材已归入未分类`
+            : '文件夹已删除',
+        duration: token ? 10_000 : 3_000,
+        action: token
+          ? {
+              label: '撤销',
+              onClick: () => {
+                void undoFolderDelete(token, folderId, name, wasActive)
+              }
+            }
+          : undefined
+      })
     } catch (error) {
       toast.error('删除失败', { description: (error as Error).message })
+    }
+  }
+
+  /** B-02：10 秒撤销窗口内恢复文件夹树、素材归属与自由网格坐标 */
+  async function undoFolderDelete(
+    undoToken: string,
+    folderId: string,
+    name: string,
+    wasActive: boolean
+  ): Promise<void> {
+    try {
+      const ok = await window.api.photos.restorePhotoFolder(undoToken)
+      if (!ok) {
+        toast.error('撤销失败', {
+          description: '撤销窗口已过，或文件夹已被重新创建'
+        })
+        return
+      }
+      await data.loadFolders()
+      await data.loadPhotos()
+      await data.loadRecycleBin()
+      await data.loadUnsorted()
+      if (wasActive) tabs.setView(`folder:${folderId}`, name)
+      toast.success(`已恢复「${name}」`)
+    } catch (error) {
+      toast.error('撤销失败', { description: (error as Error).message })
     }
   }
 

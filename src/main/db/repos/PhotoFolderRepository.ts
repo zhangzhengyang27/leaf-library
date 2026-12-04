@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type Database from 'better-sqlite3'
 import { database } from '../database'
 import { now, chunkIds } from '../repo'
+import type { FolderDeleteImpact } from '@shared/types'
 
 export interface PhotoFolder {
   id: string
@@ -37,7 +38,7 @@ export interface PhotoFolder {
   autoTags?: string
 }
 
-interface FolderRow {
+export interface FolderRow {
   id: string
   name: string
   parent_id: string | null
@@ -53,6 +54,13 @@ interface FolderRow {
   color: string | null
   icon: string | null
   auto_tags: string | null
+}
+
+/** 删除前快照：文件夹行 + 素材归属/回收站状态 + 自由网格坐标，供 10 秒撤销 */
+export interface FolderDeleteSnapshot {
+  folders: FolderRow[]
+  photos: Array<{ id: string; folder_id: string | null; deleted_at: number | null }>
+  freeform: Array<{ folder_id: string; photo_id: string; x: number; y: number; scale: number }>
 }
 
 export class PhotoFolderRepository {
@@ -294,6 +302,123 @@ export class PhotoFolderRepository {
       )
       .all(id) as Array<{ id: string }>
     return rows.map((r) => r.id)
+  }
+
+  /**
+   * 删除影响预览（B-02）：子树文件夹数、未删除素材数、已在回收站素材数。
+   * 删除前由渲染层展示，避免“确认删除”只有一个名字。
+   */
+  getDeleteImpact(id: string): FolderDeleteImpact | null {
+    const folderIds = this.subtreeIds(id)
+    if (folderIds.length === 0) return null
+    const inList = folderIds.map(() => '?').join(',')
+    const row = this.db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN deleted_at IS NULL THEN 1 ELSE 0 END) AS photo_count,
+           SUM(CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END) AS trashed_count
+         FROM photo_photos WHERE folder_id IN (${inList})`
+      )
+      .get(...folderIds) as { photo_count: number | null; trashed_count: number | null }
+    return {
+      folderCount: folderIds.length,
+      childFolderCount: Math.max(0, folderIds.length - 1),
+      photoCount: row.photo_count ?? 0,
+      trashedPhotoCount: row.trashed_count ?? 0
+    }
+  }
+
+  /** 删除前快照（含所有列；密码密文只留在主进程，不跨 IPC） */
+  snapshotForDelete(id: string): FolderDeleteSnapshot | null {
+    const folderIds = this.subtreeIds(id)
+    if (folderIds.length === 0) return null
+    const inList = folderIds.map(() => '?').join(',')
+    const folders = this.db
+      .prepare(`SELECT * FROM photo_folders WHERE id IN (${inList})`)
+      .all(...folderIds) as FolderRow[]
+    const photos = this.db
+      .prepare(`SELECT id, folder_id, deleted_at FROM photo_photos WHERE folder_id IN (${inList})`)
+      .all(...folderIds) as FolderDeleteSnapshot['photos']
+    const freeform = this.db
+      .prepare(
+        `SELECT folder_id, photo_id, x, y, scale FROM photo_freeform_pos
+         WHERE folder_id IN (${inList})`
+      )
+      .all(...folderIds) as FolderDeleteSnapshot['freeform']
+    return { folders, photos, freeform }
+  }
+
+  /**
+   * 撤销删除：按快照恢复文件夹行、素材归属/回收站状态、自由网格坐标。
+   * 若子树里任一文件夹 id 已存在（用户 10 秒内又建了同名/同 id 结构），放弃恢复。
+   */
+  restoreDeleteSnapshot(snapshot: FolderDeleteSnapshot): boolean {
+    if (snapshot.folders.length === 0) return false
+    const tx = this.db.transaction((): boolean => {
+      const ids = snapshot.folders.map((f) => f.id)
+      const inList = ids.map(() => '?').join(',')
+      const existing = this.db
+        .prepare(`SELECT COUNT(*) AS n FROM photo_folders WHERE id IN (${inList})`)
+        .get(...ids) as { n: number }
+      if (existing.n > 0) return false
+
+      const insertFolder = this.db.prepare(
+        `INSERT INTO photo_folders (
+           id, name, parent_id, sort_order, created_at, updated_at,
+           password, cover_photo_id, description, view_layout, view_sort,
+           view_display, color, icon, auto_tags
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      // 自引用外键要求父行先落库；快照是 SELECT * 的物理顺序，不保证父子先后
+      const byId = new Map(snapshot.folders.map((f) => [f.id, f]))
+      const ordered: FolderRow[] = []
+      const seen = new Set<string>()
+      const visit = (f: FolderRow): void => {
+        if (seen.has(f.id)) return
+        seen.add(f.id)
+        const parent = f.parent_id ? byId.get(f.parent_id) : undefined
+        if (parent) visit(parent)
+        ordered.push(f)
+      }
+      for (const f of snapshot.folders) visit(f)
+      for (const f of ordered) {
+        insertFolder.run(
+          f.id,
+          f.name,
+          f.parent_id,
+          f.sort_order,
+          f.created_at,
+          f.updated_at,
+          f.password,
+          f.cover_photo_id,
+          f.description,
+          f.view_layout,
+          f.view_sort,
+          f.view_display,
+          f.color,
+          f.icon,
+          f.auto_tags
+        )
+      }
+
+      const ts = now()
+      const restorePhoto = this.db.prepare(
+        `UPDATE photo_photos SET folder_id = ?, deleted_at = ?, updated_at = ? WHERE id = ?`
+      )
+      for (const p of snapshot.photos) {
+        restorePhoto.run(p.folder_id, p.deleted_at, ts, p.id)
+      }
+
+      const restorePos = this.db.prepare(
+        `INSERT OR REPLACE INTO photo_freeform_pos (folder_id, photo_id, x, y, scale)
+         VALUES (?, ?, ?, ?, ?)`
+      )
+      for (const p of snapshot.freeform) {
+        restorePos.run(p.folder_id, p.photo_id, p.x, p.y, p.scale)
+      }
+      return true
+    })
+    return tx()
   }
 
   /**

@@ -577,6 +577,10 @@ export function registerPhotoIpcHandlers(
 
     // —— 手动文件夹分组（五期） ——
     listPhotoFolders: () => photoStore.listFoldersSafe(),
+    getFolderDeleteImpact: (id: string) => photoStore.getFolderDeleteImpact(id),
+    deletePhotoFolder: (id: string, deleteImages?: boolean) =>
+      photoStore.deletePhotoFolder(id, Boolean(deleteImages)),
+    restorePhotoFolder: (undoToken: string) => photoStore.restorePhotoFolder(undoToken),
     setFolderDescription: (folderId: string, description: string): void => {
       photoFolderRepository.setDescription(folderId, description.trim() || null)
     },
@@ -594,7 +598,6 @@ export function registerPhotoIpcHandlers(
     createPhotoFolder: (name: string, parentId?: string | null) =>
       photoStore.createPhotoFolder(name, parentId),
     renamePhotoFolder: (id: string, name: string) => photoStore.renamePhotoFolder(id, name),
-    deletePhotoFolder: (id: string) => photoStore.deletePhotoFolder(id),
     // 二十四轮（Eagle 右键「移动文件夹」）：改父级，null=根级，含防环校验
     movePhotoFolder: (id: string, parentId: string | null): void =>
       photoStore.movePhotoFolder(id, parentId),

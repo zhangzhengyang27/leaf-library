@@ -248,6 +248,8 @@ const api: API = {
     renamePhotoFolder: (id, name) => ipcRenderer.invoke('photos:renamePhotoFolder', id, name),
     deletePhotoFolder: (id, deleteImages) =>
       ipcRenderer.invoke('photos:deletePhotoFolder', id, deleteImages),
+    getFolderDeleteImpact: (id) => ipcRenderer.invoke('photos:getFolderDeleteImpact', id),
+    restorePhotoFolder: (undoToken) => ipcRenderer.invoke('photos:restorePhotoFolder', undoToken),
     // 二十四轮（Eagle 移动文件夹/文件夹图标/设置自动标签）
     movePhotoFolder: (id, parentId) => ipcRenderer.invoke('photos:movePhotoFolder', id, parentId),
     setFolderIcon: (id, icon) => ipcRenderer.invoke('photos:setFolderIcon', id, icon),
