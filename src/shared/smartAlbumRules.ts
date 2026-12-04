@@ -123,6 +123,8 @@ export interface SmartAlbumRules {
   modifiedTo?: number
   /** D-012 所属文件夹（photo_folders.id；'none' = 未分类到文件夹） */
   folderIds?: string[]
+  /** 仅看缩略图生成失败（B-20：thumb_status = 2，含损坏/解码失败） */
+  thumbFailed?: boolean
   /** 文件名/描述关键词 */
   keyword?: string
   // ── 分页化阶段 3：右键/快筛维度下推补齐（与渲染层 matchAll 语义逐项对齐） ──

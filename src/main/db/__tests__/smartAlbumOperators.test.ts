@@ -270,6 +270,18 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(run(rules)).toEqual(hitSet('img1', 'img2', 'leaf', 'pct', 'leafDecoy', 'banner'))
   })
 
+  // ── B-20：缩略图失败可筛 ──
+
+  it('thumbFailed 只命中 thumb_status=2，含失败原因的素材仍按原样保留', () => {
+    db.prepare(`UPDATE photo_photos SET thumb_status = 2, thumb_error = ? WHERE id = ?`).run(
+      '无法解码',
+      ids.img1
+    )
+    expect(run({ thumbFailed: true })).toEqual(hitSet('img1'))
+    expect(run({ thumbFailed: true, keyword: 'IMG_001' })).toEqual(hitSet('img1'))
+    expect(run({ thumbFailed: true, keyword: 'IMG_002' })).toEqual([])
+  })
+
   // ── 占位符 / 绑定参数不变量 ──
 
   it('新键全组合下占位符数恒等于绑定参数数', () => {

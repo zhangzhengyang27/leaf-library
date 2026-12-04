@@ -249,3 +249,16 @@ describe('SmartAlbumModal · D-023 组内新行型', () => {
     expect(out.groups).toEqual(src)
   })
 })
+
+describe('SmartAlbumModal · B-20 损坏素材筛选', () => {
+  it('回填勾选，取消后保存不再下发 thumbFailed', async () => {
+    const w = await mountEditor({ thumbFailed: true })
+    const label = w.findAll('label').find((l) => l.text().includes('仅看缩略图失败'))
+    expect(label, '找不到损坏素材勾选框').toBeTruthy()
+    const box = label!.find('input[type=checkbox]')
+    expect((box.element as HTMLInputElement).checked).toBe(true)
+    await box.setValue(false)
+    const out = await savePayload(w)
+    expect(out.thumbFailed).toBeUndefined()
+  })
+})
