@@ -25,14 +25,46 @@
       class="flex flex-col justify-center items-center py-20 text-gray-500"
     >
       <div class="text-6xl mb-4">✨</div>
-      <div class="text-xl mb-2">没有发现相似/重复图片</div>
-      <div class="text-sm">感知哈希距离 ≤ {{ threshold }} 的图片会被归为一组</div>
+      <div class="text-xl mb-2">
+        {{ ignoredCount > 0 ? `已忽略 ${ignoredCount} 组` : '没有发现相似/重复图片' }}
+      </div>
+      <div v-if="ignoredCount > 0" class="text-sm mb-3">忽略规则会跨扫描保留</div>
+      <div v-else class="text-sm">感知哈希距离 ≤ {{ threshold }} 的图片会被归为一组</div>
+      <button
+        v-if="ignoredCount > 0"
+        class="mt-3 rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
+        @click="$emit('restore-ignored')"
+      >
+        恢复忽略并重新扫描
+      </button>
     </div>
 
     <!-- 分组列表 -->
     <div v-else class="space-y-4">
-      <!-- B-14：整批按推荐保留项处理（每组保留 keepId，其余移入回收站） -->
-      <div class="flex items-center justify-end">
+      <!-- B-14：忽略规则 / 导出报告 / 整批按推荐处理 -->
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <span v-if="ignoredCount > 0" class="text-xs text-fg-muted">
+          已忽略 {{ ignoredCount }} 组
+        </span>
+        <button
+          v-if="ignoredCount > 0"
+          class="rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
+          @click="$emit('restore-ignored')"
+        >
+          恢复忽略
+        </button>
+        <button
+          class="rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
+          @click="$emit('export-report', 'csv')"
+        >
+          导出 CSV
+        </button>
+        <button
+          class="rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
+          @click="$emit('export-report', 'json')"
+        >
+          导出 JSON
+        </button>
         <button
           class="rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
           @click="$emit('remove-all-others')"
@@ -51,6 +83,12 @@
           </span>
           <span class="text-xs text-gray-400">推荐保留分辨率/大小最大的一张</span>
           <div class="flex-1" />
+          <button
+            class="px-3 py-1.5 rounded-md border border-line-subtle text-fg-secondary text-xs font-medium hover:border-brand-400 hover:text-brand-600 transition-colors"
+            @click="$emit('ignore-group', group)"
+          >
+            忽略此组
+          </button>
           <button
             class="px-3 py-1.5 rounded-md bg-red-50 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors"
             @click="$emit('remove-others', group)"
@@ -112,6 +150,8 @@ defineProps<{
   threshold: number
   /** F5：本次扫描参数标签（如「相似图片 · 全部素材」） */
   scanLabel?: string
+  /** B-14：本次扫描中被忽略规则过滤掉的组数 */
+  ignoredCount: number
 }>()
 
 defineEmits<{
@@ -121,6 +161,10 @@ defineEmits<{
   'preview-photo': [photo: Photo]
   /** F5：重新打开扫描设置 */
   'open-scan-settings': []
+  /** B-14：忽略当前组 / 恢复全部忽略 / 导出报告 */
+  'ignore-group': [group: DuplicateGroup]
+  'restore-ignored': []
+  'export-report': [format: 'csv' | 'json']
 }>()
 
 const handleImageError = (event: Event): void => {

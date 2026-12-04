@@ -70,9 +70,13 @@
               :loading="scan.duplicateLoading.value"
               :threshold="scan.SIMILARITY_THRESHOLD"
               :scan-label="scan.scanLabel.value"
+              :ignored-count="scan.ignoredGroupCount.value"
               @remove-others="scan.handleRemoveOthers"
               @remove-all-others="scan.handleRemoveAllOthers"
               @set-keep="scan.handleSetKeep"
+              @ignore-group="scan.handleIgnoreGroup"
+              @restore-ignored="scan.handleRestoreIgnored"
+              @export-report="scan.handleExportDuplicateReport"
               @preview-photo="preview.openPhoto"
               @open-scan-settings="scan.openDuplicateScan"
             />

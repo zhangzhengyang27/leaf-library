@@ -14,6 +14,12 @@ import { usePhotoData } from './usePhotoData'
 import { usePhotoFilters } from './usePhotoFilters'
 import { usePhotoSelection } from './usePhotoSelection'
 import { installSearchPools } from './usePhotoFilters'
+import {
+  buildDuplicateReportCsv,
+  buildDuplicateReportJson,
+  duplicateGroupSignature,
+  filterIgnoredGroups
+} from '../utils/duplicateReport'
 
 const SIMILARITY_THRESHOLD = 10
 
@@ -35,6 +41,36 @@ const lastScan = ref<{
 }>({ mode: 'phash', scope: 'all' })
 /** 扫描参数的人类可读徽标（DuplicateGroupsView 顶部展示） */
 const scanLabel = ref('')
+
+/** B-14：忽略规则持久化（跨扫描/重启生效） */
+const IGNORE_KEY = 'leaf.duplicates.ignored-groups'
+
+function loadIgnoredKeys(): string[] {
+  try {
+    const raw = localStorage.getItem(IGNORE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed)
+      ? Array.from(
+          new Set(parsed.filter((x): x is string => typeof x === 'string' && x.length > 0))
+        )
+      : []
+  } catch {
+    return []
+  }
+}
+
+function persistIgnoredKeys(keys: string[]): void {
+  try {
+    localStorage.setItem(IGNORE_KEY, JSON.stringify(keys))
+  } catch {
+    /* 隐私模式/配额满：忽略规则只在本会话生效 */
+  }
+}
+
+const ignoredKeys = ref<string[]>(loadIgnoredKeys())
+/** 本次扫描中被忽略规则过滤掉的组数 */
+const ignoredGroupCount = ref(0)
 
 export type DuplicateMode = 'phash' | 'hash'
 export type DuplicateScope = 'all' | 'view' | 'selection'
@@ -87,7 +123,7 @@ function build() {
         mode,
         photoIds: ids
       })
-      duplicateGroups.value = groups.map((photos) => {
+      const mapped = groups.map((photos) => {
         // 推荐保留：分辨率 × 文件大小最优的一张
         const keep = [...photos].sort(
           (a, b) =>
@@ -96,7 +132,15 @@ function build() {
         )[0]
         return { photos, keepId: keep?.id ?? photos[0].id }
       })
+      const filtered = filterIgnoredGroups(mapped, new Set(ignoredKeys.value))
+      duplicateGroups.value = filtered.visible
+      ignoredGroupCount.value = filtered.ignoredCount
       if (groups.length === 0) toast.info('没有发现相似/重复图片')
+      else if (filtered.visible.length === 0 && filtered.ignoredCount > 0) {
+        toast.info(`这 ${filtered.ignoredCount} 组已在忽略列表`, {
+          description: '可在查重视图右上角恢复忽略'
+        })
+      }
     } catch (error) {
       toast.error('查重失败', { description: (error as Error).message })
     } finally {
@@ -166,6 +210,61 @@ function build() {
   const handleSetKeep = (group: DuplicateGroup, photoId: string): void => {
     if (!group.photos.some((p) => p.id === photoId)) return
     group.keepId = photoId
+  }
+
+  /** B-14：忽略一组（按内容哈希持久化，重扫后不再出现；可撤销） */
+  const handleIgnoreGroup = (group: DuplicateGroup): void => {
+    const signature = duplicateGroupSignature(group)
+    const index = duplicateGroups.value.findIndex((g) => duplicateGroupSignature(g) === signature)
+    if (index < 0) return
+    const [removed] = duplicateGroups.value.splice(index, 1)
+    ignoredKeys.value = Array.from(new Set([...ignoredKeys.value, signature]))
+    persistIgnoredKeys(ignoredKeys.value)
+    ignoredGroupCount.value++
+    toast.info('已忽略此组', {
+      description: '重新扫描时不会再出现',
+      action: {
+        label: '撤销',
+        onClick: () => {
+          ignoredKeys.value = ignoredKeys.value.filter((k) => k !== signature)
+          persistIgnoredKeys(ignoredKeys.value)
+          ignoredGroupCount.value = Math.max(0, ignoredGroupCount.value - 1)
+          duplicateGroups.value.splice(Math.min(index, duplicateGroups.value.length), 0, removed)
+        }
+      }
+    })
+  }
+
+  /** B-14：清空忽略规则并按上次参数重扫 */
+  const handleRestoreIgnored = (): void => {
+    if (ignoredKeys.value.length === 0) return
+    ignoredKeys.value = []
+    persistIgnoredKeys([])
+    ignoredGroupCount.value = 0
+    toast.success('已恢复忽略设置')
+    void rescanLast()
+  }
+
+  /** B-14：导出当前查重结果（CSV 给表格 / JSON 给归档） */
+  const handleExportDuplicateReport = (format: 'csv' | 'json'): void => {
+    const groups = duplicateGroups.value
+    if (groups.length === 0) {
+      toast.info('没有可导出的查重分组')
+      return
+    }
+    const body =
+      format === 'csv' ? buildDuplicateReportCsv(groups) : buildDuplicateReportJson(groups)
+    const mime = format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json;charset=utf-8'
+    const now = new Date()
+    const pad = (n: number): string => String(n).padStart(2, '0')
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`
+    const url = URL.createObjectURL(new Blob([body], { type: mime }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `duplicates-${stamp}.${format}`
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success(`已导出 ${groups.length} 组查重报告`)
   }
 
   /** B-14：整批按推荐保留项处理；一次确认、一次撤销覆盖全部组 */
@@ -245,11 +344,15 @@ function build() {
     scanModalOpen,
     scanLabel,
     lastScan,
+    ignoredGroupCount,
     openDuplicateScan,
     runDuplicateScan,
     rescanLast,
     handleFindSimilar,
     handleSetKeep,
+    handleIgnoreGroup,
+    handleRestoreIgnored,
+    handleExportDuplicateReport,
     handleRemoveAllOthers,
     handleRemoveOthers
   }
