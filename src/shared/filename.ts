@@ -1,13 +1,64 @@
 /**
  * 跨进程共享 · 文件名基础名（不含扩展名）合法化。
  *
- * 替换 macOS / Windows 通配非法字符与控制字符为 '-'；供批量重命名
- * （F2，渲染端渲染 token 后兜底）与主进程 renameFiles（最终落盘前兜底）共用。
+ * 替换 macOS / Windows 通配非法字符与控制字符为 '-'；同时处理 Windows 的
+ * 保留名、尾随点/空格、UTF-8 字节上限——供批量重命名（F2，渲染端渲染 token
+ * 后兜底）与主进程 renameFiles（最终落盘前兜底）共用。
  */
-export function sanitizeFileNameBase(name: string): string {
+
+/** Windows 设备名（大小写不敏感；COM1–9 / LPT1–9；CONIN$/CONOUT$ 也保留） */
+const WINDOWS_RESERVED_NAME_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)$/i
+
+/**
+ * 基础名字节上限。Windows 单段文件名上限 255 字节；这里留 15 字节给扩展名
+ * （含多点扩展名）与重名后缀，避免 sanitize 后再拼 ext 又超限。
+ */
+export const MAX_FILENAME_BASE_BYTES = 240
+
+const utf8Encoder = new TextEncoder()
+
+/** UTF-8 字节数（renderer 无 Node Buffer，用 TextEncoder 跨进程一致） */
+export function utf8ByteLength(input: string): number {
+  return utf8Encoder.encode(input).length
+}
+
+/** 按 UTF-8 字节截断，不切断码点（for...of 按 code point 迭代） */
+export function truncateUtf8Bytes(input: string, maxBytes: number): string {
+  if (maxBytes <= 0) return ''
+  if (utf8ByteLength(input) <= maxBytes) return input
+  let out = ''
+  let used = 0
+  for (const ch of input) {
+    const bytes = utf8Encoder.encode(ch).length
+    if (used + bytes > maxBytes) break
+    out += ch
+    used += bytes
+  }
+  return out
+}
+
+export function sanitizeFileNameBase(
+  name: string,
+  maxBytes: number = MAX_FILENAME_BASE_BYTES
+): string {
   // \p{Cc} = 控制字符（等价 \x00-\x1f\x7f；避免 no-control-regex 对字面控制的限制）
   const illegal = new RegExp('[\\\\/:*?"<>|\\p{Cc}]', 'gu')
-  return name.replace(illegal, '-').trim()
+  let out = name.replace(illegal, '-').trim()
+
+  // Windows 不允许文件名以点或空格结尾（“foo.” / “foo ” 都会被 shell/资源管理器吞掉）
+  out = out.replace(/[. ]+$/u, '')
+
+  // Windows 保留名：CON / CON.txt / COM1 都保留；按第一个点前的主干判断
+  const reservedStem = out.split('.')[0] ?? out
+  if (WINDOWS_RESERVED_NAME_RE.test(reservedStem)) out = `_${out}`
+
+  // 字节上限：先截断，再清一次尾随点/空格（截断点可能正好落在点/空格前）
+  out = truncateUtf8Bytes(out, Math.max(1, maxBytes))
+  out = out.replace(/[. ]+$/u, '')
+
+  // 全被清空时返回空串：由调用方按各自语义兜底（重命名回退原主干 /
+  // 导入落盘用 'file'），不能在这里统一塞 'file'，否则会吃掉调用方的回退。
+  return out
 }
 
 /**
@@ -53,6 +104,7 @@ export function isSafeRenamePattern(pattern: string): boolean {
   if (!p || p.length > 120) return false
   const literal = p.replace(RENAME_TOKEN_NAME_RE, '')
   if (/[{}]/.test(literal)) return false
+  if (literal === '') return true
   return sanitizeFileNameBase(literal) === literal
 }
 

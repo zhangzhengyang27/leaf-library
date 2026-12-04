@@ -3,6 +3,11 @@
  */
 import { join } from 'node:path'
 import { existsSync } from 'node:fs'
+import { truncateUtf8Bytes, utf8ByteLength } from '@shared/filename'
+
+/** Windows 传统 MAX_PATH 上限（含结尾 NUL 前 259 字节）；留 8 字节给 " 9999" 后缀 */
+const WINDOWS_MAX_PATH_BYTES = 259
+const WINDOWS_SUFFIX_RESERVE = 8
 
 export function formatTimestamp(d: Date): string {
   const p = (n: number): string => String(n).padStart(2, '0')
@@ -23,10 +28,18 @@ export function decodeDataUrl(
 }
 
 export function uniqueFilePath(dir: string, base: string, ext: string): string {
-  let candidate = join(dir, `${base}${ext}`)
+  // Windows MAX_PATH：目录 + 文件名 + 扩展名 + 重名后缀要压进 259 字节。
+  // 文件名本身已由 sanitizeFileNameBase 截到 240 字节，这里再按实际目录长度收一次。
+  let safeBase = base
+  if (process.platform === 'win32') {
+    const budget =
+      WINDOWS_MAX_PATH_BYTES - utf8ByteLength(dir) - utf8ByteLength(ext) - WINDOWS_SUFFIX_RESERVE
+    safeBase = truncateUtf8Bytes(safeBase, Math.max(1, budget)) || 'file'
+  }
+  let candidate = join(dir, `${safeBase}${ext}`)
   let n = 2
   while (existsSync(candidate)) {
-    candidate = join(dir, `${base} ${n}${ext}`)
+    candidate = join(dir, `${safeBase} ${n}${ext}`)
     n += 1
   }
   return candidate

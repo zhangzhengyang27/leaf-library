@@ -39,4 +39,11 @@ describe('uniqueFilePath', () => {
     writeFileSync(join(dir, 'Shot 2.png'), 'x')
     expect(uniqueFilePath(dir, 'Shot', '.png')).toBe(join(dir, 'Shot 3.png'))
   })
+  it('Windows 长文件名压进 MAX_PATH，保留扩展名', () => {
+    if (process.platform !== 'win32') return
+    const dir = mkdtempSync(join(tmpdir(), 'leaf-shot-'))
+    const p = uniqueFilePath(dir, '汉'.repeat(200), '.png')
+    expect(Buffer.byteLength(p, 'utf8')).toBeLessThanOrEqual(259)
+    expect(p.endsWith('.png')).toBe(true)
+  })
 })
