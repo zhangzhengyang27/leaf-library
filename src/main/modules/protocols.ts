@@ -71,8 +71,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'thumb', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
   { scheme: 'image', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
   // video 此前只靠 <video src> 加载（不需要 scheme 特权）；与 connect-src 同口径注册后
-  // 才可 fetch——为「抓帧/海报图取像素」这类后续消费留口，不改变现有播放路径
-  { scheme: 'video', privileges: { supportFetchAPI: true, stream: true } },
+  // 才可 fetch——AudioPlayer 的 blob 兜底正走这条，缺 CORS 时自定义协议 fetch 会失败
+  { scheme: 'video', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
   // pdfres 辅助资源（CJK cmap/标准字体/wasm 解码器）：渲染端 pdfjs 走 fetch 加载，
   // 本地路径会被拦，注册成 privileged 协议后 cMapUrl 直接用 pdfres://<kind>/
   { scheme: 'pdfres', privileges: { supportFetchAPI: true } }
@@ -82,6 +82,7 @@ protocol.registerSchemesAsPrivileged([
 function withCors(resp: Response): Response {
   const headers = new Headers(resp.headers)
   headers.set('Access-Control-Allow-Origin', '*')
+  headers.set('Access-Control-Expose-Headers', 'content-range, accept-ranges, content-length')
   return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers })
 }
 
@@ -332,7 +333,7 @@ export function registerProtocols(): void {
         return new Response('Not Found', { status: 404 })
       }
 
-      return serveFileWithRange(filePath, request)
+      return withCors(await serveFileWithRange(filePath, request))
     } catch (err) {
       console.error('Error handling video protocol:', err)
       return new Response('Internal Error', { status: 500 })
