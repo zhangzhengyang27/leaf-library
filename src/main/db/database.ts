@@ -15,12 +15,10 @@ import { app } from 'electron'
 import Database from 'better-sqlite3'
 import { registerSqlFunctions } from './registerFunctions'
 import { join } from 'node:path'
-import { copyFileSync, existsSync, statSync, readdirSync, unlinkSync } from 'node:fs'
+import { backupDatabase } from './backup'
 import { migrations, type Migration } from './migrations'
 
 const DB_FILE = 'leaf.db'
-const BACKUP_THRESHOLD_BYTES = 50 * 1024 * 1024 // 50 MB
-const BACKUP_KEEP = 3
 
 /** D-013：激活库 db 路径覆盖（启动早期 setDatabasePath，重启切库） */
 let dbPathOverride: string | null = null
@@ -64,7 +62,16 @@ class LeafDatabase {
     const dbPath = this.resolvePath()
     this.dbPath = dbPath
 
-    this.maybeBackup(dbPath)
+    // 备份失败不应阻塞启动；按库分目录、每天最多一次（见 db/backup.ts）
+    try {
+      const result = backupDatabase({
+        dbPath,
+        userDataDir: app.getPath('userData')
+      })
+      if (result.created) console.info('[database] backup created:', result.path)
+    } catch (e) {
+      console.warn('[database] backup skipped:', (e as Error).message)
+    }
 
     const db = new Database(dbPath)
     db.pragma('journal_mode = WAL')
@@ -89,45 +96,6 @@ class LeafDatabase {
       throw e
     }
     this.db = db
-  }
-
-  private maybeBackup(dbPath: string): void {
-    try {
-      if (!existsSync(dbPath)) return
-      const size = statSync(dbPath).size
-      if (size < BACKUP_THRESHOLD_BYTES) return
-
-      const dir = join(app.getPath('userData'))
-      const ts = Date.now()
-      const bak = join(dir, `${DB_FILE}.bak.${ts}`)
-      copyFileSync(dbPath, bak)
-      // 主文件之外还有 -wal 未 checkpoint 的最近提交；一并拷贝才能完整恢复
-      const wal = `${dbPath}-wal`
-      if (existsSync(wal)) copyFileSync(wal, `${bak}-wal`)
-      this.pruneOldBackups(dir)
-    } catch (e) {
-      // 备份失败不应阻塞启动；交给 LogService 上层记录
-      console.warn('[database] backup skipped:', (e as Error).message)
-    }
-  }
-
-  private pruneOldBackups(dir: string): void {
-    try {
-      const baks = readdirSync(dir)
-        .filter((f) => f.startsWith(`${DB_FILE}.bak.`))
-        .sort()
-        .reverse()
-      const stale = baks.slice(BACKUP_KEEP)
-      for (const f of stale) {
-        try {
-          unlinkSync(join(dir, f))
-        } catch {
-          // ignore
-        }
-      }
-    } catch {
-      // ignore
-    }
   }
 
   private runMigrations(db: Database.Database): void {
