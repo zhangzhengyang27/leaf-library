@@ -77,7 +77,13 @@ export function writeBack(filePath: string, buf: Buffer): void {
 function invalidateDerived(photoId: string): void {
   const thumbs = getThumbnailService()
   for (const size of [256, 1024] as const) {
-    rmSync(thumbs.pathFor(photoId, size), { force: true })
+    // Windows 上缩略图可能正被预览/杀毒/索引服务短暂持有；删除失败不应让整次编辑
+    // 回滚（此时原图已经落盘），重试后仍失败就交给后续重建覆盖。
+    try {
+      rmSync(thumbs.pathFor(photoId, size), { force: true, maxRetries: 10, retryDelay: 50 })
+    } catch (error) {
+      console.warn('[imageEdit] 清理派生缩略图失败，继续重建:', String(error))
+    }
   }
   photoRepository.setThumbStatus(photoId, 0)
   getAssetProcessingRef()?.enqueue(photoId)
