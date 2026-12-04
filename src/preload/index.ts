@@ -151,6 +151,8 @@ const api: API = {
     install: () => ipcRenderer.invoke('update:install'),
     getStatus: () => ipcRenderer.invoke('update:getStatus'),
     getCurrentVersion: () => ipcRenderer.invoke('update:getCurrentVersion'),
+    getChannel: () => ipcRenderer.invoke('update:getChannel'),
+    setChannel: (channel) => ipcRenderer.invoke('update:setChannel', channel),
     onEvent: (cb): (() => void) => {
       const listener = (_e, payload): void => cb(payload)
       ipcRenderer.on('update:event', listener)

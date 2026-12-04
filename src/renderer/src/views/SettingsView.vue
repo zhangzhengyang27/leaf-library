@@ -1133,6 +1133,22 @@ const updateStatus = ref<UpdateStatus>('idle')
 const updateVersion = ref<string>('')
 const updateProgress = ref<number>(0)
 const updateError = ref<string>('')
+const updateChannel = ref<'stable' | 'beta'>('stable')
+
+async function loadUpdateChannel(): Promise<void> {
+  try {
+    updateChannel.value = await window.api.update.getChannel()
+  } catch {
+    updateChannel.value = 'stable'
+  }
+}
+
+async function onSetUpdateChannel(): Promise<void> {
+  const r = await window.api.update.setChannel(updateChannel.value)
+  if (r.ok)
+    useToast().success(`已切换到${updateChannel.value === 'beta' ? '测试版' : '稳定版'}通道`)
+  else useToast().error('切换失败', { description: r.error })
+}
 
 let unsubscribe: (() => void) | null = null
 
@@ -1199,6 +1215,7 @@ function onSaveSettings(): void {
 onMounted(() => {
   void loadVectorStatus()
   void loadDescPolicy()
+  void loadUpdateChannel()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
   unsubscribe = window.api.update.onEvent((e: UpdateEvent) => {
@@ -1440,6 +1457,17 @@ onBeforeUnmount(() => {
 
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <h3 class="mb-3 text-xs font-medium text-fg-primary">更新</h3>
+              <div class="mb-2 flex items-center gap-2">
+                <span class="text-xs text-fg-secondary">更新通道</span>
+                <select
+                  v-model="updateChannel"
+                  class="h-7 rounded-md border border-line-default bg-surface-0 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  @change="onSetUpdateChannel"
+                >
+                  <option value="stable">稳定版</option>
+                  <option value="beta">测试版（含 prerelease）</option>
+                </select>
+              </div>
               <div class="flex items-center justify-between gap-4 py-1.5">
                 <div class="min-w-0">
                   <p class="text-xs text-fg-primary">自动更新 · Leaf v{{ appVersion }}</p>

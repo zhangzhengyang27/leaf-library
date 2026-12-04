@@ -19,9 +19,34 @@ import { join } from 'node:path'
 import { BrowserWindow, app, dialog } from 'electron'
 import { autoUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
 import { log } from './LogService'
+import { prefRepository } from '../db/repos/PrefRepository'
 import type { UpdateEvent, UpdateStatus } from '../../renderer/src/types/update'
 
 export type { UpdateEvent, UpdateStatus }
+
+/** K-06：稳定版 / 测试版通道（beta 会拉 GitHub prerelease） */
+export type UpdateChannel = 'stable' | 'beta'
+const UPDATE_CHANNEL_KEY = 'update:channel'
+
+export function getUpdateChannel(): UpdateChannel {
+  return prefRepository.get(UPDATE_CHANNEL_KEY) === 'beta' ? 'beta' : 'stable'
+}
+
+export function setUpdateChannel(channel: unknown): { ok: boolean; error?: string } {
+  if (channel !== 'stable' && channel !== 'beta') {
+    return { ok: false, error: '无效的更新通道' }
+  }
+  prefRepository.set(UPDATE_CHANNEL_KEY, channel)
+  applyUpdateChannel()
+  return { ok: true }
+}
+
+/** 切通道后下一次检查立即生效；已下载的旧通道包不自动安装 */
+function applyUpdateChannel(): void {
+  const beta = getUpdateChannel() === 'beta'
+  autoUpdater.channel = beta ? 'beta' : 'latest'
+  autoUpdater.allowPrerelease = beta
+}
 
 type Listener = (e: UpdateEvent) => void
 
@@ -50,6 +75,7 @@ function wireAutoUpdater(): void {
   // 不自动下载 — 用户手动触发更友好
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = false
+  applyUpdateChannel()
 
   autoUpdater.on('checking-for-update', () => broadcast({ status: 'checking' }))
   autoUpdater.on('update-available', (info: UpdateInfo) => {
@@ -155,6 +181,7 @@ export const AutoUpdateService = {
       return currentStatus
     }
     try {
+      applyUpdateChannel()
       await autoUpdater.checkForUpdates()
     } catch (e) {
       // 错误已被 error 事件处理；这里不再 throw

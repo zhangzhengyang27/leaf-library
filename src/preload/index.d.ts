@@ -367,6 +367,9 @@ export interface API {
     install: () => void
     getStatus: () => Promise<UpdateStatus>
     getCurrentVersion: () => Promise<string>
+    /** K-06：稳定版 / 测试版通道 */
+    getChannel: () => Promise<'stable' | 'beta'>
+    setChannel: (channel: 'stable' | 'beta') => Promise<{ ok: true } | { ok: false; error: string }>
     onEvent: (cb: (e: UpdateEvent) => void) => () => void
   }
   system: {

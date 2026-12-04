@@ -1,5 +1,10 @@
 import { ipcMain } from 'electron'
-import { AutoUpdateService, type UpdateStatus } from '../services/AutoUpdateService'
+import {
+  AutoUpdateService,
+  getUpdateChannel,
+  setUpdateChannel,
+  type UpdateStatus
+} from '../services/AutoUpdateService'
 
 export function registerAutoUpdateIpcHandlers(): void {
   ipcMain.handle('update:check', async (): Promise<UpdateStatus> => {
@@ -21,4 +26,8 @@ export function registerAutoUpdateIpcHandlers(): void {
   ipcMain.handle('update:getCurrentVersion', (): string => {
     return AutoUpdateService.getCurrentVersion()
   })
+
+  ipcMain.handle('update:getChannel', (): string => getUpdateChannel())
+
+  ipcMain.handle('update:setChannel', (_e, channel: unknown) => setUpdateChannel(channel))
 }
