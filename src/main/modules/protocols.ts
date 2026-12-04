@@ -10,61 +10,7 @@ import { getThumbnailService, type ThumbSize } from '../services/ThumbnailServic
 import { getPdfjsDistRoot, PDFJS_RESOURCE_KINDS } from '../utils/pdfjsResources'
 import { isLibraryLocked } from '../services/PhotosLockService'
 
-/**
- * 素材路径归属校验（代码审查 P0-1）。
- *
- * 旧实现只做 existsSync，等于把整个本地文件系统对渲染层开放——任何一次 XSS
- * 都能 fetch('rawfile:///etc/passwd') 或 image:// 读取 ~/.ssh/id_rsa、
- * clip-server.json（ClipServer token）、其它资源库的 db。
- * 这里统一要求：路径必须是**已入库素材**的 file_path，且文件仍存在。
- * 含回收站软删行：空格 QuickLook 明确支持回收站视图预览，按活跃行过滤会让
- * 软删素材的图片/视频/文本预览全部 404（缩略图按 photoId 反而正常）。
- */
-function resolveAssetPath(rawPath: string): string | null {
-  if (!rawPath) return null
-  try {
-    for (const candidate of macOsAliasForms(rawPath)) {
-      const photo = photoRepository.getPhotoByPathIncludingDeleted(candidate)
-      // 命中后回库里那条路径：DB 写的是哪种别名，读文件就用哪种
-      if (photo && existsSync(photo.filePath)) return photo.filePath
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-/**
- * macOS 上 `/var`、`/etc`、`/tmp` 是 `/private` 下的软链，而媒体元素取流时
- * Chromium 会把 `video:///var/...` 归一化成 `video:///private/var/...` 再发请求
- * （实测：`img.getAttribute('src')` 是 /var，`el.src` 读回来已经是 /private/var）。
- * 主进程按精确路径查库 → 查不到 → 404 → `<audio>` 报 MediaError 4「无可用源」，
- * 用户侧就是"音频打不开"，而素材明明在库里。两种写法都认，仍然只认已入库路径。
- */
-function macOsAliasForms(rawPath: string): string[] {
-  if (process.platform !== 'darwin') return [rawPath]
-  const stripped = rawPath.replace(/^\/private\/(?=(?:var|etc|tmp)\/)/, '/')
-  if (stripped !== rawPath) return [rawPath, stripped]
-  if (/^\/(?:var|etc|tmp)\//.test(rawPath)) return [rawPath, `/private${rawPath}`]
-  return [rawPath]
-}
-
-/**
- * 协议 URL → 磁盘路径（审查 P2-32）：
- * - 渲染端逐段 encodeURIComponent（utils/mediaPath），此处整体解码；
- * - Windows 上渲染端以 / 分隔、DB 存 \：归一后再做精确比对，
- *   否则 image:// 原图预览在 Windows 全量 404。
- */
-function decodeProtocolPath(raw: string): string {
-  let p = raw
-  try {
-    p = decodeURIComponent(raw)
-  } catch {
-    /* 保留原样（含非法 % 序列的旧 URL） */
-  }
-  if (process.platform === 'win32') p = p.replace(/\//g, '\\')
-  return p
-}
+import { decodeProtocolPath, resolveAssetPath } from '../utils/assetPath'
 
 // F20：插件沙箱（无 same-origin 的 iframe）需要以 fetch/crossorigin 读取缩略图
 // 画直方图等像素数据——必须在 app ready 前注册一次；不加 standard，保持现有 URL 解析
