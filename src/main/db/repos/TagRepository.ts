@@ -256,24 +256,47 @@ export class TagRepository {
    * 旧实现只打标记，留下三类后果：读标签的 JOIN 失配 → 卡片标签条显示裸 UUID；
    * usage_count 恒高于实际；photo_tags 里再也无法按标签名清理这批行。
    */
-  softDelete(id: string): boolean {
+  softDelete(id: string, opts: { cascadeChildren?: boolean } = {}): boolean {
     const ts = now()
     const tx = this.db.transaction(() => {
-      const result = this.db
-        .prepare(
-          'UPDATE tag_tags SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL'
-        )
-        .run(ts, ts, id)
-      if (result.changes === 0) return 0
-      // B-04：父标签删除后子标签提升到顶层，避免 parent_id 悬挂成孤儿
-      this.db
-        .prepare(
-          'UPDATE tag_tags SET parent_id = NULL, updated_at = ? WHERE parent_id = ? AND deleted_at IS NULL'
-        )
-        .run(ts, id)
-      this.db.prepare('DELETE FROM photo_tags WHERE tag_id = ?').run(id)
-      this.db.prepare('UPDATE tag_tags SET usage_count = 0 WHERE id = ?').run(id)
-      return result.changes
+      const ids = [id]
+      if (opts.cascadeChildren) {
+        // B-04：递归收集全部后代（软删行不再参与），避免只删一层留下孤儿
+        const seen = new Set(ids)
+        const collect = (parentId: string): void => {
+          const rows = this.db
+            .prepare('SELECT id FROM tag_tags WHERE parent_id = ? AND deleted_at IS NULL')
+            .all(parentId) as Array<{ id: string }>
+          for (const row of rows) {
+            if (seen.has(row.id)) continue
+            seen.add(row.id)
+            ids.push(row.id)
+            collect(row.id)
+          }
+        }
+        collect(id)
+      }
+      let changes = 0
+      for (const tagId of ids) {
+        const result = this.db
+          .prepare(
+            'UPDATE tag_tags SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL'
+          )
+          .run(ts, ts, tagId)
+        changes += result.changes
+        this.db.prepare('DELETE FROM photo_tags WHERE tag_id = ?').run(tagId)
+        this.db.prepare('UPDATE tag_tags SET usage_count = 0 WHERE id = ?').run(tagId)
+      }
+      if (changes === 0) return 0
+      // 非级联：子标签提升到顶层；级联时子标签已一并软删
+      if (!opts.cascadeChildren) {
+        this.db
+          .prepare(
+            'UPDATE tag_tags SET parent_id = NULL, updated_at = ? WHERE parent_id = ? AND deleted_at IS NULL'
+          )
+          .run(ts, id)
+      }
+      return changes
     })
     return tx() > 0
   }

@@ -134,6 +134,7 @@
                 @open="jumpToTagFilter"
                 @menu="openChipMenu"
                 @add-tags="promptAddTagsToGroup"
+                @group-menu="openGroupMenu"
                 @save-description="m.setGroupDescription"
                 @move-tags="m.moveTagsToGroup"
                 @dragstart="onChipDragStart"
@@ -333,6 +334,44 @@ function onBlankMenu(e: MouseEvent): void {
   )
 }
 
+// ── 群组行右键（B-05：组菜单与标签菜单分开） ──
+
+function openGroupMenu(groupId: string, x: number, y: number): void {
+  const section = m.sections.value.find((s) => s.groupId === groupId)
+  if (!section) return
+  menu.open(
+    x,
+    y,
+    [
+      { key: 'rename-group', label: '重命名群组', icon: 'context-menu/ic-tag-normal' },
+      { key: 'add-tags', label: '向此群组添加标签', icon: 'ic-sidebar-add' },
+      { key: 'd-group', divider: true },
+      {
+        key: 'dissolve-group',
+        label: '解散群组（成员提升为标签）',
+        icon: 'context-menu/ic-tag-remove-group'
+      }
+    ],
+    (key) => {
+      if (key === 'rename-group') {
+        requestPrompt({
+          title: '重命名群组',
+          label: '群组名称',
+          initialValue: section.title,
+          confirmLabel: '保存',
+          onSubmit: async (name) => {
+            await m.renameTag(groupId, name)
+          }
+        })
+      } else if (key === 'add-tags') {
+        promptAddTagsToGroup(groupId)
+      } else if (key === 'dissolve-group') {
+        m.dissolveGroup(groupId, section.title)
+      }
+    }
+  )
+}
+
 // ── chip 右键（Eagle openTagContextMenu 裁剪版） ──
 
 function openChipMenu(tag: TagSummary, x: number, y: number): void {
@@ -371,7 +410,17 @@ function openChipMenu(tag: TagSummary, x: number, y: number): void {
       disabled: !ids.some((id) => m.tags.value.find((t) => t.id === id)?.parentId)
     },
     { key: 'd3', divider: true },
-    { key: 'delete', label: '删除', icon: 'context-menu/ic-tag-delete', danger: true }
+    { key: 'delete', label: '删除', icon: 'context-menu/ic-tag-delete', danger: true },
+    ...(ids.some((id) => m.tags.value.some((t) => t.parentId === id))
+      ? [
+          {
+            key: 'delete-cascade',
+            label: '删除（含子标签）',
+            icon: 'context-menu/ic-tag-delete',
+            danger: true
+          }
+        ]
+      : [])
   ]
   menu.open(x, y, items, (rawKey) => {
     // UContextMenu 子菜单回传 `sub:<父项>:<子项>`（photos 同款归一化，见 handleMenuAction）
@@ -389,6 +438,8 @@ function openChipMenu(tag: TagSummary, x: number, y: number): void {
       void m.moveTagsToGroup(ids, null)
     } else if (key === 'delete') {
       m.deleteTags(ids)
+    } else if (key === 'delete-cascade') {
+      m.deleteTags(ids, { cascadeChildren: true })
     }
   })
 }

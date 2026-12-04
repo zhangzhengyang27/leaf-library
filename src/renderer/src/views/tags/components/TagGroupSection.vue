@@ -25,6 +25,8 @@ const emit = defineEmits<{
   select: [tag: TagSummary, mods: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }]
   open: [tag: TagSummary]
   menu: [tag: TagSummary, x: number, y: number]
+  /** B-05：群组行右键菜单（改组名/解散群组），与标签菜单分开 */
+  groupMenu: [groupId: string, x: number, y: number]
   addTags: [groupId: string]
   saveDescription: [groupId: string, text: string]
   moveTags: [tagIds: string[], groupId: string]
@@ -91,6 +93,13 @@ async function commitDesc(): Promise<void> {
     emit('saveDescription', groupId, descDraft.value.trim())
   }
 }
+
+/** B-05：群组行右键只出「组」的菜单，标签 chip 仍是原来的标签菜单 */
+function onGroupContextMenu(e: MouseEvent): void {
+  if (props.section.kind !== 'group' || !props.section.groupId) return
+  e.preventDefault()
+  emit('groupMenu', props.section.groupId, e.clientX, e.clientY)
+}
 </script>
 
 <template>
@@ -102,7 +111,7 @@ async function commitDesc(): Promise<void> {
     @drop="onGroupDrop"
   >
     <!-- 群组名行（Eagle .group-name 16px + count + 加号） -->
-    <div class="group-header">
+    <div class="group-header" @contextmenu="onGroupContextMenu">
       <span class="group-title">{{ section.title }}</span>
       <span v-if="section.kind === 'group'" class="group-kind"
         >组 · 含 {{ section.count }} 个标签</span

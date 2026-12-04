@@ -31,6 +31,7 @@ import {
   unlinkSync,
   utimesSync
 } from 'fs'
+import { hashFileStreaming } from '../utils/fileHash'
 import { basename, isAbsolute, join, relative } from 'path'
 import { sanitizeFileNameBase } from '@shared/filename'
 import { uniqueFilePath } from '../utils/screenshotFile'
@@ -430,12 +431,12 @@ export class PhotoDataStore {
    * B-15：批量重定位——选一个目录，按文件名（大小写不敏感）匹配断链素材；
    * 同名多份时优先文件大小一致的那份。匹配到的走单条 relinkPhoto（保留元数据）。
    */
-  relinkMissingFromFolder(root: string): {
+  async relinkMissingFromFolder(root: string): Promise<{
     matched: number
     unmatched: number
     failed: number
     unmatchedNames: string[]
-  } {
+  }> {
     if (!existsSync(root)) throw new Error('目录不存在')
     const files: Array<{ path: string; name: string; size: number }> = []
     const walk = (dir: string, depth: number): void => {
@@ -472,11 +473,13 @@ export class PhotoDataStore {
     let matched = 0
     let failed = 0
     const unmatchedNames: string[] = []
+    const usedPaths = new Set<string>()
+    const unmatchedRows: typeof missing = []
     for (const row of missing) {
       const key = row.fileName.normalize('NFC').toLowerCase()
       const candidates = byName.get(key)
       if (!candidates || candidates.length === 0) {
-        unmatchedNames.push(row.fileName)
+        unmatchedRows.push(row)
         continue
       }
       // 大小一致优先；没有大小信息时取第一份
@@ -488,11 +491,53 @@ export class PhotoDataStore {
       const chosen = candidates.splice(idx, 1)[0]
       try {
         this.relinkPhoto(row.id, chosen.path)
+        usedPaths.add(chosen.path)
         matched += 1
       } catch {
         failed += 1
       }
     }
+
+    // B-15：文件名对不上（用户改过名/批量导出重命名）时，用内容 md5 兜底。
+    // 只对「大小一致且还没被占用」的候选做流式哈希，避免整个目录全量读一遍。
+    const hashCache = new Map<string, string>()
+    for (const row of unmatchedRows) {
+      if (!row.hash) {
+        unmatchedNames.push(row.fileName)
+        continue
+      }
+      const candidates = files.filter(
+        (f) => !usedPaths.has(f.path) && (!row.fileSize || f.size === row.fileSize)
+      )
+      let found: string | null = null
+      for (const candidate of candidates) {
+        try {
+          let digest = hashCache.get(candidate.path)
+          if (!digest) {
+            digest = await hashFileStreaming(candidate.path)
+            hashCache.set(candidate.path, digest)
+          }
+          if (digest === row.hash) {
+            found = candidate.path
+            break
+          }
+        } catch {
+          /* 单文件读不到继续找 */
+        }
+      }
+      if (!found) {
+        unmatchedNames.push(row.fileName)
+        continue
+      }
+      try {
+        this.relinkPhoto(row.id, found)
+        usedPaths.add(found)
+        matched += 1
+      } catch {
+        failed += 1
+      }
+    }
+
     return {
       matched,
       unmatched: unmatchedNames.length,

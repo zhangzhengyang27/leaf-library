@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type Database from 'better-sqlite3'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'fs'
+import { createHash } from 'crypto'
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { createTestDb, closeTestDb } from '../../db/__tests__/testDb'
@@ -69,7 +70,7 @@ describe('PhotoDataStore · B-15 批量重定位', () => {
     writeFileSync(join(recoveryDir, 'photo.png'), 'x')
     writeFileSync(join(recoveryDir, 'PHOTO.PNG'), 'payload-123')
 
-    const r = store.relinkMissingFromFolder(recoveryDir)
+    const r = await store.relinkMissingFromFolder(recoveryDir)
     expect(r.matched).toBe(1)
     expect(r.unmatched).toBe(0)
     expect(photoRepository.listMissingIds()).toHaveLength(0)
@@ -85,10 +86,27 @@ describe('PhotoDataStore · B-15 批量重定位', () => {
     await store.scanMissing()
 
     writeFileSync(join(recoveryDir, 'other.png'), 'lost')
-    const r = store.relinkMissingFromFolder(recoveryDir)
+    const r = await store.relinkMissingFromFolder(recoveryDir)
     expect(r.matched).toBe(0)
     expect(r.unmatched).toBe(1)
     expect(r.unmatchedNames).toContain('lost.png')
     expect(photoRepository.listMissingIds()).toHaveLength(1)
+  })
+
+  it('文件名改过时用内容 md5 兜底匹配，保留素材 id/元数据', async () => {
+    const src = join(srcDir, 'origin.png')
+    const content = 'same-bytes-different-name'
+    writeFileSync(src, content)
+    const photo = store.addPhotos([src])[0]
+    const md5 = createHash('md5').update(content).digest('hex')
+    db.prepare('UPDATE photo_photos SET hash = ? WHERE id = ?').run(md5, photo.id)
+    rmSync(photo.filePath, { force: true })
+    await store.scanMissing()
+
+    writeFileSync(join(recoveryDir, 'renamed-by-user.png'), content)
+    const r = await store.relinkMissingFromFolder(recoveryDir)
+    expect(r.matched).toBe(1)
+    expect(r.unmatched).toBe(0)
+    expect(store.getPhotoById(photo.id)?.fileName.toLowerCase()).toBe('renamed-by-user.png')
   })
 })

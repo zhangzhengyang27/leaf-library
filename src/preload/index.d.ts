@@ -236,7 +236,7 @@ export interface API {
       id: string,
       updates: Partial<Omit<Tag, 'id' | 'createdAt'>>
     ) => Promise<Tag | undefined>
-    deleteTag: (id: string) => Promise<boolean>
+    deleteTag: (id: string, opts?: { cascadeChildren?: boolean }) => Promise<boolean>
     /** F19：多标签合并为一个（批量重命名语义） */
     mergeTags: (ids: string[], name: string) => Promise<Tag>
     getTagsByIds: (ids: string[]) => Promise<Tag[]>
@@ -914,6 +914,8 @@ export interface Photo {
   description?: string
   source: string
   thumbStatus: number
+  /** B-20：缩略图/解码失败原因 */
+  thumbError?: string | null
   kind: 'image' | 'video' | 'audio' | 'font' | 'text' | 'file' | 'bookmark'
   durationMs?: number
   /** 视频实测帧率（迁移 022，逐帧步进按它挪时间） */

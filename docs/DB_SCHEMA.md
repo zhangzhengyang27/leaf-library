@@ -1,6 +1,6 @@
 # Leaf · 数据库 Schema 设计文档
 
-> 版本：v17（migration 累计到 `027_drop_manual_albums`；2026-09-27 与代码对齐）
+> 版本：v18（migration 累计到 `029_thumb_error`；2026-12-04 与代码对齐）
 > 引擎：SQLite via `better-sqlite3`
 > 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL`
 > 路径：`<userData>/leaf.db`（多资源库后为 `<库路径>/library.db`）
@@ -139,6 +139,8 @@ EXIF 列（`camera_model` / `lens_model` / `iso` / `aperture` / `shutter` / `foc
 `latitude` / `longitude`）由 AssetProcessingService 用 exifr 解析后回填；
 `phash` 为 64 位感知哈希（对 1024 预览计算，二期以图搜图/查重用）；
 `color_dominant` 为主色 `#rrggbb`；`thumb_status` 状态机（0 待处理 / 1 完成 / 2 失败，支持断点续跑）；
+`thumb_error`（029）记录失败原因（源文件不存在 / 系统预览无法渲染 / 解码异常消息，截断 500 字符），
+仅在 `thumb_status=2` 时有值；
 `rating`（0-5）/ `description` / `source`（manual | screenshot | ...）。
 
 索引：

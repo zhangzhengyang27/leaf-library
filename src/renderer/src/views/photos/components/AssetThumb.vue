@@ -6,6 +6,7 @@
     <div
       v-if="photo.kind === 'image' && photo.thumbStatus === 2"
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
+      :title="photo.thumbError ? `缩略图生成失败：${photo.thumbError}` : '缩略图生成失败'"
     >
       <span class="text-4xl">🖼️</span>
       <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">

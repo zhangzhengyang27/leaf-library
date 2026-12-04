@@ -12,8 +12,8 @@
  * 进度通过 notify 回调推给渲染层（photos:processing）。
  */
 
-import { existsSync, createReadStream, rmSync } from 'fs'
-import { createHash } from 'crypto'
+import { existsSync, rmSync } from 'fs'
+import { hashFileStreaming } from '../utils/fileHash'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { join } from 'path'
@@ -151,16 +151,6 @@ export async function extractVideoFrame(videoPath: string, outPath: string): Pro
 }
 
 /** 流式计算文件 md5（仅用于去重，非安全用途），内存占用常数级 */
-async function hashFileStreaming(filePath: string): Promise<string> {
-  const hasher = createHash('md5')
-  await new Promise<void>((resolve, reject) => {
-    const stream = createReadStream(filePath)
-    stream.on('data', (chunk) => hasher.update(chunk))
-    stream.on('end', () => resolve())
-    stream.on('error', reject)
-  })
-  return hasher.digest('hex')
-}
 
 export class AssetProcessingService {
   private queue = new PQueue({ concurrency: 2 })
@@ -323,7 +313,7 @@ export class AssetProcessingService {
       }
       if (!existsSync(photo.filePath)) {
         console.warn(`[AssetProcessing] file missing, skip: ${photo.filePath}`)
-        photos.setThumbStatus(photoId, 2)
+        photos.setThumbStatus(photoId, 2, '源文件不存在')
         this.notify(photoId, 'failed')
         return
       }
@@ -454,7 +444,7 @@ export class AssetProcessingService {
         }
         if (!ok) {
           // 系统也 render 不出来：保持今天的扩展名字母卡形态，不标成"坏图"之外的状态
-          photos.setThumbStatus(photoId, 2)
+          photos.setThumbStatus(photoId, 2, '系统预览无法渲染该格式')
           this.notify(photoId, 'failed')
           return
         }
@@ -538,7 +528,8 @@ export class AssetProcessingService {
       }
     } catch (err) {
       console.error(`[AssetProcessing] process failed: ${photoId}`, err)
-      this.deps.photos.setThumbStatus(photoId, 2)
+      const reason = (err instanceof Error ? err.message : String(err)).slice(0, 500)
+      this.deps.photos.setThumbStatus(photoId, 2, reason)
       this.notify(photoId, 'failed')
     }
   }

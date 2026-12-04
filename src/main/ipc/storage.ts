@@ -54,7 +54,7 @@ export function registerStorageIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return { ok: false, error: '已取消' }
       }
-      return { ok: true, ...photoStore.relinkMissingFromFolder(result.filePaths[0]) }
+      return { ok: true, ...(await photoStore.relinkMissingFromFolder(result.filePaths[0])) }
     } catch (err) {
       return { ok: false, error: sanitizeIpcMessage(err) }
     }

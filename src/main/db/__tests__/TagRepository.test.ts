@@ -199,6 +199,18 @@ describe('TagRepository', () => {
       repo.softDelete(parent.id)
       expect(repo.getById(child.id)?.parent_id).toBeNull()
     })
+
+    it('B-04：cascadeChildren 递归软删全部后代，不提升孤儿', () => {
+      const parent = repo.create('父')
+      const child = repo.create('子', { parentId: parent.id })
+      const grandchild = repo.create('孙', { parentId: child.id })
+      const other = repo.create('无关')
+      expect(repo.softDelete(parent.id, { cascadeChildren: true })).toBe(true)
+      expect(repo.getById(parent.id)).toBeNull()
+      expect(repo.getById(child.id)).toBeNull()
+      expect(repo.getById(grandchild.id)).toBeNull()
+      expect(repo.getById(other.id)?.name).toBe('无关')
+    })
   })
 
   describe('importMany', () => {

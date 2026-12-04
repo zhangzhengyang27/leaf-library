@@ -25,6 +25,8 @@ export interface Photo {
   description?: string
   source: string
   thumbStatus: number
+  /** B-20：缩略图/解码失败原因（仅 thumbStatus=2 时有值） */
+  thumbError?: string | null
   kind: 'image' | 'video' | 'audio' | 'font' | 'text' | 'file' | 'bookmark'
   durationMs?: number
   folderId?: string

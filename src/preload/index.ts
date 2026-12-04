@@ -74,7 +74,7 @@ const api: API = {
     getTagById: (id) => ipcRenderer.invoke('tag:getTagById', id),
     addTag: (name, opts) => ipcRenderer.invoke('tag:addTag', name, opts),
     updateTag: (id, updates) => ipcRenderer.invoke('tag:updateTag', id, updates),
-    deleteTag: (id) => ipcRenderer.invoke('tag:deleteTag', id),
+    deleteTag: (id, opts) => ipcRenderer.invoke('tag:deleteTag', id, opts),
     mergeTags: (ids, name) => ipcRenderer.invoke('tag:mergeTags', ids, name),
     getTagsByIds: (ids) => ipcRenderer.invoke('tag:getTagsByIds', ids),
     // 028（Eagle 标签管理复刻）：常用标签 / 群组排序 / 解散群组

@@ -24,8 +24,8 @@ export function registerTagIpcHandlers(tagStore: TagDataStore): void {
     }
   )
 
-  ipcMain.handle('tag:deleteTag', (_event, id: string) => {
-    return tagStore.deleteTag(id)
+  ipcMain.handle('tag:deleteTag', (_event, id: string, opts?: { cascadeChildren?: boolean }) => {
+    return tagStore.deleteTag(String(id), opts ?? {})
   })
 
   // F19：多标签合并为一个（批量重命名语义）

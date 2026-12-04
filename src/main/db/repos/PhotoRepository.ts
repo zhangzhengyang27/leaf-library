@@ -59,6 +59,8 @@ export interface Photo {
   description?: string
   source: string // manual | screenshot | clipboard | ...
   thumbStatus: number // 0 待处理 / 1 完成 / 2 失败
+  /** B-20：thumb_status=2 时的失败原因（迁移 029） */
+  thumbError?: string | null
   phash?: string // 64 位感知哈希（二期以图搜图/查重）
   colorDominant?: string // 主色 #rrggbb
   palette?: string[] // 主色板（006，检查器色点行，Eagle 多色板形态）
@@ -136,6 +138,8 @@ interface PhotoRow {
   color_dominant: string | null
   palette?: string | null
   thumb_status: number
+  /** B-20：thumb_status=2 时的失败原因（迁移 029） */
+  thumb_error?: string | null
   source: string
   kind: string
   duration_ms: number | null
@@ -257,6 +261,7 @@ export class PhotoRepository {
       rating: row.rating ?? 0,
       source: row.source ?? 'manual',
       thumbStatus: row.thumb_status ?? 0,
+      thumbError: row.thumb_error ?? null,
       kind: (row.kind as AssetKind) ?? 'image'
     }
     if (row.duration_ms !== null) p.durationMs = row.duration_ms
@@ -1890,8 +1895,10 @@ export class PhotoRepository {
       .run(facts.size, facts.width, facts.height, now(), id)
   }
 
-  setThumbStatus(id: string, status: 0 | 1 | 2): void {
-    this.db.prepare(`UPDATE photo_photos SET thumb_status = ? WHERE id = ?`).run(status, id)
+  setThumbStatus(id: string, status: 0 | 1 | 2, error?: string | null): void {
+    this.db
+      .prepare(`UPDATE photo_photos SET thumb_status = ?, thumb_error = ? WHERE id = ?`)
+      .run(status, status === 2 ? (error ?? null) : null, id)
   }
 
   /**
@@ -2074,15 +2081,30 @@ export class PhotoRepository {
     return rows.map((r) => ({ id: r.id, filePath: r.file_path }))
   }
 
-  /** B-15：批量重定位按文件名/大小匹配，需要断链条目的名称与大小 */
-  listMissingDetails(): Array<{ id: string; fileName: string; fileSize: number | null }> {
+  /** B-15：批量重定位按文件名/大小/哈希匹配，需要断链条目的名称、大小与内容哈希 */
+  listMissingDetails(): Array<{
+    id: string
+    fileName: string
+    fileSize: number | null
+    hash: string | null
+  }> {
     const rows = this.db
       .prepare(
-        `SELECT id, file_name, file_size FROM photo_photos
+        `SELECT id, file_name, file_size, hash FROM photo_photos
          WHERE deleted_at IS NULL AND missing_at IS NOT NULL`
       )
-      .all() as Array<{ id: string; file_name: string; file_size: number | null }>
-    return rows.map((r) => ({ id: r.id, fileName: r.file_name, fileSize: r.file_size }))
+      .all() as Array<{
+      id: string
+      file_name: string
+      file_size: number | null
+      hash: string | null
+    }>
+    return rows.map((r) => ({
+      id: r.id,
+      fileName: r.file_name,
+      fileSize: r.file_size,
+      hash: r.hash
+    }))
   }
 
   /**
