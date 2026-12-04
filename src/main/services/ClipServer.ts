@@ -15,7 +15,7 @@
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'http'
-import { randomBytes, timingSafeEqual } from 'crypto'
+import { randomBytes, randomUUID, timingSafeEqual } from 'crypto'
 import { join } from 'path'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { app, safeStorage } from 'electron'
@@ -170,7 +170,10 @@ export class ClipServer {
     const cfgPath = join(app.getPath('userData'), 'clip-server.json')
     try {
       const persisted = safeStorage.isEncryptionAvailable()
-        ? { port: this.config.port, token: safeStorage.encryptString(this.config.token).toString('base64') }
+        ? {
+            port: this.config.port,
+            token: safeStorage.encryptString(this.config.token).toString('base64')
+          }
         : { port: this.config.port, token: this.config.token }
       writeFileSync(cfgPath, JSON.stringify(persisted))
     } catch (persistErr) {
@@ -282,7 +285,7 @@ export class ClipServer {
     // 刚写完的大小 buffer.length 已知，无需再读一次盘
     const dir = activeSubdir('clips')
     mkdirSync(dir, { recursive: true })
-    const filePath = join(dir, `${Date.now()}_${fileName}`)
+    const filePath = join(dir, `${Date.now()}_${randomUUID().slice(0, 8)}_${fileName}`)
     writeFileSync(filePath, buffer)
     const photo = photoRepository.addPhoto(filePath, {
       // 旧实现 statSync 只为拿刚写完的大小——buffer.length 已知（审查 P3-10）

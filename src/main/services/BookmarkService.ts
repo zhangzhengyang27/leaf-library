@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
@@ -161,7 +162,7 @@ export async function addBookmark(url: string, title?: string): Promise<Photo> {
 
   const dir = activeSubdir('bookmarks')
   mkdirSync(dir, { recursive: true })
-  const filePath = join(dir, `${Date.now()}_${finalTitle}.png`)
+  const filePath = join(dir, `${Date.now()}_${randomUUID().slice(0, 8)}_${finalTitle}.png`)
   const shot = await capturePageScreenshot(normalized)
   const buffer = shot ?? (await placeholderPng())
   writeFileSync(filePath, buffer)

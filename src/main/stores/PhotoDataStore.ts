@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   photoRepository,
   type Photo,
@@ -591,11 +592,7 @@ export class PhotoDataStore {
     return smartAlbumRepository.list()
   }
 
-  createSmartAlbum(
-    name: string,
-    rules: SmartAlbumRules,
-    parentId?: string | null
-  ): SmartAlbum {
+  createSmartAlbum(name: string, rules: SmartAlbumRules, parentId?: string | null): SmartAlbum {
     return smartAlbumRepository.create(name, stripSemanticSnapshot(rules), parentId)
   }
 
@@ -818,7 +815,7 @@ export class PhotoDataStore {
           .toFormat(fmt, fmt === 'png' ? {} : { quality })
           .toBuffer({ resolveWithObject: true })
         const base = photo.fileName.replace(/\.[^.]+$/, '')
-        const outPath = join(dir, `${Date.now()}_${base}${ext}`)
+        const outPath = join(dir, `${Date.now()}_${randomUUID().slice(0, 8)}_${base}${ext}`)
         writeFileSync(outPath, buffer)
         photoRepository.addPhoto(outPath, {
           source: 'converted',

@@ -3,7 +3,8 @@
  *
  * 1s 轮询剪贴板，内容指纹（文本 md5 / 图片 PNG md5）变化才处理：
  * - 文本：逐行解析绝对路径 / file:// URL（existsSync 过滤）→ 走 addPhotos 管线
- * - 图片位图：写 userData/clips/clipboard-<ts>.png → 入库
+ * - 文件复制：Windows 资源管理器只给 text/uri-list，同样解析其中的 file:// URL
+ * - 图片位图：写 userData/clips/clipboard-<ts>-<rand>.png → 入库
  * 防回环：自身导入后 2s 内冻结轮询并刷新指纹（应用内「复制文件」不会二次导入）。
  *
  * 开关存 pref_preferences（key `clipboard:watch`，'1'/'0'，默认关）。
@@ -11,7 +12,7 @@
  * main/index.ts 无需感知（避免与并行开发的其他服务互相踩）。
  */
 import { app, clipboard } from 'electron'
-import { createHash } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { NotificationService, NotificationType } from './NotificationService'
@@ -34,6 +35,7 @@ export class ClipboardWatcherService {
   private timer: ReturnType<typeof setInterval> | null = null
   private lastFingerprint = ''
   private frozenUntil = 0
+  private ticking = false
 
   constructor(
     private readonly prefs: Pick<PrefRepository, 'get' | 'set'> = prefRepository,
@@ -63,7 +65,7 @@ export class ClipboardWatcherService {
   }
 
   private async refreshBaseline(): Promise<void> {
-    this.lastFingerprint = await this.fingerprint()
+    this.lastFingerprint = (await this.snapshot()).fingerprint
   }
 
   stop(): void {
@@ -73,18 +75,52 @@ export class ClipboardWatcherService {
 
   /** Electron 44 剪贴板异步化+MIME 化：readImage/readBuffer 移除，图片统一走 image/png。
    *  指纹取「大小 + 头尾 64KB」分片哈希：平台 PNG 每次轮询都会全量给到，全量 md5 在
-   *  大截图下每秒可到几十 ms（P2-27 审查关注点），分片对变更检测足够。 */
-  private async fingerprint(): Promise<string> {
+   *  大截图下每秒可到几十 ms（P2-27 审查关注点），分片对变更检测足够。
+   *
+   *  一次 snapshot 同时返回内容与指纹：tick 检测到变化后直接复用这份 buffer/text，
+   *  不再为了入库二次读取剪贴板（原实现变化时会读 2~3 次）。 */
+  private async snapshot(): Promise<{ fingerprint: string; text: string; png: Buffer | null }> {
     const text = await clipboard.readText()
-    if (text) return 'text:' + createHash('md5').update(text).digest('hex')
-    const png = await this.clipboardPng()
-    if (png) {
-      const head = png.subarray(0, 65536)
-      const tail = png.length > 65536 ? png.subarray(png.length - 65536) : Buffer.alloc(0)
-      const h = createHash('md5').update(head).update(tail).digest('hex')
-      return 'img:' + png.length + ':' + h
+    if (text) {
+      return {
+        fingerprint: 'text:' + createHash('md5').update(text).digest('hex'),
+        text,
+        png: null
+      }
     }
-    return ''
+
+    // 无纯文本时再读 MIME 列表：文件复制（Windows 资源管理器）只有 text/uri-list，
+    // 图片则是 image/png；两者一次 read() 拿全，避免同一轮多次访问剪贴板。
+    let uriText = ''
+    let png: Buffer | null = null
+    try {
+      for (const item of await clipboard.read()) {
+        if (!uriText && item.types.includes('text/uri-list')) {
+          const blob = (await item.getType('text/uri-list')) as Blob
+          uriText = await blob.text()
+        }
+        if (!png && item.types.includes('image/png')) {
+          const blob = (await item.getType('image/png')) as Blob
+          const buf = Buffer.from(await blob.arrayBuffer())
+          if (buf.length > 0) png = buf
+        }
+      }
+    } catch {
+      /* 无文本 / 图片内容 */
+    }
+
+    if (uriText.trim()) {
+      return {
+        fingerprint: 'uri:' + createHash('md5').update(uriText).digest('hex'),
+        text: uriText,
+        png: null
+      }
+    }
+    if (!png) return { fingerprint: '', text: '', png: null }
+    const head = png.subarray(0, 65536)
+    const tail = png.length > 65536 ? png.subarray(png.length - 65536) : Buffer.alloc(0)
+    const h = createHash('md5').update(head).update(tail).digest('hex')
+    return { fingerprint: 'img:' + png.length + ':' + h, text: '', png }
   }
 
   private freeze(): void {
@@ -93,49 +129,31 @@ export class ClipboardWatcherService {
   }
 
   private async tick(): Promise<void> {
-    if (Date.now() < this.frozenUntil) return
-    const fp = await this.fingerprint()
-    if (!fp || fp === this.lastFingerprint) return
-    this.lastFingerprint = fp
-
-    const paths = await this.extractPaths()
-    if (paths.length > 0) {
-      this.import(paths, `剪贴板 ${paths.length} 个文件`)
-      return
-    }
-    const png = await this.readImagePng()
-    if (png) {
-      this.import([png], '剪贴板图片')
-    }
-  }
-
-  /** 文本 → 逐行绝对路径 / file:// URL（解析逻辑见 utils/clipboardPaths） */
-  private async extractPaths(): Promise<string[]> {
-    const text = await clipboard.readText()
-    if (!text) return []
-    return extractPathsFromText(text, existsSync, MAX_PATHS)
-  }
-
-  private async clipboardPng(): Promise<Buffer | null> {
+    if (Date.now() < this.frozenUntil || this.ticking) return
+    this.ticking = true
     try {
-      for (const item of await clipboard.read()) {
-        if (!item.types.includes('image/png')) continue
-        const blob = (await item.getType('image/png')) as Blob
-        const buf = Buffer.from(await blob.arrayBuffer())
-        if (buf.length > 0) return buf
+      const snap = await this.snapshot()
+      if (!snap.fingerprint || snap.fingerprint === this.lastFingerprint) return
+      this.lastFingerprint = snap.fingerprint
+
+      const paths = snap.text ? extractPathsFromText(snap.text, existsSync, MAX_PATHS) : []
+      if (paths.length > 0) {
+        this.import(paths, `剪贴板 ${paths.length} 个文件`)
+        return
       }
-    } catch {
-      /* 无图片内容 */
+      if (snap.png) {
+        const file = this.saveImage(snap.png)
+        this.import([file], '剪贴板图片')
+      }
+    } finally {
+      this.ticking = false
     }
-    return null
   }
 
-  private async readImagePng(): Promise<string | null> {
-    const png = await this.clipboardPng()
-    if (!png) return null
+  private saveImage(png: Buffer): string {
     const dir = activeSubdir('clips')
     mkdirSync(dir, { recursive: true })
-    const file = join(dir, `clipboard-${Date.now()}.png`)
+    const file = join(dir, `clipboard-${Date.now()}-${randomUUID().slice(0, 8)}.png`)
     writeFileSync(file, png)
     return file
   }

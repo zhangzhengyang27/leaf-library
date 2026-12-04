@@ -1,4 +1,4 @@
-import { extname, join, basename, isAbsolute } from 'path'
+import { extname, join, basename } from 'path'
 import {
   copyFileSync,
   existsSync,
@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os'
 import type { BrowserWindow, OpenDialogOptions } from 'electron'
 import { ClipboardItem, clipboard, dialog, ipcMain, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
+import { extractPathsFromText } from '../utils/clipboardPaths'
 import { showOpenDialogFor, showSaveDialogFor } from '../modules/dialogs'
 import { getActiveLibrary, activeSubdir } from '../modules/libraryRegistry'
 import { screenshotFileName } from '../utils/screenshotFile'
@@ -237,18 +238,10 @@ export function registerPhotoIpcHandlers(
         for (const item of await clipboard.read()) {
           if (!item.types.includes('text/uri-list')) continue
           const list = await ((await item.getType('text/uri-list')) as Blob).text()
-          for (const line of list.split(/\r?\n/)) {
-            const u = line.trim()
-            if (!u.startsWith('file://')) continue
-            try {
-              const p = decodeURIComponent(new URL(u).pathname)
-              // 必须是绝对路径：existsSync 会按 cwd 解析相对串（Finder 启动的 .app
-              // cwd 是 /），于是剪贴板里一个 "Applications" 就能过闸，再被 importPaths
-              // 当目录整棵导进来，绕开 photos:importFolderTree 的目录白名单
-              if (p.includes('/') && isAbsolute(p) && existsSync(p)) out.push(p)
-            } catch {
-              /* 非法 URL 跳过 */
-            }
+          // 与文本回退同一套解析：fileURLToPath 按平台还原（Windows file:///C:/a.png
+          // → C:\a.png；直接取 URL.pathname 会得到 /C:/...，existsSync 恒 false）
+          for (const p of extractPathsFromText(list, existsSync)) {
+            if (!out.includes(p)) out.push(p)
           }
         }
       } catch {
@@ -256,13 +249,7 @@ export function registerPhotoIpcHandlers(
       }
       if (out.length === 0) {
         const txt = await clipboard.readText()
-        if (txt) {
-          for (const line of txt.split(/\r?\n/)) {
-            const p = line.trim()
-            // 同样只认绝对路径（纯文本回退最容易混进相对词）
-            if (p && isAbsolute(p) && existsSync(p)) out.push(p)
-          }
-        }
+        if (txt) out.push(...extractPathsFromText(txt, existsSync))
       }
       return Array.from(new Set(out))
     },
@@ -461,8 +448,10 @@ export function registerPhotoIpcHandlers(
     listSmartAlbums: () => photoStore.listSmartAlbums(),
     createSmartAlbum: (name: string, rules: SmartAlbumRules, parentId?: string | null) =>
       photoStore.createSmartAlbum(name, rules, parentId),
-    updateSmartAlbum: (id: string, updates: { name?: string; rules?: SmartAlbumRules; parentId?: string | null }) =>
-      photoStore.updateSmartAlbum(id, updates),
+    updateSmartAlbum: (
+      id: string,
+      updates: { name?: string; rules?: SmartAlbumRules; parentId?: string | null }
+    ) => photoStore.updateSmartAlbum(id, updates),
     // M4：侧栏右键「移动到…」（环防护在 repo，中文错误经 IPC 直出渲染层 toast）
     moveSmartAlbum: (id: string, parentId: string | null) =>
       photoStore.moveSmartAlbum(id, parentId),
