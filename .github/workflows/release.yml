@@ -65,11 +65,102 @@ jobs:
         if: matrix.target == 'win-x64'
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Build & publish to GitHub Releases
+      # 签名凭据按平台注入：没有 secret 时变量为空，electron-builder 会明确
+      # warn「skipped code signing」并产出未签名包；有凭据时才真正签名/公证。
+      # 不要设置 CSC_IDENTITY_AUTO_DISCOVERY=false —— 那会连已注入的证书一起跳过。
+      - name: Build & publish to GitHub Releases (macOS)
+        if: matrix.target != 'win-x64'
         env:
-          # electron-builder 读取 GH_TOKEN 上传产物到 GitHub Releases
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # 跳过代码签名（本仓库未配置签名证书/公证凭据；
-          # electron-builder.yml 对完全缺席 Apple 凭据的场景只 warn 不 fail）
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: pnpm ${{ matrix.script }} --publish always ${{ matrix.args }}
+
+      - name: Build & publish to GitHub Releases (Windows)
+        if: matrix.target == 'win-x64'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: pnpm ${{ matrix.script }} --publish always ${{ matrix.args }}
+
+      # K-01：有证书时必须真的签上；spctl 不过就红灯，不让“以为签了”混过去。
+      - name: Verify macOS signature + Gatekeeper
+        if: matrix.target != 'win-x64'
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+        run: |
+          if [ -z "${CSC_LINK:-}" ]; then
+            echo "未配置 MAC_CSC_LINK：本次为未签名构建，跳过 codesign/spctl 验证"
+            exit 0
+          fi
+          APP=$(find dist -maxdepth 2 -name '*.app' -type d | head -1)
+          [ -n "$APP" ] || { echo "FAIL: dist 下找不到 .app"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          spctl --assess --type execute --verbose=4 "$APP"
+
+      # K-02：Authenticode 校验；没有证书时明确跳过，不伪装成已签名。
+      - name: Verify Windows Authenticode signature
+        if: matrix.target == 'win-x64'
+        shell: pwsh
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+        run: |
+          if (-not $env:CSC_LINK) {
+            Write-Host "未配置 WIN_CSC_LINK：本次为未签名构建，跳过 Authenticode 验证"
+            exit 0
+          }
+          $exe = Get-ChildItem dist -Filter *.exe |
+            Where-Object { $_.Name -notlike '*uninstall*' } |
+            Select-Object -First 1
+          if (-not $exe) { throw "dist 下找不到安装包 .exe" }
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe.FullName
+          Write-Host "$($exe.Name): $($sig.Status) / $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "Authenticode 校验失败：$($sig.StatusMessage)" }
+
+      - name: Write SHA256SUMS
+        shell: bash
+        run: node scripts/write-release-checksums.mjs --dir dist --out "dist/SHA256SUMS-${{ matrix.target }}.txt"
+
+      # 无证书时把“未签名”写成 Release 附件，避免用户把未签名包当已签名包。
+      - name: Write unsigned-build notice (when no certificate)
+        shell: bash
+        env:
+          MAC_CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+        run: |
+          if [ "${{ matrix.target }}" = "win-x64" ]; then
+            LINK="$WIN_CSC_LINK"; PLATFORM="Windows"
+          else
+            LINK="$MAC_CSC_LINK"; PLATFORM="macOS"
+          fi
+          if [ -n "$LINK" ]; then
+            echo "已配置证书，不生成未签名说明"
+            exit 0
+          fi
+          cat > "dist/UNSIGNED-BUILD-${{ matrix.target }}.txt" <<EOF
+          Leaf ${{ github.ref_name }} · $PLATFORM 未签名构建
+
+          本附件没有代码签名/公证。$PLATFORM 可能显示“未知发布者”或 Gatekeeper 拦截，
+          这是未签名包的预期行为。请先用同 Release 的 SHA256SUMS-${{ matrix.target }}.txt
+          核对下载文件，再决定是否运行。
+
+          要消除警告，需在仓库 Secrets 配置对应平台的签名证书；见 docs/RELEASE_SIGNING.md。
+          EOF
+
+      - name: Upload checksums + unsigned notice to Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(dist/SHA256SUMS-*.txt dist/UNSIGNED-BUILD-*.txt)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "没有校验和/说明可上传"
+            exit 0
+          fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber

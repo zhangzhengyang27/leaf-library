@@ -1,5 +1,14 @@
 appId: com.leaf.library
 productName: Leaf 素材库
+# 未配置证书时允许产出未签名包；CI 会同时上传 UNSIGNED-BUILD-*.txt 说明，
+# 有证书时 electron-builder 仍会正常签名（不要在这里设 identity: null）。
+forceCodeSigning: false
+# K-04：安装器注册 leaf:// scheme（macOS Info.plist / Windows 注册表）。
+# 运行时入口在 src/main/modules/deepLink.ts；dev 态不注册 scheme。
+protocols:
+  - name: Leaf
+    schemes:
+      - leaf
 directories:
   buildResources: build
 files:
@@ -56,6 +65,9 @@ win:
   executableName: Leaf
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
+  # K-04：electron-builder 的 protocols 段不写 Windows 注册表，NSIS 侧由这个
+  # 自定义宏补 leaf://（per-user / per-machine 跟随 SHELL_CONTEXT）。
+  include: build/installer.nsh
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always

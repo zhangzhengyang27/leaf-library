@@ -51,7 +51,7 @@
 - [ ] **RAW / Office / CAD QuickLook 通路样本验证**：已接但无样本未验；补真样本走一遍。
 - [ ] **jxl / hdr / dds 解码决策**：jxl 已不在代码白名单（assetTypes 零命中），要么接解码通路，
   要么明确不追并记入「明确不做」清单；hdr/dds 同批拍板。
-- [ ] **Electron 38 → 44 升级**：跨 6 个大版本，升完格式探针全量重跑。
+- [x] **Electron 38 → 44 升级** — ✅ 实际依赖已是 Electron 44.4.5（2026-12-04 按 `package.json` 核验），本条为过期条目，回勾；后续升级另立新条。
 - [ ] **OcrService / PdfRasterizer 等剩余零单测服务的测试补齐**：破坏性路径的 PhotoRepository
   删除分支与 BackupScheduler 已于 09-25 补上（并钓出幽灵向量 bug），这两个因依赖外部二进制仍未测。
 - [ ] **CI lint 存量清零**：ESLint/Stylelint 的 `|| true` 与存量 warning（09-25 实测 eslint 260 +
@@ -81,12 +81,17 @@
 
 - [ ] **EaglePack**（.eaglepack 打包导入/导出，含重复项策略）——迁移/交换场景的真实格式。
 - [ ] **网站批量收藏器**（内置 Pinterest/花瓣网/ArtStation 抓取，按域名/格式/尺寸筛选）。
-- [ ] **Actions 宏**（快捷键触发的一连串整理动作：加夹/移动/加标签/评分，可克隆）。
+- [x] **Actions 宏（MVP）** — ✅ 已有自研 MVP：`useAssetMacros.ts` + `ActionsModal.vue`（有序步骤、对当前选中批量执行、localStorage 持久化）；与 Eagle 完整版的差距是「无录制器、无全局快捷键绑定」，不再写成「无」。
 - [ ] 内置 mini 浏览器 webview（前进/后退/另存图/复制图链）。
 - [ ] 色彩管理（色彩空间切换）、通知音效 4 事件、Touch ID 解锁、悬停放大、131 组可改快捷键、
   欢迎引导 onboarding、IPTC 关键字转标签、代理设置。
 
 ## 已完成（近期批次）
+
+### 2026-12-04 文档回勾（J-10）
+- [x] 按 `package.json` 核验：Electron 已是 44.4.5，删除「Electron 38 → 44 待升」过期条。
+- [x] 按源码核验：动作宏 MVP 已存在（`useAssetMacros.ts` / `ActionsModal.vue`），不再写成「Actions 宏无」。
+- [x] 新增 `scripts/check-doc-consistency.mjs` 并接进 `pnpm lint`：Electron 大版本、动作宏、`leaf://` 安装器声明、发布校验和四处漂移会直接红灯。
 
 ### 2026-09-26 批量重命名 token 扩容（P2 清偿）
 - [x] **批量重命名 token 扩容**：6 → 19 种，token 词表与求值统一进 `@shared/filename.ts`

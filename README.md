@@ -38,6 +38,13 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 > CI：`.github/workflows/ci.yml`（master/main 双认）。
 > License：MIT（见根目录 `LICENSE`）。
 
+## 发布与签名
+
+- 发布：打 `v*` tag 触发 `.github/workflows/release.yml`，三平台构建并上传 GitHub Releases。
+- 签名/公证：macOS 看 `MAC_CSC_LINK` + Apple 公证凭据，Windows 看 `WIN_CSC_LINK`；未配置时产出明确标注的**未签名包**，不会伪装成已签名。
+- 每个 Release 附带 `SHA256SUMS-<target>.txt`；核对方法、SmartScreen/Gatekeeper 说明与本地验签命令见 `docs/RELEASE_SIGNING.md`。
+- `leaf://` 深链由安装器的 `protocols` 段注册（`electron-builder.yml`）；开发态只验证 argv 路径。
+
 ## 数据
 
 - 数据库：`<userData>/leaf.db`（SQLite/WAL），schema 见 `docs/DB_SCHEMA.md`
