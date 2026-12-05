@@ -16,6 +16,7 @@
     "check:docs": "node scripts/check-doc-consistency.mjs",
     "check:ipc": "node scripts/check-ipc-contract.mjs",
     "check:deps": "node scripts/check-dependency-policy.mjs",
+    "check:release": "node scripts/check-release-tag.mjs",
     "check:worktree": "node scripts/check-worktree-state.mjs",
     "licenses": "node scripts/generate-third-party-notices.mjs",
     "licenses:check": "node scripts/generate-third-party-notices.mjs --check",

@@ -50,6 +50,10 @@ jobs:
           node-version: 20
           cache: pnpm
 
+      # K-10：tag 与 package.json 版本不一致、或 CHANGELOG 没写发布段时直接红灯
+      - name: Verify release tag / version / changelog
+        run: node scripts/check-release-tag.mjs --tag "${{ github.ref_name }}"
+
       # 原生依赖事实（028 发布链实测）：better-sqlite3 v13 与 leaf-macos-share
       # 均为 N-API 模块——前者 8 平台预编译随 npm 包分发，后者 darwin-only。
       # --ignore-scripts 安装即得到可用二进制（electron ABI 无关）；跳过
