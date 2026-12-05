@@ -431,6 +431,11 @@ export function installAppMenu(): void {
       label: '帮助',
       submenu: [
         {
+          label: '使用帮助 / 快捷键',
+          click: () => sendToAll('app:openHelp')
+        },
+        { type: 'separator' },
+        {
           label: '前往 GitHub 仓库',
           click: () => {
             void shell.openExternal(REPO_URL)

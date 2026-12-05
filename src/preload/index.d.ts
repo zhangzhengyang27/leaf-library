@@ -439,6 +439,7 @@ export interface API {
   onAppOpenCommandPalette: (cb: () => void) => () => void
   onAppOpenSettings: (cb: () => void) => () => void
   onAppOpenAbout: (cb: () => void) => () => void
+  onAppOpenHelp: (cb: () => void) => () => void
   onAppMenuAction: (
     cb: (e: {
       action: string

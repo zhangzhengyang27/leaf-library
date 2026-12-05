@@ -210,6 +210,11 @@ const api: API = {
     ipcRenderer.on('app:openAbout', l)
     return () => ipcRenderer.removeListener('app:openAbout', l)
   },
+  onAppOpenHelp: (cb): (() => void) => {
+    const l = (): void => cb()
+    ipcRenderer.on('app:openHelp', l)
+    return () => ipcRenderer.removeListener('app:openHelp', l)
+  },
   // D-012 原生菜单动作（appMenu.ts → 渲染层执行）；
   // synthesize-shortcut：编辑菜单项要求渲染层合成快捷键（见 appMenu.editWithSynth）
   onAppMenuAction: (cb): (() => void) => {

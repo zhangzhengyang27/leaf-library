@@ -193,6 +193,7 @@ const commands = computed<Cmd[]>(() => {
     },
     { id: 'go-stats', title: '打开：统计面板', run: () => router.push('/stats') },
     { id: 'go-settings', title: '打开：设置', run: () => router.push('/settings') },
+    { id: 'go-help', title: '打开：帮助与快捷键', run: () => router.push('/help') },
     { id: 'go-about', title: '打开：关于', run: () => router.push('/about') }
   ]
   const q = query.value.trim().toLowerCase()
