@@ -109,4 +109,22 @@ describe('PhotoGrid · H-01 网格真虚拟滚动', () => {
     await flushPromises()
     expect(wrapper.findAll('.photo-item').length).toBe(300)
   })
+
+  it('G-11 点击模型：无修饰替换选中，⌘/Ctrl 发 click-select，Shift 连选', async () => {
+    const wrapper = mountGrid()
+    await flushPromises()
+    const item = wrapper.find('.photo-item')
+    await item.trigger('click')
+    expect(wrapper.emitted('marquee-select')?.[0]).toEqual([['p-0']])
+    await item.trigger('click', { metaKey: true })
+    expect(wrapper.emitted('click-select')?.[0]).toEqual([
+      'p-0',
+      { metaKey: true, ctrlKey: false, shiftKey: false }
+    ])
+    await item.trigger('click', { shiftKey: true })
+    expect(wrapper.emitted('click-select')?.[1]).toEqual([
+      'p-0',
+      { metaKey: false, ctrlKey: false, shiftKey: true }
+    ])
+  })
 })

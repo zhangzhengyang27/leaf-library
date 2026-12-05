@@ -336,8 +336,11 @@ function onPointerUp(e: PointerEvent): void {
   drag = null
   if (!d) return
   if (!d.moved) {
-    // 未移动 = 点击选语义（⌘ 翻转 / Shift 连选）
-    emit('click-select', d.id, { metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey })
+    // 未移动 = 点击选语义：与网格/列表保持同一模型——
+    // 无修饰键 = 替换选中，⌘/Ctrl 翻转，Shift 连选（G-11）
+    const mods = { metaKey: e.metaKey, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey }
+    if (mods.metaKey || mods.ctrlKey || mods.shiftKey) emit('click-select', d.id, mods)
+    else emit('marquee-select', [d.id])
     return
   }
   scheduleSave()

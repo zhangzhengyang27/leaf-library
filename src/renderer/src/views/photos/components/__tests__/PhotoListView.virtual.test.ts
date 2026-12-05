@@ -70,4 +70,17 @@ describe('PhotoListView · H-01 列表真虚拟滚动', () => {
     await flushPromises()
     expect(wrapper.findAll('.list-row').length).toBe(300)
   })
+
+  it('G-11 点击模型与网格一致：无修饰替换选中，⌘/Ctrl 发 click-select', async () => {
+    const wrapper = mountList()
+    await flushPromises()
+    const row = wrapper.find('.list-row')
+    await row.trigger('click')
+    expect(wrapper.emitted('marquee-select')?.[0]).toEqual([['p-0']])
+    await row.trigger('click', { ctrlKey: true })
+    expect(wrapper.emitted('click-select')?.[0]).toEqual([
+      'p-0',
+      { metaKey: false, ctrlKey: true, shiftKey: false }
+    ])
+  })
 })
