@@ -7,6 +7,7 @@ import { getAssetProcessingRef } from './assetProcessingRef'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { assertPublicUrl } from '../utils/netSafety'
 import { normalizeBookmarkUrls } from '@shared/bookmarkBatch'
+import { socialPlatformOf } from '@shared/socialPlatform'
 import {
   BOOKMARK_CAPTURE_PARTITION,
   bookmarkCaptureWebPreferences,
@@ -42,10 +43,10 @@ function pickMeta(html: string, re: RegExp): string | undefined {
   return m?.[1]?.trim() ? decodeEntities(m[1].trim()) : undefined
 }
 
-/** 抓页面标题/描述；任何失败返回空对象（不阻塞收藏） */
+/** 抓页面标题/描述/作者；任何失败返回空对象（不阻塞收藏） */
 export async function fetchPageMeta(
   url: string
-): Promise<{ title?: string; description?: string }> {
+): Promise<{ title?: string; description?: string; author?: string }> {
   try {
     // 重定向逐跳校验 + 流式限长（审查 P2-5 / P3-13）：redirect:'follow' 会在
     // 无校验的情况下跟随到内网目标；text() 全量下载可被超大响应打爆内存
@@ -72,7 +73,12 @@ export async function fetchPageMeta(
       const description =
         pickMeta(html, /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i) ??
         pickMeta(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
-      return { title, description }
+      // C-03：社媒页常见作者字段，按优先级取一个
+      const author =
+        pickMeta(html, /<meta[^>]+property=["']og:article:author["'][^>]+content=["']([^"']+)["']/i) ??
+        pickMeta(html, /<meta[^>]+name=["']twitter:creator["'][^>]+content=["']([^"']+)["']/i) ??
+        pickMeta(html, /<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i)
+      return { title, description, author }
     }
     return {}
   } catch {
@@ -204,8 +210,19 @@ export async function addBookmark(url: string, title?: string): Promise<Photo> {
     kind: 'bookmark',
     sourceUrl: normalized,
     // updatePhoto 不持久化 description，必须在入库时带上
-    description: meta.description
+    description: [meta.author ? `作者：${meta.author}` : '', meta.description ?? '']
+      .filter(Boolean)
+      .join('\n')
   })
+  // C-03：社媒链接自动打来源标签，之后可按 Instagram/X/小红书筛
+  const platform = socialPlatformOf(normalized)
+  if (platform) {
+    try {
+      photoRepository.addTagToPhotos([photo.id], platform.label)
+    } catch {
+      /* 标签失败不影响收藏 */
+    }
+  }
   getAssetProcessingRef()?.enqueue(photo.id)
   return photo
 }
