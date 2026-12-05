@@ -658,9 +658,47 @@ const ocrStatus = ref<{
   enabled: boolean
   pending: number
   ready: boolean
+  languages: string[]
+  minConfidence: number
   pendingTotal: number
 } | null>(null)
 const ocrBusy = ref(false)
+
+/** D-12：与主进程 OcrService.OCR_LANGUAGE_OPTIONS 同序；设置页只做开关 */
+const OCR_LANGUAGE_OPTIONS = [
+  { id: 'chi_sim', label: '简体中文' },
+  { id: 'chi_tra', label: '繁体中文' },
+  { id: 'eng', label: 'English' },
+  { id: 'jpn', label: '日本語' },
+  { id: 'kor', label: '한국어' },
+  { id: 'chi_sim_vert', label: '简体竖排' },
+  { id: 'jpn_vert', label: '日文竖排' }
+] as const
+
+async function toggleOcrLanguage(id: string): Promise<void> {
+  if (!ocrStatus.value) return
+  const current = ocrStatus.value.languages
+  const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+  if (next.length === 0) {
+    useToast().warning('至少保留一种识别语言')
+    return
+  }
+  try {
+    ocrStatus.value = await window.api.photos.setOcrLanguages(next)
+    useToast().success('识别语言已更新，下次识别生效')
+  } catch (error) {
+    useToast().error('更新识别语言失败', { description: (error as Error).message })
+  }
+}
+
+async function changeOcrMinConfidence(event: Event): Promise<void> {
+  const value = Number((event.target as HTMLSelectElement).value)
+  try {
+    ocrStatus.value = await window.api.photos.setOcrMinConfidence(value)
+  } catch (error) {
+    useToast().error('更新置信度阈值失败', { description: (error as Error).message })
+  }
+}
 
 async function loadOcrStatus(): Promise<void> {
   try {
@@ -3024,9 +3062,42 @@ onBeforeUnmount(() => {
                 />
               </div>
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
-                开启后自动识别图片中的文字（首次使用需下载约 20MB
-                语言包），识别完成后可直接按图片内文字搜索，检查器中可查看与复制。
+                开启后自动识别图片中的文字（首次使用需下载语言包），识别完成后可直接按图片内文字搜索，检查器中可查看与复制。语言包越多、首次下载越久。
               </p>
+              <div v-if="ocrStatus?.enabled" class="mt-3">
+                <div class="mb-1 text-[10px] text-fg-muted">识别语言</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="lang in OCR_LANGUAGE_OPTIONS"
+                    :key="lang.id"
+                    type="button"
+                    class="rounded-full border px-2 py-0.5 text-[10px] transition"
+                    :class="
+                      ocrStatus.languages.includes(lang.id)
+                        ? 'border-accent bg-accent/10 text-accent'
+                        : 'border-line-subtle text-fg-secondary hover:border-line'
+                    "
+                    :aria-pressed="ocrStatus.languages.includes(lang.id)"
+                    @click="toggleOcrLanguage(lang.id)"
+                  >
+                    {{ lang.label }}
+                  </button>
+                </div>
+                <label class="mt-2 flex items-center gap-2 text-[10px] text-fg-muted">
+                  低置信提示阈值
+                  <select
+                    class="rounded border border-line-subtle bg-surface-1 px-1.5 py-0.5 text-[10px] text-fg-secondary"
+                    :value="ocrStatus.minConfidence"
+                    @change="changeOcrMinConfidence"
+                  >
+                    <option :value="0">不提示</option>
+                    <option :value="40">40%</option>
+                    <option :value="60">60%</option>
+                    <option :value="80">80%</option>
+                  </select>
+                  <span>低于阈值时检查器标“建议核对”</span>
+                </label>
+              </div>
               <div
                 v-if="ocrStatus?.enabled"
                 class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"

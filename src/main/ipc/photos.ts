@@ -873,6 +873,14 @@ export function registerPhotoIpcHandlers(
       ocrService.setEnabled(Boolean(on))
       return ocrService.status()
     },
+    setOcrLanguages: (languages: unknown) => {
+      ocrService.setLanguages(languages)
+      return ocrService.status()
+    },
+    setOcrMinConfidence: (value: unknown) => {
+      ocrService.setMinConfidence(value)
+      return ocrService.status()
+    },
     runOcr: () => ({ queued: ocrService.runPending() }),
 
     // —— 文档正文抽取（officeparser，D 轴「可检索」）——

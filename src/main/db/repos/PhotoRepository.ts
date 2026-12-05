@@ -88,6 +88,8 @@ export interface Photo {
   sourcePath?: string // F11：copy 模式导入时的原始路径
   missingAt?: number // F11：断链标记（扫描时置位，重定位/恢复后清除）
   ocrText?: string // F12：图片内文字（tesseract，搜索/检查器用）
+  /** D-12：OCR 置信度 0–100；旧行/未记录为 undefined */
+  ocrConfidence?: number
   docText?: string // 迁移 018：文档正文（officeparser，搜索/检查器用）
   /** E-10：分析流水线各阶段状态（迁移 030；JSON 列） */
   analysis?: AnalysisStatusMap
@@ -165,6 +167,7 @@ interface PhotoRow {
   source_path?: string | null
   missing_at?: number | null
   ocr_text?: string | null
+  ocr_confidence?: number | null
   doc_text?: string | null
   analysis_status?: string | null
 }
@@ -313,6 +316,8 @@ export class PhotoRepository {
     if (row.missing_at !== null && row.missing_at !== undefined && row.missing_at > 0)
       p.missingAt = row.missing_at
     if (row.ocr_text) p.ocrText = row.ocr_text
+    if (row.ocr_confidence !== null && row.ocr_confidence !== undefined)
+      p.ocrConfidence = row.ocr_confidence
     if (row.doc_text) p.docText = row.doc_text
     const analysis = parseAnalysisStatus(row.analysis_status)
     if (Object.keys(analysis).length > 0) p.analysis = analysis
@@ -1361,11 +1366,15 @@ export class PhotoRepository {
     }
   }
 
-  /** F12：保存 OCR 识别结果（null=清除回待识别；''=已识别但无文字，避免反复重试） */
-  updateOcrText(id: string, text: string | null): Photo | undefined {
+  /** F12/D-12：保存 OCR 结果与置信度（null=清除回待识别；''=已识别但无文字） */
+  updateOcrText(id: string, text: string | null, confidence?: number | null): Photo | undefined {
+    const conf =
+      text !== null && typeof confidence === 'number' && Number.isFinite(confidence)
+        ? Math.max(0, Math.min(100, Math.round(confidence)))
+        : null
     this.db
-      .prepare(`UPDATE photo_photos SET ocr_text = ?, updated_at = ? WHERE id = ?`)
-      .run(text === null ? null : text, now(), id)
+      .prepare(`UPDATE photo_photos SET ocr_text = ?, ocr_confidence = ?, updated_at = ? WHERE id = ?`)
+      .run(text === null ? null : text, conf, now(), id)
     return this.getPhotoById(id)
   }
 

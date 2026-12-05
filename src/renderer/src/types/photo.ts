@@ -59,6 +59,8 @@ export interface Photo {
   missingAt?: number
   /** F12：图片内文字（OCR；undefined=未识别，''=识别过但无文字） */
   ocrText?: string
+  /** D-12：OCR 置信度 0–100；旧行/无文字时为空 */
+  ocrConfidence?: number
   /** 文档正文抽取（018，代码/文本/office 类素材；与 ocrText 同属「可搜的正文」但来源不同） */
   docText?: string
   /** 视频实测帧率（022，逐帧步进按它挪时间） */

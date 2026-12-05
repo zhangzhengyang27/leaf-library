@@ -1022,17 +1022,37 @@ export interface API {
       filePath: string,
       codePoints: number[]
     ) => Promise<{ ok: true; missing: number[] } | { ok: false; error: string }>
-    /** F12：OCR 文字识别 */
+    /** F12/D-12：OCR 文字识别 */
     ocrStatus: () => Promise<{
       enabled: boolean
       pending: number
       ready: boolean
+      languages: string[]
+      minConfidence: number
       pendingTotal: number
     }>
     setOcrEnabled: (on: boolean) => Promise<{
       enabled: boolean
       pending: number
       ready: boolean
+      languages: string[]
+      minConfidence: number
+      pendingTotal: number
+    }>
+    setOcrLanguages: (languages: string[]) => Promise<{
+      enabled: boolean
+      pending: number
+      ready: boolean
+      languages: string[]
+      minConfidence: number
+      pendingTotal: number
+    }>
+    setOcrMinConfidence: (value: number) => Promise<{
+      enabled: boolean
+      pending: number
+      ready: boolean
+      languages: string[]
+      minConfidence: number
       pendingTotal: number
     }>
     runOcr: () => Promise<{ queued: number }>

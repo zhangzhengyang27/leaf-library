@@ -380,6 +380,8 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 030  | `030_analysis_status.ts`          | 五阶段分析状态 `analysis_status` JSON                                                                 |
 | 031  | `031_taken_sort_index.ts`         | 拍摄日期排序表达式索引                                                                                |
 | 032  | `032_search_bigram.ts`            | 2 字检索：`photo_bigram_content` + `photo_bigram_fts`，触发器随素材写入同步                            |
+| 033  | `033_vector_encoding.ts`          | 向量编码标记 `photo_vectors.encoding`（f32/f16，H-05）                                               |
+| 034  | `034_ocr_confidence.ts`          | OCR 置信度 `ocr_confidence`（0–100，D-12；旧行 NULL）                                                 |
 
 > 字段细节以每个 migration 文件为准；本文档 §5 模块说明反映**最新累计**状态。
 > 2026-09-25 对齐前本文档停在 v11/017，且 014–017 三行还是母项目时代的旧条目——已按实际文件重写。

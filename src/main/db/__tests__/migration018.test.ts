@@ -32,7 +32,8 @@ describe('迁移 018（存量库升级）', () => {
     const photos = new PhotoRepository(db)
     const legacy = photos.addPhoto('/old/扫描件.pdf')
     photos.setDescription(legacy.id, '黄昏时分的城市天际线')
-    photos.updateOcrText(legacy.id, '发票号码 12345')
+    // 此时库停在 v17，还没有 034 的 ocr_confidence 列，直接写老列模拟存量数据
+    db.prepare(`UPDATE photo_photos SET ocr_text = ? WHERE id = ?`).run('发票号码 12345', legacy.id)
 
     // 升级前不该有 doc_text 列
     expect(

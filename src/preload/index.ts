@@ -411,6 +411,8 @@ const api: API = {
     // F12：OCR 文字识别
     ocrStatus: () => ipcRenderer.invoke('photos:ocrStatus'),
     setOcrEnabled: (on) => ipcRenderer.invoke('photos:setOcrEnabled', on),
+    setOcrLanguages: (languages) => ipcRenderer.invoke('photos:setOcrLanguages', languages),
+    setOcrMinConfidence: (value) => ipcRenderer.invoke('photos:setOcrMinConfidence', value),
     runOcr: () => ipcRenderer.invoke('photos:runOcr'),
     // 文档正文抽取（officeparser）
     docTextStatus: () => ipcRenderer.invoke('photos:docTextStatus'),

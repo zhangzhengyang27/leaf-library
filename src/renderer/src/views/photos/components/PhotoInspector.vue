@@ -86,6 +86,8 @@ const analysisRows = computed(() => {
 })
 
 const analysisBusy = ref<Record<string, boolean>>({})
+/** D-12：OCR 低置信提示阈值（设置页可改；默认 60） */
+const ocrThreshold = ref(60)
 
 function analysisStateClass(state: string): string {
   if (state === 'failed') return 'text-danger'
@@ -150,7 +152,18 @@ const { enabledPlugins: registryEnabled, reload: reloadRegistry } = usePluginReg
 const inspectorPlugins = computed(() =>
   registryEnabled.value.filter((p) => p.category === 'inspector')
 )
-onMounted(() => void reloadRegistry())
+onMounted(() => {
+  void reloadRegistry()
+  // D-12：低置信提示阈值与设置页一致；取不到就按默认 60
+  if (typeof window.api.photos.ocrStatus === 'function') {
+    void window.api.photos
+      .ocrStatus()
+      .then((s) => {
+        ocrThreshold.value = s.minConfidence
+      })
+      .catch(() => undefined)
+  }
+})
 
 /** 注入给插件的当前素材摘要（白名单字段，避免暴露 filePath 等敏感路径） */
 const pluginPayload = computed(() => {
@@ -1414,13 +1427,27 @@ function pickWallpaper(event: MouseEvent): void {
                   <span>图片文字</span>
                 </button>
               </div>
-              <button
-                type="button"
-                class="shrink-0 text-[11px] text-fg-brand hover:underline"
-                @click="copyOcrText"
-              >
-                复制
-              </button>
+              <div class="flex shrink-0 items-center gap-2">
+                <span
+                  v-if="single.ocrConfidence !== undefined"
+                  class="text-[10px]"
+                  :class="
+                    single.ocrConfidence < ocrThreshold ? 'text-warning' : 'text-fg-muted'
+                  "
+                  :title="`OCR 置信度 ${single.ocrConfidence}%（设置页阈值 ${ocrThreshold}%）`"
+                >
+                  {{ single.ocrConfidence }}%{{
+                    single.ocrConfidence < ocrThreshold ? ' · 建议核对' : ''
+                  }}
+                </span>
+                <button
+                  type="button"
+                  class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                  @click="copyOcrText"
+                >
+                  复制
+                </button>
+              </div>
             </div>
             <p
               v-show="!inspectorCollapsed.ocr"
