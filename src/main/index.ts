@@ -31,11 +31,13 @@ import {
 } from './ipc'
 // 主进程模块
 import {
+  closeAllCaptureWindows,
   createAppWindow,
   createTray,
   installAppMenu,
   registerProtocols,
   registerDeepLinkHandlers,
+  restorePinWindows,
   reapplyScreenshotShortcut,
   unregisterScreenshotShortcut
 } from './modules'
@@ -341,6 +343,9 @@ if (!gotTheLock) {
     // D-013：托盘（darwin 常驻；win/linux 亦创建，供快速唤起）
     createTray()
 
+    // C-12：恢复上次退出时仍开着的贴图（位置已按当前显示器工作区夹紧）
+    restorePinWindows()
+
     app.on('activate', function () {
       // macOS 关窗后点 Dock 图标重建窗口
       if (BrowserWindow.getAllWindows().length === 0) {
@@ -363,6 +368,8 @@ if (!gotTheLock) {
     app.on('will-quit', () => {
       if (backfillTimer) clearTimeout(backfillTimer)
       unregisterScreenshotShortcut()
+      // C-12：先落盘贴图位置再销毁窗口，重启可恢复
+      closeAllCaptureWindows()
       // 攒批中的错误日志落盘（正常退出路径；崩溃路径由 uncaughtException 兜底）
       log.flushPending()
       try {

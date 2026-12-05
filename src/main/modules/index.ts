@@ -19,7 +19,8 @@ export {
   closeAllCaptureWindows,
   closePinWindow,
   createPinWindow,
-  getPinPayload
+  getPinPayload,
+  restorePinWindows
 } from './screenshotWindows'
 export {
   reapplyScreenshotShortcut,
