@@ -5,6 +5,7 @@
  * 撤销只执行明确的逆操作；没有逆操作的条目保留记录、按钮置灰。
  */
 import { ref, type Ref } from 'vue'
+import type { Photo } from '../../../types/photo'
 
 export type OperationUndo =
   | { kind: 'restorePhotos'; ids: string[] }
@@ -12,6 +13,8 @@ export type OperationUndo =
   | { kind: 'removeTag'; ids: string[]; tag: string }
   | { kind: 'addTag'; ids: string[]; tag: string }
   | { kind: 'moveToFolder'; ids: string[]; folderId: string | null }
+  | { kind: 'renamePhotos'; items: Array<{ id: string; name: string }> }
+  | { kind: 'restoreFields'; items: Array<{ id: string; patch: Partial<Photo> }> }
 
 export interface OperationLogEntry {
   id: string
@@ -96,6 +99,14 @@ export function useOperationLog(): OperationLogApi {
         break
       case 'moveToFolder':
         await window.api.photos.assignPhotosToFolder(undo.folderId, undo.ids)
+        break
+      case 'renamePhotos':
+        await window.api.photos.renamePhotos(undo.items)
+        break
+      case 'restoreFields':
+        for (const item of undo.items) {
+          await window.api.photos.updatePhotos([item.id], item.patch)
+        }
         break
     }
     entry.undoneAt = Date.now()

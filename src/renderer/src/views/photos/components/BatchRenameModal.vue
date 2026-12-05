@@ -158,6 +158,7 @@ import UModal from '@components/ui/UModal.vue'
 import type { Photo } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 import { usePhotoData } from '../composables/usePhotoData'
+import { useOperationLog } from '../composables/useOperationLog'
 import { renderRenameBase, validateFindPattern, type CaseMode } from '../utils/renamePattern'
 
 const props = defineProps<{
@@ -171,6 +172,7 @@ const emit = defineEmits<{
 
 const toast = useToast()
 const data = usePhotoData()
+const operationLog = useOperationLog()
 const pattern = ref('')
 const start = ref(1)
 // P1：正则替换与大小写四态
@@ -317,9 +319,25 @@ async function handleRename(): Promise<void> {
   renaming.value = true
   try {
     // F2：渲染端展开 token，主进程仅做合法化兜底与冲突跳过
+    // A-08：改名成功后可撤销，先记住每个 id 的原 basename
+    const previousBase = new Map(
+      props.photos.map((p) => [p.id, p.fileName.replace(/\.[^.]+$/, '')])
+    )
     const result = await window.api.photos.renamePhotos(
       props.photos.map((p, i) => ({ id: p.id, name: renderBase(p, i) }))
     )
+    if (result.renamed.length > 0) {
+      const undoItems = result.renamed
+        .map((r) => ({ id: r.id, name: previousBase.get(r.id) ?? '' }))
+        .filter((item) => item.name.length > 0)
+      operationLog.logOperation({
+        action: 'rename',
+        label: '批量重命名',
+        detail: `${result.renamed.length} 项已改名`,
+        affected: result.renamed.length,
+        undo: undoItems.length > 0 ? { kind: 'renamePhotos', items: undoItems } : undefined
+      })
+    }
     if (result.conflicts.length > 0) {
       // B-21：冲突 = 预检不通过；若写到一半磁盘失败，主进程已整批回滚并同样落到这里。
       const names = result.conflicts

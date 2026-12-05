@@ -174,9 +174,38 @@ function build() {
   /** 批量更新（评分/描述/收藏）：一次 IPC 完成，替代逐张请求 */
   async function handleBatchUpdate(ids: string[], updates: Partial<Photo>): Promise<void> {
     if (ids.length === 0) return
+    // A-08：只跟踪评分/收藏/描述三个可逆字段；撤销时逐条写回旧值
+    const tracked = (['rating', 'isFavorite', 'description'] as const).filter(
+      (key) => key in updates
+    )
+    const before =
+      tracked.length > 0
+        ? data.byIds(ids).map((p) => {
+            const patch: Partial<Photo> = {}
+            if (tracked.includes('rating')) patch.rating = p.rating
+            if (tracked.includes('isFavorite')) patch.isFavorite = p.isFavorite
+            if (tracked.includes('description')) patch.description = p.description ?? ''
+            return { id: p.id, patch }
+          })
+        : []
     try {
       const updated = await window.api.photos.updatePhotos(ids, updates)
       for (const p of updated) data.replacePhotoLocal(p)
+      if (tracked.length > 0 && updated.length > 0) {
+        const fieldLabel: Record<string, string> = {
+          rating: '评分',
+          isFavorite: '收藏',
+          description: '描述'
+        }
+        const fields = tracked.map((key) => fieldLabel[key]).join('/')
+        operationLog.logOperation({
+          action: 'batch-update',
+          label: `批量${fields}`,
+          detail: `更新 ${updated.length} 项（${fields}）`,
+          affected: updated.length,
+          undo: before.length > 0 ? { kind: 'restoreFields', items: before } : undefined
+        })
+      }
     } catch (error) {
       console.error('批量更新失败:', error)
       toast.error('批量更新失败', { description: (error as Error).message })
@@ -310,6 +339,12 @@ function build() {
         try {
           const purged = await window.api.photos.clearRecycleBin()
           await data.loadRecycleBin()
+          operationLog.logOperation({
+            action: 'trash-clear',
+            label: '清空回收站',
+            detail: `彻底删除 ${purged.length} 条记录（不可撤销）`,
+            affected: purged.length
+          })
           toast.success(`已彻底清理 ${purged.length} 条记录`)
         } catch (error) {
           toast.error('清空失败', { description: (error as Error).message })
@@ -343,6 +378,12 @@ function build() {
           // 带确认计数（审查 P3-22）：主进程比对库内实际总数，防渲染层 bug 误触发全库清除
           await window.api.photos.clearAll(total)
           await data.loadPhotos()
+          operationLog.logOperation({
+            action: 'clear-all',
+            label: '移除所有图片',
+            detail: `${total} 项移入回收站（可逐条恢复）`,
+            affected: total
+          })
           toast.success('所有图片已从库中移除', {
             description: '本地文件未受影响，可在回收站恢复'
           })
@@ -645,6 +686,12 @@ function build() {
         tabs.invalidateViews((v) => v === `tag:${tagId}`)
         await data.loadDictionaryTags()
         await data.loadPhotos()
+        operationLog.logOperation({
+          action: 'tag-delete',
+          label: '删除标签',
+          detail: `删除标签「${name}」，并从所有素材移除（不可撤销）`,
+          affected: 1
+        })
         toast.success('标签已删除')
       }
     )
@@ -715,6 +762,14 @@ function build() {
         try {
           const { count } = await window.api.photos.convertPhotosToWebP(imageIds)
           toast.success(`已转换 ${count} 张并入库`)
+          if (count > 0) {
+            operationLog.logOperation({
+              action: 'convert-webp',
+              label: '转换为 WebP',
+              detail: `${count} 张已作为新素材入库（原文件保留）`,
+              affected: count
+            })
+          }
           await data.loadPhotos()
         } catch (error) {
           toast.error('转换失败', { description: (error as Error).message })
@@ -745,6 +800,12 @@ function build() {
       const { count } = await window.api.photos.convertPhotos(imageIds, { format, ...opts })
       if (count > 0) {
         toast.success(`已转换 ${count} 张（${ext.toUpperCase()}）并入库`)
+        operationLog.logOperation({
+          action: 'convert',
+          label: `转换为 ${ext.slice(1).toUpperCase()}`,
+          detail: `${count} 张已作为新素材入库（原文件保留）`,
+          affected: count
+        })
         await data.loadPhotos()
       } else {
         toast.info('没有可转换的图片')

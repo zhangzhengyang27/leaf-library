@@ -10,6 +10,7 @@ import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
 import { useDialogs } from './useDialogs'
 import { usePhotoData } from './usePhotoData'
+import { useOperationLog } from './useOperationLog'
 
 const progress = ref<{ done: number; total: number } | null>(null)
 let running = false
@@ -19,6 +20,7 @@ function build() {
   const toast = useToast()
   const { requestConfirm } = useDialogs()
   const data = usePhotoData()
+  const operationLog = useOperationLog()
 
   /** 订阅主进程进度（index.vue 挂载时绑定一次） */
   function bind(): () => void {
@@ -47,6 +49,12 @@ function build() {
           if (r.cancelled) parts.push('已取消，已完成部分保留')
           if (r.requested < ids.length)
             parts.push(`超上限，本次只处理 ${r.requested}/${ids.length}`)
+          operationLog.logOperation({
+            action: 'ai-batch',
+            label: 'AI 批量摘要与标签',
+            detail: parts.join(' · '),
+            affected: r.done
+          })
           // token 数按 API 回的 usage 累加：这是唯一能就地看见成本的地方
           const used = r.tokens.prompt + r.tokens.completion
           toast.success(parts.join(' · '), {
@@ -116,6 +124,12 @@ function build() {
           if (skipped) parts.push(`跳过 ${skipped}`)
           if (failed) parts.push(`失败 ${failed}`)
           if (cancelled) parts.push('已取消，已完成部分保留')
+          operationLog.logOperation({
+            action: 'ai-vision-batch',
+            label: 'AI 看图摘要与标签',
+            detail: `${scope} · ${parts.join(' · ')}`,
+            affected: done
+          })
           const used = prompt + completion
           toast.success(parts.join(' · '), {
             description:

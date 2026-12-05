@@ -8,7 +8,8 @@ import { useOperationLog, type OperationLogEntry } from '../composables/useOpera
 
 /**
  * A-08：操作历史。展示 localStorage 里的批量动作记录；
- * 有逆操作的条目可撤销（删除 ↔ 恢复、导入 → 移入回收站、加/移除标签、移动文件夹）。
+ * 有逆操作的条目可撤销（删除 ↔ 恢复、导入 → 移入回收站、加/移除标签、移动文件夹、
+ * 批量重命名、评分/收藏/描述回写）。
  */
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -152,8 +153,7 @@ function clearAll(): void {
         <footer
           class="border-t border-line-subtle px-5 py-2.5 text-[10px] leading-relaxed text-fg-muted"
         >
-          记录只在本机保存，最多 200 条。删除进入回收站、标签增删、文件夹移动可在历史里撤销；
-          彻底删除、清空回收站等破坏性动作仍不可撤销。
+          记录只在本机保存（最多200条）。删除↔恢复、标签增删、移动文件夹、批量重命名/评分/收藏/描述、AI批量摘要可撤销；彻底删除、清空回收站、删除标签、转换格式只记录、不可撤销。
         </footer>
       </div>
     </div>
