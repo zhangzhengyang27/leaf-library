@@ -23,6 +23,7 @@ export interface CompiledWhere {
 }
 
 import { segmentQuery } from '../services/querySegment'
+import { normalizeColorHexes } from '../../shared/colorMatch'
 import {
   SEMANTIC_ID_CAP,
   SEARCH_SCOPE_IDS,
@@ -317,13 +318,25 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
   }
 
   // 颜色相似度（吸管 + 准确度滑杆）：ΔE2000 在 color_close() 里算，见 registerFunctions。
+  // D-11：hex + colors 为主色/辅色，mode=all 时全部命中，默认任一；exclude 为排除色。
   // hex/accuracy 来自渲染层 → 这里按边界输入校验：不是 #rrggbb 就当没设，
   // 不能把它原样带进 UDF（accuracyToMaxDelta 已有钳位，但格式错的色值会静默全表不命中）
-  const closeHex = rules.colorClose?.hex?.trim() ?? ''
-  if (/^#?[0-9a-f]{6}$/i.test(closeHex)) {
-    const acc = Number(rules.colorClose?.accuracy ?? 20)
-    conds.push(`color_close(color_dominant, palette, ?, ?) = 1`)
-    params.push(closeHex.startsWith('#') ? closeHex : `#${closeHex}`, acc)
+  const close = rules.colorClose
+  const closeHexes = normalizeColorHexes([close?.hex ?? '', ...(close?.colors ?? [])], 8)
+  if (closeHexes.length > 0) {
+    const acc = Number(close?.accuracy ?? 20)
+    const join = close?.mode === 'all' ? ' AND ' : ' OR '
+    const clauses = closeHexes.map(() => `color_close(color_dominant, palette, ?, ?) = 1`)
+    conds.push(`(${clauses.join(join)})`)
+    for (const hex of closeHexes) params.push(hex, acc)
+    const excludes = normalizeColorHexes(close?.exclude ?? [], 8)
+    for (const hex of excludes) {
+      // 无色素材（主色/色板都为空）不参与排除，否则“排除红”会把未分析的素材一起清掉
+      conds.push(
+        `((color_dominant IS NULL AND (palette IS NULL OR palette = '[]')) OR color_close(color_dominant, palette, ?, ?) = 0)`
+      )
+      params.push(hex, acc)
+    }
   }
 
   // 形状（宽高比归类；无宽高 = NULL，与 shapeOf 一致）

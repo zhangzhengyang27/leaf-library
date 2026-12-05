@@ -12,6 +12,7 @@
  */
 import { defineStore } from 'pinia'
 import type { AssetKind } from '@shared/assetTypes'
+import { normalizeColorHexes, type ColorCloseSpec } from '@shared/colorMatch'
 import type { HueBucket } from '@utils/photoColor'
 
 /** 布局（Eagle 实测 4 种 + F10 自由网格——仅文件夹视图可选） */
@@ -100,8 +101,8 @@ export interface LibraryTab {
    * 近似色=Eagle 的「吸管 + 准确度」，走 color_close() 的 CIEDE2000 判定。
    */
   colorMatch: 'bucket' | 'close'
-  /** 近似色档：取到的色 + 准确度（5–40，越大越严，同 Eagle） */
-  colorClose: { hex: string; accuracy: number } | null
+  /** 近似色档：主色 + 准确度；D-11 可追加辅色/排除色，mode=all 时全部命中 */
+  colorClose: ColorCloseSpec | null
   /** 二十六轮：格式多选包含（扩展名小写，空 = 不限；Eagle 格式弹层 左键选择） */
   formatInclude: string[]
   /** 二十六轮：格式右键排除（Eagle 格式弹层 排除 右键） */
@@ -301,13 +302,26 @@ function migrateLegacyFilterFields(tab: Record<string, unknown>): void {
   // 二十九轮 G3 的两个新键同样要归一：旧持久化标签上它们是 undefined，
   // 不归一的话「近似色」档一刷新就掉回色系，形状像没生效
   if (tab.colorMatch !== 'close') tab.colorMatch = 'bucket'
-  const legacyClose = tab.colorClose as { hex?: unknown; accuracy?: unknown } | null
+  const legacyClose = tab.colorClose as
+    | { hex?: unknown; accuracy?: unknown; colors?: unknown; exclude?: unknown; mode?: unknown }
+    | null
   if (
     !legacyClose ||
     typeof legacyClose.hex !== 'string' ||
     typeof legacyClose.accuracy !== 'number'
   ) {
     tab.colorClose = null
+  } else {
+    const normalized: ColorCloseSpec = {
+      hex: legacyClose.hex,
+      accuracy: legacyClose.accuracy
+    }
+    const colors = normalizeColorHexes(legacyClose.colors, 8)
+    if (colors.length > 0) normalized.colors = colors
+    const exclude = normalizeColorHexes(legacyClose.exclude, 8)
+    if (exclude.length > 0) normalized.exclude = exclude
+    if (legacyClose.mode === 'all') normalized.mode = 'all'
+    tab.colorClose = normalized
   }
   const legacyFormat = tab.formatFilter
   if (

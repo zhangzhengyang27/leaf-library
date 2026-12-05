@@ -85,14 +85,77 @@ const matchMode = computed({
 const accuracy = computed({
   get: () => tabs.active.colorClose?.accuracy ?? 20,
   set: (v: number) => {
-    tabs.active.colorClose = { hex: tabs.active.colorClose?.hex ?? currentHex.value, accuracy: v }
+    const cur = tabs.active.colorClose
+    tabs.active.colorClose = {
+      ...(cur ?? { hex: currentHex.value }),
+      accuracy: v
+    }
     tabs.persist()
   }
 })
 
+// —— D-11 主色 + 辅色 / 排除色 ——
+
+const closeSpec = computed(() => tabs.active.colorClose)
+const extraColors = computed(() => closeSpec.value?.colors ?? [])
+const excludeColors = computed(() => closeSpec.value?.exclude ?? [])
+const matchAll = computed({
+  get: () => closeSpec.value?.mode === 'all',
+  set: (all: boolean) => {
+    const cur = tabs.active.colorClose
+    if (!cur) return
+    tabs.active.colorClose = { ...cur, mode: all ? 'all' : undefined }
+    tabs.persist()
+  }
+})
+
+function ensureClose(): void {
+  if (!tabs.active.colorClose) {
+    tabs.active.colorClose = { hex: currentHex.value, accuracy: accuracy.value }
+  }
+  tabs.active.colorFilter = null
+}
+
+function addCurrentColor(): void {
+  ensureClose()
+  const cur = tabs.active.colorClose
+  if (!cur) return
+  const hex = currentHex.value.toUpperCase()
+  const all = [cur.hex, ...(cur.colors ?? [])].map((c) => c.toUpperCase())
+  if (all.includes(hex) || all.length >= 8) return
+  tabs.active.colorClose = { ...cur, colors: [...(cur.colors ?? []), hex] }
+  tabs.persist()
+}
+
+function removeExtraColor(hex: string): void {
+  const cur = tabs.active.colorClose
+  if (!cur) return
+  const colors = (cur.colors ?? []).filter((c) => c.toUpperCase() !== hex.toUpperCase())
+  tabs.active.colorClose = { ...cur, colors: colors.length > 0 ? colors : undefined }
+  tabs.persist()
+}
+
+function toggleCurrentExclude(): void {
+  ensureClose()
+  const cur = tabs.active.colorClose
+  if (!cur) return
+  const hex = currentHex.value.toUpperCase()
+  const exists = (cur.exclude ?? []).some((c) => c.toUpperCase() === hex)
+  const exclude = exists
+    ? (cur.exclude ?? []).filter((c) => c.toUpperCase() !== hex)
+    : [...(cur.exclude ?? []), hex].slice(0, 8)
+  tabs.active.colorClose = { ...cur, exclude: exclude.length > 0 ? exclude : undefined }
+  tabs.persist()
+}
+
 function applyHex(hex: string): void {
   if (matchMode.value === 'close') {
-    tabs.active.colorClose = { hex: hex.toUpperCase(), accuracy: accuracy.value }
+    const cur = tabs.active.colorClose
+    tabs.active.colorClose = {
+      ...(cur ?? { accuracy: accuracy.value }),
+      hex: hex.toUpperCase(),
+      accuracy: accuracy.value
+    }
     tabs.active.colorFilter = null
   } else {
     applyBucket(hueBucketOf(hex))
@@ -338,11 +401,82 @@ function onNativePick(e: Event): void {
       />
     </label>
 
+    <!-- D-11：主色之外的辅色、排除色；多色时可切换「任一/全部」 -->
+    <div v-if="matchMode === 'close'" class="mt-1.5 rounded-md bg-surface-1 px-1.5 py-1">
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-2"
+          title="把当前取色加入辅色，最多 8 色"
+          @click="addCurrentColor"
+        >
+          ＋ 辅色
+        </button>
+        <button
+          type="button"
+          class="rounded px-1.5 py-0.5 text-[10px] hover:bg-surface-2"
+          :class="
+            excludeColors.some((c) => c.toUpperCase() === currentHex.toUpperCase())
+              ? 'text-red-500'
+              : 'text-fg-secondary'
+          "
+          title="从结果中排除接近当前色的素材"
+          @click="toggleCurrentExclude"
+        >
+          排除当前色
+        </button>
+        <label
+          v-if="extraColors.length > 0"
+          class="ml-auto flex items-center gap-1 text-[10px] text-fg-muted"
+        >
+          <input v-model="matchAll" type="checkbox" class="size-3 accent-brand-500" />
+          全部命中
+        </label>
+      </div>
+      <div v-if="extraColors.length > 0" class="mt-1 flex flex-wrap gap-1">
+        <span
+          v-for="c in extraColors"
+          :key="c"
+          class="inline-flex items-center gap-0.5 rounded-full border border-line-strong py-0.5 pl-1 pr-0.5 text-[10px] text-fg-secondary"
+        >
+          <span class="size-2.5 rounded-full border border-black/10" :style="{ backgroundColor: c }" />
+          {{ c }}
+          <button
+            type="button"
+            class="px-0.5 text-fg-muted hover:text-red-500"
+            :aria-label="`移除辅色 ${c}`"
+            @click="removeExtraColor(c)"
+          >
+            ×
+          </button>
+        </span>
+      </div>
+      <div v-if="excludeColors.length > 0" class="mt-1 flex flex-wrap gap-1">
+        <span
+          v-for="c in excludeColors"
+          :key="`ex-${c}`"
+          class="inline-flex items-center gap-0.5 rounded-full border border-red-400/40 py-0.5 pl-1 pr-1.5 text-[10px] text-red-500"
+          title="排除色"
+        >
+          <span class="size-2.5 rounded-full border border-black/10" :style="{ backgroundColor: c }" />
+          {{ c }}
+        </span>
+      </div>
+    </div>
+
     <!-- 当前生效条件 -->
     <p class="mt-1.5 px-0.5 text-[10px] text-fg-muted">
       {{
         tabs.active.colorClose
-          ? `按近似色筛选：与 ${tabs.active.colorClose.hex} 的色差 ≤ ${accuracyToMaxDelta(tabs.active.colorClose.accuracy)}`
+          ? `按近似色筛选：主色 ${tabs.active.colorClose.hex}${
+              (tabs.active.colorClose.colors?.length ?? 0) > 0
+                ? `，${tabs.active.colorClose.mode === 'all' ? '全部' : '任一'}辅色 ${tabs.active.colorClose.colors!.length} 个`
+                : ''
+            }${
+              (tabs.active.colorClose.exclude?.length ?? 0) > 0
+                ? `，排除 ${tabs.active.colorClose.exclude!.length} 色`
+                : ''
+            }，色差 ≤ ${accuracyToMaxDelta(tabs.active.colorClose.accuracy)}`
           : tabs.active.colorFilter
             ? '已按最近色系过滤（9 桶等值）'
             : '未启用颜色筛选——任选颜色即按最近色系过滤'

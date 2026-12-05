@@ -9,7 +9,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { hueBucketOf, type HueBucket } from '@utils/photoColor'
-import { accuracyToMaxDelta, colorListCloseTo } from '@shared/colorMatch'
+import { colorCloseMatches } from '@shared/colorMatch'
 import type { Photo, PhotoSection } from '@renderer/types/photo'
 import {
   useLibraryTabs,
@@ -313,7 +313,7 @@ function build() {
       // 近似色档与主进程 color_close() 必须同口径（同一份 @shared/colorMatch）：
       // 两条路径不一致就会「切一下分页开关，同一筛选的结果变了」
       const colors = [p.colorDominant, ...(p.palette ?? [])].filter((c): c is string => !!c)
-      return colorListCloseTo(colors, close.hex, accuracyToMaxDelta(close.accuracy))
+      return colorCloseMatches(colors, close)
     }
     if (!tab.value.colorFilter) return true
     return !!p.colorDominant && hueBucketOf(p.colorDominant) === tab.value.colorFilter

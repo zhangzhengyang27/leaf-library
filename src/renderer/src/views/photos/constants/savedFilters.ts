@@ -113,7 +113,17 @@ export function summarizeFilter(rules: SmartAlbumRules): string {
   if (n(rules.fileExtsExclude)) parts.push(`排除格式 ${rules.fileExtsExclude?.length}`)
   if (rules.colorHue) parts.push(`色系 ${rules.colorHue}`)
   if (rules.colorClose?.hex) {
-    parts.push(`近似色 ${rules.colorClose.hex}（准确度 ${rules.colorClose.accuracy}）`)
+    const extra = rules.colorClose.colors?.length ?? 0
+    const excluded = rules.colorClose.exclude?.length ?? 0
+    if (extra === 0 && excluded === 0) {
+      parts.push(`近似色 ${rules.colorClose.hex}（准确度 ${rules.colorClose.accuracy}）`)
+    } else {
+      const closeParts = [`近似色 ${rules.colorClose.hex}`]
+      if (extra > 0) closeParts.push(`${rules.colorClose.mode === 'all' ? '全部' : '任一'}辅色 ${extra}`)
+      if (excluded > 0) closeParts.push(`排除 ${excluded} 色`)
+      closeParts.push(`准确度 ${rules.colorClose.accuracy}`)
+      parts.push(closeParts.join('，'))
+    }
   }
   if (n(rules.ratingsInclude)) parts.push(`评分 ${rules.ratingsInclude?.join('/')}`)
   if (rules.minRating) parts.push(`评分 ≥${rules.minRating}`)

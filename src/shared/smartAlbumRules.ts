@@ -97,7 +97,7 @@ export interface SmartAlbumRules {
    * CIEDE2000 ≤ accuracyToMaxDelta(accuracy)。走 color_close() UDF。
    * accuracy 方向同 Eagle（越大越严），量程 5–40。
    */
-  colorClose?: { hex: string; accuracy: number }
+  colorClose?: import('./colorMatch').ColorCloseSpec
   /** 文件大小区间（字节） */
   minFileSize?: number
   maxFileSize?: number

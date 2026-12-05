@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
   accuracyToMaxDelta,
+  colorCloseMatches,
   colorListCloseTo,
   deltaE2000,
   hexToLab,
+  normalizeColorHexes,
   parseColorList,
   type Lab
 } from '../colorMatch'
@@ -99,3 +101,28 @@ describe('colorListCloseTo / parseColorList', () => {
     expect(colorListCloseTo([], '#ff0000', 40)).toBe(false)
   })
 })
+
+describe('colorCloseMatches · D-11 多色/排除', () => {
+  it('normalizeColorHexes 去重、补 #、拒非法、限量', () => {
+    expect(normalizeColorHexes(['ff0000', '#FF0000', 'blue'], 8)).toEqual(['#FF0000'])
+    expect(normalizeColorHexes(Array.from({ length: 20 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`), 8)).toHaveLength(8)
+  })
+
+  it('任一/全部两种组合语义', () => {
+    const any = { hex: '#ff0000', colors: ['#0000ff'], accuracy: 40 }
+    expect(colorCloseMatches(['#ff0000'], any)).toBe(true)
+    expect(colorCloseMatches(['#0000ff'], any)).toBe(true)
+    expect(colorCloseMatches(['#00ff00'], any)).toBe(false)
+    const all = { ...any, mode: 'all' as const }
+    expect(colorCloseMatches(['#ff0000', '#0000ff'], all)).toBe(true)
+    expect(colorCloseMatches(['#ff0000'], all)).toBe(false)
+  })
+
+  it('排除色剔除命中项；无色/空色板不会被排除逻辑单独改写', () => {
+    const spec = { hex: '#ff0000', colors: ['#0000ff'], exclude: ['#ff0000'], accuracy: 40 }
+    expect(colorCloseMatches(['#ff0000'], spec)).toBe(false)
+    expect(colorCloseMatches(['#0000ff'], spec)).toBe(true)
+    expect(colorCloseMatches([], spec)).toBe(false)
+  })
+})
+
