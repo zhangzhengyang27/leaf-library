@@ -77,6 +77,16 @@
       <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
         {{ fontDisplayName }}
       </span>
+      <span
+        v-if="fontInstalled === true"
+        class="mt-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] leading-none text-emerald-600"
+        >已安装</span
+      >
+      <span
+        v-else-if="fontInstalled === false"
+        class="mt-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] leading-none text-amber-600"
+        >未安装</span
+      >
     </div>
 
     <!-- 书签卡片（六期）：🌐 + 标题 + 域名 -->
@@ -137,6 +147,7 @@
 import { reactive, ref, computed, watch, onUnmounted } from 'vue'
 import { CODE_EXTENSIONS, isFontFile, TEXT_EXTENSIONS } from '@shared/assetTypes'
 import { mediaUrl } from '@renderer/utils/mediaPath'
+import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
 import type { Photo } from '../../../types/photo'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from '../composables/usePhotoData'
@@ -243,21 +254,30 @@ const fontDisplayName = computed(() => {
   return fontNameCache.get(photo.id) ?? fallbackFontName(photo.fileName)
 })
 
+/** F-05：null=检测中/未知，true/false=系统字体库比对结果 */
+const fontInstalled = ref<boolean | null>(null)
+
 watch(
   () => props.photo.id,
   () => {
     const photo = props.photo
-    if (!isFontFile(photo.fileName) || fontNameCache.has(photo.id)) return
+    fontInstalled.value = null
+    if (!isFontFile(photo.fileName)) return
     cacheFontName(photo.id, fallbackFontName(photo.fileName))
     void window.api.photos
       .fontInfo(photo.filePath)
-      .then((info) => {
+      .then(async (info) => {
+        if (props.photo.id !== photo.id) return
         if (info?.familyName) {
           const label =
             info.subfamilyName && !/^regular$/i.test(info.subfamilyName)
               ? `${info.familyName} ${info.subfamilyName}`
               : info.familyName
           cacheFontName(photo.id, label)
+          const families = await getInstalledFontFamilies()
+          if (props.photo.id === photo.id) {
+            fontInstalled.value = isFamilyInstalled(families, info.familyName)
+          }
         }
       })
       .catch(() => {})

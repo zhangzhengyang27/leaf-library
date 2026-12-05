@@ -1090,6 +1090,7 @@ import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePrevi
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
 import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
 import { shouldDownsamplePreview } from '../utils/previewMemory'
+import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
 import { usePhotoActions } from '../composables/usePhotoActions'
 import { useWallpaper } from '../composables/useWallpaper'
 import PluginSandbox from '@components/plugins/PluginSandbox.vue'
@@ -2177,10 +2178,9 @@ watch(
             ? `${info.familyName} ${info.subfamilyName}`
             : (info?.familyName ?? null)
         if (!info?.familyName) return
-        const families = await window.api.photos.installedFontFamilies()
+        const families = await getInstalledFontFamilies()
         if (props.photo?.id !== fontPhotoId) return
-        const target = info.familyName.trim().toLowerCase()
-        fontInstalled.value = families.some((f) => f.trim().toLowerCase() === target)
+        fontInstalled.value = isFamilyInstalled(families, info.familyName)
       } catch {
         if (props.photo?.id === fontPhotoId) fontInstalled.value = null
       }
