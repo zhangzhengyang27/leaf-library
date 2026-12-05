@@ -23,8 +23,10 @@ import {
 } from '../services/DeepSeekService'
 import {
   clearAiUsage,
+  getAiBudget,
   getAiPricing,
   getAiUsageSummary,
+  setAiBudget,
   setAiPricing
 } from '../services/AiUsageService'
 import { registerHandlers } from './utils'
@@ -70,6 +72,8 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
           : {}
       ),
     'ai:clearUsage': () => clearAiUsage(),
+    'ai:budget': () => getAiBudget(),
+    'ai:setBudget': (_e, value: unknown) => setAiBudget(typeof value === 'number' ? value : NaN),
 
     'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
 

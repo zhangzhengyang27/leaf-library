@@ -26,6 +26,14 @@ export interface AiPricing {
   outputPerMillion: number
 }
 
+export interface AiUsageBreakdown {
+  calls: number
+  failures: number
+  promptTokens: number
+  completionTokens: number
+  estimatedCost: number
+}
+
 export interface AiUsageSummary {
   calls: number
   failures: number
@@ -34,11 +42,16 @@ export interface AiUsageSummary {
   avgLatencyMs: number
   pricing: AiPricing
   estimatedCost: number
+  budgetCny: number
+  budgetExceeded: boolean
+  byTask: Record<AiTask, AiUsageBreakdown>
+  byModel: Array<AiUsageBreakdown & { model: string }>
   recent: AiUsageEntry[]
 }
 
 const USAGE_KEY = 'ai:usage'
 const PRICING_KEY = 'ai:pricing'
+const BUDGET_KEY = 'ai:budget-cny'
 const MAX_ENTRIES = 1000
 const DEFAULT_PRICING: AiPricing = { inputPerMillion: 0, outputPerMillion: 0 }
 
@@ -125,6 +138,24 @@ export function setAiPricing(
   return { ok: true }
 }
 
+export function getAiBudget(): number {
+  try {
+    const raw = prefRepository.get(BUDGET_KEY)
+    const n = raw ? Number(raw) : 0
+    return Number.isFinite(n) && n > 0 ? n : 0
+  } catch {
+    return 0
+  }
+}
+
+export function setAiBudget(value: number): { ok: true } | { ok: false; error: string } {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return { ok: false, error: '预算必须是非负数（0 = 不限额）' }
+  }
+  prefRepository.set(BUDGET_KEY, String(value))
+  return { ok: true }
+}
+
 export function clearAiUsage(): { ok: true } {
   prefRepository.set(USAGE_KEY, '[]')
   return { ok: true }
@@ -137,15 +168,45 @@ export function getAiUsageSummary(recentLimit = 20): AiUsageSummary {
   let completionTokens = 0
   let failures = 0
   let latency = 0
+  const empty = (): AiUsageBreakdown => ({
+    calls: 0,
+    failures: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    estimatedCost: 0
+  })
+  const byTask: Record<AiTask, AiUsageBreakdown> = { text: empty(), vision: empty() }
+  const modelMap = new Map<string, AiUsageBreakdown>()
+
+  const add = (b: AiUsageBreakdown, e: AiUsageEntry): void => {
+    b.calls += 1
+    b.promptTokens += e.prompt
+    b.completionTokens += e.completion
+    if (!e.ok) b.failures += 1
+    b.estimatedCost +=
+      (e.prompt / 1_000_000) * pricing.inputPerMillion +
+      (e.completion / 1_000_000) * pricing.outputPerMillion
+  }
+
   for (const e of entries) {
     promptTokens += e.prompt
     completionTokens += e.completion
     latency += e.durationMs
     if (!e.ok) failures += 1
+    add(byTask[e.task], e)
+    const m = modelMap.get(e.model) ?? empty()
+    add(m, e)
+    modelMap.set(e.model, m)
   }
   const estimatedCost =
     (promptTokens / 1_000_000) * pricing.inputPerMillion +
     (completionTokens / 1_000_000) * pricing.outputPerMillion
+  const roundedCost = Math.round(estimatedCost * 1_000_000) / 1_000_000
+  const budgetCny = getAiBudget()
+  const round = (b: AiUsageBreakdown): AiUsageBreakdown => ({
+    ...b,
+    estimatedCost: Math.round(b.estimatedCost * 1_000_000) / 1_000_000
+  })
   return {
     calls: entries.length,
     failures,
@@ -153,7 +214,14 @@ export function getAiUsageSummary(recentLimit = 20): AiUsageSummary {
     completionTokens,
     avgLatencyMs: entries.length ? Math.round(latency / entries.length) : 0,
     pricing,
-    estimatedCost: Math.round(estimatedCost * 1_000_000) / 1_000_000,
+    estimatedCost: roundedCost,
+    budgetCny,
+    budgetExceeded: budgetCny > 0 && roundedCost >= budgetCny,
+    byTask: { text: round(byTask.text), vision: round(byTask.vision) },
+    byModel: [...modelMap.entries()]
+      .map(([model, b]) => ({ model, ...round(b) }))
+      .sort((a, b) => b.calls - a.calls)
+      .slice(0, 5),
     recent: entries.slice(-Math.max(1, recentLimit)).reverse()
   }
 }

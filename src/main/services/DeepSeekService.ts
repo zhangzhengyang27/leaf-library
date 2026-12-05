@@ -33,7 +33,7 @@ import { photoRepository } from '../db/repos/PhotoRepository'
 import { tagRepository } from '../db/repos/TagRepository'
 import { prefRepository } from '../db/repos/PrefRepository'
 import { getThumbnailService } from './ThumbnailService'
-import { recordAiUsage } from './AiUsageService'
+import { getAiUsageSummary, recordAiUsage } from './AiUsageService'
 import { withImageDecode } from '../utils/decodeSemaphore'
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions'
@@ -301,6 +301,13 @@ async function postChat(
   }
   const key = readStoredKey()
   if (!key) return { ok: false, error: '未配置 DeepSeek API Key' }
+  const budgetState = getAiUsageSummary(1)
+  if (budgetState.budgetExceeded) {
+    return {
+      ok: false,
+      error: `AI 预算 ¥${budgetState.budgetCny} 已用完（估算 ¥${budgetState.estimatedCost.toFixed(4)}），可在设置页调高或清零用量`
+    }
+  }
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
   try {

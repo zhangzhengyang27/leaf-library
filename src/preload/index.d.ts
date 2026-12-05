@@ -489,6 +489,26 @@ export interface API {
       avgLatencyMs: number
       pricing: { inputPerMillion: number; outputPerMillion: number }
       estimatedCost: number
+      budgetCny: number
+      budgetExceeded: boolean
+      byTask: Record<
+        'text' | 'vision',
+        {
+          calls: number
+          failures: number
+          promptTokens: number
+          completionTokens: number
+          estimatedCost: number
+        }
+      >
+      byModel: Array<{
+        model: string
+        calls: number
+        failures: number
+        promptTokens: number
+        completionTokens: number
+        estimatedCost: number
+      }>
       recent: Array<{
         at: number
         task: 'text' | 'vision'
@@ -506,6 +526,9 @@ export interface API {
       outputPerMillion: number
     }) => Promise<{ ok: true } | { ok: false; error: string }>
     clearUsage: () => Promise<{ ok: true }>
+    /** E-05：成本预算（元）；0 = 不限额 */
+    budget: () => Promise<number>
+    setBudget: (value: number) => Promise<{ ok: true } | { ok: false; error: string }>
     setVisionConfig: (cfg: {
       model: string
       endpoint: string

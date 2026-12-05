@@ -10,9 +10,11 @@ vi.mock('../../db/repos/PrefRepository', () => ({
 
 import {
   clearAiUsage,
+  getAiBudget,
   getAiPricing,
   getAiUsageSummary,
   recordAiUsage,
+  setAiBudget,
   setAiPricing
 } from '../AiUsageService'
 
@@ -53,11 +55,34 @@ describe('E-05 AI 用量账本', () => {
     expect(getAiPricing()).toEqual({ inputPerMillion: 2, outputPerMillion: 8 })
   })
 
+  it('按任务与模型汇总调用数与成本', () => {
+    setAiPricing({ inputPerMillion: 2, outputPerMillion: 8 })
+    recordAiUsage(entry(1)) // vision
+    recordAiUsage(entry(2)) // text
+    recordAiUsage(entry(3)) // vision
+    const s = getAiUsageSummary()
+    expect(s.byTask.vision.calls).toBe(2)
+    expect(s.byTask.text.calls).toBe(1)
+    expect(s.byTask.vision.estimatedCost).toBeCloseTo(0.00072, 6)
+    expect(s.byModel[0].model).toBe('test-model')
+    expect(s.byModel[0].calls).toBe(3)
+  })
+
   it('保留最近 1000 条，清空后归零', () => {
     for (let i = 0; i < 1005; i++) recordAiUsage(entry(i))
     expect(getAiUsageSummary().calls).toBe(1000)
     clearAiUsage()
     expect(getAiUsageSummary().calls).toBe(0)
+  })
+
+  it('预算为 0 不限额；达到上限后标记超限', () => {
+    recordAiUsage(entry(1))
+    expect(getAiBudget()).toBe(0)
+    expect(getAiUsageSummary().budgetExceeded).toBe(false)
+    expect(setAiBudget(-1).ok).toBe(false)
+    expect(setAiBudget(0.00036)).toEqual({ ok: true })
+    setAiPricing({ inputPerMillion: 2, outputPerMillion: 8 })
+    expect(getAiUsageSummary().budgetExceeded).toBe(true)
   })
 
   it('非法单价被拒且不覆盖旧值', () => {

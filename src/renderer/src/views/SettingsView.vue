@@ -1017,6 +1017,7 @@ const tagPolicyBusy = ref(false)
 const aiUsage = ref<Awaited<ReturnType<typeof window.api.ai.usage>> | null>(null)
 const priceIn = ref(0)
 const priceOut = ref(0)
+const aiBudget = ref(0)
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1094,6 +1095,7 @@ async function loadAiUsage(): Promise<void> {
     aiUsage.value = await window.api.ai.usage()
     priceIn.value = aiUsage.value.pricing.inputPerMillion
     priceOut.value = aiUsage.value.pricing.outputPerMillion
+    aiBudget.value = aiUsage.value.budgetCny
   } catch {
     aiUsage.value = null
   }
@@ -1107,6 +1109,18 @@ async function onSaveAiPricing(): Promise<void> {
   })
   if (r.ok) {
     useToast().success('单价已保存，成本为估算值')
+    await loadAiUsage()
+  } else {
+    useToast().error('保存失败', { description: r.error })
+  }
+  usageBusy.value = false
+}
+
+async function onSaveAiBudget(): Promise<void> {
+  usageBusy.value = true
+  const r = await window.api.ai.setBudget(Number(aiBudget.value) || 0)
+  if (r.ok) {
+    useToast().success(aiBudget.value > 0 ? '预算上限已保存' : '已取消预算上限')
     await loadAiUsage()
   } else {
     useToast().error('保存失败', { description: r.error })
@@ -2842,6 +2856,7 @@ onBeforeUnmount(() => {
                 <UBadge v-if="aiUsage?.failures" variant="warning">
                   失败 {{ aiUsage.failures }}
                 </UBadge>
+                <UBadge v-if="aiUsage?.budgetExceeded" variant="warning">预算已用完</UBadge>
               </div>
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
                 按库记录最近 1,000 次文本/视觉调用（只记 token、耗时、成功与否，不记正文和路径）。
@@ -2873,7 +2888,53 @@ onBeforeUnmount(() => {
                   <div class="text-[10px] text-fg-tertiary">估算成本</div>
                 </div>
               </div>
+              <div class="mt-2 grid grid-cols-2 gap-2">
+                <div
+                  class="flex items-center justify-between rounded-md bg-surface-0 px-2 py-1.5 text-[11px]"
+                >
+                  <span class="text-fg-secondary">文本任务</span>
+                  <span class="text-fg-tertiary">
+                    {{ aiUsage?.byTask?.text.calls ?? 0 }} 次 · ¥{{
+                      (aiUsage?.byTask?.text.estimatedCost ?? 0).toFixed(4)
+                    }}
+                  </span>
+                </div>
+                <div
+                  class="flex items-center justify-between rounded-md bg-surface-0 px-2 py-1.5 text-[11px]"
+                >
+                  <span class="text-fg-secondary">视觉任务</span>
+                  <span class="text-fg-tertiary">
+                    {{ aiUsage?.byTask?.vision.calls ?? 0 }} 次 · ¥{{
+                      (aiUsage?.byTask?.vision.estimatedCost ?? 0).toFixed(4)
+                    }}
+                  </span>
+                </div>
+              </div>
+              <div v-if="aiUsage?.byModel?.length" class="mt-2 flex flex-wrap gap-1.5">
+                <span
+                  v-for="m in aiUsage.byModel"
+                  :key="m.model"
+                  class="rounded bg-surface-0 px-2 py-0.5 text-[10px] text-fg-tertiary"
+                >
+                  {{ m.model }} · {{ m.calls }} 次 · ¥{{ m.estimatedCost.toFixed(4) }}
+                </span>
+              </div>
+              <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
+                数据去向：文本与视觉请求只发往你在本页配置的 endpoint；向量索引在本地 CLIP 模型完成，不上传图片。
+              </p>
               <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
+                <span>预算上限 ¥</span>
+                <input
+                  v-model.number="aiBudget"
+                  type="number"
+                  min="0"
+                  step="1"
+                  class="h-7 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                />
+                <UButton size="sm" :loading="usageBusy" @click="onSaveAiBudget">保存预算</UButton>
+                <span>0 = 不限额；达到上限后 AI 调用会被拦下</span>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
                 <span>输入价 ¥/百万 token</span>
                 <input
                   v-model.number="priceIn"
