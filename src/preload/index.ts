@@ -449,6 +449,8 @@ const api: API = {
     setProcessingPaused: (paused) => ipcRenderer.invoke('photos:setProcessingPaused', paused),
     retryFailedProcessing: () => ipcRenderer.invoke('photos:retryFailedProcessing'),
     cancelProcessing: () => ipcRenderer.invoke('photos:cancelProcessing'),
+    chooseCustomThumbnail: (id) => ipcRenderer.invoke('photos:chooseCustomThumbnail', id),
+    clearCustomThumbnail: (id) => ipcRenderer.invoke('photos:clearCustomThumbnail', id),
     // F18：ZIP 内容浏览
     listZipEntries: (id, parentPath) => ipcRenderer.invoke('photos:listZipEntries', id, parentPath),
     extractZipEntry: (id, entryName, parentPath) =>

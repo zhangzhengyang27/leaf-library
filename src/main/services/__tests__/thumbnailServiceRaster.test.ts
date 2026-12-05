@@ -67,4 +67,28 @@ describe('ThumbnailService 接 ffmpeg 兜底档', () => {
     const { preview } = await svc.ensure('photo-png', png)
     expect((await sharp(preview).metadata()).width).toBe(40)
   })
+
+  it('F-12 自定义缩略图优先，恢复默认后回到原图缓存', async () => {
+    const png = join(work, 'plain.png')
+    const cover = join(work, 'cover.png')
+    await sharp({
+      create: { width: 800, height: 500, channels: 3, background: { r: 200, g: 30, b: 40 } }
+    })
+      .png()
+      .toFile(cover)
+    const svc = new ThumbnailService(svcRoot)
+    await svc.setCustom('photo-custom', cover)
+    expect(svc.hasCustom('photo-custom')).toBe(true)
+    expect(svc.getCachedPath('photo-custom', 256)).toBe(svc.customPathFor('photo-custom'))
+    const { preview } = await svc.ensure('photo-custom', png)
+    expect(preview).toBe(svc.customPathFor('photo-custom'))
+    const meta = await sharp(preview).metadata()
+    expect([meta.width, meta.height]).toEqual([800, 500])
+
+    svc.clearCustom('photo-custom')
+    expect(svc.hasCustom('photo-custom')).toBe(false)
+    expect(svc.getCachedPath('photo-custom', 256)).toBe(null)
+    const regenerated = await svc.generate('photo-custom', png, 256)
+    expect(regenerated).toBe(svc.pathFor('photo-custom', 256))
+  })
 })

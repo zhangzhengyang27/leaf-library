@@ -1321,6 +1321,31 @@ export function registerPhotoIpcHandlers(
     retryFailedProcessing: async () => (await getAssetProcessing()?.retryFailed()) ?? 0,
     /** G-08：取消尚未开始的后台处理项（正在跑的会跑完，避免半成品） */
     cancelProcessing: () => getAssetProcessing()?.cancelPending() ?? 0,
+    /** F-12：选择任意图片作为自定义缩略图（不入库、不改原图） */
+    chooseCustomThumbnail: async (
+      id: string
+    ): Promise<{ ok: boolean; canceled?: boolean; error?: string }> => {
+      if (!photoStore.getPhotoById(id)) return { ok: false, error: '素材不存在' }
+      const picked = await showOpenDialogFor(getMainWindow(), {
+        title: '选择自定义缩略图',
+        properties: ['openFile'],
+        filters: [
+          { name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'tiff'] }
+        ]
+      })
+      if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
+      try {
+        await getThumbnailService().setCustom(id, picked.filePaths[0])
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: (err as Error).message }
+      }
+    },
+    /** F-12：恢复原图缩略图 */
+    clearCustomThumbnail: (id: string): { ok: boolean } => {
+      getThumbnailService().clearCustom(id)
+      return { ok: true }
+    },
     /**
      * round20：替换文件（保留标签/评分/描述/文件夹等所有元数据）。
      * D-020 起的形状：新字节拷进库（images/YYMM），旧文件**只有落在库内才删**。

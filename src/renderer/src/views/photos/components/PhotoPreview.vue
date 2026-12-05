@@ -85,6 +85,23 @@
               :size="15"
             />
           </button>
+          <!-- F-12：自定义缩略图 / 恢复默认（仅图片与视频） -->
+          <button
+            v-if="photo.kind === 'image' || photo.kind === 'video'"
+            class="pv-icon"
+            title="选择图片作为自定义缩略图"
+            @click="chooseCustomThumbnail"
+          >
+            <AppIcon icon="ic-toolbar-crop" :size="15" />
+          </button>
+          <button
+            v-if="photo.kind === 'image' || photo.kind === 'video'"
+            class="pv-icon"
+            title="恢复原图缩略图"
+            @click="clearCustomThumbnail"
+          >
+            <AppIcon icon="ic-refresh" :size="15" />
+          </button>
           <button
             class="pv-icon"
             :class="slideshow ? 'is-on' : ''"
@@ -2369,6 +2386,25 @@ watch(
     bookmarkOfflineOpen.value = false
   }
 )
+
+/** F-12：自定义封面；文件选择与缩放都在主进程完成，原图不动 */
+async function chooseCustomThumbnail(): Promise<void> {
+  if (!props.photo) return
+  const r = await window.api.photos.chooseCustomThumbnail(props.photo.id)
+  if (r.ok) {
+    useToast().success('已设为自定义缩略图')
+    emit('refresh')
+  } else if (!r.canceled) {
+    useToast().error('设置缩略图失败', { description: r.error })
+  }
+}
+
+async function clearCustomThumbnail(): Promise<void> {
+  if (!props.photo) return
+  await window.api.photos.clearCustomThumbnail(props.photo.id)
+  useToast().success('已恢复原图缩略图')
+  emit('refresh')
+}
 const bookmarkTitle = computed(() =>
   (props.photo?.fileName ?? '').replace(/\.png$/i, '').replace(/^\d+_/, '')
 )

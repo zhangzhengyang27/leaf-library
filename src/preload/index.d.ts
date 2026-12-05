@@ -1142,6 +1142,10 @@ export interface API {
     setProcessingPaused: (paused: boolean) => Promise<boolean>
     retryFailedProcessing: () => Promise<number>
     cancelProcessing: () => Promise<number>
+    chooseCustomThumbnail: (
+      id: string
+    ) => Promise<{ ok: boolean; canceled?: boolean; error?: string }>
+    clearCustomThumbnail: (id: string) => Promise<{ ok: boolean }>
     /** F18：ZIP 内容浏览 */
     listZipEntries: (
       id: string,

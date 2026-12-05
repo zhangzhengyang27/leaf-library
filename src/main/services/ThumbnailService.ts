@@ -97,6 +97,42 @@ export class ThumbnailService {
     return join(this.rootDir, photoId, `${size}.jpg`)
   }
 
+  /** F-12：用户指定的自定义缩略图（不随原图重生成覆盖；恢复默认时删掉） */
+  customPathFor(photoId: string): string {
+    return join(this.rootDir, photoId, 'custom.jpg')
+  }
+
+  hasCustom(photoId: string): boolean {
+    return existsSync(this.customPathFor(photoId))
+  }
+
+  /** F-12：从任意图片生成 1024px 自定义缩略图；原子替换，避免读到半张图 */
+  async setCustom(photoId: string, sourcePath: string): Promise<string> {
+    const out = this.customPathFor(photoId)
+    const dir = join(out, '..')
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+    const tmp = `${out}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+    try {
+      await withImageDecode(async () => {
+        await sharp(sourcePath)
+          .rotate()
+          .resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: 88, mozjpeg: true })
+          .toFile(tmp)
+      })
+      renameSync(tmp, out)
+      return out
+    } finally {
+      rmSync(tmp, { force: true })
+    }
+  }
+
+  /** F-12：恢复默认缩略图——删自定义与两档缓存，下次 thumb:// 按原图重生成 */
+  clearCustom(photoId: string): void {
+    rmSync(this.customPathFor(photoId), { force: true })
+    for (const size of THUMB_SIZES) rmSync(this.pathFor(photoId, size), { force: true })
+  }
+
   /**
    * H-06：缓存治理。先删孤儿目录，再按 maxBytes 做 LRU（按文件 mtime 从旧到新）。
    * 缩略图可重建，所以这里删文件是安全动作；不碰原图。
@@ -157,6 +193,11 @@ export class ThumbnailService {
           try {
             const st = await fsPromises.stat(join(dirPath, name))
             if (!st.isFile()) continue
+            // F-12：自定义缩略图是用户资产，不参与 LRU（恢复默认前一直保留）
+            if (name === 'custom.jpg') {
+              totalBytes += st.size
+              continue
+            }
             valid.push({ path: join(dirPath, name), size: st.size, mtimeMs: st.mtimeMs })
             totalBytes += st.size
           } catch {
@@ -188,16 +229,21 @@ export class ThumbnailService {
   }
 
   has(photoId: string, size: ThumbSize): boolean {
-    return existsSync(this.pathFor(photoId, size))
+    return existsSync(this.customPathFor(photoId)) || existsSync(this.pathFor(photoId, size))
   }
 
   getCachedPath(photoId: string, size: ThumbSize): string | null {
+    // F-12：自定义缩略图优先，两档尺寸共用同一张 1024px 图（渲染层按需缩放）
+    const custom = this.customPathFor(photoId)
+    if (existsSync(custom)) return custom
     const p = this.pathFor(photoId, size)
     return existsSync(p) ? p : null
   }
 
   /** 生成指定尺寸缩略图（HEIC 自动转 PNG 后处理，临时文件即用即删）。返回生成文件路径。 */
   async generate(photoId: string, filePath: string, size: ThumbSize): Promise<string> {
+    const custom = this.customPathFor(photoId)
+    if (existsSync(custom)) return custom
     const outPath = this.pathFor(photoId, size)
     if (existsSync(outPath)) return outPath
     // 并发去重：两个管线同时为同一 photoId+size 生成时复用同一 Promise，
