@@ -2298,7 +2298,7 @@ onBeforeUnmount(() => {
                 只在本机记录查询词、结果数、是否点开，以及零结果后有没有改写；不记素材内容、
                 文件路径或账号信息，最多 500 条。用于以后改搜索排序，关闭后立即停止写入。
               </p>
-              <div class="mt-3 grid grid-cols-4 gap-2 text-center">
+              <div class="mt-3 grid grid-cols-5 gap-2 text-center">
                 <div class="rounded-md bg-surface-1 px-2 py-2">
                   <p class="text-sm font-medium tabular-nums text-fg-primary">
                     {{ searchAnalyticsStats.total }}
@@ -2322,6 +2322,12 @@ onBeforeUnmount(() => {
                     {{ searchAnalyticsStats.rewrites }}
                   </p>
                   <p class="text-[10px] text-fg-tertiary">零结果后改写</p>
+                </div>
+                <div class="rounded-md bg-surface-1 px-2 py-2">
+                  <p class="text-sm font-medium tabular-nums text-fg-primary">
+                    {{ Math.round(searchAnalyticsStats.recoveryRate * 100) }}%
+                  </p>
+                  <p class="text-[10px] text-fg-tertiary">改写后命中</p>
                 </div>
               </div>
               <button

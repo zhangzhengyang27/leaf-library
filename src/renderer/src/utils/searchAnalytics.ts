@@ -105,13 +105,21 @@ export function getSearchAnalyticsSummary(): {
   zero: number
   clicked: number
   rewrites: number
+  /** 零结果后改写且新查询有结果的数量 */
+  recovered: number
+  /** 零结果后改写的新查询命中率（0–1；无改写为 0） */
+  recoveryRate: number
 } {
   const events = readEvents()
+  const rewrites = events.filter((e) => e.rewrittenFrom !== undefined)
+  const recovered = rewrites.filter((e) => e.resultCount > 0).length
   return {
     total: events.length,
     zero: events.filter((e) => e.resultCount === 0).length,
     clicked: events.filter((e) => e.clicked).length,
-    rewrites: events.filter((e) => e.rewrittenFrom !== undefined).length
+    rewrites: rewrites.length,
+    recovered,
+    recoveryRate: rewrites.length > 0 ? recovered / rewrites.length : 0
   }
 }
 

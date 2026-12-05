@@ -44,11 +44,21 @@ describe('searchAnalytics', () => {
     expect(summary.zero).toBe(1)
   })
 
-  it('零结果后的新查询标记改写来源', () => {
+  it('零结果后的新查询标记改写来源，并统计二次命中率', () => {
     recordSearch('logoo', 0)
     vi.advanceTimersByTime(31_000)
     recordSearch('logo', 2)
-    expect(getSearchAnalyticsSummary().rewrites).toBe(1)
+    const summary = getSearchAnalyticsSummary()
+    expect(summary.rewrites).toBe(1)
+    expect(summary.recovered).toBe(1)
+    expect(summary.recoveryRate).toBe(1)
+  })
+
+  it('零结果后仍零结果不计入二次命中', () => {
+    recordSearch('logoo', 0)
+    vi.advanceTimersByTime(31_000)
+    recordSearch('logooo', 0)
+    expect(getSearchAnalyticsSummary().recoveryRate).toBe(0)
   })
 
   it('从结果点开预览记为 clicked，清空后归零', () => {
@@ -56,6 +66,13 @@ describe('searchAnalytics', () => {
     recordSearchClick('logo', 'p1')
     expect(getSearchAnalyticsSummary().clicked).toBe(1)
     clearSearchAnalytics()
-    expect(getSearchAnalyticsSummary()).toEqual({ total: 0, zero: 0, clicked: 0, rewrites: 0 })
+    expect(getSearchAnalyticsSummary()).toEqual({
+      total: 0,
+      zero: 0,
+      clicked: 0,
+      rewrites: 0,
+      recovered: 0,
+      recoveryRate: 0
+    })
   })
 })
