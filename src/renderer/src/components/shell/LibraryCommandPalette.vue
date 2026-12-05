@@ -157,6 +157,12 @@ const commands = computed<Cmd[]>(() => {
       run: () => window.dispatchEvent(new CustomEvent('leaf:batch-tag'))
     },
     {
+      id: 'ai-summary-selected',
+      title: 'AI：批量摘要与标签…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:ai-batch-summary'))
+    },
+    {
       id: 'rate-selected-clear',
       title: '评分：清除选中评分',
       hint: '需先选中',

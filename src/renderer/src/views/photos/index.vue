@@ -1621,6 +1621,16 @@ function addTagSelectedFromCommand(): void {
   })
 }
 
+/** G-01：命令面板触发 AI 批量摘要（确认框在 useAiBatch 内） */
+function aiSummarySelectedFromCommand(): void {
+  const ids = [...selectedIds.value]
+  if (ids.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  aiBatch.run(ids)
+}
+
 function moveSelectedFromCommand(): void {
   if (selectedIds.value.length === 0) {
     toast.info('先在网格里选中素材')
@@ -1642,6 +1652,7 @@ onMounted(() => {
   window.addEventListener('leaf:batch-rating', rateSelectedFromCommand)
   window.addEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
   window.addEventListener('leaf:batch-tag', addTagSelectedFromCommand)
+  window.addEventListener('leaf:ai-batch-summary', aiSummarySelectedFromCommand)
   window.addEventListener('leaf:move-selected', moveSelectedFromCommand)
   window.addEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
@@ -1650,6 +1661,7 @@ onUnmounted(() => {
   window.removeEventListener('leaf:batch-rating', rateSelectedFromCommand)
   window.removeEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
   window.removeEventListener('leaf:batch-tag', addTagSelectedFromCommand)
+  window.removeEventListener('leaf:ai-batch-summary', aiSummarySelectedFromCommand)
   window.removeEventListener('leaf:move-selected', moveSelectedFromCommand)
   window.removeEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
