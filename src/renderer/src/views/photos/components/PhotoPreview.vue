@@ -446,8 +446,13 @@
                 "
                 @click="onZipEntry(e)"
               >
-                <span class="shrink-0">{{ e.isDir ? '📁' : '📄' }}</span>
+                <span class="shrink-0">{{ e.isDir ? '📁' : e.encrypted ? '🔒' : '📄' }}</span>
                 <span class="min-w-0 flex-1 truncate">{{ e.name }}</span>
+                <span
+                  v-if="e.encrypted"
+                  class="shrink-0 rounded bg-amber-500/20 px-1 text-[10px] text-amber-300"
+                  >加密</span
+                >
                 <span class="shrink-0 text-[10px] text-gray-500">{{ fmtZipSize(e.size) }}</span>
               </button>
             </div>
@@ -1653,7 +1658,9 @@ const fileExt = computed(() => {
 
 // 归档判定走单一真源（此前是 'zip' 字面量，归档类也没进 assetTypes 白名单）
 const isZip = computed(() => isArchiveFile(props.photo?.fileName ?? ''))
-const zipEntries = ref<Array<{ name: string; size: number; isDir: boolean }>>([])
+const zipEntries = ref<Array<{ name: string; size: number; isDir: boolean; encrypted: boolean }>>(
+  []
+)
 const zipSelected = ref('')
 const zipPreview = ref<{ mime: string; dataUrl: string; text?: string } | null>(null)
 const zipMsg = ref('')
@@ -1685,10 +1692,14 @@ watch(
   { immediate: true }
 )
 
-async function onZipEntry(e: { name: string; size: number }): Promise<void> {
+async function onZipEntry(e: { name: string; size: number; encrypted?: boolean }): Promise<void> {
   const photoId = props.photo!.id
   zipSelected.value = e.name
   zipPreview.value = null
+  if (e.encrypted) {
+    zipMsg.value = '该条目已加密，Leaf 暂不支持解密预览；请解压后导入原文件'
+    return
+  }
   zipMsg.value = '提取中…'
   try {
     const res = await window.api.photos.extractZipEntry(photoId, e.name)

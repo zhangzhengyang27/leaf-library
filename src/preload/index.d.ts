@@ -782,7 +782,7 @@ export interface API {
     listZipEntries: (id: string) => Promise<{
       ok: boolean
       error?: string
-      entries: Array<{ name: string; size: number; isDir: boolean }>
+      entries: Array<{ name: string; size: number; isDir: boolean; encrypted: boolean }>
     }>
     extractZipEntry: (
       id: string,

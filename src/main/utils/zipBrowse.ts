@@ -12,6 +12,8 @@ export interface ZipEntry {
   name: string
   size: number
   isDir: boolean
+  /** F-11：ZIP 传统加密/ZipCrypto 标记，加密项无法用当前只读流预览 */
+  encrypted: boolean
 }
 
 const MAX_EXTRACT_BYTES = 10 * 1024 * 1024
@@ -37,6 +39,11 @@ const TEXT_EXTS = new Set([
   'html',
   'htm'
 ])
+
+/** 加密位判断（ZIP general purpose bit 0）：独立出来便于单测，无需造加密 zip */
+export function isEncryptedZipEntry(generalPurposeBitFlag: number): boolean {
+  return (generalPurposeBitFlag & 0x1) !== 0
+}
 
 /** zip 项名安全过滤（纯函数）：拒绝绝对路径/盘符/../穿越/空名/反斜杠混用 */
 export function zipEntryPathSafe(name: string): boolean {
@@ -83,7 +90,8 @@ export async function listZipEntries(filePath: string, limit = 2000): Promise<Zi
         out.push({
           name: entry.fileName,
           size: entry.uncompressedSize,
-          isDir: entry.fileName.endsWith('/')
+          isDir: entry.fileName.endsWith('/'),
+          encrypted: isEncryptedZipEntry(entry.generalPurposeBitFlag)
         })
       }
       zip.readEntry()
@@ -146,6 +154,7 @@ export async function extractZipEntryDataUrl(
       zip.readEntry()
     })
     if (!entry || entry.uncompressedSize > MAX_EXTRACT_BYTES) return null
+    if (isEncryptedZipEntry(entry.generalPurposeBitFlag)) return null
     const buf = await readEntry(zip, entry)
     return { mime, dataUrl: `data:${mime};base64,${buf.toString('base64')}` }
   } finally {
