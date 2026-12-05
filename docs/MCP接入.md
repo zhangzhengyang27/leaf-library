@@ -114,7 +114,7 @@ cloudflared tunnel --url http://127.0.0.1:43127
 
 所有写工具都接受 `dryRun: true`，只返回将影响的条数与目标，不写库；`tools/list` 同时带 `readOnlyHint` / `destructiveHint`，客户端可先提示再执行。每次 `tools/call` 会写一行 `mcp-audit.jsonl`（用户数据目录，超过 5MB 轮转），只记工具名、参数形状与计数，不记描述/路径/CSV 正文。
 
-当前仍使用单一本地 token（无 scope、无过期时间）；最小权限 token 在 I-10 继续完成。多客户端场景请只在本机可信环境配置，并在写操作前先 `dryRun`、执行后需要时调用 `leaf_undo`。
+I-10 起支持多 token：主 token 全权；设置页可创建带 scope、过期时间、可撤销的从 token（见第 7 节）。多客户端场景建议给每个 Agent 单独发只读或最小写权限 token，写操作前先 `dryRun`、执行后需要时调用 `leaf_undo`。
 
 ### 5.1 资源与提示
 
@@ -154,10 +154,12 @@ cloudflared tunnel --url http://127.0.0.1:43127
 ## 7. 权限与安全
 
 - 服务只绑定本机回环地址，并校验 `Origin`/`Host`，防 DNS rebinding。
-- token 等同于本机素材库的写权限；不要贴到公开仓库、截图或聊天记录。
+- 主 token 等同于本机素材库的写权限；不要贴到公开仓库、截图或聊天记录。
 - 怀疑泄漏时在设置页“重新生成 Token”，旧 token 立即失效。
 - 密码锁启用且未解锁时，MCP `tools/call` 统一拒绝；`initialize`/`ping`/`tools/list` 仍可用。
-- 最小权限 token（只读/写标签/导入/整理）、过期时间仍在 I-10 路线图；当前可用 `dryRun` 预演、`leaf_undo` 回滚最近一次归组/删除，并以 `mcp-audit.jsonl` 审计。不要在本机以外暴露端口。
+- **I-10 最小权限 Token**：设置页「剪藏 → MCP 最小权限 Token」可按 Agent 创建独立 token，scope 为 `read` / `write`（标签、评分、描述、书签）/ `import`（按路径导入、网页剪藏）/ `organize`（建夹、移动、删除进回收站、撤销）；可设 7/30/90 天或永久，随时撤销。服务端只落 SHA256，明文只在创建时显示一次；`tools/list` 会按 scope 隐藏无权工具，越权调用返回 `PERMISSION_DENIED` 并写入审计。
+- 每次 `tools/call`（含失败/越权）写入 `mcp-audit.jsonl`，记录 token 名称/ID、工具、耗时、参数形状与结果摘要；不记描述、路径、标签或 CSV 正文。写操作仍建议先 `dryRun`，需要时用 `leaf_undo` 回滚最近一次归组/删除。
+- 主 token 仍拥有全部权限；不要把任何 token 或隧道地址发到公开渠道，也不要在本机以外直接暴露端口。
 
 ## 8. 故障排查
 
