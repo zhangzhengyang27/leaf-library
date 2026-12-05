@@ -26,6 +26,13 @@ const props = defineProps<{
 
 const audioRef = ref<HTMLAudioElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+const spectrumRef = ref<HTMLCanvasElement | null>(null)
+const spectrumOn = ref(false)
+const spectrumError = ref(false)
+let audioCtx: AudioContext | null = null
+let analyser: AnalyserNode | null = null
+let mediaSource: MediaElementAudioSourceNode | null = null
+let spectrumRaf = 0
 const peaks = ref<number[] | null>(null)
 const playing = ref(false)
 const failed = ref(false)
@@ -279,6 +286,64 @@ function openExternally(): void {
   void window.api.system.openPath(path)
 }
 
+/** F-09：播放时叠一层实时频谱；WebAudio 不可用（自定义协议 CORS 等）就禁用按钮 */
+function drawSpectrum(): void {
+  const canvas = spectrumRef.value
+  const node = analyser
+  if (!canvas || !node) return
+  const dpr = window.devicePixelRatio || 1
+  const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
+  const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w
+    canvas.height = h
+  }
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const bins = new Uint8Array(node.frequencyBinCount)
+  node.getByteFrequencyData(bins)
+  ctx.clearRect(0, 0, w, h)
+  // 只画到 12kHz 左右，低频别挤成一条
+  const usable = Math.max(16, Math.floor((12_000 / (audioCtx?.sampleRate ?? 48_000)) * bins.length))
+  const barW = w / usable
+  for (let i = 0; i < usable; i++) {
+    const v = bins[i] / 255
+    const bh = Math.max(1, v * h)
+    ctx.fillStyle = `hsla(${200 + v * 40}, 90%, ${55 + v * 15}%, 0.85)`
+    ctx.fillRect(i * barW, h - bh, Math.max(1, barW - 0.5), bh)
+  }
+  spectrumRaf = requestAnimationFrame(drawSpectrum)
+}
+
+async function toggleSpectrum(): Promise<void> {
+  if (spectrumOn.value) {
+    spectrumOn.value = false
+    cancelAnimationFrame(spectrumRaf)
+    return
+  }
+  if (spectrumError.value) return
+  const el = audioRef.value
+  if (!el) return
+  try {
+    if (!audioCtx) {
+      audioCtx = new AudioContext()
+      analyser = audioCtx.createAnalyser()
+      analyser.fftSize = 2048
+      analyser.smoothingTimeConstant = 0.8
+      mediaSource = audioCtx.createMediaElementSource(el)
+      mediaSource.connect(analyser)
+      analyser.connect(audioCtx.destination)
+    }
+    if (audioCtx.state === 'suspended') await audioCtx.resume()
+    spectrumOn.value = true
+    cancelAnimationFrame(spectrumRaf)
+    drawSpectrum()
+  } catch {
+    spectrumError.value = true
+    spectrumOn.value = false
+  }
+}
+
 onMounted(() => {
   draw()
   if (typeof ResizeObserver !== 'undefined' && canvasRef.value) {
@@ -290,6 +355,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   releaseBlob()
   stopTick()
+  cancelAnimationFrame(spectrumRaf)
+  mediaSource?.disconnect()
+  analyser?.disconnect()
+  if (audioCtx) void audioCtx.close().catch(() => {})
   observer?.disconnect()
   observer = null
 })
@@ -335,6 +404,12 @@ defineExpose({
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
     />
+    <canvas
+      v-if="spectrumOn"
+      ref="spectrumRef"
+      class="h-16 w-full rounded-lg bg-black/30"
+      data-spectrum
+    />
     <div class="flex w-full items-center gap-3">
       <button
         type="button"
@@ -356,6 +431,15 @@ defineExpose({
         ≈ {{ bpm }} BPM
       </span>
       <span v-if="!peaks" class="shrink-0 text-[11px] text-gray-500">无波形数据</span>
+      <button
+        type="button"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-gray-300 hover:bg-white/20 disabled:opacity-40"
+        :disabled="spectrumError"
+        :title="spectrumError ? '当前音频无法接入 WebAudio 频谱' : '实时频谱（F-09）'"
+        @click="toggleSpectrum"
+      >
+        {{ spectrumOn ? '关频谱' : '频谱' }}
+      </button>
       <span v-if="failed" class="flex min-w-0 items-center gap-2 text-[11px] text-amber-300">
         应用内播放失败
         <button
