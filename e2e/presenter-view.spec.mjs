@@ -104,6 +104,69 @@ async function importOne(page, dir, name, color) {
   return src
 }
 
+test('检测到第二块屏时，演示者窗口走全屏分支', async () => {
+  test.setTimeout(180_000)
+  const page = await launch()
+  try {
+    // 单屏 CI/本机没有第二块物理屏：临时把 screen.getAllDisplays 伪装成双屏，
+    // 只验证主进程的「有第二块屏 → setBounds + 全屏」分支，不伪造副屏像素。
+    await app.evaluate(({ screen }) => {
+      const displays = screen.getAllDisplays()
+      const base = displays[0]
+      const fake = {
+        ...base,
+        id: 9999,
+        internal: false,
+        bounds: {
+          x: base.bounds.x + base.bounds.width,
+          y: base.bounds.y,
+          width: 1280,
+          height: 720
+        },
+        workArea: {
+          x: base.bounds.x + base.bounds.width,
+          y: base.bounds.y,
+          width: 1280,
+          height: 720
+        }
+      }
+      screen.getAllDisplays = () => [...displays, fake]
+    })
+
+    const opened = await page.evaluate(
+      async () =>
+        await window.api.presenter.open({
+          photoId: 'probe',
+          title: '双屏探针',
+          index: 0,
+          total: 1,
+          imageUrl: '',
+          nextTitle: '',
+          playing: false,
+          intervalMs: 3000
+        })
+    )
+    expect(opened.ok).toBe(true)
+    expect(opened.displayCount).toBe(2)
+    expect(opened.fullscreen).toBe(true)
+    await expect
+      .poll(
+        () =>
+          app.evaluate(({ BrowserWindow }) =>
+            BrowserWindow.getAllWindows().some((w) => w.isFullScreen())
+          ),
+        {
+          timeout: 15_000,
+          intervals: [300]
+        }
+      )
+      .toBe(true)
+    await page.evaluate(async () => await window.api.presenter.close())
+  } finally {
+    await closeApp()
+  }
+})
+
 test('主窗口推送状态，演示者窗口渲染并回传 next/close 命令', async () => {
   test.setTimeout(240_000)
   const page = await launch()
@@ -152,11 +215,15 @@ test('主窗口推送状态，演示者窗口渲染并回传 next/close 命令',
     expect(opened.fullscreen).toBe(false)
 
     // 等第二个窗口出现，并按 hash 路由认出演示者窗口
-    await expect
-      .poll(() => app.windows().length, { timeout: 30_000, intervals: [300] })
-      .toBe(2)
+    await expect.poll(() => app.windows().length, { timeout: 30_000, intervals: [300] }).toBe(2)
     const presenter = app.windows().find((w) => w.url().includes('#/presenter'))
-    expect(presenter, `窗口 URL：${app.windows().map((w) => w.url()).join(' | ')}`).toBeTruthy()
+    expect(
+      presenter,
+      `窗口 URL：${app
+        .windows()
+        .map((w) => w.url())
+        .join(' | ')}`
+    ).toBeTruthy()
     await presenter.waitForLoadState('domcontentloaded')
     await expect(presenter.locator('text=演示者视图 · 第二屏')).toBeVisible({ timeout: 20_000 })
     await expect(presenter.locator(`text=${first.fileName}`).first()).toBeVisible()
@@ -194,10 +261,11 @@ test('主窗口推送状态，演示者窗口渲染并回传 next/close 命令',
 
     // 演示者窗口按钮 → 主窗口 onCommand 回调
     await presenter.getByTitle('下一张（→）').click()
-    await presenter.getByTitle('暂停（空格）').click().catch(() => {})
-    await expect
-      .poll(() => page.evaluate(() => window.__presenterCommands))
-      .toContain('next')
+    await presenter
+      .getByTitle('暂停（空格）')
+      .click()
+      .catch(() => {})
+    await expect.poll(() => page.evaluate(() => window.__presenterCommands)).toContain('next')
 
     const beforeClose = app.windows().length
     await presenter.getByTitle('退出演示者视图（Esc）').click()

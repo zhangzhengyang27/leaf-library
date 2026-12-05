@@ -116,7 +116,9 @@ async function makeSplitImage(path) {
       }
     }
   }
-  await sharp(px, { raw: { width: w, height: h, channels: 3 } }).jpeg({ quality: 96 }).toFile(path)
+  await sharp(px, { raw: { width: w, height: h, channels: 3 } })
+    .jpeg({ quality: 96 })
+    .toFile(path)
   return path
 }
 
@@ -152,11 +154,84 @@ async function waitProcessed(page, id) {
   await expect
     .poll(
       () =>
-        page.evaluate(async (pid) => window.api.photos.getById(pid).then((x) => x?.thumbStatus ?? -1), id),
+        page.evaluate(
+          async (pid) => window.api.photos.getById(pid).then((x) => x?.thumbStatus ?? -1),
+          id
+        ),
       { timeout: 60_000, intervals: [400] }
     )
     .toBe(1)
 }
+
+test('裁切框可移动、可拖边角缩放，不误改选区', async () => {
+  test.setTimeout(240_000)
+  const page = await launch()
+  const src = await makeSplitImage(join(libraryDir, 'split.jpg'))
+  try {
+    await page.evaluate(async (p) => await window.api.photos.importPaths([p]), src)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            window.api.photos.getByDateSection().then((s) => s.flatMap((x) => x.photos).length)
+          ),
+        { timeout: 40_000, intervals: [500] }
+      )
+      .toBe(1)
+    // IPC 直导不触发渲染层池子刷新 → reload 让网格从库里读
+    await page.reload()
+    await page.waitForFunction(() => !!document.querySelector('#app .LeafAppShell'), undefined, {
+      timeout: 25_000
+    })
+    const card = page.locator('[data-photo-id]').first()
+    await card.waitFor({ timeout: 20_000 })
+    await card.dblclick()
+    await page.locator('.photo-preview .preview-stage img').waitFor({ timeout: 20_000 })
+    await page.locator('button[title^="裁切封面"]').click()
+    const stage = page.locator('[data-testid="crop-stage"]')
+    await stage.waitFor({ timeout: 10_000 })
+    const sb = await stage.boundingBox()
+    expect(sb).not.toBeNull()
+
+    // 拖出 40%×40% 的初始框
+    await page.mouse.move(sb.x + sb.width * 0.1, sb.y + sb.height * 0.1)
+    await page.mouse.down()
+    await page.mouse.move(sb.x + sb.width * 0.5, sb.y + sb.height * 0.5)
+    await page.mouse.up()
+    const box = page.locator('[data-testid="crop-box"]')
+    await expect(box).toBeVisible()
+    await expect(page.getByText('选区 40% × 40%')).toBeVisible()
+    const beforeMove = await box.boundingBox()
+
+    // 拖动框体：位置变化，尺寸不变
+    await page.mouse.move(beforeMove.x + beforeMove.width / 2, beforeMove.y + beforeMove.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(
+      beforeMove.x + beforeMove.width / 2 + sb.width * 0.1,
+      beforeMove.y + beforeMove.height / 2
+    )
+    await page.mouse.up()
+    const afterMove = await box.boundingBox()
+    expect(afterMove.x).toBeGreaterThan(beforeMove.x + sb.width * 0.05)
+    expect(Math.abs(afterMove.width - beforeMove.width)).toBeLessThan(2)
+
+    // 拖右下角：宽高一起变大
+    const se = box.locator('[data-handle="se"]')
+    const handle = await se.boundingBox()
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(
+      handle.x + handle.width / 2 + sb.width * 0.1,
+      handle.y + handle.height / 2 + sb.height * 0.1
+    )
+    await page.mouse.up()
+    const afterResize = await box.boundingBox()
+    expect(afterResize.width).toBeGreaterThan(afterMove.width + sb.width * 0.05)
+    expect(afterResize.height).toBeGreaterThan(afterMove.height + sb.height * 0.05)
+  } finally {
+    await closeApp()
+  }
+})
 
 test('按框裁切生成 1024 方图 + sidecar；原图不动，clear 可恢复', async () => {
   test.setTimeout(240_000)
@@ -173,8 +248,7 @@ test('按框裁切生成 1024 方图 + sidecar；原图不动，clear 可恢复'
 
     const original = await page.evaluate(async (pid) => window.api.photos.getById(pid), id)
     const r = await page.evaluate(
-      async (pid) =>
-        await window.api.photos.setCropThumbnail(pid, { x: 0, y: 0, w: 0.5, h: 1 }),
+      async (pid) => await window.api.photos.setCropThumbnail(pid, { x: 0, y: 0, w: 0.5, h: 1 }),
       id
     )
     expect(r.ok, r.error ?? '').toBe(true)
@@ -233,8 +307,7 @@ test('EXIF orientation=6 按摆正后的画面裁切，而不是按原始存储�
 
     // 摆正后是 200×400，上半是原来的左半（红），下半是右半（蓝）
     const r = await page.evaluate(
-      async (pid) =>
-        await window.api.photos.setCropThumbnail(pid, { x: 0, y: 0, w: 1, h: 0.5 }),
+      async (pid) => await window.api.photos.setCropThumbnail(pid, { x: 0, y: 0, w: 1, h: 0.5 }),
       id
     )
     expect(r.ok, r.error ?? '').toBe(true)

@@ -96,6 +96,95 @@ async function closeApp() {
   }
 }
 
+test('导入任务可暂停并取消：暂停后进度停住，取消后任务收口为 cancelled', async () => {
+  test.setTimeout(240_000)
+  const page = await launch()
+  const srcDir = mkdtempSync(join(tmpdir(), 'leaf-import-cancel-'))
+  tempDirs.push(srcDir)
+  try {
+    const base = join(srcDir, 'base.jpg')
+    await sharp({
+      create: { width: 32, height: 32, channels: 3, background: { r: 80, g: 120, b: 160 } }
+    })
+      .jpeg()
+      .toFile(base)
+    const paths = []
+    for (let i = 0; i < 5000; i++) {
+      const p = join(srcDir, `f-${i}.jpg`)
+      copyFileSync(base, p)
+      paths.push(p)
+    }
+
+    // 不 await：import 在后台跑；渲染层每 10ms 轮询任务表，一出现 running 就暂停，
+    // 避免 Playwright 的多次 IPC 往返把 5000 个小文件跑完。
+    await page.evaluate((items) => {
+      window.__importDone = false
+      window.__importResult = null
+      window.__taskId = ''
+      window.__pauseOk = false
+      window.__importPromise = window.api.photos
+        .importPaths(items)
+        .then((r) => {
+          window.__importResult = r
+          window.__importDone = true
+        })
+        .catch((err) => {
+          window.__importError = String(err)
+          window.__importDone = true
+        })
+      // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无 TS 返回类型
+      const findAndPause = async () => {
+        for (let i = 0; i < 1000; i++) {
+          const list = await window.api.tasks.list()
+          const task = list.find((t) => t.kind === 'import' && t.status === 'running')
+          if (task) {
+            window.__taskId = task.id
+            window.__pauseOk = await window.api.tasks.setPaused(task.id, true)
+            return
+          }
+          await new Promise((r) => setTimeout(r, 10))
+        }
+      }
+      findAndPause()
+    }, paths)
+
+    await expect
+      .poll(() => page.evaluate(() => window.__taskId), { timeout: 20_000, intervals: [50] })
+      .not.toBe('')
+    const taskId = await page.evaluate(() => window.__taskId)
+    const paused = await page.evaluate(() => window.__pauseOk)
+    expect(paused).toBe(true)
+    await page.waitForTimeout(600)
+    const p1 = await page.evaluate(
+      async (id) => (await window.api.tasks.list()).find((t) => t.id === id)?.current,
+      taskId
+    )
+    await page.waitForTimeout(350)
+    const p2 = await page.evaluate(
+      async (id) => (await window.api.tasks.list()).find((t) => t.id === id)?.current,
+      taskId
+    )
+    expect(p2).toBe(p1)
+
+    const cancelled = await page.evaluate(async (id) => await window.api.tasks.cancel(id), taskId)
+    expect(cancelled).toBe(true)
+    await expect
+      .poll(() => page.evaluate(() => window.__importDone), { timeout: 30_000, intervals: [200] })
+      .toBe(true)
+    const status = await page.evaluate(
+      async (id) => (await window.api.tasks.list()).find((t) => t.id === id)?.status,
+      taskId
+    )
+    expect(status).toBe('cancelled')
+    const count = await page.evaluate(() =>
+      window.api.photos.getByDateSection().then((s) => s.flatMap((x) => x.photos).length)
+    )
+    expect(count).toBeLessThan(5000)
+  } finally {
+    await closeApp()
+  }
+})
+
 test('迁移到空目录：DB 快照 + 素材/缩略图 + 注册新库；非空目录拒绝', async () => {
   test.setTimeout(240_000)
   const page = await launch()

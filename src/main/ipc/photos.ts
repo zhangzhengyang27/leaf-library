@@ -190,7 +190,8 @@ export function registerPhotoIpcHandlers(
   /** 目录镜像建夹所需的依赖（ImportFolderTree 服务不直接 import 仓库，方便单测注入） */
   const importDeps = (
     policy: ImportDuplicatePolicy = 'skip',
-    counters: ImportCounters = newImportCounters()
+    counters: ImportCounters = newImportCounters(),
+    shouldStop?: () => boolean
   ): ImportDeps<Photo> => {
     const processing = getAssetProcessing()
     const options = importAddOptions(policy, counters)
@@ -209,7 +210,8 @@ export function registerPhotoIpcHandlers(
       },
       remove: (folderId: string) => {
         photoFolderRepository.remove(folderId, false)
-      }
+      },
+      shouldStop
     }
   }
 
@@ -334,89 +336,147 @@ export function registerPhotoIpcHandlers(
       duplicatePolicy: ImportDuplicatePolicy = 'skip'
     ): Promise<ImportReport<Photo>> => {
       if (!Array.isArray(filePaths)) throw new Error('importPaths: filePaths 必须是数组')
+      let cancelRequested = false
+      let pauseRequested = false
+      let wakePaused: (() => void) | null = null
+      const wake = (): void => {
+        const resolve = wakePaused
+        wakePaused = null
+        resolve?.()
+      }
+      // 暂停只挡在「下一个顶层项」之前；取消会唤醒暂停等待并停止后续扫描/入库。
+      const waitIfPaused = async (): Promise<void> => {
+        while (pauseRequested && !cancelRequested) {
+          await new Promise<void>((resolve) => {
+            wakePaused = resolve
+          })
+        }
+      }
       const importTask = taskRegistry.start({
         kind: 'import',
         title: `导入 ${filePaths.length} 项`,
         total: filePaths.length,
-        cancellable: false
+        pausable: true,
+        cancellable: true
+      })
+      taskRegistry.setCancelHandler(importTask.id, () => {
+        cancelRequested = true
+        wake()
+      })
+      taskRegistry.setPauseHandler(importTask.id, (paused) => {
+        pauseRequested = paused
+        if (!paused) wake()
       })
       try {
         const under = resolveParentFolder(parentId)
-      const counters = newImportCounters()
-      const processing = getAssetProcessing()
-      const files: string[] = []
-      const mirrored: Photo[] = []
-      const failedPaths: ScanFailure[] = []
-      let truncated = false
-      let failedDirs = 0
-      let fileCount = 0
-      let processed = 0
-      for (const p of filePaths) {
-        processed += 1
-        taskRegistry.update(importTask.id, {
-          current: processed,
-          detail: `已扫描 ${processed}/${filePaths.length}：${String(p).slice(-60)}`
-        })
-        if (typeof p !== 'string' || !p) {
-          console.warn(`[photos:importPaths] 忽略非法路径项:`, JSON.stringify(p))
-          pushImportFailure(counters, String(p), '不是有效路径')
-          continue
-        }
-        let st
-        try {
-          st = await fsPromises.stat(p)
-        } catch (err) {
-          console.warn(`[photos:importPaths] 跳过不可达路径: ${p} (${(err as Error).message})`)
-          pushImportFailure(counters, p, `路径不可达：${(err as Error).message}`)
-          continue
-        }
-        // bundle（.app/.framework/…）按「单个素材项」入库，绝不钻进包里把 Mach-O
-        // 和 Info.plist 收成一堆素材——与 PhotoDataStore 的 isBundlePath 放行同源
-        if (st.isFile() || (st.isDirectory() && isBundlePath(p))) {
-          files.push(p)
-        } else if (st.isDirectory()) {
-          const r = await importDirectoryTree(p, under, importDeps(duplicatePolicy, counters))
-          if (r.truncated) {
-            truncated = true
-            console.warn(`[photos:importPaths] 目录 ${p} 扫描达上限已截断`)
+        const counters = newImportCounters()
+        const processing = getAssetProcessing()
+        const files: string[] = []
+        const mirrored: Photo[] = []
+        const failedPaths: ScanFailure[] = []
+        let truncated = false
+        let failedDirs = 0
+        let fileCount = 0
+        let processed = 0
+        for (const p of filePaths) {
+          if (cancelRequested) break
+          await waitIfPaused()
+          if (cancelRequested) break
+          processed += 1
+          taskRegistry.update(importTask.id, {
+            current: processed,
+            detail: `已扫描 ${processed}/${filePaths.length}：${String(p).slice(-60)}`
+          })
+          if (typeof p !== 'string' || !p) {
+            console.warn(`[photos:importPaths] 忽略非法路径项:`, JSON.stringify(p))
+            pushImportFailure(counters, String(p), '不是有效路径')
+            continue
           }
-          failedDirs += r.failedDirs
-          for (const f of r.failedPaths) {
-            if (failedPaths.length >= MAX_FAILURE_LIST) break
-            failedPaths.push(f)
+          let st
+          try {
+            st = await fsPromises.stat(p)
+          } catch (err) {
+            console.warn(`[photos:importPaths] 跳过不可达路径: ${p} (${(err as Error).message})`)
+            pushImportFailure(counters, p, `路径不可达：${(err as Error).message}`)
+            continue
           }
-          fileCount += r.fileCount
-          mirrored.push(...r.photos)
-        } else {
-          pushImportFailure(counters, p, '不是可导入的普通文件或目录')
+          // bundle（.app/.framework/…）按「单个素材项」入库，绝不钻进包里把 Mach-O
+          // 和 Info.plist 收成一堆素材——与 PhotoDataStore 的 isBundlePath 放行同源
+          if (st.isFile() || (st.isDirectory() && isBundlePath(p))) {
+            files.push(p)
+          } else if (st.isDirectory()) {
+            const r = await importDirectoryTree(
+              p,
+              under,
+              importDeps(duplicatePolicy, counters, () => cancelRequested)
+            )
+            if (r.truncated) {
+              truncated = true
+              console.warn(`[photos:importPaths] 目录 ${p} 扫描达上限已截断`)
+            }
+            failedDirs += r.failedDirs
+            for (const f of r.failedPaths) {
+              if (failedPaths.length >= MAX_FAILURE_LIST) break
+              failedPaths.push(f)
+            }
+            fileCount += r.fileCount
+            mirrored.push(...r.photos)
+            if (r.cancelled) break
+          } else {
+            pushImportFailure(counters, p, '不是可导入的普通文件或目录')
+          }
         }
-      }
-      // B-19：散装文件统一做一次可读性探测（只读卷/UNC/OneDrive 占位/超时），
-      // 失败逐条进报告，不阻塞其余文件入库。bundle 是目录，跳过探测。
-      const probe = await probeImportFiles(files.filter((p) => !isBundlePath(p)))
-      const bundles = files.filter((p) => isBundlePath(p))
-      for (const f of probe.failures) {
-        pushImportFailure(counters, f.path, `文件不可读：${f.reason}`)
-      }
-      const loose = safeAddPhotos(
-        photoStore,
-        [...probe.readable, ...bundles],
-        undefined,
-        importAddOptions(duplicatePolicy, counters)
-      )
-      for (const p of loose) processing?.enqueue(p.id)
-      if (under && loose.length > 0) {
-        photoStore.assignPhotosToFolder(
-          under,
-          loose.map((p) => p.id)
+        if (cancelRequested) {
+          return buildImportReport(mirrored, counters, {
+            truncated,
+            failedPaths,
+            failedDirs,
+            fileCount: fileCount + files.length
+          })
+        }
+        await waitIfPaused()
+        if (cancelRequested) {
+          return buildImportReport(mirrored, counters, {
+            truncated,
+            failedPaths,
+            failedDirs,
+            fileCount: fileCount + files.length
+          })
+        }
+        // B-19：散装文件统一做一次可读性探测（只读卷/UNC/OneDrive 占位/超时），
+        // 失败逐条进报告，不阻塞其余文件入库。bundle 是目录，跳过探测。
+        const probe = await probeImportFiles(files.filter((p) => !isBundlePath(p)))
+        if (cancelRequested) {
+          return buildImportReport(mirrored, counters, {
+            truncated,
+            failedPaths,
+            failedDirs,
+            fileCount: fileCount + files.length
+          })
+        }
+        const bundles = files.filter((p) => isBundlePath(p))
+        for (const f of probe.failures) {
+          pushImportFailure(counters, f.path, `文件不可读：${f.reason}`)
+        }
+        const loose = safeAddPhotos(
+          photoStore,
+          [...probe.readable, ...bundles],
+          undefined,
+          importAddOptions(duplicatePolicy, counters)
         )
-      }
-      return buildImportReport([...loose, ...mirrored], counters, {
-        truncated,
-        failedPaths,
-        failedDirs,
-        fileCount: fileCount + files.length
-      })
+        for (const p of loose) processing?.enqueue(p.id)
+        if (under && loose.length > 0) {
+          photoStore.assignPhotosToFolder(
+            under,
+            loose.map((p) => p.id)
+          )
+        }
+        return buildImportReport([...loose, ...mirrored], counters, {
+          truncated,
+          failedPaths,
+          failedDirs,
+          fileCount: fileCount + files.length
+        })
       } catch (err) {
         taskRegistry.fail(importTask.id, err instanceof Error ? err.message : String(err))
         throw err
