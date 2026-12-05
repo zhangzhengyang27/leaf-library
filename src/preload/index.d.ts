@@ -700,6 +700,29 @@ export interface API {
       requested: number
       cancelled: boolean
     }>
+    /** E-06：只写描述或只加标签（动作宏步骤拆分） */
+    batchField: (
+      ids: string[],
+      field: 'description' | 'tags'
+    ) => Promise<{
+      done: number
+      skipped: number
+      failed: number
+      failedIds: string[]
+      tokens: { prompt: number; completion: number }
+      requested: number
+      cancelled: boolean
+    }>
+    /** E-06：按内容归入现有文件夹（模型只返回文件夹名） */
+    batchClassify: (ids: string[]) => Promise<{
+      done: number
+      skipped: number
+      failed: number
+      failedIds: string[]
+      tokens: { prompt: number; completion: number }
+      requested: number
+      cancelled: boolean
+    }>
     batchVision: (ids: string[]) => Promise<{
       done: number
       skipped: number

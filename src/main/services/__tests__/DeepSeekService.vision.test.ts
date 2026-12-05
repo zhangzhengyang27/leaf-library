@@ -10,6 +10,8 @@ import {
   VISION_PROBE_PNG_BASE64,
   batchVisionMeta,
   batchMeta,
+  batchMetaField,
+  batchClassify,
   autoTagPhotoOnImport,
   cancelBatch,
   clearApiKey,
@@ -83,10 +85,16 @@ const repos = vi.hoisted(() => ({
     setTags: vi.fn(),
     setAnalysisStage: vi.fn()
   },
-  tagRepository: { all: vi.fn(() => []) }
+  tagRepository: { all: vi.fn(() => []) },
+  photoFolderRepository: {
+    list: vi.fn((): Array<{ id: string; name: string }> => []),
+    assignPhotos: vi.fn(() => 1)
+  }
 }))
 vi.mock('../../db/repos/PhotoRepository', () => ({ photoRepository: repos.photoRepository }))
-vi.mock('../../db/repos/TagRepository', () => ({ tagRepository: repos.tagRepository }))
+vi.mock('../../db/repos/PhotoFolderRepository', () => ({
+  photoFolderRepository: repos.photoFolderRepository
+}))
 vi.mock('../../db/repos/PrefRepository', () => {
   const store = new Map<string, string>()
   return {
@@ -214,6 +222,9 @@ beforeEach(() => {
   repos.photoRepository.addTagToPhotos.mockReset()
   repos.photoRepository.setTags.mockReset()
   repos.photoRepository.setAnalysisStage.mockReset()
+  repos.photoFolderRepository.list.mockReset()
+  repos.photoFolderRepository.list.mockReturnValue([])
+  repos.photoFolderRepository.assignPhotos.mockReset()
   thumbs.getCachedPath.mockReset()
   thumbs.generate.mockReset()
   thumbs.getCachedPath.mockReturnValue(smallJpgPath)
@@ -709,6 +720,51 @@ describe('E-07 AI 批量预览/撤销', () => {
     expect(repos.photoRepository.setDescription).toHaveBeenLastCalledWith('u1', '手写备注')
     expect(repos.photoRepository.setTags).toHaveBeenLastCalledWith('u1', ['保留'])
     expect(undoLastAiBatch()).toMatchObject({ ok: false, restored: 0 })
+  })
+})
+
+describe('E-06 AI 步骤拆分', () => {
+  it('只写描述时不追加标签', async () => {
+    expect(setApiKey('sk-field-test-key-12345678').ok).toBe(true)
+    expect(setDescriptionPolicy('empty-only').ok).toBe(true)
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) =>
+      makePhoto({ id, docText: '这是一段足够长的素材正文，用来生成描述', tags: ['旧'] })
+    )
+    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
+    const r = await batchMetaField(['f1'], 'description')
+    expect(r.done).toBe(1)
+    expect(repos.photoRepository.setDescription).toHaveBeenCalledWith('f1', '一只橘猫趴在窗台')
+    expect(repos.photoRepository.addTagToPhotos).not.toHaveBeenCalled()
+  })
+
+  it('只加标签时不改描述', async () => {
+    expect(setApiKey('sk-field-test-key-12345678').ok).toBe(true)
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) =>
+      makePhoto({ id, docText: '这是一段足够长的素材正文，用来生成标签', description: '手写' })
+    )
+    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
+    const r = await batchMetaField(['f2'], 'tags')
+    expect(r.done).toBe(1)
+    expect(repos.photoRepository.setDescription).not.toHaveBeenCalled()
+    expect(repos.photoRepository.addTagToPhotos).toHaveBeenCalledWith(['f2'], '猫')
+  })
+
+  it('归类只接受现有文件夹名；未知归类计 skipped', async () => {
+    expect(setApiKey('sk-field-test-key-12345678').ok).toBe(true)
+    repos.photoFolderRepository.list.mockReturnValue([{ id: 'folder-1', name: '设计' }])
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) =>
+      makePhoto({ id, docText: '一张海报设计稿，主色是蓝色' })
+    )
+    fetchMock.mockResolvedValueOnce(chatResponse('{"folder":"设计"}'))
+    const r = await batchClassify(['c1'])
+    expect(r).toMatchObject({ done: 1, skipped: 0, failed: 0 })
+    expect(repos.photoFolderRepository.assignPhotos).toHaveBeenCalledWith('folder-1', ['c1'])
+
+    repos.photoFolderRepository.assignPhotos.mockClear()
+    fetchMock.mockResolvedValueOnce(chatResponse('{"folder":"不存在的文件夹"}'))
+    const r2 = await batchClassify(['c2'])
+    expect(r2).toMatchObject({ done: 0, skipped: 1 })
+    expect(repos.photoFolderRepository.assignPhotos).not.toHaveBeenCalled()
   })
 })
 

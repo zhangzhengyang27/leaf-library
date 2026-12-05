@@ -17,6 +17,9 @@ export type MacroStep =
   | { type: 'webp' }
   | { type: 'moveToFolder'; folderId: string }
   | { type: 'aiMeta' }
+  | { type: 'aiDescribe' }
+  | { type: 'aiTags' }
+  | { type: 'aiClassify' }
   | { type: 'aiRename'; instruction: string }
 
 export interface AssetMacro {
@@ -115,6 +118,25 @@ export function useAssetMacros(): {
             if (r.failed > 0) {
               toast.warning(`AI 摘要/标签：${r.done} 成功，${r.skipped} 跳过，${r.failed} 失败`)
             }
+            break
+          }
+          case 'aiDescribe': {
+            const r = await window.api.ai.batchField(ids, 'description')
+            if (r.failed > 0) {
+              toast.warning(`AI 描述：${r.done} 成功，${r.skipped} 跳过，${r.failed} 失败`)
+            }
+            break
+          }
+          case 'aiTags': {
+            const r = await window.api.ai.batchField(ids, 'tags')
+            if (r.failed > 0) {
+              toast.warning(`AI 标签：${r.done} 成功，${r.skipped} 跳过，${r.failed} 失败`)
+            }
+            break
+          }
+          case 'aiClassify': {
+            const r = await window.api.ai.batchClassify(ids)
+            toast.info(`AI 归类：${r.done} 已归入文件夹，${r.skipped} 无法判断，${r.failed} 失败`)
             break
           }
           case 'aiRename': {

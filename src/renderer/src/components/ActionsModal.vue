@@ -35,6 +35,9 @@ const STEP_LABELS: Record<MacroStep['type'], string> = {
   webp: '转换为 WebP',
   moveToFolder: '移入文件夹',
   aiMeta: 'AI 摘要 + 标签',
+  aiDescribe: 'AI 写描述',
+  aiTags: 'AI 加标签',
+  aiClassify: 'AI 归类到文件夹',
   aiRename: 'AI 按描述重命名'
 }
 
@@ -57,6 +60,9 @@ function addStep(type: MacroStep['type']): void {
     webp: { type: 'webp' },
     moveToFolder: { type: 'moveToFolder', folderId: data.folders.value[0]?.id ?? '' },
     aiMeta: { type: 'aiMeta' },
+    aiDescribe: { type: 'aiDescribe' },
+    aiTags: { type: 'aiTags' },
+    aiClassify: { type: 'aiClassify' },
     aiRename: { type: 'aiRename', instruction: '按内容重命名，保留项目名' }
   }
   stepsDraft.value.push(defaults[type])
@@ -79,6 +85,12 @@ function stepSummary(s: MacroStep): string {
     }
     case 'aiMeta':
       return 'AI 生成摘要与标签'
+    case 'aiDescribe':
+      return 'AI 只生成描述'
+    case 'aiTags':
+      return 'AI 只追加标签'
+    case 'aiClassify':
+      return 'AI 按内容归入文件夹'
     case 'aiRename':
       return `AI 按「${s.instruction || '（空）'}」生成命名模板`
   }

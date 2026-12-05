@@ -276,6 +276,8 @@ const api: API = {
     getTagPolicy: () => ipcRenderer.invoke('ai:getTagPolicy'),
     setTagPolicy: (policy) => ipcRenderer.invoke('ai:setTagPolicy', policy),
     batchMeta: (ids) => ipcRenderer.invoke('ai:batchMeta', ids),
+    batchField: (ids, field) => ipcRenderer.invoke('ai:batchField', ids, field),
+    batchClassify: (ids) => ipcRenderer.invoke('ai:batchClassify', ids),
     batchVision: (ids) => ipcRenderer.invoke('ai:batchVision', ids),
     previewMeta: (ids, mode) => ipcRenderer.invoke('ai:previewMeta', ids, mode),
     batchUndoInfo: () => ipcRenderer.invoke('ai:batchUndoInfo'),
@@ -410,8 +412,7 @@ const api: API = {
     setProcessingPaused: (paused) => ipcRenderer.invoke('photos:setProcessingPaused', paused),
     retryFailedProcessing: () => ipcRenderer.invoke('photos:retryFailedProcessing'),
     // F18：ZIP 内容浏览
-    listZipEntries: (id, parentPath) =>
-      ipcRenderer.invoke('photos:listZipEntries', id, parentPath),
+    listZipEntries: (id, parentPath) => ipcRenderer.invoke('photos:listZipEntries', id, parentPath),
     extractZipEntry: (id, entryName, parentPath) =>
       ipcRenderer.invoke('photos:extractZipEntry', id, entryName, parentPath),
     readTextFile: (filePath, maxBytes) =>

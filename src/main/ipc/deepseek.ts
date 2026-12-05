@@ -1,6 +1,8 @@
 import type { BrowserWindow } from 'electron'
 import {
+  batchClassify,
   batchMeta,
+  batchMetaField,
   batchVisionMeta,
   cancelBatch,
   clearApiKey,
@@ -123,6 +125,16 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
     'ai:batchMeta': async (_e, ids: unknown) => {
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
       return batchMeta(list, sendBatchProgress)
+    },
+
+    // E-06：动作宏把 AI 摘要拆成「只写描述 / 只加标签 / 按内容归类」三个独立步骤
+    'ai:batchField': async (_e, ids: unknown, field: unknown) => {
+      const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
+      return batchMetaField(list, field === 'tags' ? 'tags' : 'description', sendBatchProgress)
+    },
+    'ai:batchClassify': async (_e, ids: unknown) => {
+      const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
+      return batchClassify(list, sendBatchProgress)
     },
 
     // E-07：执行前预览 10 条差异；结果缓存给同批 batch 调用复用
