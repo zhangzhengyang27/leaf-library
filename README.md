@@ -12,6 +12,10 @@
 
 ![Leaf 素材库主界面](docs/images/screenshot-main.png)
 
+四步速览：主界面 → 网格 → 检查器 → 搜索结果（由真实界面截图合成，非示意稿）。
+
+![Leaf 四步演示](docs/images/demo.gif)
+
 ## 5 分钟上手
 
 1. **安装**：到 [Releases](https://github.com/zhangzhengyang27/leaf-library/releases/latest) 下载当前平台安装包（macOS `.dmg` / Windows `.exe` / Linux `.AppImage`）。未签名包首次打开需在系统设置里放行，见 [`docs/RELEASE_SIGNING.md`](docs/RELEASE_SIGNING.md)。

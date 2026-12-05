@@ -44,7 +44,7 @@ Content-Type: application/json
 }
 ```
 
-重启客户端后，让它列出工具，应能看到 `leaf_photos_search` 等 20 个工具。
+重启客户端后，让它列出工具，应能看到 `leaf_photos_search` 等 25 个工具。
 
 ## 3. Cursor
 
@@ -79,7 +79,7 @@ cloudflared tunnel --url http://127.0.0.1:43127
    - 名称填 `Leaf`，URL 填隧道地址 + `/mcp`；
    - 若界面支持自定义请求头，添加 `x-leaf-token: <token>`。
 4. 若客户端只支持 OAuth/无鉴权、不能加自定义头，不要直接把端口暴露公网；在本机加一层反向代理注入 `x-leaf-token`，或改用 Claude Desktop / Cursor 的本地 HTTP 配置。
-5. 让 ChatGPT 列出工具，确认能看到 `leaf_photos_search` 等 20 个工具；先跑只读提示，确认返回的是自己的库。
+5. 让 ChatGPT 列出工具，确认能看到 `leaf_photos_search` 等 25 个工具；先跑只读提示，确认返回的是自己的库。
 
 安全边界：
 
@@ -99,7 +99,11 @@ cloudflared tunnel --url http://127.0.0.1:43127
 | `leaf_list_folders`       | 列出文件夹（层级路径、素材数）                     | 读    |
 | `leaf_list_smart_albums`  | 列出智能收藏夹与规则                               | 读    |
 | `leaf_list_annotations`   | 读取单条素材的批注/区域框/时间点                   | 读    |
-| `leaf_export_manifest`    | 导出 CSV 清单（文件名/文件夹/标签/评分/描述/来源） | 读    |
+| `leaf_create_smart_album` | 新建智能收藏夹（规则为对象或 JSON 字符串）         | 写    |
+| `leaf_update_smart_album` | 改智能收藏夹名称/规则                              | 写    |
+| `leaf_delete_smart_album` | 删除智能收藏夹                                     | 写    |
+| `leaf_create_annotation`  | 给素材加区域/时间点批注（像素坐标，最小 10×10）    | 写    |
+| `leaf_delete_annotation`  | 删除单条批注                                       | 写    || `leaf_export_manifest`    | 导出 CSV 清单（文件名/文件夹/标签/评分/描述/来源） | 读    |
 | `leaf_list_undo`          | 查看最近可撤销的写操作                             | 读    |
 | `leaf_add_tags`           | 给指定素材加标签                                   | 写    |
 | `leaf_remove_tags`        | 从指定素材移除标签                                 | 写    |
@@ -178,7 +182,7 @@ I-10 起支持多 token：主 token 全权；设置页可创建带 scope、过�
 | 步骤        | Claude Desktop                     | Cursor                  | ChatGPT                |
 | ----------- | ---------------------------------- | ----------------------- | ---------------------- |
 | 1. 连接     | 重启后 MCP 状态为 connected        | Settings → MCP 显示绿色 | Connector 状态为 ready |
-| 2. 列工具   | 20 个 `leaf_*` 工具                | 同左                    | 同左                   |
+| 2. 列工具   | 25 个 `leaf_*` 工具                | 同左                    | 同左                   |
 | 3. 只读检索 | `leaf_photos_search` 返回本库素材  | 同左                    | 同左                   |
 | 4. 取详情   | `leaf_photo_detail` 字段完整       | 同左                    | 同左                   |
 | 5. 缩略图   | `leaf_get_image` 返回图片          | 同左                    | 同左                   |
