@@ -27,6 +27,7 @@ import type { AssetProcessingService } from '../services/AssetProcessingService'
 import { getThumbnailService } from '../services/ThumbnailService'
 import { writeXmpSidecar } from '../services/xmpSidecar'
 import { listInstalledFontFamilies } from '../services/systemFonts'
+import { normalizeVariationAxes } from '../utils/fontMeta'
 import { buildSmartAlbumWhere, type CompiledWhere } from '../db/smartAlbumRules'
 import type { PageSortCol } from '../db/repos/PhotoRepository'
 import fontkit from 'fontkit'
@@ -1577,7 +1578,12 @@ export function registerPhotoIpcHandlers(
     installedFontFamilies: () => listInstalledFontFamilies(),
     fontInfo: (
       filePath: string
-    ): { familyName: string; subfamilyName: string; fullName: string } | null => {
+    ): {
+      familyName: string
+      subfamilyName: string
+      fullName: string
+      variationAxes: Array<{ tag: string; name: string; min: number; default: number; max: number }>
+    } | null => {
       // 仅允许已入库素材路径（与 readTextFile 同一约束），防任意文件解析。
       // 含软删行：回收站里的字体也要能看名字（21:22 产物原本就是 IncludingDeleted）
       if (!photoStore.getPhotoByPathIncludingDeleted(filePath)) return null
@@ -1586,10 +1592,12 @@ export function registerPhotoIpcHandlers(
         // .ttc 集合取第一个字体
         const font = 'fonts' in opened ? opened.fonts[0] : opened
         if (!font?.familyName) return null
+        const variationAxes = normalizeVariationAxes(font.variationAxes)
         return {
           familyName: font.familyName,
           subfamilyName: font.subfamilyName ?? '',
-          fullName: font.fullName ?? font.familyName
+          fullName: font.fullName ?? font.familyName,
+          variationAxes
         }
       } catch (err) {
         console.error('[photos:fontInfo] parse failed:', filePath, err)

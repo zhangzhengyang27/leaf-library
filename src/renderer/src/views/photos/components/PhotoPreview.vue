@@ -333,7 +333,36 @@
               安装字体
             </button>
           </div>
-          <!-- F-06：自定义样本、字号、字重；预设覆盖中/英/日/韩/符号 -->
+          <!-- F-06：可变字体轴（wght/wdth/opsz 等），滑杆实时改样张 -->
+          <div v-if="fontAxes.length" class="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <label
+              v-for="axis in fontAxes"
+              :key="axis.tag"
+              class="flex min-w-[180px] flex-1 items-center gap-2 text-[11px] text-gray-400"
+            >
+              <span class="w-16 shrink-0 truncate" :title="`${axis.name} (${axis.tag})`">
+                {{ axis.name }}
+              </span>
+              <input
+                v-model.number="fontAxisValues[axis.tag]"
+                type="range"
+                :min="axis.min"
+                :max="axis.max"
+                :step="(axis.max - axis.min) / 100"
+                class="min-w-0 flex-1 accent-white"
+              />
+              <span class="w-10 shrink-0 text-right tabular-nums text-gray-300">
+                {{ Math.round(fontAxisValues[axis.tag] ?? axis.default) }}
+              </span>
+            </label>
+            <button
+              type="button"
+              class="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-gray-300 hover:bg-white/10"
+              @click.stop="resetFontAxes"
+            >
+              重置轴
+            </button>
+          </div>
           <div class="mb-5 flex flex-wrap items-center gap-2 text-[11px]">
             <input
               v-model="fontSampleText"
@@ -382,8 +411,10 @@
             </button>
           </div>
           <p class="break-all leading-tight" :style="fontPreviewStyle">{{ fontSampleText }}</p>
-          <p class="mt-6 break-all text-2xl" :style="fontSampleStyle">永远相信美好的事情即将发生</p>
-          <p class="mt-6 break-all text-base" :style="fontSampleStyle">
+          <p class="mt-6 break-all text-2xl" :style="fontSampleFullStyle">
+            永远相信美好的事情即将发生
+          </p>
+          <p class="mt-6 break-all text-base" :style="fontSampleFullStyle">
             The quick brown fox jumps over the lazy dog. 0123456789
           </p>
           <!-- ⑤（Eagle 4.0 字体预览）：字形表——抽样字符逐个检测，缺字形标红 -->
@@ -410,7 +441,7 @@
                 :key="i"
                 class="flex h-7 w-7 items-center justify-center rounded-sm text-[15px]"
                 :class="glyphMissingSet.has(i) ? 'bg-red-500/25 text-red-300' : 'text-gray-200'"
-                :style="fontSampleStyle"
+                :style="fontSampleFullStyle"
                 :title="`U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`"
                 >{{ ch }}</span
               >
@@ -2115,6 +2146,27 @@ async function scanMissingGlyphs(): Promise<void> {
 
 const fontSampleStyle = ref<Record<string, string>>({})
 const fontRealName = ref<string | null>(null)
+/** F-06：可变字体轴（wght/wdth 等），非可变字体为空 */
+interface FontAxis {
+  tag: string
+  name: string
+  min: number
+  default: number
+  max: number
+}
+const fontAxes = ref<FontAxis[]>([])
+const fontAxisValues = ref<Record<string, number>>({})
+const fontVariationSettings = computed(() =>
+  fontAxes.value.length
+    ? fontAxes.value
+        .map((axis) => `"${axis.tag}" ${fontAxisValues.value[axis.tag] ?? axis.default}`)
+        .join(', ')
+    : ''
+)
+const fontSampleFullStyle = computed<Record<string, string>>(() => ({
+  ...fontSampleStyle.value,
+  ...(fontVariationSettings.value ? { fontVariationSettings: fontVariationSettings.value } : {})
+}))
 /** F-05：null=检测中/无法判断，true/false=与系统字体库比对结果 */
 const fontInstalled = ref<boolean | null>(null)
 // F-06：样张自定义；字号/字重只影响主样张，字形表保持 15px 网格
@@ -2130,7 +2182,7 @@ const fontSampleText = ref('AaBbCc 0123 永远相信美好的事情即将发生'
 const fontSampleSize = ref(48)
 const fontWeight = ref(500)
 const fontPreviewStyle = computed<Record<string, string>>(() => ({
-  ...fontSampleStyle.value,
+  ...fontSampleFullStyle.value,
   fontSize: `${fontSampleSize.value}px`,
   fontWeight: String(fontWeight.value)
 }))
@@ -2152,6 +2204,8 @@ watch(
     glyphChars.value = []
     glyphMissingSet.value = new Set()
     glyphScanError.value = ''
+    fontAxes.value = []
+    fontAxisValues.value = {}
     // 先释放上一个字体，避免 document.fonts 无限增长（审查修复：按 lastFamily 清理）
     if (lastFontFamily) {
       for (const f of Array.from(document.fonts)) {
@@ -2177,6 +2231,10 @@ watch(
           info?.subfamilyName && !/^regular$/i.test(info.subfamilyName)
             ? `${info.familyName} ${info.subfamilyName}`
             : (info?.familyName ?? null)
+        fontAxes.value = info?.variationAxes ?? []
+        fontAxisValues.value = Object.fromEntries(
+          fontAxes.value.map((axis) => [axis.tag, axis.default])
+        )
         if (!info?.familyName) return
         const families = await getInstalledFontFamilies()
         if (props.photo?.id !== fontPhotoId) return
@@ -2206,6 +2264,11 @@ watch(
   },
   { immediate: true }
 )
+
+/** F-06：把所有可变轴恢复到字体默认值 */
+function resetFontAxes(): void {
+  fontAxisValues.value = Object.fromEntries(fontAxes.value.map((axis) => [axis.tag, axis.default]))
+}
 
 /** F-05：未安装时打开字体文件，交给系统字体查看器/安装器 */
 async function installFont(): Promise<void> {

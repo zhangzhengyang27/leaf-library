@@ -736,9 +736,18 @@ export interface API {
     lockVerify: (password: string) => Promise<boolean>
     lockClear: (password: string) => Promise<boolean>
     lockLock: () => Promise<void>
-    fontInfo: (
-      filePath: string
-    ) => Promise<{ familyName: string; subfamilyName: string; fullName: string } | null>
+    fontInfo: (filePath: string) => Promise<{
+      familyName: string
+      subfamilyName: string
+      fullName: string
+      variationAxes: Array<{
+        tag: string
+        name: string
+        min: number
+        default: number
+        max: number
+      }>
+    } | null>
     /** F-05：系统已安装字体族（缓存，首次可能稍慢） */
     installedFontFamilies: () => Promise<string[]>
     fontGlyphs: (
