@@ -51,13 +51,33 @@ function build() {
     }
   }
 
+  /**
+   * E-09：执行前成本预估。优先用同任务历史均价（含输入/输出 token 与缓存命中），
+   * 没有历史时只说明“将调用 N 次”，不编造单价。预算已超限时明确提示会被拦截。
+   */
+  async function costHint(task: 'text' | 'vision', count: number): Promise<string> {
+    if (count <= 0) return ''
+    try {
+      const usage = await window.api.ai.usage()
+      const stat = usage.byTask[task]
+      if (stat.calls > 0) {
+        const avg = stat.estimatedCost / stat.calls
+        return `按历史均价约 ¥${(avg * count).toFixed(4)}（${count} 次）`
+      }
+      return `将调用 ${count} 次；暂无历史均价，费用以实际 token 为准`
+    } catch {
+      return `将调用 ${count} 次；费用以实际 token 为准`
+    }
+  }
+
   async function run(ids: string[]): Promise<void> {
     if (running || ids.length === 0) return
     const policyHint = await descriptionPolicyHint()
+    const estimate = await costHint('text', Math.min(ids.length, 200))
     requestConfirm(
       'AI 批量摘要与标签',
       `将对 ${ids.length} 个素材逐个调用 DeepSeek（每条一次请求，最多 200 条）。` +
-        `\n\n只有带正文或 OCR 文字的素材会被处理；${policyHint}；` +
+        `\n\n${estimate}；只有带正文或 OCR 文字的素材会被处理；${policyHint}；` +
         '标签按同名复用、重复跑不会长重复行。',
       '开始',
       async () => {
@@ -110,10 +130,13 @@ function build() {
     if (textCount) routes.push(`${textCount} 个素材走文本模型`)
     const scope = routes.join('，')
     const policyHint = await descriptionPolicyHint()
+    const visionEstimate = await costHint('vision', visionCount)
+    const textEstimate = await costHint('text', textCount)
+    const estimate = [visionEstimate, textEstimate].filter(Boolean).join('；')
     requestConfirm(
       'AI 摘要与标签',
       `将对 ${scope}（每条一次请求，最多 200 条）。` +
-        `\n\n看图打标只把库内缩略图（≤768px）发给模型，原图不出库；` +
+        `\n\n${estimate ? `${estimate}。` : ''}看图打标只把库内缩略图（≤768px）发给模型，原图不出库；` +
         `${policyHint}；标签按同名复用、重复跑不会长重复行。`,
       '开始',
       async () => {
