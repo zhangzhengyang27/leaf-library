@@ -308,6 +308,7 @@ import ExtensionGuideModal from '@views/photos/components/ExtensionGuideModal.vu
 import ImportReportModal from '@views/photos/components/ImportReportModal.vue'
 import FreeformCanvas from '@views/photos/components/FreeformCanvas.vue'
 import type { Photo } from '../../types/photo'
+import { buildRecentItems, splitMoreItems } from './constants/contextMenuSections'
 import { usePhotoData, bindProcessingProgress, bindViewWatcher } from './composables/usePhotoData'
 import { usePhotoFilters } from './composables/usePhotoFilters'
 import { usePhotoSearch } from './composables/usePhotoSearch'
@@ -489,6 +490,52 @@ function handleDragPhotos({ photo, e }: { photo: Photo; e: DragEvent }): void {
 
 const menu = useContextMenu()
 const toast = useToast()
+
+// —— G-03：右键菜单「最近使用 / 更多」——
+// 图标、子菜单类操作不折叠（嵌套层级由 UContextMenu 统一处理），只把低频叶子项收进「更多」。
+const MORE_MENU_KEYS = [
+  'new-window',
+  'open-with',
+  'export-csv',
+  'move-lib',
+  'collage',
+  'batch-rename',
+  'ai-batch-meta',
+  'paste-tags',
+  'replace-file',
+  'reextract-cover',
+  'copy-frame',
+  'save-frame',
+  'refresh-thumb',
+  'reanalyze-color',
+  'gray-preview',
+  'brief',
+  'advanced',
+  'set-cover',
+  'rate-0',
+  'remove-from-folder'
+] as const
+const RECENT_MENU_KEY = 'leaf.context-recent'
+const RECENT_MENU_LIMIT = 5
+
+function loadRecentMenuKeys(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_MENU_KEY)
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function rememberMenuKey(key: string): void {
+  try {
+    const next = [key, ...loadRecentMenuKeys().filter((k) => k !== key)].slice(0, RECENT_MENU_LIMIT)
+    localStorage.setItem(RECENT_MENU_KEY, JSON.stringify(next))
+  } catch {
+    /* ignore */
+  }
+}
 
 /** D-012 就地重命名：当前正在重命名的素材 id（F2 / 右键触发） */
 const renamingId = ref<string | null>(null)
@@ -971,11 +1018,26 @@ function openPhotoContextMenu({ photo, x, y }: { photo: Photo; x: number; y: num
     danger: true
   })
 
+  // G-03：最近使用置顶，低频项收进「更多」；搜索框仍覆盖主菜单全部可见项
+  const { main, more } = splitMoreItems(items, MORE_MENU_KEYS)
+  const recent = buildRecentItems(items, loadRecentMenuKeys()).slice(0, 3)
+  const finalItems: MenuItem[] = recent.length
+    ? [...recent, { key: 'd-recent', divider: true }, ...main]
+    : main
+  if (more.length > 0) {
+    finalItems.push({
+      key: 'more',
+      label: `更多操作（${more.length}）`,
+      children: more
+    })
+  }
+
   menu.open(
     x,
     y,
-    items,
+    finalItems,
     (rawKey) => {
+      rememberMenuKey(rawKey)
       // 统一错误兜底（审查 P3-36）：菜单动作里的裸 await 任一 reject
       // 曾成为无提示的 unhandled rejection
       void (async () => {
@@ -995,6 +1057,7 @@ async function handleMenuAction(rawKey: string, ids: string[], photo: Photo): Pr
   {
     // 子菜单派发：UContextMenu 以 sub:<parent>:<child> 回传，归一成既有 key
     let key = rawKey
+    if (key.startsWith('sub:more:')) key = key.slice('sub:more:'.length)
     if (key.startsWith('sub:copy-more:')) key = key.slice('sub:copy-more:'.length)
     if (key.startsWith('sub:thumbbg:')) key = `thumbbg-${key.slice('sub:thumbbg:'.length)}`
     if (key.startsWith('sub:set-wallpaper:'))

@@ -45,17 +45,30 @@ function visibleItems(): Array<{ item: MenuItem; index: number }> {
   const q = query.value.trim().toLowerCase()
   const all = s.items
   if (!s.searchable || !q) return all.map((item, index) => ({ item, index }))
-  const match = (it: MenuItem): boolean => !it.divider && (it.label ?? '').toLowerCase().includes(q)
-  return all
+  const matches = (it: MenuItem): boolean =>
+    !it.divider &&
+    ((it.label ?? '').toLowerCase().includes(q) ||
+      (it.children ?? []).some((c) => !c.divider && (c.label ?? '').toLowerCase().includes(q)))
+  const visible = all
     .map((item, index) => ({ item, index }))
     .filter(({ item, index }) => {
       if (item.divider) {
         const prev = all[index - 1]
         const next = all[index + 1]
-        return Boolean(prev && next && match(prev) && match(next))
+        return Boolean(prev && next && matches(prev) && matches(next))
       }
-      return match(item)
+      return matches(item)
     })
+  // 子项命中但父项标题未命中时，在父项标题后带出命中子项名，避免只看到「更多操作」
+  return visible.map(({ item, index }) => {
+    if ((item.label ?? '').toLowerCase().includes(q)) return { item, index }
+    const child = (item.children ?? []).find(
+      (c) => !c.divider && (c.label ?? '').toLowerCase().includes(q)
+    )
+    return child
+      ? { item: { ...item, label: `${item.label} · ${child.label}` }, index }
+      : { item, index }
+  })
 }
 
 function pickableIndexes(): number[] {
