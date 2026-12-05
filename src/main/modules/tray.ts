@@ -31,6 +31,19 @@ function buildTrayMenu(): Menu {
       click: () => sendAfterShow('app:menu-action', { action: 'import-files' })
     },
     {
+      label: '最近',
+      submenu: [
+        {
+          label: '最近添加',
+          click: () => sendAfterShow('app:menu-action', { action: 'recent-added' })
+        },
+        {
+          label: '最近查看',
+          click: () => sendAfterShow('app:menu-action', { action: 'recent-viewed' })
+        }
+      ]
+    },
+    {
       label: '截图',
       click: () => {
         void screenshotService.startCapture('region')

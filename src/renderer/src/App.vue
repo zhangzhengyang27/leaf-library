@@ -156,6 +156,13 @@ onMounted(() => {
       case 'focus-search':
         document.getElementById('library-search')?.focus()
         break
+      // G-14：托盘「最近」子菜单，复用主窗口既有视图
+      case 'recent-added':
+        runInLibrary(() => useLibraryTabs().setView('recent', '最近添加'))
+        break
+      case 'recent-viewed':
+        runInLibrary(() => useLibraryTabs().setView('recents', '最近查看'))
+        break
       case 'synthesize-shortcut': {
         // 编辑菜单加速键（⌘C/⌘X/⌘A）在 macOS 会被原生菜单吞掉 renderer 的
         // keydown（electron#32477），主进程 native copy/cut 后要求这里合成
