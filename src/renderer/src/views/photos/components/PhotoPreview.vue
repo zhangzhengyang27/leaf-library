@@ -242,12 +242,60 @@
           v-else-if="isFontAsset"
           class="w-full h-full overflow-y-auto bg-white/5 rounded-xl p-8 text-white"
         >
-          <p class="mb-6 text-sm text-gray-300">
+          <p class="mb-4 text-sm text-gray-300">
             {{ fontRealName ?? photo.fileName }}
           </p>
-          <p class="text-5xl font-medium break-all" :style="fontSampleStyle">AaBbCc 0123</p>
-          <p class="text-3xl mt-6 break-all" :style="fontSampleStyle">永远相信美好的事情即将发生</p>
-          <p class="text-xl mt-6 break-all" :style="fontSampleStyle">
+          <!-- F-06：自定义样本、字号、字重；预设覆盖中/英/日/韩/符号 -->
+          <div class="mb-5 flex flex-wrap items-center gap-2 text-[11px]">
+            <input
+              v-model="fontSampleText"
+              maxlength="120"
+              class="h-7 min-w-[220px] flex-1 rounded border border-white/15 bg-black/20 px-2 text-gray-100 placeholder:text-gray-500 focus:border-white/35 focus:outline-none"
+              placeholder="输入自定义预览文字"
+            />
+            <label class="flex items-center gap-1 text-gray-400">
+              字号
+              <input
+                v-model.number="fontSampleSize"
+                type="range"
+                min="16"
+                max="96"
+                step="2"
+                class="w-24 accent-white"
+              />
+              <span class="w-7 tabular-nums text-gray-300">{{ fontSampleSize }}</span>
+            </label>
+            <label class="flex items-center gap-1 text-gray-400">
+              字重
+              <select
+                v-model.number="fontWeight"
+                class="h-7 rounded border border-white/15 bg-black/20 px-1 text-gray-100 focus:outline-none"
+              >
+                <option v-for="w in FONT_WEIGHTS" :key="w" :value="w">{{ w }}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="h-7 rounded bg-white/10 px-2 text-gray-300 hover:bg-white/20"
+              @click="resetFontSample"
+            >
+              恢复默认
+            </button>
+          </div>
+          <div class="mb-5 flex flex-wrap gap-1.5">
+            <button
+              v-for="preset in FONT_SAMPLE_PRESETS"
+              :key="preset.label"
+              type="button"
+              class="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-gray-300 hover:border-white/30 hover:bg-white/10"
+              @click="fontSampleText = preset.text"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+          <p class="break-all leading-tight" :style="fontPreviewStyle">{{ fontSampleText }}</p>
+          <p class="mt-6 break-all text-2xl" :style="fontSampleStyle">永远相信美好的事情即将发生</p>
+          <p class="mt-6 break-all text-base" :style="fontSampleStyle">
             The quick brown fox jumps over the lazy dog. 0123456789
           </p>
           <!-- ⑤（Eagle 4.0 字体预览）：字形表——抽样字符逐个检测，缺字形标红 -->
@@ -1658,6 +1706,29 @@ async function scanMissingGlyphs(): Promise<void> {
 
 const fontSampleStyle = ref<Record<string, string>>({})
 const fontRealName = ref<string | null>(null)
+// F-06：样张自定义；字号/字重只影响主样张，字形表保持 15px 网格
+const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const
+const FONT_SAMPLE_PRESETS = [
+  { label: '中文', text: '永远相信美好的事情即将发生' },
+  { label: 'English', text: 'The quick brown fox jumps over the lazy dog.' },
+  { label: '日本語', text: 'いろはにほへと ちりぬるを 色は匂へど' },
+  { label: '한국어', text: '다람쥐 헌 쳇바퀴에 타고파' },
+  { label: '符号', text: 'AaBbCc 0123 !@#$%&*()[]{}<>/\\|' }
+] as const
+const fontSampleText = ref('AaBbCc 0123 永远相信美好的事情即将发生')
+const fontSampleSize = ref(48)
+const fontWeight = ref(500)
+const fontPreviewStyle = computed<Record<string, string>>(() => ({
+  ...fontSampleStyle.value,
+  fontSize: `${fontSampleSize.value}px`,
+  fontWeight: String(fontWeight.value)
+}))
+
+function resetFontSample(): void {
+  fontSampleText.value = 'AaBbCc 0123 永远相信美好的事情即将发生'
+  fontSampleSize.value = 48
+  fontWeight.value = 500
+}
 let lastFontFamily = ''
 
 // 监听 photo id + 是否字体（审查修复：原只监听布尔值，两字体间切换不触发、样张错串）
