@@ -40,3 +40,57 @@ export function isAllowedBookmarkNavigation(initialUrl: string, target: string):
     return false
   }
 }
+
+/** C-05：常见追踪/广告域，抓取时整类拦掉（不区分同源/第三方）。 */
+const TRACKER_HOSTS = [
+  'google-analytics.com',
+  'googletagmanager.com',
+  'doubleclick.net',
+  'facebook.net',
+  'connect.facebook.net',
+  'hotjar.com',
+  'segment.io',
+  'segment.com',
+  'mixpanel.com',
+  'amplitude.com',
+  'sentry.io',
+  'bugsnag.com',
+  'clarity.ms',
+  'ads-twitter.com',
+  't.co'
+]
+
+export function isTrackerHost(hostname: string): boolean {
+  const h = hostname.toLowerCase()
+  return TRACKER_HOSTS.some((t) => h === t || h.endsWith(`.${t}`))
+}
+
+/**
+ * C-05：抓取会话的请求级隐私策略。
+ *
+ * - 第三方 script/xhr/websocket/subFrame 一律拦：页面可见内容仍能渲染，
+ *   但统计、广告、指纹脚本拿不到执行机会。
+ * - 已知追踪域任意资源类型都拦。
+ * - 同源脚本保留（否则多数站点首屏渲染不出来）。
+ */
+export function shouldBlockCaptureRequest(
+  pageHost: string,
+  requestUrl: string,
+  resourceType: string
+): boolean {
+  try {
+    const u = new URL(requestUrl)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return true
+    if (isTrackerHost(u.hostname)) return true
+    const crossHost = u.hostname !== pageHost
+    return (
+      crossHost &&
+      (resourceType === 'script' ||
+        resourceType === 'xhr' ||
+        resourceType === 'websocket' ||
+        resourceType === 'subFrame')
+    )
+  } catch {
+    return true
+  }
+}

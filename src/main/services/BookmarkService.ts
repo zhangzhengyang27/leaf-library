@@ -9,7 +9,8 @@ import { assertPublicUrl } from '../utils/netSafety'
 import {
   BOOKMARK_CAPTURE_PARTITION,
   bookmarkCaptureWebPreferences,
-  isAllowedBookmarkNavigation
+  isAllowedBookmarkNavigation,
+  shouldBlockCaptureRequest
 } from './bookmarkCapturePolicy'
 
 /**
@@ -93,6 +94,9 @@ async function readBodyLimited(resp: Response, limit: number): Promise<string> {
   return out.slice(0, limit)
 }
 
+/** 每个 offscreen 窗口对应的顶层站点；请求级隐私策略据此判断同源/第三方。 */
+const captureHosts = new Map<number, string>()
+
 /** offscreen 专用会话：权限/下载只收紧一次，避免重复挂监听。 */
 let captureSessionHardened = false
 function hardenCaptureSession(): void {
@@ -102,6 +106,13 @@ function hardenCaptureSession(): void {
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false))
   ses.setPermissionCheckHandler(() => false)
   ses.on('will-download', (event) => event.preventDefault())
+  // C-05：第三方脚本/请求与追踪域在会话层拦掉；没有已知页面主机的请求不拦，
+  // 避免影响同会话的其他正常加载。
+  ses.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+    const pageHost = captureHosts.get(details.webContentsId ?? -1)
+    if (!pageHost) return callback({})
+    callback({ cancel: shouldBlockCaptureRequest(pageHost, details.url, details.resourceType) })
+  })
 }
 
 /** offscreen 窗口截图；失败返回 null */
@@ -118,6 +129,7 @@ export async function capturePageScreenshot(url: string): Promise<Buffer | null>
       height: 800,
       webPreferences: bookmarkCaptureWebPreferences()
     })
+    captureHosts.set(win.webContents.id, new URL(url).hostname)
     win.webContents.setAudioMuted(true)
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     win.webContents.on('will-attach-webview', (event) => event.preventDefault())
@@ -139,6 +151,7 @@ export async function capturePageScreenshot(url: string): Promise<Buffer | null>
   } catch {
     return null
   } finally {
+    if (win) captureHosts.delete(win.webContents.id)
     win?.destroy()
   }
 }
