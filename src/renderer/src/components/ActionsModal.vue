@@ -34,7 +34,8 @@ const STEP_LABELS: Record<MacroStep['type'], string> = {
   description: '备注',
   webp: '转换为 WebP',
   moveToFolder: '移入文件夹',
-  aiMeta: 'AI 摘要 + 标签'
+  aiMeta: 'AI 摘要 + 标签',
+  aiRename: 'AI 按描述重命名'
 }
 
 function startCreate(): void {
@@ -55,7 +56,8 @@ function addStep(type: MacroStep['type']): void {
     description: { type: 'description', text: '' },
     webp: { type: 'webp' },
     moveToFolder: { type: 'moveToFolder', folderId: data.folders.value[0]?.id ?? '' },
-    aiMeta: { type: 'aiMeta' }
+    aiMeta: { type: 'aiMeta' },
+    aiRename: { type: 'aiRename', instruction: '按内容重命名，保留项目名' }
   }
   stepsDraft.value.push(defaults[type])
 }
@@ -77,6 +79,8 @@ function stepSummary(s: MacroStep): string {
     }
     case 'aiMeta':
       return 'AI 生成摘要与标签'
+    case 'aiRename':
+      return `AI 按「${s.instruction || '（空）'}」生成命名模板`
   }
 }
 
@@ -164,6 +168,13 @@ async function run(m: AssetMacro): Promise<void> {
               v-model="s.text"
               type="text"
               placeholder="备注文本"
+              class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
+            />
+            <input
+              v-else-if="s.type === 'aiRename'"
+              v-model="s.instruction"
+              type="text"
+              placeholder="命名要求，如：项目名-序号"
               class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
             />
             <select

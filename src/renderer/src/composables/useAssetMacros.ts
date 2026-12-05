@@ -16,6 +16,7 @@ export type MacroStep =
   | { type: 'webp' }
   | { type: 'moveToFolder'; folderId: string }
   | { type: 'aiMeta' }
+  | { type: 'aiRename'; instruction: string }
 
 export interface AssetMacro {
   id: string
@@ -113,6 +114,21 @@ export function useAssetMacros(): {
             if (r.failed > 0) {
               toast.warning(`AI 摘要/标签：${r.done} 成功，${r.skipped} 跳过，${r.failed} 失败`)
             }
+            break
+          }
+          case 'aiRename': {
+            // E-06：用自然语言让模型生成命名模板，再走与手动重命名同一条 IPC（含预检/回滚）。
+            const photos = (
+              await Promise.all(ids.slice(0, 8).map((id) => window.api.photos.getById(id)))
+            ).filter((p): p is NonNullable<typeof p> => !!p)
+            const r = await window.api.ai.renamePattern(
+              step.instruction,
+              photos.map((p) => p.fileName)
+            )
+            if (!r.ok) throw new Error(r.error)
+            await window.api.photos.renamePhotos(
+              ids.map((id, idx) => ({ id, pattern: r.pattern, start: idx + 1 }))
+            )
             break
           }
         }
