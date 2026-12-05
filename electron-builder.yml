@@ -9,6 +9,49 @@ protocols:
   - name: Leaf
     schemes:
       - leaf
+# K-05：文件关联。安装器只把 Leaf 注册为「打开方式」候选，不修改系统默认程序；
+# 用户在资源管理器/Finder 里选择 Leaf（或自行设为默认）后，冷/热启动路径由
+# src/main/modules/fileOpen.ts 接管并交给导入管线。
+fileAssociations:
+  - ext:
+      - png
+      - jpg
+      - jpeg
+      - webp
+      - gif
+      - svg
+    name: Leaf Image
+    description: 图片素材
+    role: Viewer
+  - ext:
+      - psd
+      - ai
+      - sketch
+      - fig
+    name: Leaf Design
+    description: 设计素材
+    role: Viewer
+  - ext:
+      - ttf
+      - otf
+      - woff
+      - woff2
+    name: Leaf Font
+    description: 字体文件
+    role: Viewer
+  - ext:
+      - mp4
+      - mov
+      - webm
+    name: Leaf Video
+    description: 视频素材
+    role: Viewer
+  - ext:
+      - pdf
+      - zip
+    name: Leaf Document
+    description: 文档与压缩包
+    role: Viewer
 directories:
   buildResources: build
 files:

@@ -37,6 +37,7 @@ import {
   installAppMenu,
   registerProtocols,
   registerDeepLinkHandlers,
+  registerFileOpenHandlers,
   restorePinWindows,
   reapplyScreenshotShortcut,
   unregisterScreenshotShortcut
@@ -121,6 +122,8 @@ if (process.platform === 'darwin') {
 // leaf:// 深链：监听器必须挂在模块加载期——macOS 冷启动时 open-url 可能在
 // whenReady 兑现之前就到，晚一步这条链接就永远丢了
 registerDeepLinkHandlers(() => mainWindow)
+// K-05：macOS 的 open-file 冷启动可能早于 ready，必须在这里就挂监听
+registerFileOpenHandlers(() => mainWindow)
 
 // D-013：单实例锁（重复启动聚焦已有窗口）
 const gotTheLock = app.requestSingleInstanceLock()

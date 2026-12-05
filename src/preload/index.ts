@@ -200,6 +200,13 @@ const api: API = {
     return () => ipcRenderer.removeListener('app:deepLink', l)
   },
   takeAppDeepLink: () => ipcRenderer.invoke('app:takeDeepLink'),
+  // K-05：文件关联（用 Leaf 打开）热启动 push + 冷启动 take
+  onAppOpenFiles: (cb): (() => void) => {
+    const l = (_e, paths): void => cb(paths)
+    ipcRenderer.on('app:openFiles', l)
+    return () => ipcRenderer.removeListener('app:openFiles', l)
+  },
+  takeAppOpenFiles: () => ipcRenderer.invoke('app:takeOpenFiles'),
   onAppOpenCommandPalette: (cb): (() => void) => {
     const l = (): void => cb()
     ipcRenderer.on('app:openCommandPalette', l)
@@ -252,6 +259,7 @@ const api: API = {
     localOnly: () => ipcRenderer.invoke('ai:localOnly'),
     setLocalOnly: (enabled) => ipcRenderer.invoke('ai:setLocalOnly', enabled),
     probeLocalModels: () => ipcRenderer.invoke('ai:probeLocalModels'),
+    pullLocalModel: (model) => ipcRenderer.invoke('ai:pullLocalModel', model),
     testVision: () => ipcRenderer.invoke('ai:testVision'),
     getDescriptionPolicy: () => ipcRenderer.invoke('ai:getDescriptionPolicy'),
     setDescriptionPolicy: (policy) => ipcRenderer.invoke('ai:setDescriptionPolicy', policy),

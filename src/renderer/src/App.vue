@@ -19,6 +19,7 @@ import { useDuplicateScan } from './views/photos/composables/useDuplicateScan'
 import { useTheme } from './composables/useTheme'
 import { useToast } from './composables/useToast'
 import { usePhotoData } from './views/photos/composables/usePhotoData'
+import { usePhotoImport } from './views/photos/composables/usePhotoImport'
 import { useDialogs } from './views/photos/composables/useDialogs'
 
 // 代码审查：全局二次确认 / 输入弹窗（tags 等非 photos 路由也能调用 requestConfirm/requestPrompt）
@@ -121,6 +122,7 @@ let uninstallAppMenu: (() => void) | null = null
 let unbindScreenshotImported: (() => void) | null = null
 let uninstallTrackpad: (() => void) | null = null
 let uninstallMenuAction: (() => void) | null = null
+let uninstallOpenFiles: (() => void) | null = null
 onMounted(() => {
   void checkOnboarding()
   uninstallAppMenu = useAppMenu().install()
@@ -352,6 +354,16 @@ onMounted(() => {
     }
   })
 
+  // K-05：文件关联「用 Leaf 打开」——热启动 push，冷启动 take 一次
+  const handleOpenFiles = async (paths: string[]): Promise<void> => {
+    if (!Array.isArray(paths) || paths.length === 0) return
+    await router.push('/photos')
+    await nextTick()
+    await usePhotoImport().importPaths(paths)
+  }
+  uninstallOpenFiles = window.api.onAppOpenFiles((paths) => void handleOpenFiles(paths))
+  void window.api.takeAppOpenFiles().then((paths) => handleOpenFiles(paths))
+
   // Trackpad 双指水平 swipe → 视图历史前进/后退
   // （代码审查 P1：旧实现走 window.history（路由），与工具栏 ‹ › 的
   //   libraryTabs 视图历史语义不一致——photos 内横滑会跳出路由）
@@ -373,6 +385,8 @@ onBeforeUnmount(() => {
   uninstallAppMenu = null
   uninstallMenuAction?.()
   uninstallMenuAction = null
+  uninstallOpenFiles?.()
+  uninstallOpenFiles = null
   uninstallTrackpad?.()
   uninstallTrackpad = null
 })

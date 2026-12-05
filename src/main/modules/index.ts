@@ -5,6 +5,7 @@
 // 窗口相关
 export { createWindow as createAppWindow } from './windows'
 export { registerDeepLinkHandlers } from './deepLink'
+export { registerFileOpenHandlers, takePendingOpenFiles } from './fileOpen'
 
 // 协议注册（image:// thumb:// rawfile:// video://）
 export { registerProtocols } from './protocols'

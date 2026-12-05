@@ -480,6 +480,9 @@ export interface API {
   // leaf:// 深链（形状与校验都在 @shared/deepLink）
   onAppDeepLink: (cb: (t: { kind: 'item' | 'folder'; id: string }) => void) => () => void
   takeAppDeepLink: () => Promise<{ kind: 'item' | 'folder'; id: string } | null>
+  // K-05：文件关联（用 Leaf 打开）
+  onAppOpenFiles: (cb: (paths: string[]) => void) => () => void
+  takeAppOpenFiles: () => Promise<string[]>
   onAppOpenCommandPalette: (cb: () => void) => () => void
   onAppOpenSettings: (cb: () => void) => () => void
   onAppOpenAbout: (cb: () => void) => () => void
@@ -586,6 +589,10 @@ export interface API {
         error?: string
       }>
     >
+    /** E-04：一键拉取 Ollama 推荐模型（默认 qwen2.5:3b） */
+    pullLocalModel: (
+      model?: string
+    ) => Promise<{ ok: boolean; model: string; status?: string; error?: string }>
     setVisionConfig: (cfg: {
       model: string
       endpoint: string
