@@ -4,7 +4,7 @@
   "description": "Leaf 素材库 · 本地创作与工程素材记忆层：图片/视频/音频/字体/文档/书签统一收存与语义检索",
   "main": "./out/main/index.js",
   "author": "Leaf",
-  "homepage": "https://leaf.app",
+  "homepage": "https://github.com/zhangzhengyang27/leaf-library",
   "scripts": {
     "format": "prettier --write .",
     "lint": "eslint --cache . && node scripts/check-sfc-integrity.mjs && node scripts/check-source-integrity.mjs && node scripts/check-doc-consistency.mjs && node scripts/check-ipc-contract.mjs && node scripts/check-dependency-policy.mjs",
@@ -142,4 +142,3 @@
   },
   "packageManager": "pnpm@9.12.3+sha512.cce0f9de9c5a7c95bef944169cc5dfe8741abfb145078c0d508b868056848a87c81e626246cb60967cbd7fd29a6c062ef73ff840d96b3c86c40ac92cf4a813ee"
 }
-

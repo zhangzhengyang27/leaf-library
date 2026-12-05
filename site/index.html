@@ -1,0 +1,2355 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leaf 素材库 · 把散落的素材收成一册</title>
+    <meta
+      name="description"
+      content="Leaf 素材库是本地优先的创作与工程素材记忆层：图片、视频、音频、字体、文档、书签统一收存，关键词与 AI 语义检索，数据只留在自己的电脑。"
+    />
+    <meta name="theme-color" content="#f7f4ec" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Leaf 素材库 · 把散落的素材收成一册" />
+    <meta
+      property="og:description"
+      content="本地优先的多类型素材管理桌面应用。六类素材、一个库、搜得到也找得回。"
+    />
+    <meta property="og:image" content="assets/screen-grid.png" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2317231f'/%3E%3Cpath d='M46 16C30 17 20 24 18 38c10 2 22-3 28-22Z' fill='%237fc7a8'/%3E%3Cpath d='M18 46c4-12 12-19 24-24' stroke='%23f7f4ec' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://miaoda.feishu.cn" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Serif+SC:wght@500;600;700;900&display=swap"
+    />
+    <style>
+      :root {
+        --paper: #f7f4ec;
+        --paper-2: #efeade;
+        --paper-3: #e7e0d0;
+        --ink: #17231f;
+        --ink-2: #26352f;
+        --muted: #5f6b65;
+        --line: #d9d2c3;
+        --jade: #1f6f5c;
+        --jade-2: #2f8a72;
+        --jade-soft: #dcebe3;
+        --coral: #cf694b;
+        --gold: #b98935;
+        --night: #101a17;
+        --night-2: #17241f;
+        --night-line: rgba(247, 244, 236, 0.14);
+        --shadow-lg: 0 32px 70px -34px rgba(23, 35, 31, 0.5);
+        --shadow-md: 0 18px 42px -26px rgba(23, 35, 31, 0.4);
+        --serif: 'Noto Serif SC', 'Songti SC', 'STSong', serif;
+        --sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        --radius: 18px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.36;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      img,
+      video {
+        display: block;
+        max-width: 100%;
+      }
+      button {
+        font: inherit;
+      }
+      .wrap {
+        width: min(1200px, calc(100% - 48px));
+        margin-inline: auto;
+        position: relative;
+        z-index: 1;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      .skip {
+        position: absolute;
+        left: 16px;
+        top: -60px;
+        z-index: 100;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .skip:focus {
+        top: 12px;
+      }
+      /* ===== 导航 ===== */
+      .site-nav {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        border-bottom: 1px solid transparent;
+        background: rgba(247, 244, 236, 0.82);
+        backdrop-filter: blur(16px);
+        transition:
+          border-color 0.2s ease,
+          background 0.2s ease;
+      }
+      .site-nav.scrolled {
+        border-color: var(--line);
+        background: rgba(247, 244, 236, 0.94);
+      }
+      .nav-inner {
+        height: 68px;
+        display: flex;
+        align-items: center;
+        gap: 28px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--serif);
+        font-weight: 700;
+        font-size: 19px;
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+      }
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: var(--ink);
+        display: grid;
+        place-items: center;
+        box-shadow: 0 6px 14px -8px rgba(23, 35, 31, 0.7);
+      }
+      .brand-mark svg {
+        width: 20px;
+        height: 20px;
+      }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: auto;
+      }
+      .nav-links a {
+        padding: 8px 12px;
+        border-radius: 9px;
+        font-size: 14px;
+        color: var(--muted);
+        transition:
+          color 0.18s ease,
+          background 0.18s ease;
+        white-space: nowrap;
+      }
+      .nav-links a:hover {
+        color: var(--ink);
+        background: rgba(23, 35, 31, 0.06);
+      }
+      .nav-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 8px;
+        padding: 9px 16px !important;
+        border-radius: 10px !important;
+        background: var(--ink) !important;
+        color: var(--paper) !important;
+        font-weight: 500;
+      }
+      .nav-cta:hover {
+        background: var(--jade) !important;
+      }
+      /* ===== 按钮 ===== */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        min-height: 46px;
+        padding: 0 22px;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        font-size: 15px;
+        font-weight: 500;
+        transition:
+          transform 0.18s ease,
+          box-shadow 0.18s ease,
+          background 0.18s ease;
+        cursor: pointer;
+      }
+      .btn:hover {
+        transform: translateY(-1px);
+      }
+      .btn-primary {
+        background: var(--ink);
+        color: var(--paper);
+        box-shadow: 0 14px 28px -18px rgba(23, 35, 31, 0.8);
+      }
+      .btn-primary:hover {
+        background: var(--jade);
+      }
+      .btn-ghost {
+        border-color: var(--line);
+        background: rgba(255, 255, 255, 0.45);
+        color: var(--ink);
+      }
+      .btn-ghost:hover {
+        border-color: var(--ink);
+        background: #fff;
+      }
+      .btn svg {
+        width: 17px;
+        height: 17px;
+      }
+      /* ===== Hero ===== */
+      .hero {
+        position: relative;
+        padding: 66px 0 44px;
+        overflow: hidden;
+      }
+      .hero::before {
+        content: '';
+        position: absolute;
+        width: 760px;
+        height: 760px;
+        right: -220px;
+        top: -300px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(47, 138, 114, 0.16), transparent 66%);
+        pointer-events: none;
+      }
+      .hero::after {
+        content: '';
+        position: absolute;
+        width: 420px;
+        height: 420px;
+        left: -220px;
+        bottom: -220px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(207, 105, 75, 0.1), transparent 68%);
+        pointer-events: none;
+      }
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.02fr 0.98fr;
+        gap: 40px;
+        align-items: center;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 22px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--jade);
+      }
+      .eyebrow::before {
+        content: '';
+        width: 28px;
+        height: 1px;
+        background: var(--jade);
+      }
+      h1 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: clamp(40px, 4.4vw, 64px);
+        font-weight: 800;
+        line-height: 1.16;
+        letter-spacing: -0.02em;
+      }
+      h1 em {
+        font-style: normal;
+        color: var(--jade);
+        position: relative;
+      }
+      h1 em::after {
+        content: '';
+        position: absolute;
+        left: 2%;
+        right: 0;
+        bottom: 2px;
+        height: 9px;
+        background: var(--jade-soft);
+        z-index: -1;
+        border-radius: 3px;
+      }
+      .hero-lead {
+        margin: 26px 0 0;
+        max-width: 470px;
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 1.85;
+      }
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 30px;
+      }
+      .hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 20px;
+        margin: 26px 0 0;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .hero-meta li {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--jade-2);
+      }
+      .hero-visual {
+        position: relative;
+      }
+      .window-frame {
+        position: relative;
+        border-radius: 18px;
+        border: 1px solid rgba(23, 35, 31, 0.12);
+        background: #fff;
+        padding: 8px;
+        box-shadow: var(--shadow-lg);
+        transform: rotate(0.6deg);
+      }
+      .window-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 6px 9px;
+      }
+      .window-bar i {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #d8d3c7;
+      }
+      .window-bar i:nth-child(1) {
+        background: #df7a62;
+      }
+      .window-bar i:nth-child(2) {
+        background: #e0b65e;
+      }
+      .window-bar i:nth-child(3) {
+        background: #82b596;
+      }
+      .window-bar span {
+        margin-left: 10px;
+        height: 16px;
+        flex: 1;
+        border-radius: 5px;
+        background: #f1eee6;
+      }
+      .window-frame img {
+        border-radius: 11px;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 2.15 / 1;
+        object-fit: cover;
+        object-position: top center;
+      }
+      .float-card {
+        position: absolute;
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 12px 14px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(23, 35, 31, 0.09);
+        border-radius: 13px;
+        box-shadow: 0 16px 34px -20px rgba(23, 35, 31, 0.45);
+        backdrop-filter: blur(8px);
+        font-size: 12.5px;
+        line-height: 1.35;
+        animation: float 7s ease-in-out infinite;
+      }
+      .float-card strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .float-card small {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .float-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        background: var(--jade-soft);
+        color: var(--jade);
+        flex: none;
+      }
+      .float-icon svg {
+        width: 17px;
+        height: 17px;
+      }
+      .float-1 {
+        top: 22px;
+        left: -26px;
+      }
+      .float-2 {
+        right: -18px;
+        bottom: 58px;
+        animation-delay: -2.4s;
+      }
+      .float-3 {
+        left: 20px;
+        bottom: -22px;
+        animation-delay: -4.1s;
+      }
+      @keyframes float {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-8px);
+        }
+      }
+      /* ===== 数字条 ===== */
+      .stats-strip {
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.3);
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        padding: 25px 0;
+      }
+      .stat {
+        text-align: center;
+        border-left: 1px solid var(--line);
+        padding: 2px 14px;
+      }
+      .stat:first-child {
+        border-left: 0;
+      }
+      .stat b {
+        display: block;
+        font-family: var(--serif);
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .stat span {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.02em;
+      }
+      /* ===== 通用 section ===== */
+      section {
+        scroll-margin-top: 84px;
+      }
+      .section {
+        padding: 92px 0;
+      }
+      .section-head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 36px;
+        margin-bottom: 42px;
+      }
+      .kicker {
+        margin: 0 0 12px;
+        color: var(--jade);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.17em;
+        text-transform: uppercase;
+      }
+      h2 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: clamp(30px, 4vw, 44px);
+        line-height: 1.28;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+      }
+      .section-desc {
+        margin: 0;
+        max-width: 380px;
+        color: var(--muted);
+        font-size: 14.5px;
+        line-height: 1.8;
+      }
+      /* ===== 功能 Bento ===== */
+      .bento {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 16px;
+      }
+      .feature {
+        position: relative;
+        padding: 28px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: rgba(255, 255, 255, 0.4);
+        overflow: hidden;
+        transition:
+          border-color 0.2s ease,
+          background 0.2s ease,
+          transform 0.2s ease;
+      }
+      .feature:hover {
+        border-color: #bdb4a1;
+        background: rgba(255, 255, 255, 0.7);
+        transform: translateY(-2px);
+      }
+      .feature h3 {
+        margin: 16px 0 8px;
+        font-family: var(--serif);
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .feature p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13.5px;
+        line-height: 1.75;
+      }
+      .icon-box {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        background: var(--jade-soft);
+        color: var(--jade);
+      }
+      .icon-box.coral {
+        background: #f6e1d9;
+        color: #a84e34;
+      }
+      .icon-box.gold {
+        background: #f2e7cd;
+        color: #8b6522;
+      }
+      .icon-box.ink {
+        background: #e2e6e3;
+        color: var(--ink);
+      }
+      .icon-box svg {
+        width: 21px;
+        height: 21px;
+      }
+      .feature-lg {
+        grid-column: span 7;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 300px;
+        background: var(--ink);
+        color: var(--paper);
+        border-color: var(--ink);
+      }
+      .feature-lg:hover {
+        background: var(--ink-2);
+        border-color: var(--ink-2);
+      }
+      .feature-lg p {
+        color: rgba(247, 244, 236, 0.64);
+      }
+      .feature-lg .icon-box {
+        background: rgba(127, 199, 168, 0.16);
+        color: #8fd4b8;
+      }
+      .feature-lg h3 {
+        font-size: 27px;
+      }
+      .type-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 22px;
+      }
+      .type-row span {
+        padding: 6px 11px;
+        border: 1px solid rgba(247, 244, 236, 0.18);
+        border-radius: 999px;
+        color: rgba(247, 244, 236, 0.78);
+        font-size: 11.5px;
+      }
+      .feature-search {
+        grid-column: span 5;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 300px;
+      }
+      .query-demo {
+        margin-top: 24px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+        overflow: hidden;
+      }
+      .query-line {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 11px 13px;
+        border-bottom: 1px solid #eee9dd;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .query-line svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+      }
+      .query-line b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .query-results {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+        padding: 9px;
+      }
+      .query-results i {
+        display: block;
+        aspect-ratio: 1;
+        border-radius: 7px;
+        background: linear-gradient(135deg, #dcebe3, #c3d8cc);
+      }
+      .query-results i:nth-child(2) {
+        background: linear-gradient(135deg, #f6e1d9, #e9c3b4);
+      }
+      .query-results i:nth-child(3) {
+        background: linear-gradient(135deg, #f2e7cd, #dfc998);
+      }
+      .feature-sm {
+        grid-column: span 3;
+        min-height: 216px;
+      }
+      .feature-wide {
+        grid-column: span 12;
+      }
+      .feature-wide .split {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 22px;
+        align-items: end;
+      }
+      .mini-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+      .mini-tags span {
+        padding: 5px 9px;
+        border-radius: 6px;
+        background: var(--jade-soft);
+        color: var(--jade);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .mini-tags span:nth-child(2) {
+        background: #f6e1d9;
+        color: #a84e34;
+      }
+      .mini-tags span:nth-child(3) {
+        background: #f2e7cd;
+        color: #8b6522;
+      }
+      /* ===== 演示 ===== */
+      .demo {
+        background: var(--night);
+        color: var(--paper);
+        position: relative;
+        overflow: hidden;
+      }
+      .demo::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(circle at 16% 18%, rgba(47, 138, 114, 0.2), transparent 36%),
+          radial-gradient(circle at 88% 78%, rgba(207, 105, 75, 0.13), transparent 40%);
+        pointer-events: none;
+      }
+      .demo .kicker {
+        color: #8fd4b8;
+      }
+      .demo .section-desc {
+        color: rgba(247, 244, 236, 0.62);
+      }
+      .demo-grid {
+        display: grid;
+        grid-template-columns: 1.35fr 0.65fr;
+        gap: 22px;
+        align-items: stretch;
+      }
+      .video-frame {
+        position: relative;
+        border: 1px solid var(--night-line);
+        border-radius: 16px;
+        overflow: hidden;
+        background: #0a100e;
+        box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.7);
+      }
+      .video-frame video {
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        background: #0a100e;
+      }
+      .video-caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--night-line);
+        color: rgba(247, 244, 236, 0.55);
+        font-size: 11.5px;
+      }
+      .video-caption span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .rec-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #d87355;
+        box-shadow: 0 0 0 4px rgba(216, 115, 85, 0.14);
+      }
+      .demo-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .demo-step {
+        display: grid;
+        grid-template-columns: 34px 1fr;
+        gap: 12px;
+        padding: 18px;
+        border: 1px solid var(--night-line);
+        border-radius: 13px;
+        background: rgba(255, 255, 255, 0.035);
+      }
+      .demo-step b {
+        font-family: var(--serif);
+        color: #8fd4b8;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .demo-step strong {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        margin-bottom: 3px;
+      }
+      .demo-step p {
+        margin: 0;
+        color: rgba(247, 244, 236, 0.5);
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .demo-shots {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 18px;
+      }
+      .demo-shots figure {
+        margin: 0;
+        border: 1px solid var(--night-line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .demo-shots img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        object-position: top left;
+        opacity: 0.92;
+      }
+      .demo-shots figcaption {
+        padding: 8px 11px;
+        color: rgba(247, 244, 236, 0.52);
+        font-size: 11px;
+      }
+      /* ===== 下载 ===== */
+      .download {
+        position: relative;
+      }
+      .release-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 14px;
+        margin-bottom: 26px;
+        padding: 14px 18px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.45);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .version-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--jade-soft);
+        color: var(--jade);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .version-pill .pulse {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--jade-2);
+      }
+      .release-head .sep {
+        width: 1px;
+        height: 14px;
+        background: var(--line);
+      }
+      .release-head a {
+        margin-left: auto;
+        color: var(--jade);
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .release-head a:hover {
+        text-decoration: underline;
+      }
+      .download-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+      .os-card {
+        display: flex;
+        flex-direction: column;
+        padding: 26px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: rgba(255, 255, 255, 0.52);
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease,
+          transform 0.2s ease;
+      }
+      .os-card:hover {
+        border-color: #b8ae99;
+        box-shadow: var(--shadow-md);
+        transform: translateY(-2px);
+      }
+      .os-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      .os-logo {
+        width: 42px;
+        height: 42px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        background: var(--paper-2);
+        color: var(--ink);
+      }
+      .os-logo svg {
+        width: 22px;
+        height: 22px;
+      }
+      .os-head h3 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: 21px;
+        font-weight: 600;
+      }
+      .os-head small {
+        display: block;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .asset-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 18px 0 0;
+      }
+      .asset {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 11px 12px;
+        border: 1px solid #e4ded0;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.8);
+        transition:
+          border-color 0.15s ease,
+          background 0.15s ease;
+      }
+      .asset:hover {
+        border-color: var(--jade);
+        background: #fff;
+      }
+      .asset-main {
+        min-width: 0;
+      }
+      .asset-name {
+        display: block;
+        font-size: 12.5px;
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .asset-meta {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 10.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .asset-dl {
+        flex: none;
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--jade-soft);
+        color: var(--jade);
+      }
+      .asset-dl svg {
+        width: 15px;
+        height: 15px;
+      }
+      .checksum-link {
+        margin-top: 14px;
+        color: var(--muted);
+        font-size: 11.5px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .checksum-link:hover {
+        color: var(--jade);
+      }
+      .download-note {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 12px;
+        margin-top: 20px;
+        padding: 15px 17px;
+        border: 1px solid #e7d6bd;
+        border-radius: 12px;
+        background: #fbf3e3;
+        color: #6f5734;
+        font-size: 12.5px;
+        line-height: 1.7;
+      }
+      .download-note svg {
+        width: 18px;
+        height: 18px;
+        margin-top: 2px;
+      }
+      .download-note b {
+        color: #4d3a20;
+      }
+      /* ===== 更新日志 ===== */
+      .changelog {
+        border-top: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.24);
+      }
+      .log-grid {
+        display: grid;
+        grid-template-columns: 0.42fr 1fr;
+        gap: 54px;
+      }
+      .log-list {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      .log-item {
+        padding-bottom: 26px;
+        border-bottom: 1px solid var(--line);
+      }
+      .log-item:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+      .log-version {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .log-version b {
+        font-family: var(--serif);
+        font-size: 21px;
+        font-weight: 700;
+      }
+      .log-version time {
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+      .log-version .tag {
+        margin-left: auto;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--jade-soft);
+        color: var(--jade);
+        font-size: 10px;
+      }
+      .log-item ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 22px;
+      }
+      .log-item li {
+        position: relative;
+        padding-left: 15px;
+        color: var(--muted);
+        font-size: 12.5px;
+        line-height: 1.7;
+      }
+      .log-item li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 9px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--jade-2);
+      }
+      .log-more {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 22px;
+        color: var(--jade);
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .log-more:hover {
+        text-decoration: underline;
+      }
+      /* ===== FAQ ===== */
+      .faq-list {
+        max-width: 900px;
+        border-top: 1px solid var(--line);
+      }
+      details {
+        border-bottom: 1px solid var(--line);
+      }
+      summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 21px 2px;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: '+';
+        font-size: 20px;
+        font-weight: 300;
+        color: var(--muted);
+        transition: transform 0.2s ease;
+      }
+      details[open] summary::after {
+        transform: rotate(45deg);
+      }
+      details p {
+        margin: -4px 0 20px;
+        max-width: 760px;
+        color: var(--muted);
+        font-size: 13.5px;
+        line-height: 1.85;
+      }
+      details p code {
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--paper-2);
+        font-size: 12px;
+      }
+      /* ===== 页脚 ===== */
+      footer {
+        border-top: 1px solid var(--line);
+        background: var(--paper-2);
+      }
+      .foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 28px;
+        padding: 30px 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .foot-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .foot-left .brand {
+        font-size: 14px;
+        color: var(--ink);
+      }
+      .foot-left .brand-mark {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+      }
+      .foot-left .brand-mark svg {
+        width: 16px;
+        height: 16px;
+      }
+      .foot-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
+      .foot-links a:hover {
+        color: var(--ink);
+      }
+      /* ===== 揭示动画（默认可见，滚动到时补一段入场，不依赖 JS 才显示内容） ===== */
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
+      .reveal.in {
+        animation: rise 0.65s cubic-bezier(0.22, 0.7, 0.24, 1) both;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+        .reveal {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      /* ===== 响应式 ===== */
+      @media (max-width: 1020px) {
+        .hero-grid {
+          grid-template-columns: 1fr;
+          gap: 54px;
+        }
+        .hero-lead {
+          max-width: 620px;
+        }
+        .hero-visual {
+          max-width: 760px;
+        }
+        .feature-lg,
+        .feature-search {
+          grid-column: span 12;
+          min-height: 0;
+        }
+        .feature-sm {
+          grid-column: span 6;
+        }
+        .feature-wide {
+          grid-column: span 12;
+        }
+        .demo-grid {
+          grid-template-columns: 1fr;
+        }
+        .demo-steps {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .download-grid {
+          grid-template-columns: 1fr;
+        }
+        .log-grid {
+          grid-template-columns: 1fr;
+          gap: 32px;
+        }
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          width: calc(100% - 36px);
+        }
+        .nav-links a:not(.nav-cta) {
+          display: none;
+        }
+        .nav-inner {
+          height: 60px;
+        }
+        .hero {
+          padding-top: 42px;
+        }
+        .float-1 {
+          left: 4px;
+          top: 8px;
+        }
+        .float-2 {
+          right: 4px;
+          bottom: 38px;
+        }
+        .float-3 {
+          display: none;
+        }
+        .stats {
+          grid-template-columns: 1fr 1fr;
+          gap: 20px 0;
+        }
+        .stat:nth-child(3) {
+          border-left: 0;
+        }
+        .section {
+          padding: 66px 0;
+        }
+        .section-head {
+          display: block;
+        }
+        .section-desc {
+          margin-top: 14px;
+        }
+        .feature-sm,
+        .feature-wide {
+          grid-column: span 12;
+        }
+        .bento {
+          gap: 12px;
+        }
+        .feature {
+          padding: 22px;
+        }
+        .demo-steps {
+          grid-template-columns: 1fr;
+        }
+        .demo-shots {
+          grid-template-columns: 1fr;
+        }
+        .log-item ul {
+          grid-template-columns: 1fr;
+        }
+        .foot {
+          display: block;
+        }
+        .foot-links {
+          margin-top: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到主要内容</a>
+
+    <header class="site-nav" id="siteNav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="Leaf 素材库首页">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M25 6C15.5 6.7 9 11 7.6 20.6c6.3 1.2 13.4-2 17.4-14.6Z" fill="#7fc7a8" />
+              <path
+                d="M7 25c2.6-7.6 7.6-12 14.9-15"
+                stroke="#f7f4ec"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span>Leaf 素材库</span>
+        </a>
+        <nav class="nav-links" aria-label="主导航">
+          <a href="#features">功能</a>
+          <a href="#demo">演示</a>
+          <a href="#download">下载</a>
+          <a href="#changelog">更新日志</a>
+          <a href="#faq">常见问题</a>
+          <a class="nav-cta" href="#download">
+            <span>免费下载</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </a>
+          <a href="https://github.com/zhangzhengyang27/leaf-library" target="_blank" rel="noopener"
+            >GitHub</a
+          >
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ===== Hero ===== -->
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow">Local-first creative library</p>
+            <h1>把散落各处的素材，<br /><em>收成一册。</em></h1>
+            <p class="hero-lead">
+              图片、视频、音频、字体、文档、书签，统一收进一个本地库。标签、智能夹、关键词与 AI
+              语义检索叠在一起，让下一次创作直接找回上一次的光。
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#download">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span>下载 Leaf</span>
+              </a>
+              <a class="btn btn-ghost" href="#demo">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M8 6.5v11l9-5.5-9-5.5Z"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <span>看 12 秒演示</span>
+              </a>
+            </div>
+            <ul class="hero-meta">
+              <li><span class="dot"></span><span>数据只在本机</span></li>
+              <li><span class="dot"></span><span>Windows / macOS / Linux</span></li>
+              <li><span class="dot"></span><span>MIT 开源</span></li>
+            </ul>
+          </div>
+
+          <div class="hero-visual">
+            <div class="window-frame">
+              <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
+              <img
+                src="assets/screen-grid.png"
+                width="1440"
+                height="900"
+                alt="Leaf 素材库主界面：左侧库树、中间素材网格、右侧检查器"
+                fetchpriority="high"
+              />
+            </div>
+            <div class="float-card float-1">
+              <span class="float-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8" />
+                  <path
+                    d="m16 16 4 4"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+              <span><strong>搜「猫」</strong><small>文件名、标签、描述一起命中</small></span>
+            </div>
+            <div class="float-card float-2">
+              <span class="float-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M5 7h14M5 12h9M5 17h11"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+              <span><strong>tag:svg</strong><small>字段语法直接收窄范围</small></span>
+            </div>
+            <div class="float-card float-3">
+              <span class="float-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M7 4h7l4 4v12H7V4Z"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M14 4v4h4"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              <span><strong>XMP 随图走</strong><small>交付包带上描述、关键词与评分</small></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 数字条 ===== -->
+      <div class="stats-strip" aria-label="产品概览">
+        <div class="wrap stats">
+          <div class="stat"><b>6 类</b><span>图片 / 视频 / 音频 / 字体 / 文档 / 书签</span></div>
+          <div class="stat"><b>3 种</b><span>方格 · 瀑布流 · 列表布局</span></div>
+          <div class="stat"><b>20 个</b><span>本地 MCP 工具，外部 AI 可读写</span></div>
+          <div class="stat"><b>0 云端</b><span>没有账号，也没有云端素材库</span></div>
+        </div>
+      </div>
+
+      <!-- ===== 功能 ===== -->
+      <section class="section" id="features">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div>
+              <p class="kicker">What it does</p>
+              <h2>不是网盘，<br />是下一次创作的起点。</h2>
+            </div>
+            <p class="section-desc">
+              Leaf
+              把「收、找、用」做成同一条路径：拖进来就有缩略图与元数据，要找时按关键词、颜色、格式或语义收窄，找到后直接拖进设计稿或交给外部
+              AI。
+            </p>
+          </div>
+
+          <div class="bento">
+            <article class="feature feature-lg reveal">
+              <div>
+                <span class="icon-box" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <rect
+                      x="3.5"
+                      y="4.5"
+                      width="17"
+                      height="15"
+                      rx="2.5"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                    />
+                    <path
+                      d="m6.5 16 3.6-4 3 3 2.2-2.4 3.2 3.4"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                    <circle cx="9" cy="9" r="1.2" fill="currentColor" />
+                  </svg>
+                </span>
+                <h3>一个库，收下六类素材</h3>
+                <p>
+                  位图、SVG、HEIC、视频、音频、字体、PDF、Office
+                  文档、代码片段与书签，都有对应的缩略图、元数据与预览方式。不再在五个文件夹和三个聊天窗口之间翻找。
+                </p>
+              </div>
+              <div class="type-row" aria-label="支持的素材类型">
+                <span>图片</span><span>视频</span><span>音频</span><span>字体</span><span>文档</span
+                ><span>书签</span><span>任意文件</span>
+              </div>
+            </article>
+
+            <article class="feature feature-search reveal">
+              <div>
+                <span class="icon-box coral" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.8" />
+                    <path
+                      d="m15 15 4.5 4.5"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                    <path
+                      d="M8 10.5h5M10.5 8v5"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </span>
+                <h3>搜得到，才叫收藏</h3>
+                <p>
+                  关键词、字段语法、颜色、格式、分辨率一起收窄；模型就绪后，中文一句话也能文搜图。
+                </p>
+              </div>
+              <div class="query-demo" aria-hidden="true">
+                <div class="query-line">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8" />
+                    <path
+                      d="m16 16 4 4"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <span>搜 <b>黄昏 城市</b> · 语义</span>
+                </div>
+                <div class="query-results"><i></i><i></i><i></i></div>
+              </div>
+            </article>
+
+            <article class="feature feature-sm reveal">
+              <span class="icon-box gold" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 3.5 14.4 9l5.6.6-4.2 3.8 1.2 5.6L12 16l-5 3 1.2-5.6L4 9.6 9.6 9 12 3.5Z"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              <h3>AI 打标与 OCR</h3>
+              <p>自动生成标签、描述与图片文字；结果可审阅、可重试，失败项单独处理。</p>
+            </article>
+
+            <article class="feature feature-sm reveal">
+              <span class="icon-box ink" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 7c0-1.4 3.6-2.5 8-2.5S20 5.6 20 7s-3.6 2.5-8 2.5S4 8.4 4 7Z"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  />
+                  <path
+                    d="M4 7v5c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V7M4 12v5c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-5"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  />
+                </svg>
+              </span>
+              <h3>备份与自动回滚</h3>
+              <p>SQLite 在线快照、gzip 压缩、外层 SHA256 校验；迁移失败自动回到迁移前。</p>
+            </article>
+
+            <article class="feature feature-sm reveal">
+              <span class="icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M8 4.5h8a2 2 0 0 1 2 2v13H6v-13a2 2 0 0 1 2-2Z"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                  />
+                  <path
+                    d="M9 9h6M9 12.5h6M9 16h3.5"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+              <h3>交付包与 XMP</h3>
+              <p>按项目导出图片与同名 XMP，描述、关键词、评分随文件进 Lightroom / Capture One。</p>
+            </article>
+
+            <article class="feature feature-sm reveal">
+              <span class="icon-box coral" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 3.5v4M12 16.5v4M4.9 7.5l3.4 2M15.7 14.5l3.4 2M4.9 16.5l3.4-2M15.7 9.5l3.4-2"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                  />
+                  <circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6" />
+                </svg>
+              </span>
+              <h3>插件与 MCP</h3>
+              <p>本地插件扩展处理链；MCP 让外部 AI 以只读或限定权限检索、打标、导入。</p>
+            </article>
+
+            <article class="feature feature-wide reveal">
+              <div class="split">
+                <div>
+                  <span class="icon-box ink" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M4 6.5h7l2 2h7v9.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18V6.5Z"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </span>
+                  <h3>文件夹是枝干，标签是叶脉</h3>
+                  <p>
+                    树形文件夹保留项目结构，全局标签做跨项目重组；两者不互斥，同一份素材可以在多个智能夹里被重新看见。
+                  </p>
+                </div>
+                <div class="mini-tags" aria-hidden="true">
+                  <span>品牌 VI</span><span>待定稿</span><span>4K</span><span>网页</span
+                  ><span>暖色</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 演示 ===== -->
+      <section class="section demo" id="demo">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div>
+              <p class="kicker">12-second tour</p>
+              <h2>从拖入，到找回。</h2>
+            </div>
+            <p class="section-desc">
+              下面这段录屏来自真实应用：导入 5
+              张素材，选中一张查看检查器，再搜一个关键词。没有剪辑特效，也没有云端素材。
+            </p>
+          </div>
+
+          <div class="demo-grid">
+            <div class="video-frame reveal">
+              <video
+                controls
+                muted
+                playsinline
+                preload="metadata"
+                poster="assets/screen-grid.png"
+                aria-label="Leaf 素材库 12 秒操作演示"
+              >
+                <source src="assets/leaf-tour.webm" type="video/webm" />
+                你的浏览器不支持 WebM 视频，可以直接查看下方三张截图。
+              </video>
+              <div class="video-caption">
+                <span><i class="rec-dot"></i>真实录屏 · 1440 × 900</span>
+                <span>导入 → 检查器 → 搜索</span>
+              </div>
+            </div>
+            <div class="demo-steps reveal">
+              <div class="demo-step">
+                <b>01</b>
+                <div>
+                  <strong>拖进来，先收好</strong>
+                  <p>五种格式一次导入，缩略图、尺寸与来源自动补齐。</p>
+                </div>
+              </div>
+              <div class="demo-step">
+                <b>02</b>
+                <div>
+                  <strong>选中，就地整理</strong>
+                  <p>右侧检查器改标题、评分、标签与注释，不打断浏览。</p>
+                </div>
+              </div>
+              <div class="demo-step">
+                <b>03</b>
+                <div>
+                  <strong>搜词，收窄范围</strong>
+                  <p>文件名、标签、描述与 OCR 文本一起命中，结果即时高亮。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-shots">
+            <figure class="reveal">
+              <img
+                src="assets/screen-grid.png"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="导入后的素材网格"
+              />
+              <figcaption>01 · 五张素材入库，网格自动排布</figcaption>
+            </figure>
+            <figure class="reveal">
+              <img
+                src="assets/screen-inspector.png"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="选中素材后右侧检查器显示标题、标签与基本信息"
+              />
+              <figcaption>02 · 右侧检查器，改完即存</figcaption>
+            </figure>
+            <figure class="reveal">
+              <img
+                src="assets/screen-search.png"
+                width="1440"
+                height="900"
+                loading="lazy"
+                alt="搜索 cat 后的结果"
+              />
+              <figcaption>03 · 搜索 cat，结果即时收窄</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 下载 ===== -->
+      <section class="section download" id="download">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div>
+              <p class="kicker">Download</p>
+              <h2>带走一片叶子。</h2>
+            </div>
+            <p class="section-desc">
+              选择你的平台。安装包由 GitHub Releases 分发，版本、体积与 SHA256
+              会在这里自动更新；离线时可直接前往 Release 页面。
+            </p>
+          </div>
+
+          <div class="release-head reveal" id="releaseHead" aria-live="polite">
+            <span class="version-pill"
+              ><i class="pulse"></i><span id="releaseVersion">v1.1.0</span></span
+            >
+            <span id="releaseDate">正在读取最新版本…</span>
+            <span class="sep" aria-hidden="true"></span>
+            <span id="releaseStatus">GitHub Releases</span>
+            <a
+              href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+              target="_blank"
+              rel="noopener"
+            >
+              <span>全部版本与校验和</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M7 17 17 7M9 7h8v8"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </a>
+          </div>
+
+          <div class="download-grid">
+            <article class="os-card reveal" data-platform="windows">
+              <div class="os-head">
+                <span class="os-logo" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                      d="M3.5 5.2 11 4.2v7.5H3.5V5.2Zm8.4-1.1L20.5 3v8.7h-8.6V4.1ZM3.5 12.7H11v7.4l-7.5-1v-6.4Zm8.4 0h8.6V21l-8.6-1.2v-7.1Z"
+                    />
+                  </svg>
+                </span>
+                <div>
+                  <h3>Windows</h3>
+                  <small>Windows 10 / 11 · x64</small>
+                </div>
+              </div>
+              <div class="asset-list" data-slot="windows">
+                <a
+                  class="asset"
+                  href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span class="asset-main"
+                    ><span class="asset-name">安装版 .exe</span
+                    ><span class="asset-meta">前往 Releases 下载</span></span
+                  >
+                  <span class="asset-dl" aria-hidden="true"
+                    ><svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      /></svg
+                  ></span>
+                </a>
+                <a
+                  class="asset"
+                  href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span class="asset-main"
+                    ><span class="asset-name">便携版 .exe</span
+                    ><span class="asset-meta">当前 Release 未提供，去 Release 查看</span></span
+                  >
+                  <span class="asset-dl" aria-hidden="true"
+                    ><svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      /></svg
+                  ></span>
+                </a>
+              </div>
+              <a
+                class="checksum-link"
+                data-checksum="win"
+                href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                target="_blank"
+                rel="noopener"
+                >在 Release 查看 SHA256 ↗</a
+              >
+            </article>
+
+            <article class="os-card reveal" data-platform="macos">
+              <div class="os-head">
+                <span class="os-logo" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                      d="M16.2 12.4c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.9-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.3 3 2.3 1.2 0 1.7-.8 3.2-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.3.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.5-1-2.5-3.5ZM14.1 5.4c.7-.8 1.2-1.9 1-3.1-1 .1-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4Z"
+                    />
+                  </svg>
+                </span>
+                <div>
+                  <h3>macOS</h3>
+                  <small>macOS 11+ · Apple Silicon / Intel</small>
+                </div>
+              </div>
+              <div class="asset-list" data-slot="macos">
+                <a
+                  class="asset"
+                  href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span class="asset-main"
+                    ><span class="asset-name">Apple Silicon .dmg</span
+                    ><span class="asset-meta">前往 Releases 下载</span></span
+                  >
+                  <span class="asset-dl" aria-hidden="true"
+                    ><svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      /></svg
+                  ></span>
+                </a>
+                <a
+                  class="asset"
+                  href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span class="asset-main"
+                    ><span class="asset-name">Intel .dmg</span
+                    ><span class="asset-meta">前往 Releases 下载</span></span
+                  >
+                  <span class="asset-dl" aria-hidden="true"
+                    ><svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      /></svg
+                  ></span>
+                </a>
+              </div>
+              <a
+                class="checksum-link"
+                data-checksum="mac"
+                href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                target="_blank"
+                rel="noopener"
+                >在 Release 查看 SHA256 ↗</a
+              >
+            </article>
+
+            <article class="os-card reveal" data-platform="linux">
+              <div class="os-head">
+                <span class="os-logo" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                      d="M12 2.8c-2.1 0-3.4 1.6-3.4 3.7 0 1.5-.2 2.2-1 3.3-1.2 1.6-2 3.3-2 5.1 0 1.6.7 2.6 1.7 2.6.6 0 1-.3 1.5-1.1.5 1.4 1.7 2.3 3.2 2.3s2.7-.9 3.2-2.3c.5.8.9 1.1 1.5 1.1 1 0 1.7-1 1.7-2.6 0-1.8-.8-3.5-2-5.1-.8-1.1-1-1.8-1-3.3 0-2.1-1.3-3.7-3.4-3.7Zm-1.3 2.5c.3 0 .5.3.5.7s-.2.7-.5.7-.5-.3-.5-.7.2-.7.5-.7Zm2.6 0c.3 0 .5.3.5.7s-.2.7-.5.7-.5-.3-.5-.7.2-.7.5-.7ZM12 7.5c.8 0 1.4.5 1.4 1s-.6.9-1.4.9-1.4-.4-1.4-.9.6-1 1.4-1Z"
+                    />
+                  </svg>
+                </span>
+                <div>
+                  <h3>Linux</h3>
+                  <small>AppImage / Debian · 当前版本需源码构建</small>
+                </div>
+              </div>
+              <div class="asset-list" data-slot="linux">
+                <a
+                  class="asset"
+                  href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span class="asset-main"
+                    ><span class="asset-name">.AppImage</span
+                    ><span class="asset-meta">当前 Release 未提供 Linux 包</span></span
+                  >
+                  <span class="asset-dl" aria-hidden="true"
+                    ><svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      /></svg
+                  ></span>
+                </a>
+                <a
+                  class="asset"
+                  href="https://github.com/zhangzhengyang27/leaf-library#开发"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span class="asset-main"
+                    ><span class="asset-name">从源码构建</span
+                    ><span class="asset-meta">pnpm build:linux</span></span
+                  >
+                  <span class="asset-dl" aria-hidden="true"
+                    ><svg viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M5 12h14M13 6l6 6-6 6"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      /></svg
+                  ></span>
+                </a>
+              </div>
+              <a
+                class="checksum-link"
+                data-checksum="linux"
+                href="https://github.com/zhangzhengyang27/leaf-library/releases/latest"
+                target="_blank"
+                rel="noopener"
+                >在 Release 查看 SHA256 ↗</a
+              >
+            </article>
+          </div>
+
+          <div class="download-note reveal">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M12 4 21 20H3L12 4Z"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M12 9v5M12 17h.01"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+            <div>
+              <b>关于未签名构建：</b>当前公开包可能没有代码签名。macOS 首次打开请右键
+              →「打开」；Windows 可能出现 SmartScreen 提示。下载后先核对页面上的
+              <b>SHA256 摘要</b>（与 GitHub API 的 asset digest 一致），或使用 Release 附件中的
+              <b>SHA256SUMS-&lt;target&gt;.txt</b>（若该版本提供），再决定是否运行。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 更新日志 ===== -->
+      <section class="section changelog" id="changelog">
+        <div class="wrap log-grid">
+          <div class="reveal">
+            <p class="kicker">Changelog</p>
+            <h2>每次更新，<br />都落在可用处。</h2>
+            <p class="section-desc" style="margin-top: 16px">
+              只记用户能感知的变化：新增了什么、哪里变顺手、哪个坑被填上。实现细节与取舍依据留在仓库文档里。
+            </p>
+            <a
+              class="log-more"
+              href="https://github.com/zhangzhengyang27/leaf-library/blob/main/CHANGELOG.md"
+              target="_blank"
+              rel="noopener"
+              >读完整更新日志 ↗</a
+            >
+          </div>
+          <div class="log-list">
+            <article class="log-item reveal">
+              <div class="log-version">
+                <b>v1.1.0</b><time datetime="2026-12-05">2026-12-05</time
+                ><span class="tag">最新</span>
+              </div>
+              <ul>
+                <li>分析状态可见可处理，失败项单独重试或忽略</li>
+                <li>AI 标签净化：黑名单、同义词、置信度阈值</li>
+                <li>拍摄日期排序稳定，无 EXIF 的素材统一靠后</li>
+                <li>字体预览支持样张、字号、字重与多语言预设</li>
+                <li>视频 A/B 循环与逐帧步进，长片段可手动开关</li>
+                <li>交付包同名 XMP，评分、描述、关键词随图走</li>
+                <li>操作历史补全，重命名与评分可一键撤销</li>
+                <li>超大图预览默认降采样，避免全分辨率解码</li>
+              </ul>
+            </article>
+            <article class="log-item reveal">
+              <div class="log-version">
+                <b>v1.0.0</b><time datetime="2026-11-28">2026-11-28</time>
+              </div>
+              <ul>
+                <li>图片 / 视频 / 音频 / 字体 / 文档 / 书签统一入库</li>
+                <li>关键词、字段语法、颜色与语义检索</li>
+                <li>文件夹、标签、智能夹与回收站</li>
+                <li>浏览器剪藏插件与本地 MCP 接入</li>
+                <li>密码锁、备份、便携版与深链</li>
+                <li>Windows / macOS / Linux 三平台构建</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== FAQ ===== -->
+      <section class="section" id="faq">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <div>
+              <p class="kicker">Questions</p>
+              <h2>下载之前，<br />你可能想知道。</h2>
+            </div>
+            <p class="section-desc">
+              还有问题可以去 GitHub Issues；数据与隐私相关的说明在仓库文档里写得更细。
+            </p>
+          </div>
+
+          <div class="faq-list reveal">
+            <details>
+              <summary><span>素材会上传到云端吗？</span></summary>
+              <p>
+                不会。库、原文件副本、缩略图与索引都在本机。只有你主动启用 AI
+                云端能力时，才会把当次请求所需的文本或图片发给你配置的服务商；也可以设为「仅本地」。
+              </p>
+            </details>
+            <details>
+              <summary><span>和 Eagle 是什么关系？</span></summary>
+              <p>
+                独立实现，不是 Eagle
+                的替代品或复刻版。相同的起点是「本地素材库」，不同的重点是把设计、开发、写作素材放在同一个可检索的记忆层里，并开放
+                MCP 给外部 AI。
+              </p>
+            </details>
+            <details>
+              <summary><span>未签名包打不开怎么办？</span></summary>
+              <p>
+                macOS 在 Finder 里右键应用 →「打开」，或在「系统设置 → 隐私与安全性」里放行；Windows
+                在 SmartScreen 提示里选择「更多信息 → 仍要运行」。介意的话可以自行构建，或核对
+                SHA256 后再运行。
+              </p>
+            </details>
+            <details>
+              <summary><span>数据存在哪里？卸载会丢吗？</span></summary>
+              <p>
+                默认在系统用户数据目录的 <code>leaf.db</code> 与 <code>images/</code> 下；便携版写在
+                exe 同目录的 <code>LeafData/</code>。NSIS
+                安装包卸载时默认保留用户数据，重装可继续用。
+              </p>
+            </details>
+            <details>
+              <summary><span>可以只用键盘吗？</span></summary>
+              <p>
+                常用路径支持键盘：方向键移动、<code>⌘A</code> 全选、<code>⌘F</code>
+                搜索、空格快速预览、<code>⌘K</code> 命令面板。完整的快捷键清单在仓库
+                <code>docs/SHORTCUTS.md</code>。
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap foot">
+        <div class="foot-left">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M25 6C15.5 6.7 9 11 7.6 20.6c6.3 1.2 13.4-2 17.4-14.6Z" fill="#7fc7a8" />
+              <path
+                d="M7 25c2.6-7.6 7.6-12 14.9-15"
+                stroke="#f7f4ec"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span>Leaf 素材库 · 一叶一世界，万叶成一集。</span>
+        </div>
+        <div class="foot-links">
+          <a href="https://github.com/zhangzhengyang27/leaf-library" target="_blank" rel="noopener"
+            >GitHub</a
+          >
+          <a
+            href="https://github.com/zhangzhengyang27/leaf-library/releases"
+            target="_blank"
+            rel="noopener"
+            >Releases</a
+          >
+          <a
+            href="https://github.com/zhangzhengyang27/leaf-library/blob/main/docs/用户手册.md"
+            target="_blank"
+            rel="noopener"
+            >用户手册</a
+          >
+          <a
+            href="https://github.com/zhangzhengyang27/leaf-library/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener"
+            >MIT License</a
+          >
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      ;(() => {
+        const REPO = 'zhangzhengyang27/leaf-library'
+        const API = `https://api.github.com/repos/${REPO}/releases/latest`
+        const releaseVersion = document.getElementById('releaseVersion')
+        const releaseDate = document.getElementById('releaseDate')
+        const releaseStatus = document.getElementById('releaseStatus')
+        const nav = document.getElementById('siteNav')
+
+        const fmtBytes = (n) => {
+          if (!Number.isFinite(n) || n <= 0) return ''
+          const units = ['B', 'KB', 'MB', 'GB']
+          let i = 0
+          let v = n
+          while (v >= 1024 && i < units.length - 1) {
+            v /= 1024
+            i += 1
+          }
+          return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`
+        }
+        const fmtDate = (iso) => {
+          if (!iso) return ''
+          const d = new Date(iso)
+          if (Number.isNaN(d.getTime())) return ''
+          return new Intl.DateTimeFormat('zh-CN', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(d)
+        }
+        const downloadIcon = `<span class="asset-dl" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
+
+        const assetRow = (asset, label, extra) => {
+          const digest = asset.digest ? asset.digest.replace(/^sha256:/, '') : ''
+          const meta =
+            [fmtBytes(asset.size), extra, digest ? `SHA256 ${digest.slice(0, 12)}…` : '']
+              .filter(Boolean)
+              .join(' · ') || 'GitHub Release'
+          return `<a class="asset" href="${asset.browser_download_url}" target="_blank" rel="noopener" title="${asset.name}${digest ? `\nSHA256 ${digest}` : ''}">
+            <span class="asset-main"><span class="asset-name">${label}</span><span class="asset-meta">${meta}</span></span>
+            ${downloadIcon}
+          </a>`
+        }
+        const missingRow = (label, note, href) =>
+          `<a class="asset" href="${href}" target="_blank" rel="noopener">
+            <span class="asset-main"><span class="asset-name">${label}</span><span class="asset-meta">${note}</span></span>
+            ${downloadIcon}
+          </a>`
+
+        const pick = (assets, test) => assets.find((a) => test(a.name.toLowerCase()))
+
+        const render = (release) => {
+          const assets = Array.isArray(release.assets) ? release.assets : []
+          const version = release.tag_name || 'latest'
+          releaseVersion.textContent = version
+          releaseDate.textContent = `发布于 ${fmtDate(release.published_at) || '—'}`
+          releaseStatus.textContent = `${assets.length} 个附件 · 自动读取自 GitHub`
+          const allLink = document.querySelector('.release-head a')
+          if (allLink && release.html_url) allLink.href = release.html_url
+
+          const winSetup = pick(
+            assets,
+            (n) => n.endsWith('.exe') && !n.includes('uninstall') && !n.includes('portable')
+          )
+          const winPortable = pick(assets, (n) => n.endsWith('.exe') && n.includes('portable'))
+          const macArm = pick(
+            assets,
+            (n) => n.endsWith('.dmg') && (n.includes('arm64') || n.includes('aarch64'))
+          )
+          const macIntel = pick(
+            assets,
+            (n) => n.endsWith('.dmg') && !n.includes('arm64') && !n.includes('aarch64')
+          )
+          const appImage = pick(assets, (n) => n.endsWith('.appimage'))
+          const deb = pick(assets, (n) => n.endsWith('.deb'))
+          const releaseUrl = release.html_url || `https://github.com/${REPO}/releases/latest`
+          const buildDoc = `https://github.com/${REPO}#开发`
+
+          const slots = {
+            windows: [
+              winSetup
+                ? assetRow(winSetup, '安装版 .exe', 'NSIS 安装包')
+                : missingRow('安装版 .exe', '当前 Release 未提供', releaseUrl),
+              winPortable
+                ? assetRow(winPortable, '便携版 .exe', '数据在 exe 同目录')
+                : missingRow('便携版 .exe', '当前 Release 未提供', releaseUrl)
+            ],
+            macos: [
+              macArm
+                ? assetRow(macArm, 'Apple Silicon .dmg', 'arm64')
+                : missingRow('Apple Silicon .dmg', '当前 Release 未提供', releaseUrl),
+              macIntel
+                ? assetRow(macIntel, 'Intel .dmg', 'x64')
+                : missingRow('Intel .dmg', '当前 Release 未提供', releaseUrl)
+            ],
+            linux: [
+              appImage
+                ? assetRow(appImage, '.AppImage', '免安装')
+                : missingRow('.AppImage', '当前 Release 未提供', releaseUrl),
+              deb
+                ? assetRow(deb, '.deb', 'Debian / Ubuntu')
+                : missingRow('从源码构建', '当前 Release 未提供 Linux 包', buildDoc)
+            ]
+          }
+          for (const [name, rows] of Object.entries(slots)) {
+            const host = document.querySelector(`[data-slot="${name}"]`)
+            if (host) host.innerHTML = rows.join('')
+          }
+
+          const checksumBySlot = {
+            win: pick(assets, (n) => n.startsWith('sha256sums-win')),
+            mac: pick(assets, (n) => n.startsWith('sha256sums-mac')),
+            linux: pick(assets, (n) => n.startsWith('sha256sums-linux'))
+          }
+          document.querySelectorAll('[data-checksum]').forEach((a) => {
+            const hit = checksumBySlot[a.dataset.checksum]
+            if (hit) {
+              a.href = hit.browser_download_url
+              a.textContent = `${hit.name} ↗`
+            }
+          })
+        }
+
+        const fail = () => {
+          releaseStatus.textContent = '无法连接 GitHub，已保留 Release 入口'
+          releaseDate.textContent = '可前往 Releases 查看最新版本'
+        }
+
+        fetch(API, {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: AbortSignal.timeout(9000)
+        })
+          .then((r) => {
+            if (!r.ok) throw new Error(String(r.status))
+            return r.json()
+          })
+          .then(render)
+          .catch(fail)
+
+        // 导航滚动态
+        const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 12)
+        onScroll()
+        window.addEventListener('scroll', onScroll, { passive: true })
+
+        // 滚动揭示
+        const reveals = document.querySelectorAll('.reveal')
+        if ('IntersectionObserver' in window) {
+          const io = new IntersectionObserver(
+            (entries) => {
+              for (const e of entries) {
+                if (e.isIntersecting) {
+                  e.target.classList.add('in')
+                  io.unobserve(e.target)
+                }
+              }
+            },
+            { rootMargin: '0px 0px -8% 0px', threshold: 0.06 }
+          )
+          reveals.forEach((el) => io.observe(el))
+        } else {
+          reveals.forEach((el) => el.classList.add('in'))
+        }
+      })()
+    </script>
+  </body>
+</html>
