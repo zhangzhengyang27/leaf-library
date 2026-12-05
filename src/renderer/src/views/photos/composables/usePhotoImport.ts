@@ -98,7 +98,11 @@ function build() {
     try {
       const paths = await window.api.photos.getClipboardFiles()
       if (paths.length === 0) {
-        toast.info('剪贴板里没有可识别的素材文件')
+        // C-10：macOS 的 promise/特殊剪贴板类型读不到路径时，别只报"没有"——
+        // 用户此时就想粘贴，直接给系统文件选择兜底。
+        toast.info('剪贴板里没有可识别的文件，改为手动选择')
+        const picked = await window.api.photos.selectFiles()
+        if (picked.length > 0) await importPaths(picked, currentFolderId())
         return
       }
       await importPaths(paths, currentFolderId())

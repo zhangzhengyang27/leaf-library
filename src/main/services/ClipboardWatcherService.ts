@@ -108,19 +108,30 @@ export class ClipboardWatcherService {
     }
 
     // 无纯文本时再读 MIME 列表：文件复制（Windows 资源管理器）只有 text/uri-list，
-    // 图片则是 image/png；两者一次 read() 拿全，避免同一轮多次访问剪贴板。
+    // macOS Finder 还可能只给 public.file-url；两者一次 read() 拿全，避免同一轮多次访问剪贴板。
     let uriText = ''
     let png: Buffer | null = null
     try {
       for (const item of await clipboard.read()) {
-        if (!uriText && item.types.includes('text/uri-list')) {
-          const blob = (await item.getType('text/uri-list')) as Blob
-          uriText = await blob.text()
-        }
-        if (!png && item.types.includes('image/png')) {
-          const blob = (await item.getType('image/png')) as Blob
-          const buf = Buffer.from(await blob.arrayBuffer())
-          if (buf.length > 0) png = buf
+        try {
+          if (!uriText && item.types.includes('text/uri-list')) {
+            const blob = (await item.getType('text/uri-list')) as Blob
+            uriText = await blob.text()
+          }
+          // C-10：macOS Finder 多选复制走 public.file-url（每个 item 一条），
+          // Chromium 在某些版本不给 text/uri-list；补读并合并。
+          if (item.types.includes('public.file-url')) {
+            const blob = (await item.getType('public.file-url')) as Blob
+            const one = (await blob.text()).trim()
+            if (one) uriText = uriText ? `${uriText}\n${one}` : one
+          }
+          if (!png && item.types.includes('image/png')) {
+            const blob = (await item.getType('image/png')) as Blob
+            const buf = Buffer.from(await blob.arrayBuffer())
+            if (buf.length > 0) png = buf
+          }
+        } catch {
+          // 单个 MIME 读失败不影响其它类型（macOS promise 尚未落盘时会抛）
         }
       }
     } catch {
