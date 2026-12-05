@@ -4,6 +4,8 @@
   "version": "1.0.0",
   "category": "inspector",
   "entry": "index.html",
-  "permissions": [],
+  "permissions": [
+    "read:selection"
+  ],
   "formats": []
 }

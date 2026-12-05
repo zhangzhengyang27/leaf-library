@@ -5,6 +5,8 @@
   "category": "inspector",
   "entry": "index.html",
   "description": "从选中图片提取 8 色主色板，点击色块即可复制 HEX 色值",
-  "permissions": [],
+  "permissions": [
+    "read:selection"
+  ],
   "formats": []
 }

@@ -10,6 +10,7 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { InstalledPlugin } from '@renderer/types/plugin'
+import { filterPluginPayload } from '@renderer/utils/pluginPayload'
 
 const props = defineProps<{
   plugin: InstalledPlugin
@@ -70,18 +71,22 @@ function plainPayload(v: unknown): unknown {
   }
 }
 
+function outboundPayload(): unknown {
+  return plainPayload(filterPluginPayload(props.payload, props.plugin.permissions ?? []))
+}
+
 function onMessage(e: MessageEvent): void {
   const win = iframeRef.value?.contentWindow
   if (!win || e.source !== win) return
   const msg = e.data as { type?: string }
   if (msg?.type === 'leaf:ready') {
-    win.postMessage({ type: 'leaf:data', payload: plainPayload(props.payload) }, '*')
+    win.postMessage({ type: 'leaf:data', payload: outboundPayload() }, '*')
   }
 }
 
 function pushPayload(): void {
   const win = iframeRef.value?.contentWindow
-  if (win) win.postMessage({ type: 'leaf:data', payload: plainPayload(props.payload) }, '*')
+  if (win) win.postMessage({ type: 'leaf:data', payload: outboundPayload() }, '*')
 }
 
 onMounted(async () => {

@@ -5,6 +5,8 @@
   "category": "inspector",
   "entry": "index.html",
   "description": "对选中图片实时预览灰度、反色、褐色、暖色等像素级滤镜效果",
-  "permissions": [],
+  "permissions": [
+    "read:selection"
+  ],
   "formats": []
 }

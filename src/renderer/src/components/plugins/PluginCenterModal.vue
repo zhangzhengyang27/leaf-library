@@ -37,6 +37,7 @@ import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { PLUGIN_CATEGORY_LABELS } from '@renderer/types/plugin'
 import type { PluginCategory } from '@renderer/types/plugin'
+import { describePluginPermissions } from '@renderer/utils/pluginPayload'
 import { useDialogs } from '@views/photos/composables/useDialogs'
 import illuSearchEmptyLight from '../../assets/illustrations/plugin-search-empty-light.svg'
 import illuSearchEmptyDark from '../../assets/illustrations/plugin-search-empty-dark.svg'
@@ -343,9 +344,7 @@ const installingIds = reactive(new Set<string>())
 function installBuiltin(row: RowItem): void {
   dialogs.requestConfirm(
     '安装内置插件',
-    `安装「${row.name}」到 userData/plugins/。\n\n权限：${
-      row.permissions.length ? row.permissions.join('、') : '未声明'
-    }`,
+    `安装「${row.name}」到 userData/plugins/。\n\n权限：${describePluginPermissions(row.permissions)}`,
     '安装',
     async () => {
       installingIds.add(row.id)
@@ -410,7 +409,7 @@ async function pickAndImport(): Promise<void> {
     await new Promise<void>((resolveConfirm, rejectConfirm) => {
       dialogs.requestConfirm(
         '安装插件',
-        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${meta.permissions.length ? meta.permissions.join('、') : '未声明'}`,
+        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}`,
         '安装',
         async () => {
           try {
@@ -676,8 +675,8 @@ async function pickAndImport(): Promise<void> {
                     <div class="value">
                       {{ PLUGIN_CATEGORY_LABELS[detail.category] ?? detail.category }}
                     </div>
-                    <div class="value" :title="detail.permissions.join('、')">
-                      {{ detail.permissions.length ? detail.permissions.join('、') : '未声明' }}
+                    <div class="value" :title="describePluginPermissions(detail.permissions)">
+                      {{ describePluginPermissions(detail.permissions) }}
                     </div>
                     <div class="value mono" :title="detail.entry">{{ detail.entry }}</div>
                   </div>

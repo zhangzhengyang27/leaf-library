@@ -22,6 +22,7 @@ import { createWriteStream, mkdirSync } from 'fs'
 import { app } from 'electron'
 import yauzl from 'yauzl'
 import type { ManagedPlugin, PluginCategory, PluginManifest, InstalledPlugin } from '@shared/plugin'
+import { isPluginPermission } from '@shared/plugin'
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
 
@@ -40,6 +41,10 @@ function parseManifest(dir: string): PluginManifest | null {
     // category 枚举校验（审查 P3-11）：非法值会让渲染层 PluginCategory switch 静默落空
     const VALID_CATEGORIES: PluginCategory[] = ['inspector', 'format', 'window', 'development']
     if (!VALID_CATEGORIES.includes(m.category)) return null
+
+    // I-08：权限必须是已知枚举，未知权限不静默放行
+    const permissions = m.permissions ?? []
+    if (!Array.isArray(permissions) || !permissions.every(isPluginPermission)) return null
     return {
       id: String(m.id),
       name: String(m.name),
@@ -47,7 +52,7 @@ function parseManifest(dir: string): PluginManifest | null {
       category: m.category,
       entry: String(m.entry),
       description: m.description ? String(m.description) : undefined,
-      permissions: Array.isArray(m.permissions) ? m.permissions.map(String) : [],
+      permissions,
       formats: Array.isArray(m.formats) ? m.formats.map((f) => f.toLowerCase()) : []
     }
   } catch {

@@ -39,7 +39,7 @@ function makePlugin(dir: string, id: string, category = 'inspector'): void {
       version: '1.0.0',
       category,
       entry: 'index.html',
-      permissions: ['photos:read']
+      permissions: ['read:selection']
     })
   )
   writeFileSync(join(dir, 'index.html'), '<html></html>')
@@ -200,7 +200,7 @@ describe('PluginService · .leafplugin 导入', () => {
       version: '1.0.0',
       category: 'inspector',
       entry: 'index.html',
-      permissions: ['photos:read']
+      permissions: ['read:selection']
     })
     const res = await s.importPlugin(zip)
     if (!res.ok) console.error('importPlugin res:', JSON.stringify(res))
@@ -285,3 +285,4 @@ describe('PluginService · .leafplugin 导入', () => {
     expect(existsSync(join(root, 'nice', 'manifest.json'))).toBe(true) // 未被覆盖
   })
 })
+
