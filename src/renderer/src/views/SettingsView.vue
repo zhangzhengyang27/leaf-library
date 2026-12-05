@@ -730,6 +730,83 @@ async function onMigrateConfirm(): Promise<void> {
   await onMigrate(false)
 }
 
+// ── K-09：整库迁移向导（U 盘 / 移动硬盘）──
+const migrationTarget = ref('')
+const migrationName = ref('LeafLibrary-移动硬盘')
+const migrationBusy = ref(false)
+const migrationMsg = ref('')
+const migrationProgress = ref<{
+  phase: 'scan' | 'copy' | 'verify' | 'done'
+  current: number
+  total: number
+  bytes: number
+  totalBytes: number
+  file?: string
+} | null>(null)
+const migratedLibraryId = ref('')
+let offMigrationProgress: (() => void) | null = null
+
+onMounted(() => {
+  offMigrationProgress = window.api.libraries.onMigrationProgress((p) => {
+    migrationProgress.value = p
+  })
+})
+onBeforeUnmount(() => {
+  offMigrationProgress?.()
+  offMigrationProgress = null
+})
+
+async function pickMigrationTarget(): Promise<void> {
+  try {
+    const dir = await window.api.libraries.pickMigrationTarget()
+    if (dir) migrationTarget.value = dir
+  } catch (error) {
+    migrationMsg.value = `选择目录失败：${(error as Error).message}`
+  }
+}
+
+function migrationPercent(): number {
+  const p = migrationProgress.value
+  if (!p) return 0
+  if (p.phase === 'verify' || p.phase === 'done') return 100
+  if (p.phase === 'scan') return 0
+  if (p.totalBytes > 0) return Math.min(99, Math.round((p.bytes / p.totalBytes) * 100))
+  return p.total > 0 ? Math.min(99, Math.round((p.current / p.total) * 100)) : 0
+}
+
+async function runMigration(): Promise<void> {
+  if (!migrationTarget.value) {
+    migrationMsg.value = '请先选择目标文件夹（U 盘 / 移动硬盘上的空目录）'
+    return
+  }
+  migrationBusy.value = true
+  migrationMsg.value = ''
+  migrationProgress.value = null
+  try {
+    const r = await window.api.libraries.migrateTo(
+      migrationTarget.value,
+      migrationName.value.trim() || 'LeafLibrary'
+    )
+    if (!r.ok) {
+      migrationMsg.value = `迁移失败：${r.error ?? '未知错误'}`
+      return
+    }
+    migratedLibraryId.value = r.entry?.id ?? ''
+    const mb = (r.bytes / 1048576).toFixed(1)
+    migrationMsg.value = `迁移完成：${r.files} 个文件 / ${mb} MB → ${r.path}\n数据库已做完整性检查；确认无误后可切换并重启。`
+  } catch (error) {
+    migrationMsg.value = `迁移失败：${(error as Error).message}`
+  } finally {
+    migrationBusy.value = false
+  }
+}
+
+async function switchToMigrated(): Promise<void> {
+  if (!migratedLibraryId.value) return
+  if (!window.confirm('切换到迁移后的新库并重启 Leaf？原库不会被删除，可随时切回。')) return
+  await window.api.libraries.switchTo(migratedLibraryId.value)
+}
+
 // ── F12：OCR 文字识别（图片内文字可搜索/可复制） ──
 
 const ocrStatus = ref<{
@@ -2386,6 +2463,70 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="storageMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                 {{ storageMsg }}
+              </p>
+            </section>
+
+            <!-- K-09：整库迁移向导（U 盘 / 移动硬盘） -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">迁移到 U 盘 / 移动硬盘</h3>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                把当前库的数据库、素材、缩略图、标注与裁切参数完整复制到移动磁盘，并注册成新库。
+                数据库用一致性快照导出并做 integrity_check；迁移完成后需手动确认再重启切换，
+                原库不会被删除。
+              </p>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <input
+                  :value="migrationTarget"
+                  readonly
+                  placeholder="尚未选择目标文件夹"
+                  class="h-8 min-w-56 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+                />
+                <UButton size="sm" variant="secondary" :disabled="migrationBusy" @click="pickMigrationTarget">
+                  选择文件夹…
+                </UButton>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  v-model="migrationName"
+                  placeholder="新库名称"
+                  class="h-8 w-52 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                />
+                <UButton size="sm" :loading="migrationBusy" @click="runMigration">
+                  开始迁移
+                </UButton>
+                <UButton
+                  v-if="migratedLibraryId"
+                  size="sm"
+                  variant="secondary"
+                  @click="switchToMigrated"
+                >
+                  切换并重启
+                </UButton>
+              </div>
+              <div v-if="migrationProgress" class="mt-3">
+                <div class="flex justify-between text-[11px] text-fg-tertiary">
+                  <span>
+                    {{
+                      migrationProgress.phase === 'scan'
+                        ? '扫描库目录…'
+                        : migrationProgress.phase === 'copy'
+                          ? `复制 ${migrationProgress.current} / ${migrationProgress.total}`
+                          : migrationProgress.phase === 'verify'
+                            ? '校验数据库…'
+                            : '完成'
+                    }}
+                  </span>
+                  <span>{{ migrationPercent() }}%</span>
+                </div>
+                <div class="mt-1 h-1.5 w-full overflow-hidden rounded bg-surface-3">
+                  <div
+                    class="h-full bg-brand-500 transition-all"
+                    :style="{ width: `${migrationPercent()}%` }"
+                  />
+                </div>
+              </div>
+              <p v-if="migrationMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+                {{ migrationMsg }}
               </p>
             </section>
 

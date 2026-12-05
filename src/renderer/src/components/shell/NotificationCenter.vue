@@ -15,20 +15,30 @@ const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const retrying = ref(false)
 
-/** G-08：后台处理队列（缩略图/EXIF/哈希/视觉）统一在通知面板里管 */
-interface QueueState {
-  paused: boolean
-  pending: number
-  running: number
+/** G-08：统一任务中心（导入/索引/备份/合并 + 后台处理队列适配） */
+interface TaskView {
+  id: string
+  kind: 'import' | 'index' | 'backup' | 'merge' | 'export'
+  title: string
+  status: 'running' | 'paused' | 'done' | 'failed' | 'cancelled'
+  current: number
+  total: number
+  detail: string
+  speedPerSec: number
+  etaSec: number | null
+  failedItems: string[]
+  pausable: boolean
+  cancellable: boolean
+  error: string
 }
-const queue = ref<QueueState | null>(null)
+const tasks = ref<TaskView[]>([])
 let queueTimer: ReturnType<typeof setInterval> | null = null
 
 async function refreshQueue(): Promise<void> {
   try {
-    queue.value = await window.api.photos.getProcessingState()
+    tasks.value = await window.api.tasks.list()
   } catch {
-    queue.value = null
+    tasks.value = []
   }
 }
 
@@ -44,16 +54,29 @@ function stopQueuePolling(): void {
   queueTimer = null
 }
 
-async function toggleQueuePaused(): Promise<void> {
-  if (!queue.value) return
-  const paused = await window.api.photos.setProcessingPaused(!queue.value.paused)
-  queue.value = { ...queue.value, paused }
+async function toggleTaskPaused(task: TaskView): Promise<void> {
+  await window.api.tasks.setPaused(task.id, task.status !== 'paused')
+  await refreshQueue()
 }
 
-async function cancelQueued(): Promise<void> {
-  if (!queue.value) return
-  await window.api.photos.cancelProcessing()
+async function cancelTask(task: TaskView): Promise<void> {
+  await window.api.tasks.cancel(task.id)
   await refreshQueue()
+}
+
+function taskPercent(task: TaskView): number {
+  if (task.status === 'done') return 100
+  if (task.total <= 0) return 0
+  return Math.min(100, Math.round((task.current / task.total) * 100))
+}
+
+function taskMeta(task: TaskView): string {
+  if (task.status === 'failed') return task.error || '失败'
+  if (task.status === 'cancelled') return '已取消'
+  if (task.status === 'paused') return '已暂停'
+  const eta = task.etaSec === null ? '' : ` · 剩余 ${task.etaSec}s`
+  const speed = task.speedPerSec > 0 ? ` · ${task.speedPerSec.toFixed(1)}/s` : ''
+  return `${task.current}/${task.total}${speed}${eta}`
 }
 
 async function retryUpdate(item: NotificationItem): Promise<void> {
@@ -158,38 +181,52 @@ const iconBtn =
         </div>
       </header>
 
-      <div
-        v-if="queue && (queue.pending > 0 || queue.running > 0)"
-        class="border-b border-line-subtle px-3 py-2"
-      >
+      <div v-if="tasks.length > 0" class="border-b border-line-subtle px-3 py-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-medium text-fg-primary">后台处理</span>
-          <span class="text-[10px] text-fg-muted">
-            {{ queue.paused ? '已暂停' : `${queue.running} 运行 / ${queue.pending} 排队` }}
-          </span>
+          <span class="text-[11px] font-medium text-fg-primary">任务中心</span>
+          <span class="text-[10px] text-fg-muted">{{ tasks.length }} 个任务</span>
         </div>
-        <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-hover">
-          <div
-            class="h-full rounded-full bg-brand-500 transition-all"
-            :class="queue.paused ? 'w-1/3 opacity-50' : 'w-2/3 animate-pulse'"
-          />
-        </div>
-        <div class="mt-1.5 flex items-center gap-2">
-          <button
-            type="button"
-            class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
-            @click="toggleQueuePaused"
-          >
-            {{ queue.paused ? '继续' : '暂停' }}
-          </button>
-          <button
-            type="button"
-            class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
-            @click="cancelQueued"
-          >
-            取消排队
-          </button>
-        </div>
+        <ul class="mt-2 flex flex-col gap-2">
+          <li v-for="task in tasks" :key="task.id" class="rounded-md bg-surface-2/60 px-2 py-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate text-[11px] font-medium text-fg-primary">
+                {{ task.title }}
+              </span>
+              <span class="shrink-0 text-[10px] text-fg-muted">{{ taskMeta(task) }}</span>
+            </div>
+            <div class="mt-1 h-1 overflow-hidden rounded-full bg-surface-hover">
+              <div
+                class="h-full rounded-full bg-brand-500 transition-all"
+                :class="task.status === 'paused' ? 'opacity-50' : ''"
+                :style="{ width: `${taskPercent(task)}%` }"
+              />
+            </div>
+            <div
+              v-if="task.status === 'running' || task.status === 'paused' || task.status === 'failed'"
+              class="mt-1.5 flex items-center gap-2"
+            >
+              <button
+                v-if="task.pausable"
+                type="button"
+                class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
+                @click="toggleTaskPaused(task)"
+              >
+                {{ task.status === 'paused' ? '继续' : '暂停' }}
+              </button>
+              <button
+                v-if="task.cancellable"
+                type="button"
+                class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
+                @click="cancelTask(task)"
+              >
+                取消
+              </button>
+              <span v-if="task.failedItems.length > 0" class="text-[10px] text-danger">
+                {{ task.failedItems.length }} 个失败项
+              </span>
+            </div>
+          </li>
+        </ul>
       </div>
 
       <div class="max-h-80 overflow-y-auto">

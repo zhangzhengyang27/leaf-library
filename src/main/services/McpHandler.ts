@@ -1,6 +1,7 @@
 import { existsSync, statSync, promises as fsp } from 'fs'
 import { isAbsolute } from 'path'
 import { isAnnotationIdLike } from '@shared/annotations'
+import type { SmartAlbumRules } from '../db/smartAlbumRules'
 import { extensionOf, IMAGE_EXTENSIONS, RASTER_EXTENSIONS } from '@shared/assetTypes'
 import type { PhotoRepository, Photo } from '../db/repos/PhotoRepository'
 
@@ -151,8 +152,20 @@ export interface McpContext {
     create: (name: string, parentId?: string | null) => McpFolder
     assignPhotos: (folderId: string | null, photoIds: string[]) => number
   }
-  smartAlbums?: { list: () => McpSmartAlbum[] }
-  annotations?: { listByPhotoId: (photoId: string) => McpAnnotation[] }
+  smartAlbums?: {
+    list: () => McpSmartAlbum[]
+    create?: (name: string, rules: SmartAlbumRules, parentId?: string | null) => McpSmartAlbum
+    update?: (
+      id: string,
+      updates: { name?: string; rules?: SmartAlbumRules; parentId?: string | null }
+    ) => McpSmartAlbum | undefined
+    remove?: (id: string) => boolean
+  }
+  annotations?: {
+    listByPhotoId: (photoId: string) => McpAnnotation[]
+    create?: (photoId: string, input: unknown) => { ok: boolean; id?: string; error?: string }
+    remove?: (id: string) => { ok: boolean; error?: string }
+  }
   /** E-17：工具调用审计（ClipServer 落 JSONL；失败不影响调用） */
   audit?: (event: McpAuditEvent) => void
   /** E-17：写操作前登记撤销点；返回可展示的 undoId */
@@ -227,6 +240,19 @@ function stringIds(value: unknown, max = 500): string[] {
 
 function isDryRun(args: Record<string, unknown>): boolean {
   return args.dryRun === true
+}
+
+/** 智能夹规则只接受对象或 JSON 字符串；数组/标量直接拒绝，避免把坏规则写库 */
+function smartAlbumRules(value: unknown): SmartAlbumRules {
+  if (typeof value === 'string') {
+    const parsed = JSON.parse(value) as unknown
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+      throw new Error('rules 必须是对象')
+    return parsed as SmartAlbumRules
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw new Error('rules 必须是对象')
+  return value as SmartAlbumRules
 }
 
 /** E-17：审计只记形状与数量，描述/路径/标签正文不进日志 */
@@ -752,6 +778,150 @@ const TOOLS: ToolDef[] = [
           rules: a.rules
         }))
       }
+    }
+  },
+  {
+    name: 'leaf_create_smart_album',
+    write: true,
+    description:
+      '创建智能收藏夹。rules 与桌面端智能夹规则同构（conditions/groups 等）；只保存规则，不复制素材。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '智能夹名称，最长 200 字' },
+        rules: { type: 'object', description: '规则对象（与桌面端导出的规则 JSON 同构）' },
+        parentId: { type: 'string', description: '父智能夹 id；省略为根级' },
+        dryRun: { type: 'boolean', description: '仅校验，不写库' }
+      },
+      required: ['name', 'rules']
+    },
+    run: (args, ctx) => {
+      if (!ctx.smartAlbums?.create) throw new Error('smart albums unavailable in this build')
+      const name = String(args.name ?? '').trim()
+      if (!name) throw new Error('name 不能为空')
+      const rules = smartAlbumRules(args.rules)
+      if (isDryRun(args)) return { dryRun: true, name, rules }
+      const album = ctx.smartAlbums.create(
+        name,
+        rules,
+        args.parentId == null ? null : String(args.parentId)
+      )
+      return { dryRun: false, album }
+    }
+  },
+  {
+    name: 'leaf_update_smart_album',
+    write: true,
+    description: '更新智能收藏夹名称、规则或父级；只传需要变更的字段。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '智能夹 id' },
+        name: { type: 'string', description: '新名称' },
+        rules: { type: 'object', description: '新规则对象' },
+        parentId: { type: ['string', 'null'], description: '新父级；null 移到根级' },
+        dryRun: { type: 'boolean', description: '仅校验，不写库' }
+      },
+      required: ['id']
+    },
+    run: (args, ctx) => {
+      if (!ctx.smartAlbums?.update) throw new Error('smart albums unavailable in this build')
+      const id = String(args.id ?? '').trim()
+      if (!id) throw new Error('id 不能为空')
+      const updates: { name?: string; rules?: SmartAlbumRules; parentId?: string | null } = {}
+      if (args.name !== undefined) {
+        const name = String(args.name).trim()
+        if (!name) throw new Error('name 不能为空')
+        updates.name = name
+      }
+      if (args.rules !== undefined) updates.rules = smartAlbumRules(args.rules)
+      if (args.parentId !== undefined)
+        updates.parentId = args.parentId === null ? null : String(args.parentId)
+      if (isDryRun(args)) return { dryRun: true, id, updates }
+      const album = ctx.smartAlbums.update(id, updates)
+      if (!album) throw new Error(`not found: ${id}`)
+      return { dryRun: false, album }
+    }
+  },
+  {
+    name: 'leaf_delete_smart_album',
+    write: true,
+    destructive: true,
+    description: '软删除智能收藏夹（只删规则，不动素材）；dryRun=true 只确认存在。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '智能夹 id' },
+        dryRun: { type: 'boolean', description: '仅确认，不写库' }
+      },
+      required: ['id']
+    },
+    run: (args, ctx) => {
+      if (!ctx.smartAlbums?.remove) throw new Error('smart albums unavailable in this build')
+      const id = String(args.id ?? '').trim()
+      const exists = ctx.smartAlbums.list().some((a) => a.id === id)
+      if (!exists) throw new Error(`not found: ${id}`)
+      if (isDryRun(args)) return { dryRun: true, id, wouldDelete: true }
+      const ok = ctx.smartAlbums.remove(id)
+      if (!ok) throw new Error(`not found: ${id}`)
+      return { dryRun: false, id, deleted: true }
+    }
+  },
+  {
+    name: 'leaf_create_annotation',
+    write: true,
+    description: '给素材新增一条标注（正文、可选区域框 x/y/w/h、可选视频时间点 atMs）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        photoId: { type: 'string', description: '素材 id' },
+        body: { type: 'string', description: '标注正文' },
+        rect: {
+          type: 'object',
+          description: '区域框（0–1 归一化坐标）',
+          properties: {
+            x: { type: 'number' },
+            y: { type: 'number' },
+            w: { type: 'number' },
+            h: { type: 'number' }
+          }
+        },
+        atMs: { type: 'number', description: '视频时间点（毫秒）' },
+        dryRun: { type: 'boolean', description: '仅校验，不写库' }
+      },
+      required: ['photoId', 'body']
+    },
+    run: (args, ctx) => {
+      if (!ctx.annotations?.create) throw new Error('annotations unavailable in this build')
+      const photoId = String(args.photoId ?? '').trim()
+      if (!ctx.photos.getPhotoById(photoId)) throw new Error(`not found: ${photoId}`)
+      const input = { body: args.body, rect: args.rect, atMs: args.atMs }
+      if (isDryRun(args)) return { dryRun: true, photoId, input }
+      const result = ctx.annotations.create(photoId, input)
+      if (!result.ok) throw new Error(result.error ?? '创建标注失败')
+      return { dryRun: false, id: result.id, photoId }
+    }
+  },
+  {
+    name: 'leaf_delete_annotation',
+    write: true,
+    destructive: true,
+    description: '删除一条标注（按标注 id，不删素材）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '标注 id' },
+        dryRun: { type: 'boolean', description: '仅确认，不写库' }
+      },
+      required: ['id']
+    },
+    run: (args, ctx) => {
+      if (!ctx.annotations?.remove) throw new Error('annotations unavailable in this build')
+      const id = String(args.id ?? '').trim()
+      if (isDryRun(args)) return { dryRun: true, id, wouldDelete: true }
+      const result = ctx.annotations.remove(id)
+      if (!result.ok) throw new Error(result.error ?? '删除标注失败')
+      return { dryRun: false, id, deleted: true }
     }
   },
   {

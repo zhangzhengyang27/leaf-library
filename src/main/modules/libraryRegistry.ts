@@ -164,6 +164,7 @@ export function activeSubdir(
     | 'converted'
     | 'transcripts'
     | 'external-edits'
+    | 'crops'
 ): string {
   const lib = getActiveLibrary()
   return lib.legacy ? join(app.getPath('userData'), name) : join(lib.path, name)

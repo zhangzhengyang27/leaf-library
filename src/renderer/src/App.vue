@@ -45,7 +45,7 @@ const { t } = useI18n()
  * - screenshotCapture：截图捕获层，沉浸式覆盖
  * - screenRecorderClip：录屏剪辑画布，沉浸式
  */
-const HIDE_SHELL_ROUTES = new Set<string>(['screenshotCapture', 'screenRecorderClip'])
+const HIDE_SHELL_ROUTES = new Set<string>(['screenshotCapture', 'screenRecorderClip', 'presenter'])
 
 const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')))
 

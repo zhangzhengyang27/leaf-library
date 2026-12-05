@@ -174,6 +174,30 @@ export interface API {
       moved: number
       skipped: number
     }>
+    /** K-09：迁移向导——选择 U 盘/移动硬盘目标目录 */
+    pickMigrationTarget: () => Promise<string | null>
+    /** K-09：把当前库完整迁移到目标目录并注册为新库（不自动切换） */
+    migrateTo: (
+      parentDir: string,
+      name: string
+    ) => Promise<{
+      ok: boolean
+      entry?: { id: string; name: string; path: string }
+      path?: string
+      files: number
+      bytes: number
+      error?: string
+    }>
+    onMigrationProgress: (
+      cb: (p: {
+        phase: 'scan' | 'copy' | 'verify' | 'done'
+        current: number
+        total: number
+        bytes: number
+        totalBytes: number
+        file?: string
+      }) => void
+    ) => () => void
   }
   /** A-05/A-06 库体检与存储分析 */
   libraryHealth: {
@@ -666,6 +690,81 @@ export interface API {
   }
 
   createNewWindow: (route: string) => Promise<boolean>
+  /** F-14：双屏演示者视图（第二块屏铺满，单屏窗口化） */
+  presenter: {
+    open: (state: {
+      photoId: string
+      title: string
+      index: number
+      total: number
+      imageUrl: string
+      nextTitle?: string
+      playing?: boolean
+      intervalMs?: number
+    }) => Promise<{ ok: boolean; displayCount: number; fullscreen: boolean }>
+    update: (state: {
+      photoId: string
+      title: string
+      index: number
+      total: number
+      imageUrl: string
+      nextTitle?: string
+      playing?: boolean
+      intervalMs?: number
+    }) => Promise<{ ok: boolean }>
+    getState: () => Promise<{
+      photoId: string
+      title: string
+      index: number
+      total: number
+      imageUrl: string
+      nextTitle: string
+      playing: boolean
+      intervalMs: number
+      updatedAt: number
+    } | null>
+    close: () => Promise<{ ok: boolean }>
+    command: (cmd: 'prev' | 'next' | 'toggle' | 'close') => void
+    onState: (
+      cb: (state: {
+        photoId: string
+        title: string
+        index: number
+        total: number
+        imageUrl: string
+        nextTitle: string
+        playing: boolean
+        intervalMs: number
+        updatedAt: number
+      }) => void
+    ) => () => void
+    onCommand: (cb: (cmd: 'prev' | 'next' | 'toggle' | 'close') => void) => () => void
+    onClosed: (cb: () => void) => () => void
+  }
+  /** G-08：统一任务注册表（导入/索引/备份/合并） */
+  tasks: {
+    list: () => Promise<
+      Array<{
+        id: string
+        kind: 'import' | 'index' | 'backup' | 'merge' | 'export'
+        title: string
+        status: 'running' | 'paused' | 'done' | 'failed' | 'cancelled'
+        current: number
+        total: number
+        detail: string
+        startedAt: number
+        updatedAt: number
+        speedPerSec: number
+        etaSec: number | null
+        failedItems: string[]
+        pausable: boolean
+        cancellable: boolean
+        error: string
+      }>
+    >
+    cancel: (id: string) => Promise<boolean>
+    setPaused: (id: string, paused: boolean) => Promise<boolean>
+  }
   // DeepSeek 文本模型（D-017）+ 视觉打标（M3 看图工作流）
   ai: {
     config: () => Promise<{
@@ -1162,6 +1261,22 @@ export interface API {
       id: string
     ) => Promise<{ ok: boolean; canceled?: boolean; error?: string }>
     clearCustomThumbnail: (id: string) => Promise<{ ok: boolean }>
+    /** F-12：非破坏裁切封面；rect 为 0–1 归一化框 */
+    setCropThumbnail: (
+      id: string,
+      rect: { x: number; y: number; w: number; h: number }
+    ) => Promise<{
+      ok: boolean
+      error?: string
+      rect?: { x: number; y: number; w: number; h: number }
+    }>
+    getCropThumbnail: (id: string) => Promise<{
+      rect: { x: number; y: number; w: number; h: number }
+      sourceWidth: number
+      sourceHeight: number
+      updatedAt: number
+    } | null>
+    clearCropThumbnail: (id: string) => Promise<{ ok: boolean }>
     /** E-22：外部 AI 编辑器（rembg / Real-ESRGAN / IOPaint）是否安装 */
     listExternalEditors: () => Promise<
       Array<{ id: 'rembg' | 'upscale' | 'erase'; name: string; available: boolean; hint: string }>

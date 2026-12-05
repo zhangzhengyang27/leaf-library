@@ -105,7 +105,7 @@ describe('McpHandler', () => {
     expect(res.body).toBeNull()
   })
 
-  it('tools/list 列出 20 个工具（10 只读 + 10 可写）', async () => {
+  it('tools/list 列出 25 个工具（10 只读 + 15 可写）', async () => {
     const res = await handleMcpJsonRpc(rpc(2, 'tools/list'), ctx)
     const tools = (res.body!.result as { tools: Array<{ name: string }> }).tools
     expect(tools.map((t) => t.name)).toEqual([
@@ -124,6 +124,11 @@ describe('McpHandler', () => {
       'leaf_create_folder',
       'leaf_move_to_folder',
       'leaf_list_smart_albums',
+      'leaf_create_smart_album',
+      'leaf_update_smart_album',
+      'leaf_delete_smart_album',
+      'leaf_create_annotation',
+      'leaf_delete_annotation',
       'leaf_list_annotations',
       'leaf_delete_photos',
       'leaf_undo',
@@ -185,7 +190,7 @@ describe('McpHandler', () => {
         })
       ).body!.result as { tools: Array<{ name: string }> }
     ).tools.map((t) => t.name)
-    expect(adminNames).toHaveLength(20)
+    expect(adminNames).toHaveLength(25)
   })
 
   it('tools/call search：keyword + kind 过滤', async () => {
@@ -522,6 +527,84 @@ describe('McpHandler', () => {
     ) as { total: number; items: Array<{ body: string }> }
     expect(annoData.total).toBe(1)
     expect(annoData.items[0].body).toBe('客户要求留白')
+  })
+
+  it('E-16 智能夹 CRUD：创建/改规则/软删，dryRun 不写库', async () => {
+    const created = await handleMcpJsonRpc(
+      rpc(44, 'tools/call', {
+        name: 'leaf_create_smart_album',
+        arguments: { name: '夜景', rules: { version: 2, root: { kind: 'group' } } }
+      }),
+      ctx
+    )
+    const album = JSON.parse(
+      (created.body!.result as { content: Array<{ text: string }> }).content[0].text
+    ) as { album: { id: string; name: string } }
+    expect(album.album.name).toBe('夜景')
+    expect(smartAlbums.list().some((a) => a.id === album.album.id)).toBe(true)
+
+    const updated = await handleMcpJsonRpc(
+      rpc(45, 'tools/call', {
+        name: 'leaf_update_smart_album',
+        arguments: { id: album.album.id, name: '夜景精选', rules: { version: 2, root: {} } }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((updated.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ album: { id: album.album.id, name: '夜景精选' } })
+
+    const dry = await handleMcpJsonRpc(
+      rpc(46, 'tools/call', {
+        name: 'leaf_delete_smart_album',
+        arguments: { id: album.album.id, dryRun: true }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((dry.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ dryRun: true, id: album.album.id })
+    expect(smartAlbums.list().some((a) => a.id === album.album.id)).toBe(true)
+
+    const removed = await handleMcpJsonRpc(
+      rpc(47, 'tools/call', {
+        name: 'leaf_delete_smart_album',
+        arguments: { id: album.album.id }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((removed.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ deleted: true })
+    expect(smartAlbums.list().some((a) => a.id === album.album.id)).toBe(false)
+  })
+
+  it('E-16 标注写入/删除：写入后可按素材列出，删除后为空', async () => {
+    const [imgId] = seed().split(',')
+    const created = await handleMcpJsonRpc(
+      rpc(48, 'tools/call', {
+        name: 'leaf_create_annotation',
+        arguments: { photoId: imgId, body: '这里要留白', rect: { x: 10, y: 10, w: 100, h: 100 } }
+      }),
+      ctx
+    )
+    const createdData = JSON.parse(
+      (created.body!.result as { content: Array<{ text: string }> }).content[0].text
+    ) as { id: string }
+    expect(createdData.id).toBeTruthy()
+    expect(annotations.listByPhotoId(imgId)).toHaveLength(1)
+
+    const removed = await handleMcpJsonRpc(
+      rpc(49, 'tools/call', {
+        name: 'leaf_delete_annotation',
+        arguments: { id: createdData.id }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((removed.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ deleted: true })
+    expect(annotations.listByPhotoId(imgId)).toHaveLength(0)
   })
 
   it('E-16/E-17：删除 dryRun 不移库、导出 CSV、写调用留审计', async () => {

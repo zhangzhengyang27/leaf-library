@@ -29,7 +29,10 @@ import {
   registerPluginsIpcHandlers,
   registerScreenshotIpcHandlers,
   registerShortcutIpcHandlers,
-  registerVideoIpcHandlers
+  registerVideoIpcHandlers,
+  registerPresenterIpcHandlers,
+  registerLibraryMigrationIpcHandlers,
+  registerTaskIpcHandlers
 } from './ipc'
 // 主进程模块
 import {
@@ -238,6 +241,9 @@ if (!gotTheLock) {
     registerNotificationIpcHandlers()
     registerShortcutIpcHandlers()
     registerVideoIpcHandlers()
+registerPresenterIpcHandlers()
+registerLibraryMigrationIpcHandlers()
+registerTaskIpcHandlers()
     registerTagIpcHandlers(tagStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(

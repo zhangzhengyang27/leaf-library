@@ -1,0 +1,180 @@
+/**
+ * K-09 · 迁移向导真机验收
+ *
+ * 断言：当前库的 SQLite（VACUUM INTO 一致性快照）+ images/thumbs 实际拷到目标目录、
+ * 目标库 integrity_check=ok 且 photos 行数一致、注册表出现新库；非空目标被拒绝。
+ * 另带一条 G-08 注册表证据：导入任务在 tasks:list 里能以 done 结束。
+ *
+ * 用法：pnpm build && pnpm exec playwright test e2e/migration-wizard.spec.mjs
+ */
+import { test, expect } from 'playwright/test'
+import { _electron as electron } from 'playwright'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+import Database from 'better-sqlite3'
+import sharp from 'sharp'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const MAIN_ENTRY = join(ROOT, 'out/main/index.js')
+
+let app = null
+let userDataDir = null
+let libraryDir = null
+const tempDirs = []
+
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无 TS 返回类型
+const getMainWindow = async () => {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    for (const w of app.windows()) {
+      try {
+        if (/Leaf|本地工具箱/.test(await w.title())) return w
+      } catch {
+        /* ignore */
+      }
+    }
+    await new Promise((r) => setTimeout(r, 200))
+  }
+  return app.firstWindow()
+}
+
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无 TS 返回类型
+async function launch() {
+  userDataDir = mkdtempSync(join(tmpdir(), 'leaf-migrate-e2e-'))
+  libraryDir = mkdtempSync(join(tmpdir(), 'leaf-migrate-lib-'))
+  mkdirSync(join(libraryDir, 'images'), { recursive: true })
+  writeFileSync(
+    join(userDataDir, 'libraries.json'),
+    JSON.stringify({
+      activeLibraryId: 'probe',
+      libraries: [
+        {
+          id: 'probe',
+          name: '迁移探针库',
+          path: libraryDir,
+          legacy: false,
+          createdAt: Date.now(),
+          lastOpenedAt: Date.now()
+        }
+      ]
+    })
+  )
+  const env = { ...process.env }
+  delete env.ELECTRON_RUN_AS_NODE
+  app = await electron.launch({
+    args: [MAIN_ENTRY, `--user-data-dir=${userDataDir}`],
+    launchOptions: { env }
+  })
+  const page = await getMainWindow()
+  await page.waitForFunction(() => !!document.querySelector('#app .LeafAppShell'), undefined, {
+    timeout: 25_000
+  })
+  await page.evaluate(async () => {
+    if (window.api?.preferences?.setOnboardingCompleted) {
+      await window.api.preferences.setOnboardingCompleted()
+    }
+  })
+  return page
+}
+
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无 TS 返回类型
+async function closeApp() {
+  if (app) await app.close()
+  app = null
+  for (const d of [userDataDir, libraryDir, ...tempDirs]) {
+    if (d) rmSync(d, { recursive: true, force: true })
+  }
+}
+
+test('迁移到空目录：DB 快照 + 素材/缩略图 + 注册新库；非空目录拒绝', async () => {
+  test.setTimeout(240_000)
+  const page = await launch()
+  try {
+    const srcDir = mkdtempSync(join(tmpdir(), 'leaf-migrate-src-'))
+    tempDirs.push(srcDir)
+    const src = join(srcDir, 'migrate-me.jpg')
+    await sharp({
+      create: { width: 640, height: 480, channels: 3, background: { r: 10, g: 120, b: 90 } }
+    })
+      .jpeg()
+      .toFile(src)
+    await page.evaluate(async (p) => await window.api.photos.importPaths([p]), src)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            window.api.photos.getByDateSection().then((s) => s.flatMap((x) => x.photos).length)
+          ),
+        { timeout: 40_000, intervals: [500] }
+      )
+      .toBe(1)
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const s = await window.api.photos.getByDateSection()
+            const id = s.flatMap((x) => x.photos)[0]?.id
+            return id ? (await window.api.photos.getById(id))?.thumbStatus : -1
+          }),
+        { timeout: 60_000, intervals: [500] }
+      )
+      .toBe(1)
+
+    const parent = mkdtempSync(join(tmpdir(), 'leaf-migrate-target-'))
+    tempDirs.push(parent)
+    const r = await page.evaluate(
+      async (p) => await window.api.libraries.migrateTo(p, 'LeafLibrary-备份'),
+      parent
+    )
+    expect(r.ok, r.error ?? '').toBe(true)
+    expect(r.files).toBeGreaterThan(0)
+    const targetRoot = join(parent, 'LeafLibrary-备份')
+    expect(r.path).toBe(targetRoot)
+    expect(existsSync(join(targetRoot, 'library.db'))).toBe(true)
+
+    // SQLite 一致性 + 行数
+    const db = new Database(join(targetRoot, 'library.db'), { readonly: true })
+    try {
+      const rows = db.pragma('integrity_check')
+      expect(rows[0].integrity_check).toBe('ok')
+      expect(db.prepare('SELECT COUNT(*) AS n FROM photo_photos').get().n).toBe(1)
+    } finally {
+      db.close()
+    }
+    // 素材与缩略图目录真的搬了
+    const imageDirs = readdirSync(join(targetRoot, 'images'))
+    expect(imageDirs.length).toBeGreaterThan(0)
+    const thumbs = readdirSync(join(targetRoot, 'thumbs'))
+    expect(thumbs.length).toBeGreaterThan(0)
+
+    // 注册表出现新库，且原库仍保留
+    const libs = await page.evaluate(() => window.api.libraries.list())
+    expect(libs.libraries.some((l) => l.path === targetRoot && l.id === r.entry?.id)).toBe(true)
+    expect(libs.libraries.some((l) => l.id === 'probe')).toBe(true)
+
+    // 非空目标拒绝（目录存在且有一个文件）
+    mkdirSync(join(parent, 'Occupied'), { recursive: true })
+    writeFileSync(join(parent, 'Occupied', 'occupied.txt'), 'x')
+    const bad = await page.evaluate(
+      async (p) => await window.api.libraries.migrateTo(p, 'Occupied'),
+      parent
+    )
+    expect(bad.ok).toBe(false)
+    expect(bad.error).toMatch(/已存在且不为空/)
+
+    // G-08：导入任务已以 done 收口
+    const tasks = await page.evaluate(() => window.api.tasks.list())
+    expect(tasks.some((t) => t.kind === 'import' && t.status === 'done')).toBe(true)
+  } finally {
+    await closeApp()
+  }
+})

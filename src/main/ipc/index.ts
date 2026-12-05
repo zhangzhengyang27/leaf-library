@@ -28,6 +28,9 @@ export { registerScreenshotIpcHandlers } from './screenshots'
 export { registerDeepSeekIpcHandlers } from './deepseek'
 export { registerShortcutIpcHandlers } from './shortcuts'
 export { registerVideoIpcHandlers } from './video'
+export { registerPresenterIpcHandlers } from './presenter'
+export { registerLibraryMigrationIpcHandlers } from './libraryMigration'
+export { registerTaskIpcHandlers } from './tasks'
 
 // 导出工具函数
 export { registerHandlers, registerPrefixedHandlers } from './utils'

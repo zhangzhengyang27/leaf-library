@@ -24,6 +24,29 @@ export type ThumbSize = (typeof THUMB_SIZES)[number]
 
 const JPEG_QUALITY: Record<ThumbSize, number> = { 256: 72, 1024: 80 }
 
+/**
+ * Windows 上缩略图可能正被 thumb:// 的 Chromium 读句柄占用，直接 rm 会 EPERM。
+ * 先短暂重试；仍不行就改名到同目录 `.deleting-*`（thumb:// 只认固定文件名，
+ * 改名即等于清掉），残留文件交给下次磁盘治理。
+ */
+function removeThumbFile(path: string): void {
+  for (let i = 0; i < 4; i++) {
+    try {
+      rmSync(path, { force: true })
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code !== 'EPERM' && code !== 'EBUSY') return
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40)
+    }
+  }
+  try {
+    renameSync(path, `${path}.deleting-${Date.now()}`)
+  } catch {
+    /* 仍被占用：保留文件，至少不把整个恢复操作变成失败 */
+  }
+}
+
 /** 在飞请求合并：thumb:// 协议与后台管线可能并发生成同一缩略图（审查 P2-24） */
 const inflight = new Map<string, Promise<string>>()
 
@@ -129,8 +152,8 @@ export class ThumbnailService {
 
   /** F-12：恢复默认缩略图——删自定义与两档缓存，下次 thumb:// 按原图重生成 */
   clearCustom(photoId: string): void {
-    rmSync(this.customPathFor(photoId), { force: true })
-    for (const size of THUMB_SIZES) rmSync(this.pathFor(photoId, size), { force: true })
+    removeThumbFile(this.customPathFor(photoId))
+    for (const size of THUMB_SIZES) removeThumbFile(this.pathFor(photoId, size))
   }
 
   /**

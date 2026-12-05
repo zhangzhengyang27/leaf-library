@@ -12,6 +12,41 @@ const api: API = {
   assessWallpaper: (filePath) => ipcRenderer.invoke('wallpaper:assess', filePath),
   // 新窗口打开（右键「新窗口打开」；主进程 createAppWindow 以 boot-view 参数启动）
   createNewWindow: (route) => ipcRenderer.invoke('create-new-window', route),
+  // F-14：双屏演示者视图（状态单向推、命令白名单回传）
+  presenter: {
+    open: (state) => ipcRenderer.invoke('presenter:open', state),
+    update: (state) => ipcRenderer.invoke('presenter:update', state),
+    getState: () => ipcRenderer.invoke('presenter:getState'),
+    close: () => ipcRenderer.invoke('presenter:close'),
+    command: (cmd) => ipcRenderer.send('presenter:command', cmd),
+    onState: (cb) => {
+      const listener = (
+        _e: Electron.IpcRendererEvent,
+        state: Parameters<typeof cb>[0]
+      ): void => cb(state)
+      ipcRenderer.on('presenter:state', listener)
+      return () => ipcRenderer.removeListener('presenter:state', listener)
+    },
+    onCommand: (cb) => {
+      const listener = (
+        _e: Electron.IpcRendererEvent,
+        cmd: Parameters<typeof cb>[0]
+      ): void => cb(cmd)
+      ipcRenderer.on('presenter:command', listener)
+      return () => ipcRenderer.removeListener('presenter:command', listener)
+    },
+    onClosed: (cb) => {
+      const listener = (): void => cb()
+      ipcRenderer.on('presenter:closed', listener)
+      return () => ipcRenderer.removeListener('presenter:closed', listener)
+    }
+  },
+  // G-08：统一任务中心
+  tasks: {
+    list: () => ipcRenderer.invoke('tasks:list'),
+    cancel: (id) => ipcRenderer.invoke('tasks:cancel', id),
+    setPaused: (id, paused) => ipcRenderer.invoke('tasks:setPaused', id, paused)
+  },
   // D-013 多资源库
   libraries: {
     list: () => ipcRenderer.invoke('libraries:list'),
@@ -51,7 +86,17 @@ const api: API = {
       return () => ipcRenderer.removeListener('libraries:mergeProgress', listener)
     },
     moveTo: (targetLibraryId, photoIds) =>
-      ipcRenderer.invoke('libraries:moveTo', targetLibraryId, photoIds)
+      ipcRenderer.invoke('libraries:moveTo', targetLibraryId, photoIds),
+    pickMigrationTarget: () => ipcRenderer.invoke('libraries:pickMigrationTarget'),
+    migrateTo: (parentDir, name) => ipcRenderer.invoke('libraries:migrateTo', parentDir, name),
+    onMigrationProgress: (cb) => {
+      const listener = (
+        _e: Electron.IpcRendererEvent,
+        p: Parameters<typeof cb>[0]
+      ): void => cb(p)
+      ipcRenderer.on('libraries:migrationProgress', listener)
+      return () => ipcRenderer.removeListener('libraries:migrationProgress', listener)
+    }
   },
   // A-05/A-06 库体检与存储分析（只读聚合）
   libraryHealth: {
@@ -452,6 +497,10 @@ const api: API = {
     cancelProcessing: () => ipcRenderer.invoke('photos:cancelProcessing'),
     chooseCustomThumbnail: (id) => ipcRenderer.invoke('photos:chooseCustomThumbnail', id),
     clearCustomThumbnail: (id) => ipcRenderer.invoke('photos:clearCustomThumbnail', id),
+    // F-12：非破坏裁切封面（sidecar + 重新裁 custom.jpg）
+    setCropThumbnail: (id, rect) => ipcRenderer.invoke('photos:setCropThumbnail', id, rect),
+    getCropThumbnail: (id) => ipcRenderer.invoke('photos:getCropThumbnail', id),
+    clearCropThumbnail: (id) => ipcRenderer.invoke('photos:clearCropThumbnail', id),
     // E-22：外部 AI 编辑器（固定预设，产物回库为新素材）
     listExternalEditors: () => ipcRenderer.invoke('photos:listExternalEditors'),
     runExternalEdit: (id, preset) => ipcRenderer.invoke('photos:runExternalEdit', id, preset),

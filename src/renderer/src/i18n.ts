@@ -162,6 +162,35 @@ const ja: typeof zhCN = {
 
 export const messages = { 'zh-CN': zhCN, 'zh-TW': zhTW, en, ja }
 
+/**
+ * CSP 收口：vue-i18n 默认会在运行时用 `new Function` 编译消息模板，而
+ * index.html 的 script-src 明确没有 unsafe-eval，生产包会整页白屏。
+ * 这里把「纯字符串 + {n} 插值 + | 复数」预编译成消息函数（vue-i18n 原生支持
+ * MessageFunction），既不放开 eval，也不牺牲 formatSelected 的复数语义。
+ */
+type MessageContextLike = {
+  named: (key: string) => unknown
+  plural: (messages: string[]) => string
+}
+
+function compileMessage(raw: string): (ctx: MessageContextLike) => string {
+  const branches = raw.split('|').map((s) => s.trim())
+  return (ctx) => {
+    const template = branches.length > 1 ? ctx.plural(branches) : branches[0]
+    return template.replace(/\{(\w+)\}/g, (_m, key: string) => String(ctx.named(key) ?? ''))
+  }
+}
+
+function compileMessages(node: unknown): unknown {
+  if (typeof node === 'string') return compileMessage(node)
+  if (node && typeof node === 'object') {
+    return Object.fromEntries(
+      Object.entries(node as Record<string, unknown>).map(([k, v]) => [k, compileMessages(v)])
+    )
+  }
+  return node
+}
+
 function detectLocale(): LocaleCode {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
@@ -180,7 +209,7 @@ export const i18n = createI18n({
   legacy: false,
   locale: detectLocale(),
   fallbackLocale: 'zh-CN',
-  messages
+  messages: compileMessages(messages) as typeof messages
 })
 
 export function currentLocale(): LocaleCode {

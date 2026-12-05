@@ -112,6 +112,14 @@
             <AppIcon icon="ic_refresh" :size="15" />
           </button>
           <button
+            v-if="isRasterImage"
+            class="pv-icon"
+            title="裁切封面…（非破坏，可恢复）"
+            @click="cropOpen = true"
+          >
+            <AppIcon icon="ic_photo" :size="15" />
+          </button>
+          <button
             class="pv-icon"
             :class="slideshow ? 'is-on' : ''"
             :disabled="props.photos.length <= 1"
@@ -1288,6 +1296,14 @@
       </div>
     </div>
   </div>
+  <CropThumbnailModal
+    v-if="photo"
+    :open="cropOpen"
+    :src="`thumb://1024/${photo.id}`"
+    :busy="cropBusy"
+    @close="cropOpen = false"
+    @apply="applyCropThumbnail"
+  />
 </template>
 
 <script setup lang="ts">
@@ -1304,6 +1320,7 @@ import {
 import { hasAiWorthyText } from '@shared/ocrText'
 // 标注消费端（M1 框选 / M2 时间点）：形状与校验单源在 @shared/annotations
 import { normalizeAnnotationInput, type PhotoAnnotation } from '@shared/annotations'
+import type { CropRect } from '@shared/cropRect'
 import type { Photo } from '../../../types/photo'
 import { useDialogs } from '../composables/useDialogs'
 import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePreview'
@@ -1321,6 +1338,7 @@ import PreviewFailureCard from './PreviewFailureCard.vue'
 import OfficeDocPreview from './OfficeDocPreview.vue'
 import AnnotationTickRail from './AnnotationTickRail.vue'
 import PhotoAnnotationOverlay from './PhotoAnnotationOverlay.vue'
+import CropThumbnailModal from './CropThumbnailModal.vue'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
 import { renderMarkdown } from '@renderer/utils/markdownPreview'
 
@@ -1539,6 +1557,84 @@ function toggleSlideshow(): void {
   else startSlideshow()
 }
 
+// —— F-14 双屏独立演示者视图 ——
+const presenterOpen = ref(false)
+let offPresenterCommand: (() => void) | null = null
+let offPresenterClosed: (() => void) | null = null
+
+function presenterPayload(): {
+  photoId: string
+  title: string
+  index: number
+  total: number
+  imageUrl: string
+  nextTitle: string
+  playing: boolean
+  intervalMs: number
+} | null {
+  const p = props.photo
+  if (!p) return null
+  const next = props.photos[currentIndex.value + 1]
+  return {
+    photoId: p.id,
+    title: p.fileName,
+    index: currentIndex.value,
+    total: props.photos.length,
+    imageUrl: `thumb://1024/${p.id}`,
+    nextTitle: next?.fileName ?? '',
+    playing: slideshow.value,
+    intervalMs: slideInterval.value
+  }
+}
+
+async function openPresenterWindow(): Promise<void> {
+  const payload = presenterPayload()
+  if (!payload) return
+  try {
+    const r = await window.api.presenter.open(payload)
+    presenterOpen.value = r.ok
+    if (r.ok) {
+      useToast().success(
+        r.displayCount > 1 ? `演示者视图已铺满第二块屏（共 ${r.displayCount} 屏）` : '单屏环境：演示者视图已窗口化打开'
+      )
+    }
+  } catch (err) {
+    useToast().error('打开演示者视图失败', {
+      description: err instanceof Error ? err.message : String(err)
+    })
+  }
+}
+
+watch(
+  [() => props.photo?.id, currentIndex, slideshow],
+  () => {
+    if (!presenterOpen.value) return
+    const payload = presenterPayload()
+    if (payload) void window.api.presenter.update(payload)
+  }
+)
+
+onMounted(() => {
+  // 单测里 window.api 只有用到的子集；presenter 不是每个预览用例都 mock
+  offPresenterCommand = window.api.presenter?.onCommand?.((cmd) => {
+    if (cmd === 'prev') handlePrevious()
+    else if (cmd === 'next') handleNext()
+    else if (cmd === 'toggle') toggleSlideshow()
+    else if (cmd === 'close') presenterOpen.value = false
+  }) ?? null
+  offPresenterClosed = window.api.presenter?.onClosed?.(() => {
+    presenterOpen.value = false
+  }) ?? null
+})
+
+onUnmounted(() => {
+  offPresenterCommand?.()
+  offPresenterCommand = null
+  offPresenterClosed?.()
+  offPresenterClosed = null
+  if (presenterOpen.value) void window.api.presenter?.close?.()
+})
+
 function revokeSlideshowMusic(): void {
   if (slideshowMusicUrl.value) {
     URL.revokeObjectURL(slideshowMusicUrl.value)
@@ -1601,6 +1697,10 @@ function openSlideshowMenu(event: MouseEvent): void {
     key: 'fullscreen',
     label: document.fullscreenElement ? '退出全屏' : '全屏演示'
   })
+  items.push({
+    key: 'presenter',
+    label: presenterOpen.value ? '更新演示者视图' : '演示者视图（第二屏）…'
+  })
   openMenuAt(event.clientX, event.clientY, items, (key) => {
     if (key.startsWith('interval:')) {
       slideInterval.value = Number(key.slice('interval:'.length))
@@ -1612,6 +1712,8 @@ function openSlideshowMenu(event: MouseEvent): void {
       revokeSlideshowMusic()
     } else if (key === 'fullscreen') {
       void toggleFullscreen()
+    } else if (key === 'presenter') {
+      void openPresenterWindow()
     }
   })
 }
@@ -2491,6 +2593,26 @@ async function clearCustomThumbnail(): Promise<void> {
   await window.api.photos.clearCustomThumbnail(props.photo.id)
   useToast().success('已恢复原图缩略图')
   emit('refresh')
+}
+
+// F-12：裁切封面（归一化框 → main 生成 custom.jpg + sidecar）
+const cropOpen = ref(false)
+const cropBusy = ref(false)
+async function applyCropThumbnail(rect: CropRect): Promise<void> {
+  if (!props.photo) return
+  cropBusy.value = true
+  try {
+    const r = await window.api.photos.setCropThumbnail(props.photo.id, rect)
+    if (!r.ok) {
+      useToast().error('裁切封面失败', { description: r.error })
+      return
+    }
+    cropOpen.value = false
+    useToast().success('已按选区生成封面')
+    emit('refresh')
+  } finally {
+    cropBusy.value = false
+  }
 }
 const bookmarkTitle = computed(() =>
   (props.photo?.fileName ?? '').replace(/\.png$/i, '').replace(/^\d+_/, '')

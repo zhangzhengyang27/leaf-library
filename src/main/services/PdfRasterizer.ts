@@ -36,7 +36,8 @@ export async function renderPdfFirstPage(
 export async function renderPdfPagePngBuffer(
   pdfPath: string,
   pageNumber = 1,
-  maxEdge = 2048
+  maxEdge = 2048,
+  password?: string
 ): Promise<{ buffer: Buffer; width: number; height: number; pageCount: number }> {
   const data = new Uint8Array(await readFile(pdfPath))
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
@@ -48,6 +49,7 @@ export async function renderPdfPagePngBuffer(
   const loadingTask = pdfjs.getDocument({
     data,
     useSystemFonts: true,
+    ...(password ? { password } : {}),
     ...(resRoot
       ? {
           cMapUrl: `${join(resRoot, 'cmaps')}/`,

@@ -21,6 +21,7 @@ import { screenshotFileName } from '../utils/screenshotFile'
 import { buildShareGalleryHtml, type GalleryItem } from '../utils/shareGallery'
 import { registerPrefixedHandlers, sanitizeIpcMessage } from './utils'
 import { log } from '../services/LogService'
+import { taskRegistry } from '../services/TaskRegistry'
 import { PHOTO_IPC_SCHEMAS } from './photosSchemas'
 import { PhotoDataStore, type Photo, type SmartAlbumRules } from '../stores/PhotoDataStore'
 import { photoRepository } from '../db/repos'
@@ -63,6 +64,11 @@ import {
   runExternalEdit,
   type ExternalEditPresetId
 } from '../services/ExternalEditService'
+import {
+  applyCropThumbnail,
+  clearCropThumbnail as clearCropThumbnailFile,
+  readCropSidecar
+} from '../services/CropThumbnailService'
 import { getReverseSearchEngine, openReverseSearchEngine } from '../utils/reverseSearch'
 import {
   isOpenPathAllowed,
@@ -327,7 +333,14 @@ export function registerPhotoIpcHandlers(
       duplicatePolicy: ImportDuplicatePolicy = 'skip'
     ): Promise<ImportReport<Photo>> => {
       if (!Array.isArray(filePaths)) throw new Error('importPaths: filePaths 必须是数组')
-      const under = resolveParentFolder(parentId)
+      const importTask = taskRegistry.start({
+        kind: 'import',
+        title: `导入 ${filePaths.length} 项`,
+        total: filePaths.length,
+        cancellable: false
+      })
+      try {
+        const under = resolveParentFolder(parentId)
       const counters = newImportCounters()
       const processing = getAssetProcessing()
       const files: string[] = []
@@ -336,7 +349,13 @@ export function registerPhotoIpcHandlers(
       let truncated = false
       let failedDirs = 0
       let fileCount = 0
+      let processed = 0
       for (const p of filePaths) {
+        processed += 1
+        taskRegistry.update(importTask.id, {
+          current: processed,
+          detail: `已扫描 ${processed}/${filePaths.length}：${String(p).slice(-60)}`
+        })
         if (typeof p !== 'string' || !p) {
           console.warn(`[photos:importPaths] 忽略非法路径项:`, JSON.stringify(p))
           pushImportFailure(counters, String(p), '不是有效路径')
@@ -397,6 +416,14 @@ export function registerPhotoIpcHandlers(
         failedDirs,
         fileCount: fileCount + files.length
       })
+      } catch (err) {
+        taskRegistry.fail(importTask.id, err instanceof Error ? err.message : String(err))
+        throw err
+      } finally {
+        if (taskRegistry.get(importTask.id)?.status === 'running') {
+          taskRegistry.finish(importTask.id)
+        }
+      }
     },
     /** §2.A ⌘V 粘贴：从系统剪贴板读取文件路径（Electron 44 剪贴板异步化+MIME 化：
      *  文件=uri-list，回退纯文本；旧 NSFilenamesPboardType/public.file-url 同步 API 已移除） */
@@ -1350,6 +1377,27 @@ export function registerPhotoIpcHandlers(
     /** F-12：恢复原图缩略图 */
     clearCustomThumbnail: (id: string): { ok: boolean } => {
       getThumbnailService().clearCustom(id)
+      return { ok: true }
+    },
+    /** F-12：非破坏裁切封面（归一化框 0–1，写 crop sidecar + 重出 custom.jpg） */
+    setCropThumbnail: async (
+      id: string,
+      rect: unknown
+    ): Promise<{ ok: boolean; error?: string; rect?: unknown }> => {
+      const photo = photoStore.getPhotoById(id)
+      if (!photo) return { ok: false, error: '素材不存在' }
+      try {
+        const result = await applyCropThumbnail(photo, rect)
+        return { ok: true, rect: result.rect }
+      } catch (err) {
+        return { ok: false, error: sanitizeIpcMessage(err) }
+      }
+    },
+    /** F-12：读取裁切 sidecar；没有就返回 null */
+    getCropThumbnail: (id: string): unknown => readCropSidecar(id),
+    /** F-12：恢复原图 + 删除 crop sidecar */
+    clearCropThumbnail: (id: string): { ok: boolean } => {
+      clearCropThumbnailFile(id)
       return { ok: true }
     },
     /** E-22：外部 AI 编辑器是否安装（rembg / Real-ESRGAN / IOPaint） */

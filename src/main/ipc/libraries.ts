@@ -24,6 +24,7 @@ import {
 import { database } from '../db/database'
 import { photoStore } from '../stores'
 import { log } from '../services/LogService'
+import { taskRegistry } from '../services/TaskRegistry'
 
 export interface LibraryView {
   id: string
@@ -182,6 +183,12 @@ export function registerLibrariesIpcHandlers(): void {
 
     const senderId = event.sender.id
     mergeCancelled.delete(senderId)
+    const mergeTask = taskRegistry.start({
+      kind: 'merge',
+      title: `合并资源库：${reg.name}`,
+      cancellable: true
+    })
+    taskRegistry.setCancelHandler(mergeTask.id, () => mergeCancelled.add(senderId))
     const source = new Database(sourcePath, { readonly: true })
     const sendProgress = (
       phase: MergeProgress['phase'],
@@ -190,6 +197,11 @@ export function registerLibrariesIpcHandlers(): void {
       extra?: { cancelled?: boolean; error?: string }
     ): void => {
       if (event.sender.isDestroyed()) return
+      taskRegistry.update(mergeTask.id, {
+        current,
+        total,
+        detail: phase === 'tags' ? '合并标签' : phase === 'photos' ? '搬运素材' : '完成'
+      })
       event.sender.send('libraries:mergeProgress', {
         phase,
         current,
@@ -357,7 +369,13 @@ export function registerLibrariesIpcHandlers(): void {
           (result.error ? `（中断：${result.error}）` : '')
       )
       return result
+    } catch (err) {
+      taskRegistry.fail(mergeTask.id, err instanceof Error ? err.message : String(err))
+      throw err
     } finally {
+      if (taskRegistry.get(mergeTask.id)?.status === 'running') {
+        taskRegistry.finish(mergeTask.id)
+      }
       mergeCancelled.delete(senderId)
       source.close()
     }
