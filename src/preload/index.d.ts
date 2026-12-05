@@ -17,6 +17,29 @@ export type { AiTagPolicy }
 /** E-12：AI 生成描述写入策略 */
 export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
 
+/** E-02：文本任务 provider registry */
+export type AiTextProviderId = 'deepseek' | 'openai' | 'ollama' | 'lmstudio'
+
+export interface AiTextProviderConfig {
+  provider: AiTextProviderId
+  label: string
+  kind: 'cloud' | 'local'
+  endpoint: string
+  model: string
+  requiresKey: boolean
+  keyConfigured: boolean
+  keyHint: string
+  pricing: { inputPerMillion: number; outputPerMillion: number }
+  fallback: boolean
+  localEndpoint: string
+  localModel: string
+}
+
+export interface AiTextProviderRegistryItem extends AiTextProviderConfig {
+  defaultEndpoint: string
+  defaultModel: string
+}
+
 /** I-10：MCP scoped token（不含明文/哈希） */
 export type McpScopeName = 'read' | 'write' | 'import' | 'organize'
 
@@ -548,15 +571,13 @@ export interface API {
   ai: {
     config: () => Promise<{
       configured: boolean
+      deepseekKeyConfigured: boolean
       model: string
       hint: string
-      /** E-04：文本任务走 DeepSeek 还是本地 OpenAI 兼容端点 */
-      text: {
-        provider: 'deepseek' | 'local'
-        localEndpoint: string
-        localModel: string
-        fallback: boolean
-      }
+      /** E-04/E-02：文本任务 provider 与端点/模型 */
+      text: AiTextProviderConfig
+      /** E-02：全部 provider 的当前配置（Key 只回末 4 位） */
+      textProviders: AiTextProviderRegistryItem[]
       vision: {
         /** 视觉模型名（OpenAI 兼容端点，如 DeepSeek-VL2 托管档）；空 = 未配置 */
         model: string
@@ -569,20 +590,24 @@ export interface API {
       /** E-09：入库自动视觉打标（按库 opt-in，默认关） */
       autoVisionOnImport: boolean
     }>
-    textConfig: () => Promise<{
-      provider: 'deepseek' | 'local'
-      localEndpoint: string
-      localModel: string
-      fallback: boolean
-    }>
+    textConfig: () => Promise<AiTextProviderConfig>
+    /** E-02：Provider registry（DeepSeek/OpenAI/Ollama/LM Studio） */
+    providers: () => Promise<AiTextProviderRegistryItem[]>
     setTextConfig: (cfg: {
-      provider?: 'deepseek' | 'local'
+      provider?: AiTextProviderId
+      endpoint?: string
       localEndpoint?: string
+      model?: string
       localModel?: string
       fallback?: boolean
+      priceInput?: number
+      priceOutput?: number
     }) => Promise<{ ok: true } | { ok: false; error: string }>
-    setKey: (key: string) => Promise<{ ok: true } | { ok: false; error: string }>
-    clearKey: () => Promise<{ ok: true } | { ok: false; error: string }>
+    setKey: (
+      key: string,
+      provider?: AiTextProviderId
+    ) => Promise<{ ok: true } | { ok: false; error: string }>
+    clearKey: (provider?: AiTextProviderId) => Promise<{ ok: true } | { ok: false; error: string }>
     test: () => Promise<{ ok: true; text: string } | { ok: false; error: string }>
     setAutoVision: (enabled: boolean) => Promise<{ ok: true }>
     /** E-05：AI 调用用量/成本统计（按库） */
@@ -684,6 +709,30 @@ export interface API {
       requested: number
       cancelled: boolean
     }>
+    /** E-07：执行前预览最多 10 条「描述/标签」差异（已付过的模型调用会被同批复用） */
+    previewMeta: (
+      ids: string[],
+      mode?: 'text' | 'vision'
+    ) => Promise<{
+      items: Array<{
+        id: string
+        fileName: string
+        descriptionBefore: string
+        descriptionAfter: string
+        tagsBefore: string[]
+        tagsAfter: string[]
+        error?: string
+      }>
+      sampled: number
+      total: number
+    }>
+    batchUndoInfo: () => Promise<{
+      available: boolean
+      at: number
+      count: number
+      label: string
+    }>
+    undoBatchMeta: () => Promise<{ ok: boolean; restored: number; error?: string }>
     batchState: () => Promise<{
       running: boolean
       paused: boolean

@@ -6,6 +6,7 @@
  * - 执行失败即中断并提示已完成进度；AI 步骤走 batchMeta，描述与标签按设置页策略写入
  */
 import { ref } from 'vue'
+import { evaluateRenameTokens } from '@shared/filename'
 import { useToast } from './useToast'
 
 export type MacroStep =
@@ -126,6 +127,34 @@ export function useAssetMacros(): {
               photos.map((p) => p.fileName)
             )
             if (!r.ok) throw new Error(r.error)
+            // E-07：先给 5 条「原名 → 新名」样本，确认后才走 renamePhotos
+            const sampleLines = photos.slice(0, 5).map((p, idx) => {
+              const ext = p.fileName.includes('.')
+                ? p.fileName.slice(p.fileName.lastIndexOf('.'))
+                : ''
+              const base = evaluateRenameTokens(r.pattern, {
+                fileName: p.fileName,
+                importedAt: p.importedAt,
+                index: idx + 1,
+                fileSize: p.fileSize,
+                rating: p.rating,
+                durationMs: p.durationMs,
+                width: p.width,
+                height: p.height,
+                id: p.id,
+                tags: p.tags
+              })
+              return `· ${p.fileName} → ${base || p.fileName}${ext}`
+            })
+            if (
+              !window.confirm(
+                `AI 命名模板：${r.pattern}\n\n${sampleLines.join('\n')}` +
+                  `\n\n共 ${ids.length} 项；确认后按此模板批量重命名，可在操作记录里撤销。继续？`
+              )
+            ) {
+              toast.info('已取消 AI 重命名，未改动任何文件')
+              return false
+            }
             await window.api.photos.renamePhotos(
               ids.map((id, idx) => ({ id, pattern: r.pattern, start: idx + 1 }))
             )

@@ -73,14 +73,60 @@ function build() {
     }
   }
 
+  /**
+   * E-07：执行前样本差异。取前 10 条真实跑一次模型，弹窗里显示「旧→新」；
+   * 这批结果会缓存在主进程，用户点「开始」后前 10 条不重复计费。
+   */
+  async function previewLines(ids: string[], mode: 'text' | 'vision', limit = 10): Promise<string> {
+    if (ids.length === 0) return ''
+    try {
+      const p = await window.api.ai.previewMeta(ids.slice(0, limit), mode)
+      if (!p.items.length) return '样本预览：没有可预览的素材'
+      const lines = [`样本预览（前 ${p.sampled} 条，确认前不写库）：`]
+      for (const it of p.items) {
+        if (it.error) {
+          lines.push(`· ${it.fileName || it.id}：跳过（${it.error}）`)
+          continue
+        }
+        const before = it.descriptionBefore ? `「${it.descriptionBefore.slice(0, 42)}」` : '空'
+        const after = it.descriptionAfter ? `「${it.descriptionAfter.slice(0, 42)}」` : '空'
+        const added = it.tagsAfter.filter((t) => !it.tagsBefore.includes(t))
+        const tagLine = added.length ? `标签 +${added.join('、')}` : '标签不变'
+        lines.push(`· ${it.fileName}：描述 ${before} → ${after}；${tagLine}`)
+      }
+      if (p.total > p.sampled) lines.push(`…其余 ${p.total - p.sampled} 条按同一规则处理`)
+      return lines.join('\n')
+    } catch (error) {
+      return `样本预览不可用：${(error as Error).message}`
+    }
+  }
+
+  /** E-07：撤销最近一次 AI 写入；成功后刷新当前列表 */
+  async function undoLast(): Promise<void> {
+    try {
+      const r = await window.api.ai.undoBatchMeta()
+      if (!r.ok) {
+        toast.error('撤销失败', { description: r.error })
+        return
+      }
+      await data.loadPhotos()
+      toast.success(`已撤销 ${r.restored} 条的 AI 摘要/标签`, {
+        description: '描述与标签已恢复到执行前；磁盘文件未改动'
+      })
+    } catch (error) {
+      toast.error('撤销失败', { description: (error as Error).message })
+    }
+  }
+
   async function run(ids: string[]): Promise<void> {
     if (running || ids.length === 0) return
     const policyHint = await descriptionPolicyHint()
     const estimate = await costHint('text', Math.min(ids.length, AI_BATCH_LIMIT))
+    const preview = await previewLines(ids, 'text')
     requestConfirm(
       'AI 批量摘要与标签',
       `将对 ${ids.length} 个素材逐个调用 DeepSeek（每条一次请求，最多 ${AI_BATCH_LIMIT} 条）。` +
-        `\n\n${estimate}；只有带正文或 OCR 文字的素材会被处理；${policyHint}；` +
+        `\n\n${preview}\n\n${estimate}；只有带正文或 OCR 文字的素材会被处理；${policyHint}；` +
         '标签按同名复用、重复跑不会长重复行。',
       '开始',
       async () => {
@@ -111,10 +157,14 @@ function build() {
                 ? `消耗 ${used.toLocaleString()} tokens（输入 ${r.tokens.prompt.toLocaleString()} / 输出 ${r.tokens.completion.toLocaleString()}）`
                 : undefined,
             action:
-              failedIds.length > 0
-                ? { label: `重试失败 ${failedIds.length} 条`, onClick: () => void run(failedIds) }
-                : undefined
+              r.done > 0 ? { label: '撤销本次 AI 写入', onClick: () => void undoLast() } : undefined
           })
+          if (failedIds.length > 0) {
+            toast.warning(`有 ${failedIds.length} 条失败`, {
+              description: '已完成的部分保留，失败项可原样重试',
+              action: { label: '重试失败项', onClick: () => void run(failedIds) }
+            })
+          }
         } catch (error) {
           toast.error('批量摘要失败', { description: (error as Error).message })
         } finally {
@@ -142,10 +192,19 @@ function build() {
     const visionEstimate = await costHint('vision', visionCount)
     const textEstimate = await costHint('text', textCount)
     const estimate = [visionEstimate, textEstimate].filter(Boolean).join('；')
+    // E-07：两段各取 5 条，合计 10 条样本，显示实际会写入的描述/标签差异
+    const vSample = visionIds.slice(0, Math.min(5, visionCount))
+    const tSample = textIds.slice(0, Math.min(10 - vSample.length, textCount))
+    const preview = [
+      await previewLines(vSample, 'vision', vSample.length),
+      await previewLines(tSample, 'text', tSample.length)
+    ]
+      .filter(Boolean)
+      .join('\n')
     requestConfirm(
       'AI 摘要与标签',
       `将对 ${scope}（每条一次请求，最多 ${AI_BATCH_LIMIT} 条）。` +
-        `\n\n${estimate ? `${estimate}。` : ''}看图打标只把库内缩略图（≤768px）发给模型，原图不出库；` +
+        `\n\n${preview ? `${preview}\n\n` : ''}${estimate ? `${estimate}。` : ''}看图打标只把库内缩略图（≤768px）发给模型，原图不出库；` +
         `${policyHint}；标签按同名复用、重复跑不会长重复行。`,
       '开始',
       async () => {
@@ -198,13 +257,17 @@ function build() {
                 ? `消耗 ${used.toLocaleString()} tokens（输入 ${prompt.toLocaleString()} / 输出 ${completion.toLocaleString()}）`
                 : undefined,
             action:
-              failedVision.length + failedText.length > 0
-                ? {
-                    label: `重试失败 ${failedVision.length + failedText.length} 条`,
-                    onClick: () => void runVision(failedVision, failedText)
-                  }
-                : undefined
+              done > 0 ? { label: '撤销本次 AI 写入', onClick: () => void undoLast() } : undefined
           })
+          if (failedVision.length + failedText.length > 0) {
+            toast.warning(`有 ${failedVision.length + failedText.length} 条失败`, {
+              description: '已完成的部分保留，失败项可原样重试',
+              action: {
+                label: '重试失败项',
+                onClick: () => void runVision(failedVision, failedText)
+              }
+            })
+          }
         } catch (error) {
           toast.error('批量打标失败', { description: (error as Error).message })
         } finally {

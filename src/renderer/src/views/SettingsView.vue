@@ -31,10 +31,7 @@ import {
   setSearchAnalyticsEnabled
 } from '@renderer/utils/searchAnalytics'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
-import {
-  isSearchAliasEnabled,
-  setSearchAliasEnabled
-} from '@renderer/utils/searchAliasPref'
+import { isSearchAliasEnabled, setSearchAliasEnabled } from '@renderer/utils/searchAliasPref'
 import { loadDoubleClickAction, type DoubleClickAction } from './photos/constants/appPreferences'
 import { funnelSummary, readFunnel } from '@renderer/utils/onboardingFunnel'
 import type { UpdateStatus, UpdateEvent } from '../types/update'
@@ -1105,19 +1102,7 @@ async function toggleClipboardPaused(paused: boolean): Promise<void> {
 
 // ── AI 助手（DeepSeek 文本模型，D-017）──
 
-const aiCfg = ref<{
-  configured: boolean
-  model: string
-  hint: string
-  text: {
-    provider: 'deepseek' | 'local'
-    localEndpoint: string
-    localModel: string
-    fallback: boolean
-  }
-  vision: { model: string; endpoint: string; enabled: boolean; configured: boolean }
-  autoVisionOnImport: boolean
-} | null>(null)
+const aiCfg = ref<Awaited<ReturnType<typeof window.api.ai.config>> | null>(null)
 const aiKeyInput = ref('')
 const aiBusy = ref(false)
 const aiTest = ref('')
@@ -1157,9 +1142,16 @@ const localModels = ref<
 const probingLocalModels = ref(false)
 const probedLocalModels = ref(false)
 const pullingLocalModel = ref(false)
-const textProvider = ref<'deepseek' | 'local'>('deepseek')
+type AiTextProviderId = 'deepseek' | 'openai' | 'ollama' | 'lmstudio'
+const textProvider = ref<AiTextProviderId>('deepseek')
 const localTextModel = ref('qwen2.5:3b')
 const textFallback = ref(false)
+/** E-02：当前 provider 的端点/模型/单价（切换 provider 时从 registry 回填） */
+const textEndpointInput = ref('')
+const textModelInput = ref('')
+const textPriceIn = ref(0)
+const textPriceOut = ref(0)
+const textProviderBusy = ref(false)
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1227,8 +1219,12 @@ async function loadAiConfig(): Promise<void> {
     visionEnabledInput.value = aiCfg.value.vision.enabled
     autoVisionInput.value = aiCfg.value.autoVisionOnImport
     textProvider.value = aiCfg.value.text.provider
-    localTextModel.value = aiCfg.value.text.localModel
+    localTextModel.value = aiCfg.value.text.kind === 'local' ? aiCfg.value.text.model : 'qwen2.5:3b'
     textFallback.value = aiCfg.value.text.fallback
+    textEndpointInput.value = aiCfg.value.text.endpoint
+    textModelInput.value = aiCfg.value.text.model
+    textPriceIn.value = aiCfg.value.text.pricing.inputPerMillion
+    textPriceOut.value = aiCfg.value.text.pricing.outputPerMillion
     aiLocalOnly.value = await window.api.ai.localOnly()
     await loadAiUsage()
   } catch {
@@ -1329,14 +1325,15 @@ async function onPullLocalModel(): Promise<void> {
 async function onUseLocalText(p: { endpoint: string; models: string[] }): Promise<void> {
   const model = p.models[0] || localTextModel.value || 'qwen2.5:3b'
   const r = await window.api.ai.setTextConfig({
-    provider: 'local',
-    localEndpoint: p.endpoint,
-    localModel: model,
+    provider: 'ollama',
+    endpoint: p.endpoint,
+    model,
     fallback: textFallback.value
   })
   if (r.ok) {
-    textProvider.value = 'local'
+    textProvider.value = 'ollama'
     localTextModel.value = model
+    await loadAiConfig()
     useToast().success(`文本任务已切到本地：${model}`, {
       description: '远程 Key 不再用于文本；视觉仍按视觉档配置'
     })
@@ -1345,10 +1342,50 @@ async function onUseLocalText(p: { endpoint: string; models: string[] }): Promis
   }
 }
 
+/** E-02：从 registry 切 provider；端点/模型/单价按该 provider 上次保存值回填 */
+async function onSelectTextProvider(id: AiTextProviderId): Promise<void> {
+  const p = aiCfg.value?.textProviders.find((x) => x.provider === id)
+  const r = await window.api.ai.setTextConfig({
+    provider: id,
+    endpoint: p?.endpoint,
+    model: p?.model,
+    priceInput: p?.pricing.inputPerMillion,
+    priceOutput: p?.pricing.outputPerMillion,
+    fallback: textFallback.value
+  })
+  if (r.ok) {
+    await loadAiConfig()
+    useToast().success(`文本任务已切到 ${p?.label ?? id}`)
+  } else {
+    useToast().error('切换 provider 失败', { description: r.error })
+  }
+}
+
+/** E-02：保存当前 provider 的端点、模型与单价 */
+async function onSaveTextProvider(): Promise<void> {
+  textProviderBusy.value = true
+  const r = await window.api.ai.setTextConfig({
+    provider: textProvider.value,
+    endpoint: textEndpointInput.value,
+    model: textModelInput.value,
+    priceInput: textPriceIn.value,
+    priceOutput: textPriceOut.value,
+    fallback: textFallback.value
+  })
+  if (r.ok) {
+    await loadAiConfig()
+    useToast().success('文本 provider 配置已保存')
+  } else {
+    useToast().error('保存失败', { description: r.error })
+  }
+  textProviderBusy.value = false
+}
+
 async function onUseDeepSeekText(): Promise<void> {
   const r = await window.api.ai.setTextConfig({ provider: 'deepseek' })
   if (r.ok) {
     textProvider.value = 'deepseek'
+    await loadAiConfig()
     useToast().success('文本任务已切回 DeepSeek')
   } else {
     useToast().error('切换失败', { description: r.error })
@@ -1358,8 +1395,8 @@ async function onUseDeepSeekText(): Promise<void> {
 async function onToggleTextFallback(on: boolean): Promise<void> {
   const r = await window.api.ai.setTextConfig({
     provider: textProvider.value,
-    localEndpoint: aiCfg.value?.text.localEndpoint,
-    localModel: localTextModel.value,
+    endpoint: textEndpointInput.value,
+    model: textModelInput.value,
     fallback: on
   })
   if (r.ok) {
@@ -1380,7 +1417,7 @@ async function onClearAiUsage(): Promise<void> {
 async function onSaveAiKey(): Promise<void> {
   aiBusy.value = true
   aiTest.value = ''
-  const r = await window.api.ai.setKey(aiKeyInput.value)
+  const r = await window.api.ai.setKey(aiKeyInput.value, textProvider.value)
   if (r.ok) {
     aiKeyInput.value = ''
     useToast().success('已保存 API Key', { description: '经系统密钥环加密存本机' })
@@ -1399,7 +1436,7 @@ async function onTestAi(): Promise<void> {
 }
 
 async function onClearAiKey(): Promise<void> {
-  const r = await window.api.ai.clearKey()
+  const r = await window.api.ai.clearKey(textProvider.value)
   if (r.ok) {
     aiTest.value = ''
     useToast().success('已清除 API Key')
@@ -2955,7 +2992,8 @@ onBeforeUnmount(() => {
                 <div class="rounded-md bg-surface-0 px-2 py-1.5">
                   <span class="text-fg-secondary">文本</span>
                   <span class="ml-1">
-                    {{ textProvider === 'local' ? `本地 ${localTextModel}` : 'DeepSeek' }}
+                    {{ aiCfg?.text.label ?? 'DeepSeek' }} ·
+                    {{ aiCfg?.text.model ?? 'deepseek-chat' }}
                   </span>
                 </div>
                 <div class="rounded-md bg-surface-0 px-2 py-1.5">
@@ -2970,7 +3008,8 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <p class="mt-2 text-[10px] leading-4 text-fg-muted">
-                三条链各自独立：切换文本模型不会影响视觉打标与向量索引；视觉端点留空时走 DeepSeek 主端点。
+                三条链各自独立：切换文本模型不会影响视觉打标与向量索引；视觉端点留空时走 DeepSeek
+                主端点。
               </p>
             </section>
             <!-- F12：文字识别（OCR） -->
@@ -3127,19 +3166,92 @@ onBeforeUnmount(() => {
           <template v-if="activeTab === 'ai'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-medium text-fg-primary">DeepSeek 文本模型</h3>
-                <UBadge v-if="aiCfg?.configured" variant="success">已配置 {{ aiCfg.hint }}</UBadge>
+                <h3 class="text-xs font-medium text-fg-primary">文本模型（Provider registry）</h3>
+                <UBadge v-if="aiCfg?.text.keyConfigured" variant="success">
+                  已配置 {{ aiCfg.text.keyHint }}
+                </UBadge>
                 <UBadge v-else variant="neutral">未配置</UBadge>
               </div>
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
                 只处理文字：给「有正文或 OCR 文字」的素材生成摘要与标签建议，结果由你确认后写入。
-                Key 经系统密钥环加密存本机，界面拿不到明文；请求直连 api.deepseek.com。
+                DeepSeek / OpenAI 走云端 Key，Ollama / LM Studio 走本机端点；Key
+                经系统密钥环加密存本机，界面拿不到明文。每个 provider 单独保存端点、模型、单价与
+                Key。
               </p>
-              <div class="mt-3 flex items-center gap-2">
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                <button
+                  v-for="p in aiCfg?.textProviders ?? []"
+                  :key="p.provider"
+                  type="button"
+                  class="rounded-md border px-2 py-1 text-[11px] transition-colors"
+                  :class="
+                    textProvider === p.provider
+                      ? 'border-brand-500 bg-brand-500/10 text-brand-600'
+                      : 'border-line-default bg-surface-0 text-fg-secondary hover:border-brand-300'
+                  "
+                  @click="onSelectTextProvider(p.provider)"
+                >
+                  {{ p.label }}
+                  <span v-if="p.keyConfigured && p.requiresKey" class="ml-0.5">✓</span>
+                </button>
+              </div>
+              <div class="mt-3 grid gap-2 md:grid-cols-2">
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">端点（OpenAI 兼容）</span>
+                  <input
+                    v-model="textEndpointInput"
+                    type="text"
+                    autocomplete="off"
+                    class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">模型名</span>
+                  <input
+                    v-model="textModelInput"
+                    type="text"
+                    autocomplete="off"
+                    class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">输入价 ¥/百万 token</span>
+                  <input
+                    v-model.number="textPriceIn"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">输出价 ¥/百万 token</span>
+                  <input
+                    v-model.number="textPriceOut"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+              </div>
+              <div class="mt-2 flex items-center gap-2">
+                <UButton size="sm" :loading="textProviderBusy" @click="onSaveTextProvider"
+                  >保存 provider 配置</UButton
+                >
+                <span class="text-[10px] text-fg-tertiary">
+                  {{
+                    aiCfg?.text.requiresKey
+                      ? '云端 Key 与端点可分别配置'
+                      : '本地 provider 不需要 API Key'
+                  }}
+                </span>
+              </div>
+              <div v-if="aiCfg?.text.requiresKey" class="mt-3 flex items-center gap-2">
                 <input
                   v-model="aiKeyInput"
                   type="password"
-                  placeholder="sk-…"
+                  :placeholder="`${aiCfg?.text.label ?? 'Provider'} API Key`"
                   autocomplete="off"
                   class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
@@ -3148,9 +3260,13 @@ onBeforeUnmount(() => {
                   :loading="aiBusy"
                   :disabled="!aiKeyInput.trim()"
                   @click="onSaveAiKey"
-                  >保存</UButton
+                  >保存 Key</UButton
                 >
-                <UButton v-if="aiCfg?.configured" size="sm" variant="ghost" @click="onClearAiKey"
+                <UButton
+                  v-if="aiCfg?.text.keyConfigured"
+                  size="sm"
+                  variant="ghost"
+                  @click="onClearAiKey"
                   >清除</UButton
                 >
               </div>
@@ -3315,13 +3431,7 @@ onBeforeUnmount(() => {
                 Ollama、LM Studio 等）。
               </p>
               <div class="mt-2 flex items-center gap-2">
-                <UButton
-                  size="sm"
-                  :loading="visionBusy"
-                  :disabled="!aiCfg?.configured"
-                  @click="onSaveVision"
-                  >保存</UButton
-                >
+                <UButton size="sm" :loading="visionBusy" @click="onSaveVision">保存</UButton>
                 <UButton
                   size="sm"
                   variant="secondary"
@@ -3428,11 +3538,10 @@ onBeforeUnmount(() => {
                       探测 Ollama / LM Studio / llama.cpp；可填入视觉 endpoint，或把文本任务切到本地
                     </div>
                     <div class="mt-1 text-[10px] text-fg-tertiary">
-                      当前文本模型：{{
-                        textProvider === 'local' ? `本地 ${localTextModel}` : 'DeepSeek'
-                      }}
+                      当前文本模型：{{ aiCfg?.text.label ?? 'DeepSeek' }} ·
+                      {{ aiCfg?.text.model ?? 'deepseek-chat' }}
                       <button
-                        v-if="textProvider === 'local'"
+                        v-if="aiCfg?.text.kind === 'local'"
                         type="button"
                         class="ml-1 text-brand-600 hover:underline"
                         @click="onUseDeepSeekText"
@@ -3441,7 +3550,7 @@ onBeforeUnmount(() => {
                       </button>
                     </div>
                     <label
-                      v-if="textProvider === 'local'"
+                      v-if="textProvider !== 'deepseek'"
                       class="mt-1 flex items-center gap-1.5 text-[10px] text-fg-tertiary"
                     >
                       <input
@@ -3901,7 +4010,8 @@ onBeforeUnmount(() => {
               <div v-if="perfStats" class="grid grid-cols-2 gap-2 text-[11px] text-fg-secondary">
                 <div class="rounded-md bg-surface-1 px-3 py-2">
                   <span class="block text-fg-tertiary">主进程内存</span>
-                  {{ formatBytes(perfStats.rssBytes) }}（堆 {{ formatBytes(perfStats.heapUsedBytes) }}）
+                  {{ formatBytes(perfStats.rssBytes) }}（堆
+                  {{ formatBytes(perfStats.heapUsedBytes) }}）
                 </div>
                 <div class="rounded-md bg-surface-1 px-3 py-2">
                   <span class="block text-fg-tertiary">CPU（进程均值）</span>
@@ -3910,7 +4020,9 @@ onBeforeUnmount(() => {
                 <div class="rounded-md bg-surface-1 px-3 py-2">
                   <span class="block text-fg-tertiary">数据库</span>
                   {{ formatBytes(perfStats.dbBytes) }}
-                  <span v-if="perfStats.walBytes > 0">+ WAL {{ formatBytes(perfStats.walBytes) }}</span>
+                  <span v-if="perfStats.walBytes > 0"
+                    >+ WAL {{ formatBytes(perfStats.walBytes) }}</span
+                  >
                 </div>
                 <div class="rounded-md bg-surface-1 px-3 py-2">
                   <span class="block text-fg-tertiary">素材数</span>

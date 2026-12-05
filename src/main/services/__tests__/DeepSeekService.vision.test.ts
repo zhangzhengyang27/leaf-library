@@ -9,14 +9,19 @@ import {
   VISION_MAX_EDGE,
   VISION_PROBE_PNG_BASE64,
   batchVisionMeta,
+  batchMeta,
   autoTagPhotoOnImport,
   cancelBatch,
+  clearApiKey,
   getBatchState,
   getConfig,
   getDescriptionPolicy,
   getAiTagPolicy,
+  getLastAiBatchUndo,
   getTextProviderConfig,
+  getTextProviderRegistry,
   pauseBatch,
+  previewAiMeta,
   resumeBatch,
   isAllowedVisionEndpoint,
   isVisionConfigured,
@@ -32,6 +37,7 @@ import {
   testConnection,
   testVisionConnection,
   toVisionJpeg,
+  undoLastAiBatch,
   type BatchMetaProgress,
   type BatchMetaResult,
   type ChatResult
@@ -74,6 +80,7 @@ const repos = vi.hoisted(() => ({
     getPhotoById: vi.fn(),
     setDescription: vi.fn(),
     addTagToPhotos: vi.fn(),
+    setTags: vi.fn(),
     setAnalysisStage: vi.fn()
   },
   tagRepository: { all: vi.fn(() => []) }
@@ -106,6 +113,8 @@ interface RepoPhoto {
   filePath: string
   tags: string[]
   description?: string
+  ocrText?: string
+  docText?: string
   width?: number
   height?: number
   takenAt?: number
@@ -203,6 +212,7 @@ beforeEach(() => {
   repos.photoRepository.getPhotoById.mockReset()
   repos.photoRepository.setDescription.mockReset()
   repos.photoRepository.addTagToPhotos.mockReset()
+  repos.photoRepository.setTags.mockReset()
   repos.photoRepository.setAnalysisStage.mockReset()
   thumbs.getCachedPath.mockReset()
   thumbs.generate.mockReset()
@@ -634,6 +644,74 @@ describe('batchVisionMeta（批量看图打标）', () => {
   })
 })
 
+describe('E-07 AI 批量预览/撤销', () => {
+  it('预览只取前 10 条且不写库；同批执行复用预览结果，不再二次计费', async () => {
+    expect(setApiKey('sk-preview-test-key-12345678').ok).toBe(true)
+    expect(setDescriptionPolicy('empty-only').ok).toBe(true)
+    const photos = new Map(
+      ['p1', 'p2', 'p3'].map((id) => [
+        id,
+        makePhoto({ id, docText: `${id} 的正文足够长，可以生成摘要与标签`, tags: ['旧标签'] })
+      ])
+    )
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) => photos.get(id))
+    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
+
+    const preview = await previewAiMeta(['p1', 'p2', 'p3'], 'text')
+    expect(preview.sampled).toBe(3)
+    expect(preview.items[0]).toMatchObject({
+      fileName: 'p1.jpg',
+      descriptionBefore: '',
+      tagsBefore: ['旧标签']
+    })
+    expect(preview.items[0].descriptionAfter).toContain('橘猫')
+    expect(preview.items[0].tagsAfter).toContain('旧标签')
+    expect(preview.items[0].tagsAfter).toContain('猫')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(repos.photoRepository.setDescription).not.toHaveBeenCalled()
+
+    const result = await batchMeta(['p1', 'p2', 'p3'])
+    expect(result.done).toBe(3)
+    // 预览已付过费的 3 次调用被复用，batch 不再请求
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(repos.photoRepository.setDescription).toHaveBeenCalledTimes(3)
+    expect(repos.photoRepository.addTagToPhotos).toHaveBeenCalled()
+    expect(getLastAiBatchUndo()).toMatchObject({ available: true, count: 3 })
+  })
+
+  it('预览最多取 10 条；样本只读，不落描述/标签', async () => {
+    expect(setApiKey('sk-preview-test-key-12345678').ok).toBe(true)
+    const ids = Array.from({ length: 12 }, (_, i) => `m${i}`)
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) =>
+      makePhoto({ id, docText: '这是一段足够长的素材正文，用来触发摘要预览' })
+    )
+    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
+    const preview = await previewAiMeta(ids, 'text')
+    expect(preview.sampled).toBe(10)
+    expect(preview.total).toBe(12)
+    expect(fetchMock).toHaveBeenCalledTimes(10)
+  })
+
+  it('撤销把描述与标签恢复到执行前；没有快照时明确拒绝', async () => {
+    expect(setApiKey('sk-preview-test-key-12345678').ok).toBe(true)
+    repos.photoRepository.getPhotoById.mockImplementation((id: string) =>
+      makePhoto({
+        id,
+        docText: '撤销测试正文足够长，可以产生摘要',
+        description: '手写备注',
+        tags: ['保留']
+      })
+    )
+    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
+    await batchMeta(['u1'])
+    const undo = undoLastAiBatch()
+    expect(undo).toEqual({ ok: true, restored: 1 })
+    expect(repos.photoRepository.setDescription).toHaveBeenLastCalledWith('u1', '手写备注')
+    expect(repos.photoRepository.setTags).toHaveBeenLastCalledWith('u1', ['保留'])
+    expect(undoLastAiBatch()).toMatchObject({ ok: false, restored: 0 })
+  })
+})
+
 describe('E-12 AI 描述写入策略', () => {
   it('默认 empty-only，非法值被拒且不改当前策略', () => {
     expect(getDescriptionPolicy()).toBe('empty-only')
@@ -681,11 +759,77 @@ describe('E-11 AI 标签策略', () => {
   })
 })
 
+describe('E-02 provider registry', () => {
+  it('4 类 provider 可切换；端点/模型/单价/Key 分槽保存', () => {
+    expect(getTextProviderRegistry().map((p) => p.provider)).toEqual([
+      'deepseek',
+      'openai',
+      'ollama',
+      'lmstudio'
+    ])
+    expect(
+      setTextProviderConfig({
+        provider: 'openai',
+        endpoint: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        priceInput: 1.2,
+        priceOutput: 4.8
+      })
+    ).toEqual({ ok: true })
+    expect(setApiKey('sk-openai-test-key-12345678', 'openai').ok).toBe(true)
+    expect(getTextProviderConfig()).toMatchObject({
+      provider: 'openai',
+      label: 'OpenAI',
+      model: 'gpt-4o-mini',
+      keyConfigured: true,
+      pricing: { inputPerMillion: 1.2, outputPerMillion: 4.8 }
+    })
+    // 切到本地后再看 registry，OpenAI 的配置仍在
+    expect(
+      setTextProviderConfig({
+        provider: 'ollama',
+        endpoint: 'http://127.0.0.1:11434/v1',
+        model: 'qwen2.5:3b'
+      })
+    ).toEqual({ ok: true })
+    const openai = getTextProviderRegistry().find((p) => p.provider === 'openai')
+    expect(openai).toMatchObject({
+      endpoint: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      pricing: { inputPerMillion: 1.2, outputPerMillion: 4.8 }
+    })
+    // 清理：别把 provider 状态漏给后面的用例
+    setTextProviderConfig({ provider: 'deepseek', endpoint: '', model: '', fallback: false })
+    clearApiKey('openai')
+  })
+
+  it('OpenAI 文本请求走自己的端点与 Key，不串 DeepSeek Key', async () => {
+    expect(setApiKey('sk-deepseek-test-key-12345678').ok).toBe(true)
+    expect(setApiKey('sk-openai-test-key-12345678', 'openai').ok).toBe(true)
+    expect(
+      setTextProviderConfig({
+        provider: 'openai',
+        endpoint: 'https://api.openai.com/v1/chat/completions',
+        model: 'gpt-4o-mini'
+      })
+    ).toEqual({ ok: true })
+    fetchMock.mockResolvedValue(chatResponse('正常'))
+    const r = await testConnection()
+    expect(r).toMatchObject({ ok: true, text: '正常' })
+    const [url, init] = fetchMock.mock.calls[0] as [string, { headers: Record<string, string> }]
+    expect(url).toBe('https://api.openai.com/v1/chat/completions')
+    expect(init.headers.authorization).toBe('Bearer sk-openai-test-key-12345678')
+    expect(JSON.parse((init as unknown as { body: string }).body).model).toBe('gpt-4o-mini')
+    setTextProviderConfig({ provider: 'deepseek', endpoint: '', model: '', fallback: false })
+    clearApiKey('openai')
+  })
+})
+
 describe('E-04 本地文本离线路由', () => {
   it('默认走 DeepSeek；本地端点只允许 localhost，非法输入被拒', () => {
     expect(getTextProviderConfig()).toMatchObject({
       provider: 'deepseek',
-      localModel: 'qwen2.5:3b'
+      model: 'deepseek-chat'
     })
     expect(
       setTextProviderConfig({

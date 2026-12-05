@@ -34,15 +34,23 @@ import { tagRepository } from '../db/repos/TagRepository'
 import { prefRepository } from '../db/repos/PrefRepository'
 import { getThumbnailService } from './ThumbnailService'
 import { getAiLocalOnly, getAiUsageSummary, recordAiUsage } from './AiUsageService'
+import {
+  AI_TEXT_PROVIDERS,
+  DEFAULT_TEXT_PROVIDER,
+  getAiProviderDescriptor,
+  normalizeLegacyProvider,
+  type AiTextProviderId
+} from './AiProviderRegistry'
 import { withImageDecode } from '../utils/decodeSemaphore'
 
-const ENDPOINT = 'https://api.deepseek.com/chat/completions'
-const LOCAL_TEXT_DEFAULT_ENDPOINT = 'http://127.0.0.1:11434/v1/chat/completions'
-const LOCAL_TEXT_DEFAULT_MODEL = 'qwen2.5:3b'
+const DEEPSEEK_DESCRIPTOR = getAiProviderDescriptor('deepseek')
+const ENDPOINT = DEEPSEEK_DESCRIPTOR.defaultEndpoint
+const LOCAL_TEXT_DEFAULT_ENDPOINT = getAiProviderDescriptor('ollama').defaultEndpoint
 const PREF_TEXT_PROVIDER = 'ai:textProvider'
 const PREF_LOCAL_ENDPOINT = 'ai:localTextEndpoint'
 const PREF_LOCAL_MODEL = 'ai:localTextModel'
 const PREF_TEXT_FALLBACK = 'ai:textFallback'
+const PREF_PROVIDER_PREFIX = 'ai:provider:'
 /**
  * 视觉档默认模型：DeepSeek 4.1 起官方支持视觉（2026-09-27 用户确认；公开检索口径滞后，
  * 以控制台模型列表为准）。端点默认就是官方主端点，配合既有 Key 开箱即用；
@@ -76,42 +84,59 @@ function cfgPath(): string {
   return join(app.getPath('userData'), 'deepseek.json')
 }
 
-function readStoredKey(): string | null {
+function readRawCfg(): StoredCfg {
   try {
-    const raw = JSON.parse(readFileSync(cfgPath(), 'utf-8')) as { key?: string }
-    if (!raw.key) return null
-    if (safeStorage.isEncryptionAvailable()) {
-      try {
-        return safeStorage.decryptString(Buffer.from(raw.key, 'base64'))
-      } catch {
-        // 换机/换系统后钥匙环变了：密文解不开就是没有 Key，别把密文当明文用
-        return null
-      }
-    }
-    // 无系统加密后端时不落盘明文（见 setKey），因此这里不该有值
-    return null
+    return JSON.parse(readFileSync(cfgPath(), 'utf-8')) as StoredCfg
   } catch {
+    return {}
+  }
+}
+
+function decryptSlot(enc: string | undefined): string | null {
+  if (!enc || !safeStorage.isEncryptionAvailable()) return null
+  try {
+    return safeStorage.decryptString(Buffer.from(enc, 'base64'))
+  } catch {
+    // 换机/换系统后钥匙环变了：密文解不开就是没有 Key，别把密文当明文用
     return null
   }
 }
 
-function writeStoredKey(key: string | null): { ok: true } | { ok: false; error: string } {
+/**
+ * E-02：Key 按 provider 分槽。旧文件只有 `key`（DeepSeek），继续兼容；
+ * 新写入同时维护 `keys[provider]`，DeepSeek 额外保留顶层 `key` 供旧版本回读。
+ */
+function readStoredKey(provider: AiTextProviderId = 'deepseek'): string | null {
+  const raw = readRawCfg()
+  const slot = raw.keys?.[provider] ?? (provider === 'deepseek' ? raw.key : undefined)
+  return decryptSlot(slot)
+}
+
+function writeStoredKey(
+  key: string | null,
+  provider: AiTextProviderId = 'deepseek'
+): { ok: true } | { ok: false; error: string } {
   const path = cfgPath()
+  const raw = readRawCfg()
+  const keys = { ...(raw.keys ?? {}) }
   if (key === null) {
+    delete keys[provider]
+    if (provider === 'deepseek') delete raw.key
+  } else {
+    if (!safeStorage.isEncryptionAvailable()) {
+      return { ok: false, error: '本机系统密钥环不可用，无法安全保存 API Key' }
+    }
     try {
-      if (existsSync(path))
-        writeFileSync(path, JSON.stringify({ ...readVisionRaw() }), { mode: 0o600 })
-      return { ok: true }
+      const enc = safeStorage.encryptString(key).toString('base64')
+      keys[provider] = enc
+      if (provider === 'deepseek') raw.key = enc
     } catch (err) {
       return { ok: false, error: (err as Error).message }
     }
   }
-  if (!safeStorage.isEncryptionAvailable()) {
-    return { ok: false, error: '本机系统密钥环不可用，无法安全保存 API Key' }
-  }
   try {
-    const enc = safeStorage.encryptString(key).toString('base64')
-    writeFileSync(path, JSON.stringify({ key: enc, ...readVisionRaw() }), { mode: 0o600 })
+    raw.keys = keys
+    writeFileSync(path, JSON.stringify(raw), { mode: 0o600 })
     return { ok: true }
   } catch (err) {
     return { ok: false, error: (err as Error).message }
@@ -138,6 +163,7 @@ export interface VisionConfig {
 
 interface StoredCfg {
   key?: string
+  keys?: Record<string, string>
   vision?: Partial<VisionConfig>
 }
 
@@ -232,7 +258,7 @@ export function setVisionConfig(input: {
 }
 
 export function isConfigured(): boolean {
-  return readStoredKey() !== null || getTextProviderConfig().provider === 'local'
+  return getTextProviderConfig().keyConfigured
 }
 
 /** 本地文本端点只允许 localhost，避免把“本地”配成远程绕过 Key 检查 */
@@ -255,51 +281,178 @@ function localChatEndpoint(endpoint: string): string {
 }
 
 export interface TextProviderConfig {
-  provider: 'deepseek' | 'local'
+  provider: AiTextProviderId
+  label: string
+  kind: 'cloud' | 'local'
+  endpoint: string
+  model: string
+  requiresKey: boolean
+  keyConfigured: boolean
+  keyHint: string
+  pricing: { inputPerMillion: number; outputPerMillion: number }
+  /** 本地/第三方失败时是否允许回退 DeepSeek（会产生远程费用，默认关） */
+  fallback: boolean
+  /** E-04 兼容字段：等价于 endpoint / model */
   localEndpoint: string
   localModel: string
-  /** 本地失败时是否允许回退 DeepSeek（会产生远程费用，默认关） */
-  fallback: boolean
+}
+
+export interface TextProviderRegistryItem extends TextProviderConfig {
+  defaultEndpoint: string
+  defaultModel: string
+}
+
+function providerPref(
+  id: AiTextProviderId,
+  field: 'endpoint' | 'model' | 'priceInput' | 'priceOutput'
+): string | null {
+  try {
+    return prefRepository.get(`${PREF_PROVIDER_PREFIX}${id}:${field}`)
+  } catch {
+    return null
+  }
+}
+
+function readProviderSettings(id: AiTextProviderId): {
+  endpoint: string
+  model: string
+  inputPerMillion: number
+  outputPerMillion: number
+} {
+  const d = getAiProviderDescriptor(id)
+  let endpoint = providerPref(id, 'endpoint') ?? ''
+  let model = providerPref(id, 'model') ?? ''
+  // 旧版只有 ai:localText*（当时 local 就是 Ollama）；只在 Ollama 槽位兼容读取
+  if (id === 'ollama') {
+    if (!endpoint) {
+      try {
+        endpoint = prefRepository.get(PREF_LOCAL_ENDPOINT) ?? ''
+      } catch {
+        endpoint = ''
+      }
+    }
+    if (!model) {
+      try {
+        model = prefRepository.get(PREF_LOCAL_MODEL) ?? ''
+      } catch {
+        model = ''
+      }
+    }
+  }
+  const input = Number(providerPref(id, 'priceInput') ?? d.defaultInputPerMillion)
+  const output = Number(providerPref(id, 'priceOutput') ?? d.defaultOutputPerMillion)
+  return {
+    endpoint: endpoint || d.defaultEndpoint,
+    model: model || d.defaultModel,
+    inputPerMillion: Number.isFinite(input) && input >= 0 ? input : d.defaultInputPerMillion,
+    outputPerMillion: Number.isFinite(output) && output >= 0 ? output : d.defaultOutputPerMillion
+  }
 }
 
 export function getTextProviderConfig(): TextProviderConfig {
-  let provider: TextProviderConfig['provider'] = 'deepseek'
-  let localEndpoint = LOCAL_TEXT_DEFAULT_ENDPOINT
-  let localModel = LOCAL_TEXT_DEFAULT_MODEL
+  let provider: AiTextProviderId = DEFAULT_TEXT_PROVIDER
   let fallback = false
   try {
-    if (prefRepository.get(PREF_TEXT_PROVIDER) === 'local') provider = 'local'
-    const endpoint = prefRepository.get(PREF_LOCAL_ENDPOINT)
-    if (endpoint) localEndpoint = endpoint
-    const model = prefRepository.get(PREF_LOCAL_MODEL)
-    if (model) localModel = model
+    provider = normalizeLegacyProvider(prefRepository.get(PREF_TEXT_PROVIDER))
     fallback = prefRepository.get(PREF_TEXT_FALLBACK) === '1'
   } catch {
     /* prefs 不可用时用默认 */
   }
-  return { provider, localEndpoint, localModel, fallback }
+  const d = getAiProviderDescriptor(provider)
+  const settings = readProviderSettings(provider)
+  const key = d.requiresKey ? readStoredKey(provider) : null
+  return {
+    provider,
+    label: d.label,
+    kind: d.kind,
+    endpoint: settings.endpoint,
+    model: settings.model,
+    requiresKey: d.requiresKey,
+    keyConfigured: !d.requiresKey || key !== null,
+    keyHint: key ? `…${key.slice(-4)}` : '',
+    pricing: {
+      inputPerMillion: settings.inputPerMillion,
+      outputPerMillion: settings.outputPerMillion
+    },
+    fallback,
+    localEndpoint: settings.endpoint,
+    localModel: settings.model
+  }
 }
 
-/** E-04：文本任务切 DeepSeek / 本地 OpenAI 兼容端点（Ollama/LM Studio） */
+/** E-02：设置页的 provider 列表（含各自端点/模型/Key 状态，永不回传 Key 本体） */
+export function getTextProviderRegistry(): TextProviderRegistryItem[] {
+  return AI_TEXT_PROVIDERS.map((d) => {
+    const settings = readProviderSettings(d.id)
+    const key = d.requiresKey ? readStoredKey(d.id) : null
+    return {
+      provider: d.id,
+      label: d.label,
+      kind: d.kind,
+      endpoint: settings.endpoint,
+      model: settings.model,
+      requiresKey: d.requiresKey,
+      keyConfigured: !d.requiresKey || key !== null,
+      keyHint: key ? `…${key.slice(-4)}` : '',
+      pricing: {
+        inputPerMillion: settings.inputPerMillion,
+        outputPerMillion: settings.outputPerMillion
+      },
+      fallback: getTextProviderConfig().fallback,
+      localEndpoint: settings.endpoint,
+      localModel: settings.model,
+      defaultEndpoint: d.defaultEndpoint,
+      defaultModel: d.defaultModel
+    }
+  })
+}
+
+/** E-02/E-04：文本任务切 provider（DeepSeek/OpenAI/Ollama/LM Studio），保存端点、模型、单价 */
 export function setTextProviderConfig(input: {
   provider?: unknown
+  endpoint?: unknown
   localEndpoint?: unknown
+  model?: unknown
   localModel?: unknown
   fallback?: unknown
+  priceInput?: unknown
+  priceOutput?: unknown
 }): { ok: true } | { ok: false; error: string } {
-  const provider = input.provider === 'local' ? 'local' : 'deepseek'
-  const endpoint = (typeof input.localEndpoint === 'string' ? input.localEndpoint : '').trim()
-  const model = (typeof input.localModel === 'string' ? input.localModel : '').trim().slice(0, 120)
-  const fallback = input.fallback === true
+  const current = getTextProviderConfig()
+  const provider = normalizeLegacyProvider(input.provider ?? current.provider)
+  const d = getAiProviderDescriptor(provider)
+  const rawEndpoint = typeof input.endpoint === 'string' ? input.endpoint : input.localEndpoint
+  const rawModel = typeof input.model === 'string' ? input.model : input.localModel
+  const endpoint = (typeof rawEndpoint === 'string' ? rawEndpoint : '').trim().slice(0, 300)
+  const model = (typeof rawModel === 'string' ? rawModel : '').trim().slice(0, 120)
+  const fallback = input.fallback === undefined ? current.fallback : input.fallback === true
   if (endpoint && !isLocalHttpEndpoint(endpoint)) {
-    return { ok: false, error: '本地文本端点必须是 localhost 或 HTTPS' }
+    return { ok: false, error: '文本端点必须是 localhost 或 HTTPS' }
   }
-  if (provider === 'local' && !model) return { ok: false, error: '本地文本模型名不能为空' }
+  if (!model && (provider === 'ollama' || provider === 'lmstudio')) {
+    return { ok: false, error: '本地模型名不能为空' }
+  }
+  const priceInput = Number(input.priceInput)
+  const priceOutput = Number(input.priceOutput)
+  const prev = readProviderSettings(provider)
   try {
     prefRepository.set(PREF_TEXT_PROVIDER, provider)
-    prefRepository.set(PREF_LOCAL_ENDPOINT, endpoint || LOCAL_TEXT_DEFAULT_ENDPOINT)
-    prefRepository.set(PREF_LOCAL_MODEL, model || LOCAL_TEXT_DEFAULT_MODEL)
+    prefRepository.set(`${PREF_PROVIDER_PREFIX}${provider}:endpoint`, endpoint || d.defaultEndpoint)
+    prefRepository.set(`${PREF_PROVIDER_PREFIX}${provider}:model`, model || d.defaultModel)
+    prefRepository.set(
+      `${PREF_PROVIDER_PREFIX}${provider}:priceInput`,
+      String(Number.isFinite(priceInput) && priceInput >= 0 ? priceInput : prev.inputPerMillion)
+    )
+    prefRepository.set(
+      `${PREF_PROVIDER_PREFIX}${provider}:priceOutput`,
+      String(Number.isFinite(priceOutput) && priceOutput >= 0 ? priceOutput : prev.outputPerMillion)
+    )
     prefRepository.set(PREF_TEXT_FALLBACK, fallback ? '1' : '0')
+    // 旧版本地槽位继续同步，回退旧版本/旧设置页时仍能读到
+    if (d.kind === 'local') {
+      prefRepository.set(PREF_LOCAL_ENDPOINT, endpoint || d.defaultEndpoint)
+      prefRepository.set(PREF_LOCAL_MODEL, model || d.defaultModel)
+    }
     return { ok: true }
   } catch (err) {
     return { ok: false, error: (err as Error).message }
@@ -325,35 +478,47 @@ export function setAutoVisionOnImport(enabled: boolean): { ok: true } {
 
 export function getConfig(): {
   configured: boolean
+  deepseekKeyConfigured: boolean
   model: string
   hint: string
   text: TextProviderConfig
+  textProviders: TextProviderRegistryItem[]
   vision: VisionConfig & { configured: boolean }
   autoVisionOnImport: boolean
 } {
-  const key = readStoredKey()
+  const text = getTextProviderConfig()
   const vision = readVisionConfig()
   return {
-    configured: key !== null,
-    model: MODEL,
-    hint: key ? `…${key.slice(-4)}` : '',
-    text: getTextProviderConfig(),
+    configured: text.keyConfigured,
+    deepseekKeyConfigured: readStoredKey('deepseek') !== null,
+    model: text.model,
+    hint: text.keyHint,
+    text,
+    textProviders: getTextProviderRegistry(),
     vision: { ...vision, configured: isVisionConfigured() },
     autoVisionOnImport: getAutoVisionOnImport()
   }
 }
 
-export function setApiKey(key: string): { ok: true } | { ok: false; error: string } {
+export function setApiKey(
+  key: string,
+  providerId: unknown = 'deepseek'
+): { ok: true } | { ok: false; error: string } {
+  const provider = normalizeLegacyProvider(providerId)
+  const d = getAiProviderDescriptor(provider)
+  if (!d.requiresKey) return { ok: false, error: `${d.label} 不需要 API Key` }
   const trimmed = key.trim()
   if (!trimmed) return { ok: false, error: 'API Key 为空' }
-  if (!/^sk-[A-Za-z0-9_-]{8,}$/.test(trimmed)) {
-    return { ok: false, error: '看起来不是 DeepSeek 的 API Key（应为 sk- 开头）' }
+  if (!/^[A-Za-z0-9._-]{8,}$/.test(trimmed)) {
+    return { ok: false, error: 'API Key 格式看起来不对（至少 8 位，只含字母/数字/._-）' }
   }
-  return writeStoredKey(trimmed)
+  return writeStoredKey(trimmed, provider)
 }
 
-export function clearApiKey(): { ok: true } | { ok: false; error: string } {
-  return writeStoredKey(null)
+export function clearApiKey(
+  providerId: unknown = 'deepseek'
+): { ok: true } | { ok: false; error: string } {
+  return writeStoredKey(null, normalizeLegacyProvider(providerId))
 }
 
 /**
@@ -366,7 +531,7 @@ async function postChat(
   model: string,
   messages: Array<{ role: string; content: unknown }>,
   label: string,
-  options: { local?: boolean } = {}
+  options: { local?: boolean; providerId?: AiTextProviderId } = {}
 ): Promise<ChatResult> {
   const started = Date.now()
   const finish = (r: ChatResult): ChatResult => {
@@ -383,9 +548,12 @@ async function postChat(
     })
     return r
   }
-  const key = readStoredKey()
+  const providerId = options.providerId ?? 'deepseek'
+  const key = readStoredKey(providerId)
   const local = options.local === true
-  if (!key && !local) return { ok: false, error: '未配置 DeepSeek API Key' }
+  if (!key && !local) {
+    return { ok: false, error: `未配置 ${getAiProviderDescriptor(providerId).label} API Key` }
+  }
   if (!local && getAiLocalOnly()) {
     return {
       ok: false,
@@ -445,21 +613,29 @@ async function postChat(
 
 async function chat(messages: Array<{ role: string; content: string }>): Promise<ChatResult> {
   const cfg = getTextProviderConfig()
-  if (cfg.provider === 'local') {
-    let localResult: ChatResult
-    try {
-      const endpoint = localChatEndpoint(cfg.localEndpoint)
-      localResult = await postChat(endpoint, cfg.localModel, messages, '本地模型', { local: true })
-    } catch (err) {
-      localResult = { ok: false, error: (err as Error).message }
-    }
-    if (!localResult.ok && cfg.fallback && readStoredKey() !== null && !getAiLocalOnly()) {
-      const remote = await postChat(ENDPOINT, MODEL, messages, 'DeepSeek')
-      if (remote.ok) return remote
-    }
-    return localResult
+  const d = getAiProviderDescriptor(cfg.provider)
+  let first: ChatResult
+  try {
+    const endpoint = localChatEndpoint(cfg.endpoint)
+    first = await postChat(endpoint, cfg.model, messages, cfg.label, {
+      local: d.kind === 'local',
+      providerId: cfg.provider
+    })
+  } catch (err) {
+    first = { ok: false, error: (err as Error).message }
   }
-  return postChat(ENDPOINT, MODEL, messages, 'DeepSeek')
+  if (first.ok) return first
+  // E-03/E-02：非 DeepSeek provider 失败可选择性回退 DeepSeek；默认关，且受“仅本地”拦截
+  if (
+    cfg.provider !== 'deepseek' &&
+    cfg.fallback &&
+    readStoredKey('deepseek') !== null &&
+    !getAiLocalOnly()
+  ) {
+    const remote = await postChat(ENDPOINT, MODEL, messages, 'DeepSeek', { providerId: 'deepseek' })
+    if (remote.ok) return remote
+  }
+  return first
 }
 
 /** 连通性自检（设置页「测试连接」） */
@@ -829,6 +1005,32 @@ export interface BatchMetaResult {
   cancelled: boolean
 }
 
+/** E-07：批量 AI 写入前的样本差异（只预览，不落库） */
+export interface AiMetaPreviewItem {
+  id: string
+  fileName: string
+  descriptionBefore: string
+  descriptionAfter: string
+  tagsBefore: string[]
+  tagsAfter: string[]
+  error?: string
+}
+
+export interface AiMetaPreview {
+  items: AiMetaPreviewItem[]
+  /** 实际取样条数（≤10） */
+  sampled: number
+  /** 入参总数（截断前） */
+  total: number
+}
+
+export interface AiBatchUndoInfo {
+  available: boolean
+  at: number
+  count: number
+  label: string
+}
+
 /** E-08：批量任务运行态（暂停/继续/取消），IPC 可读用于标题栏按钮 */
 export interface BatchRuntimeState {
   running: boolean
@@ -849,6 +1051,120 @@ let batchState: BatchRuntimeState = {
 
 export function getBatchState(): BatchRuntimeState {
   return { ...batchState }
+}
+
+/**
+ * E-07：AI 批量的两段内存态。
+ * - previewCache：预览时已经付过费的模型结果，执行同一批时直接复用，避免二次计费；
+ * - lastMetaUndo：最近一次 AI 批量写入前的描述/标签快照，撤销只回滚这份快照。
+ * 两者都只活在主进程；预览缓存 10 分钟过期，撤销快照保留到下一次批量成功写入。
+ */
+interface MetaSnapshot {
+  id: string
+  description: string
+  tags: string[]
+}
+const PREVIEW_TTL_MS = 10 * 60 * 1000
+const previewCache = new Map<string, { at: number; mode: 'text' | 'vision'; meta: SuggestMeta }>()
+let lastMetaUndo: { at: number; items: MetaSnapshot[] } | null = null
+
+function takePreview(id: string, mode: 'text' | 'vision'): SuggestMeta | null {
+  const hit = previewCache.get(id)
+  if (!hit || hit.mode !== mode || Date.now() - hit.at > PREVIEW_TTL_MS) return null
+  previewCache.delete(id)
+  // 预览时 chat() 已经记过 usage；执行时复用结果不再重复计 token
+  return { ...hit.meta, tokens: null }
+}
+
+function rememberUndo(targets: string[]): void {
+  const items: MetaSnapshot[] = []
+  for (const id of targets) {
+    const p = photoRepository.getPhotoById(id)
+    if (!p) continue
+    items.push({ id, description: p.description ?? '', tags: [...p.tags] })
+  }
+  lastMetaUndo = items.length ? { at: Date.now(), items } : null
+}
+
+/** E-07：撤销最近一次 AI 批量摘要/标签写入；返回实际恢复条数 */
+export function getLastAiBatchUndo(): AiBatchUndoInfo {
+  return {
+    available: lastMetaUndo !== null,
+    at: lastMetaUndo?.at ?? 0,
+    count: lastMetaUndo?.items.length ?? 0,
+    label: 'AI 批量摘要与标签'
+  }
+}
+
+export function undoLastAiBatch(): { ok: boolean; restored: number; error?: string } {
+  if (!lastMetaUndo) return { ok: false, restored: 0, error: '没有可撤销的 AI 批量写入' }
+  const items = lastMetaUndo.items
+  let restored = 0
+  for (const item of items) {
+    if (!photoRepository.getPhotoById(item.id)) continue
+    photoRepository.setDescription(item.id, item.description)
+    photoRepository.setTags(item.id, item.tags)
+    restored += 1
+  }
+  lastMetaUndo = null
+  return { ok: true, restored }
+}
+
+/**
+ * E-07：预览按当前描述策略算「实际会写成什么」，避免弹窗显示的建议与落库结果不一致。
+ * 与 applyDescription 同一套分支；真正写入时仍以 applyDescription 为准。
+ */
+function previewDescription(before: string, generated: string): string {
+  const text = generated.trim()
+  if (!text) return before
+  const policy = getDescriptionPolicy()
+  if (policy === 'keep') return before
+  if (policy === 'empty-only' && before) return before
+  if (policy === 'overwrite') return text
+  if (before.includes(text)) return before
+  return before ? `${before}\n\n${text}` : text
+}
+
+/**
+ * E-07：执行前取 10 条样本，返回「描述/标签」前后差异，不写库。
+ * 文本链与视觉链共用；结果缓存给紧接着的 batch 调用复用。
+ */
+export async function previewAiMeta(
+  photoIds: string[],
+  mode: 'text' | 'vision' = 'text'
+): Promise<AiMetaPreview> {
+  const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, 10)
+  const items: AiMetaPreviewItem[] = []
+  for (const id of targets) {
+    const p = photoRepository.getPhotoById(id)
+    if (!p) {
+      items.push({
+        id,
+        fileName: '',
+        descriptionBefore: '',
+        descriptionAfter: '',
+        tagsBefore: [],
+        tagsAfter: [],
+        error: '素材不存在（可能已被移除）'
+      })
+      continue
+    }
+    const r = mode === 'vision' ? await suggestVisionMeta(id) : await suggestMeta(id)
+    if (r.ok) {
+      previewCache.set(id, { at: Date.now(), mode, meta: r })
+    }
+    const before = (p.description ?? '').trim()
+    items.push({
+      id,
+      fileName: p.fileName,
+      descriptionBefore: before,
+      descriptionAfter: r.ok ? previewDescription(before, r.description ?? '') : before,
+      tagsBefore: [...p.tags],
+      tagsAfter: r.ok ? [...new Set([...p.tags, ...(r.tags ?? [])])] : [...p.tags],
+      error: r.ok ? undefined : r.error
+    })
+  }
+  return { items, sampled: items.length, total: photoIds.length }
 }
 
 export function pauseBatch(): { ok: boolean; error?: string } {
@@ -952,7 +1268,8 @@ async function runBatchLoop(
   targets: string[],
   notify: ((p: BatchMetaProgress) => void) | undefined,
   runItem: (id: string) => Promise<SuggestMeta>,
-  isExpectedSkip: (error: string) => boolean
+  isExpectedSkip: (error: string) => boolean,
+  previewMode: 'text' | 'vision'
 ): Promise<BatchMetaResult> {
   let done = 0
   let skipped = 0
@@ -966,7 +1283,7 @@ async function runBatchLoop(
       await new Promise((resolve) => setTimeout(resolve, 200))
     }
     if (batchState.cancelled) break
-    const r = await runItem(id)
+    const r = takePreview(id, previewMode) ?? (await runItem(id))
     tokens.prompt += r.tokens?.prompt ?? 0
     tokens.completion += r.tokens?.completion ?? 0
     if (!r.ok) {
@@ -1008,9 +1325,18 @@ export async function batchMeta(
 ): Promise<BatchMetaResult> {
   if (batchState.running) return ZERO_RESULT()
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
+  rememberUndo(targets)
   batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
   try {
-    return await runBatchLoop(targets, notify, suggestMeta, (e) => /文字不足/.test(e))
+    const result = await runBatchLoop(
+      targets,
+      notify,
+      suggestMeta,
+      (e) => /文字不足/.test(e),
+      'text'
+    )
+    if (result.done === 0) lastMetaUndo = null
+    return result
   } finally {
     batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
@@ -1033,9 +1359,18 @@ export async function batchVisionMeta(
     throw new Error('未配置视觉模型（设置 › AI 助手 › 视觉打标）')
   }
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
+  rememberUndo(targets)
   batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
   try {
-    return await runBatchLoop(targets, notify, suggestVisionMeta, (e) => /不是位图/.test(e))
+    const result = await runBatchLoop(
+      targets,
+      notify,
+      suggestVisionMeta,
+      (e) => /不是位图/.test(e),
+      'vision'
+    )
+    if (result.done === 0) lastMetaUndo = null
+    return result
   } finally {
     batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })

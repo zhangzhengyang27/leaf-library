@@ -8,8 +8,11 @@ import {
   getConfig,
   getDescriptionPolicy,
   getAiTagPolicy,
+  getLastAiBatchUndo,
   getTextProviderConfig,
+  getTextProviderRegistry,
   pauseBatch,
+  previewAiMeta,
   resumeBatch,
   setApiKey,
   setAutoVisionOnImport,
@@ -21,7 +24,8 @@ import {
   suggestRenamePattern,
   suggestTagStructure,
   testConnection,
-  testVisionConnection
+  testVisionConnection,
+  undoLastAiBatch
 } from '../services/DeepSeekService'
 import { probeLocalModels, pullOllamaModel } from '../services/LocalModelService'
 import {
@@ -52,16 +56,29 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
 
     'ai:textConfig': () => getTextProviderConfig(),
 
+    // E-02：Provider registry（DeepSeek/OpenAI/Ollama/LM Studio），各自端点/模型/Key 状态
+    'ai:providers': () => getTextProviderRegistry(),
+
     'ai:setTextConfig': (_e, cfg: unknown) =>
       setTextProviderConfig(
         cfg && typeof cfg === 'object'
-          ? (cfg as { provider?: unknown; localEndpoint?: unknown; localModel?: unknown })
+          ? (cfg as {
+              provider?: unknown
+              endpoint?: unknown
+              localEndpoint?: unknown
+              model?: unknown
+              localModel?: unknown
+              fallback?: unknown
+              priceInput?: unknown
+              priceOutput?: unknown
+            })
           : {}
       ),
 
-    'ai:setKey': (_e, key: unknown) => setApiKey(typeof key === 'string' ? key : ''),
+    'ai:setKey': (_e, key: unknown, provider: unknown) =>
+      setApiKey(typeof key === 'string' ? key : '', provider),
 
-    'ai:clearKey': () => clearApiKey(),
+    'ai:clearKey': (_e, provider: unknown) => clearApiKey(provider),
 
     'ai:test': () => testConnection(),
 
@@ -107,6 +124,14 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
       return batchMeta(list, sendBatchProgress)
     },
+
+    // E-07：执行前预览 10 条差异；结果缓存给同批 batch 调用复用
+    'ai:previewMeta': async (_e, ids: unknown, mode: unknown) => {
+      const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
+      return previewAiMeta(list, mode === 'vision' ? 'vision' : 'text')
+    },
+    'ai:batchUndoInfo': () => getLastAiBatchUndo(),
+    'ai:undoBatchMeta': () => undoLastAiBatch(),
 
     'ai:batchVision': async (_e, ids: unknown) => {
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []
