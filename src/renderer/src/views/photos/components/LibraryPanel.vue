@@ -1187,6 +1187,9 @@ async function reloadLibraries(): Promise<void> {
     const res = await window.api.libraries.list()
     libraryList.value = res.libraries
     activeLibraryName.value = res.libraries.find((l) => l.active)?.name ?? '默认资源库'
+    // A-09：视图/筛选按库恢复，切库 relaunch 后回到该库上次的视角
+    const active = res.libraries.find((l) => l.active)
+    if (active) tabs.setLibraryScope(active.id)
   } catch {
     /* ignore */
   }
