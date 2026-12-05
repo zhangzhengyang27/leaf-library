@@ -159,11 +159,15 @@ function readVisionConfig(): VisionConfig {
   }
 }
 
-/** 视觉链入口判定：模型名 + 开关 + 主 Key 三者齐了才算配置好（缺 Key 视觉请求也发不出去） */
+/** 视觉链入口判定：模型名 + 开关 +（主 Key 或本地端点）齐了才算配置好 */
 export function isVisionConfigured(): boolean {
   const v = readVisionConfig()
+  const local = v.endpoint.trim() !== '' && isLocalHttpEndpoint(v.endpoint)
   return (
-    v.enabled && !!v.model.trim() && readStoredKey() !== null && isAllowedVisionEndpoint(v.endpoint)
+    v.enabled &&
+    !!v.model.trim() &&
+    (readStoredKey() !== null || local) &&
+    isAllowedVisionEndpoint(v.endpoint)
   )
 }
 
@@ -588,8 +592,9 @@ export async function suggestVisionMeta(photoId: string): Promise<SuggestMeta> {
     photoRepository.setAnalysisStage(photoId, 'vision', 'failed', message)
     return { ok: false, error: message }
   }
+  const endpoint = resolveVisionEndpoint(v.endpoint)
   const result = await postChat(
-    resolveVisionEndpoint(v.endpoint),
+    endpoint,
     v.model,
     [
       {
@@ -611,7 +616,8 @@ export async function suggestVisionMeta(photoId: string): Promise<SuggestMeta> {
         ]
       }
     ],
-    '视觉端点'
+    '视觉端点',
+    { local: isLocalHttpEndpoint(endpoint) }
   )
   if (!result.ok) {
     photoRepository.setAnalysisStage(photoId, 'vision', 'failed', result.error)
@@ -663,8 +669,9 @@ export async function testVisionConnection(): Promise<ChatResult> {
     return { ok: false, error: '未配置视觉模型（设置 › AI 助手 › 视觉打标）' }
   }
   const v = readVisionConfig()
+  const endpoint = resolveVisionEndpoint(v.endpoint)
   return postChat(
-    resolveVisionEndpoint(v.endpoint),
+    endpoint,
     v.model,
     [
       {
@@ -678,7 +685,8 @@ export async function testVisionConnection(): Promise<ChatResult> {
         ]
       }
     ],
-    '视觉端点'
+    '视觉端点',
+    { local: isLocalHttpEndpoint(endpoint) }
   )
 }
 

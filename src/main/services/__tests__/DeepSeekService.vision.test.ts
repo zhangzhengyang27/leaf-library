@@ -713,6 +713,24 @@ describe('E-04 本地文本离线路由', () => {
     setAiLocalOnly(false)
     setTextProviderConfig({ provider: 'deepseek' })
   })
+
+  it('本地视觉端点无需 DeepSeek Key；请求不带 Authorization', async () => {
+    expect(
+      setVisionConfig({
+        model: 'qwen2.5-vl:3b',
+        endpoint: 'http://127.0.0.1:11434/v1',
+        enabled: true
+      })
+    ).toEqual({ ok: true })
+    expect(isVisionConfigured()).toBe(true)
+    fetchMock.mockResolvedValue(chatResponse('正常'))
+    const r = await testVisionConnection()
+    expect(r).toMatchObject({ ok: true, text: '正常' })
+    const [url, init] = fetchMock.mock.calls[0] as [string, { headers: Record<string, string> }]
+    expect(url).toBe('http://127.0.0.1:11434/v1/chat/completions')
+    expect(init.headers.authorization).toBeUndefined()
+    setVisionConfig({ enabled: false })
+  })
 })
 
 describe('E-13 AI 输出白名单', () => {
