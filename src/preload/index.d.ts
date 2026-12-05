@@ -882,14 +882,18 @@ export interface API {
     setProcessingPaused: (paused: boolean) => Promise<boolean>
     retryFailedProcessing: () => Promise<number>
     /** F18：ZIP 内容浏览 */
-    listZipEntries: (id: string) => Promise<{
+    listZipEntries: (
+      id: string,
+      parentPath?: string
+    ) => Promise<{
       ok: boolean
       error?: string
       entries: Array<{ name: string; size: number; isDir: boolean; encrypted: boolean }>
     }>
     extractZipEntry: (
       id: string,
-      entryName: string
+      entryName: string,
+      parentPath?: string
     ) => Promise<{ ok: boolean; error?: string; mime?: string; dataUrl?: string }>
     readTextFile: (
       filePath: string,

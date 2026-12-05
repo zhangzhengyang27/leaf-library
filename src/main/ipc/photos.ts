@@ -52,7 +52,7 @@ import {
   type MetadataFormat,
   type MetadataImportStrategy
 } from '../services/MetadataTransferService'
-import { listZipEntries, extractZipEntryDataUrl } from '../utils/zipBrowse'
+import { listZipEntries, listNestedZipEntries, extractZipEntryDataUrl } from '../utils/zipBrowse'
 import { uniqueFilePath } from '../utils/screenshotFile'
 import { sanitizeFileNameBase } from '@shared/filename'
 import { probeImportFiles } from '../utils/importPreflight'
@@ -821,21 +821,29 @@ export function registerPhotoIpcHandlers(
     ) => photoStore.getDuplicatePhotoGroups(threshold, opts),
 
     // —— F18：ZIP 内容浏览（不解压入库，按需提取 ≤10MB 图片/文本项预览） ——
-    listZipEntries: async (id: string) => {
+    listZipEntries: async (id: string, parentPath?: string) => {
       const photo = photoStore.getPhotoById(id)
       if (!photo || !/\.zip$/i.test(photo.fileName))
         return { ok: false, error: 'not a zip', entries: [] }
       try {
-        return { ok: true, entries: await listZipEntries(photo.filePath) }
+        const entries =
+          typeof parentPath === 'string' && parentPath
+            ? await listNestedZipEntries(photo.filePath, parentPath)
+            : await listZipEntries(photo.filePath)
+        return { ok: true, entries }
       } catch (err) {
         return { ok: false, error: sanitizeIpcMessage(err), entries: [] }
       }
     },
-    extractZipEntry: async (id: string, entryName: string) => {
+    extractZipEntry: async (id: string, entryName: string, parentPath?: string) => {
       const photo = photoStore.getPhotoById(id)
       if (!photo || !/\.zip$/i.test(photo.fileName)) return { ok: false, error: 'not a zip' }
       try {
-        const r = await extractZipEntryDataUrl(photo.filePath, String(entryName))
+        const r = await extractZipEntryDataUrl(
+          photo.filePath,
+          String(entryName),
+          typeof parentPath === 'string' ? parentPath : ''
+        )
         if (!r) return { ok: false, error: 'unsupported or too large' }
         return { ok: true, ...r }
       } catch (err) {

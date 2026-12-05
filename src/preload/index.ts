@@ -387,8 +387,10 @@ const api: API = {
     setProcessingPaused: (paused) => ipcRenderer.invoke('photos:setProcessingPaused', paused),
     retryFailedProcessing: () => ipcRenderer.invoke('photos:retryFailedProcessing'),
     // F18：ZIP 内容浏览
-    listZipEntries: (id) => ipcRenderer.invoke('photos:listZipEntries', id),
-    extractZipEntry: (id, entryName) => ipcRenderer.invoke('photos:extractZipEntry', id, entryName),
+    listZipEntries: (id, parentPath) =>
+      ipcRenderer.invoke('photos:listZipEntries', id, parentPath),
+    extractZipEntry: (id, entryName, parentPath) =>
+      ipcRenderer.invoke('photos:extractZipEntry', id, entryName, parentPath),
     readTextFile: (filePath, maxBytes) =>
       ipcRenderer.invoke('photos:readTextFile', filePath, maxBytes),
     clipServer: {

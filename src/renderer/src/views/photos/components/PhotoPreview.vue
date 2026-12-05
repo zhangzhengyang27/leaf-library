@@ -473,8 +473,19 @@
         </div>
         <!-- F18：ZIP 内容浏览（Eagle 压缩包浏览；按需提取 ≤10MB 图片/文本项） -->
         <div v-else-if="isZip" class="flex h-full w-full max-w-4xl flex-col gap-2">
-          <div class="flex items-center justify-between text-sm">
-            <span class="truncate text-gray-300">{{ photo.fileName }}</span>
+          <div class="flex items-center justify-between gap-3 text-sm">
+            <div class="flex min-w-0 items-center gap-2">
+              <button
+                v-if="zipChain.length > 0"
+                type="button"
+                class="shrink-0 rounded px-1.5 py-0.5 text-xs text-gray-300 hover:bg-white/10"
+                title="返回上一层 ZIP"
+                @click="goZipUp"
+              >
+                ← 返回
+              </button>
+              <span class="truncate text-gray-300">{{ zipBreadcrumb }}</span>
+            </div>
             <span class="shrink-0 text-xs text-gray-400">
               ZIP · {{ zipEntries.length }} 项<span v-if="zipEntries.length > 500"
                 >（仅列出前 500）</span
@@ -495,7 +506,9 @@
                 "
                 @click="onZipEntry(e)"
               >
-                <span class="shrink-0">{{ e.isDir ? '📁' : e.encrypted ? '🔒' : '📄' }}</span>
+                <span class="shrink-0">{{
+                  e.isDir ? '📁' : e.encrypted ? '🔒' : /\.zip$/i.test(e.name) ? '📦' : '📄'
+                }}</span>
                 <span class="min-w-0 flex-1 truncate">{{ e.name }}</span>
                 <span
                   v-if="e.encrypted"
@@ -1714,6 +1727,11 @@ const zipEntries = ref<Array<{ name: string; size: number; isDir: boolean; encry
 const zipSelected = ref('')
 const zipPreview = ref<{ mime: string; dataUrl: string; text?: string } | null>(null)
 const zipMsg = ref('')
+/** F-11：当前嵌套 ZIP 路径（相对外层 zip 的条目链，最多 3 层） */
+const zipChain = ref<string[]>([])
+const zipBreadcrumb = computed(() =>
+  [props.photo?.fileName ?? 'ZIP', ...zipChain.value].join(' / ')
+)
 
 function fmtZipSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -1721,23 +1739,34 @@ function fmtZipSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`
 }
 
+async function loadZipEntries(photoId: string, parentPath = ''): Promise<void> {
+  zipEntries.value = []
+  zipSelected.value = ''
+  zipPreview.value = null
+  zipMsg.value = ''
+  try {
+    const res = await window.api.photos.listZipEntries(photoId, parentPath || undefined)
+    // 竞态守卫（审查 P2-16）：await 期间可能已切换素材/目录，过期响应不得覆盖新状态
+    if (props.photo?.id !== photoId) return
+    if (res.ok) zipEntries.value = res.entries.filter((e) => !e.isDir)
+    else zipMsg.value = res.error ?? '读取失败'
+  } catch (err) {
+    if (props.photo?.id === photoId) zipMsg.value = (err as Error).message || '读取失败'
+  }
+}
+
 watch(
   [() => props.photo?.id, isZip],
   async ([photoId, isZipAsset]) => {
-    zipEntries.value = []
-    zipSelected.value = ''
-    zipPreview.value = null
-    zipMsg.value = ''
-    if (!photoId || !isZipAsset) return
-    try {
-      const res = await window.api.photos.listZipEntries(photoId)
-      // 竞态守卫（审查 P2-16）：await 期间可能已切换素材，过期响应不得覆盖新状态
-      if (props.photo?.id !== photoId) return
-      if (res.ok) zipEntries.value = res.entries.filter((e) => !e.isDir)
-      else zipMsg.value = res.error ?? '读取失败'
-    } catch (err) {
-      if (props.photo?.id === photoId) zipMsg.value = (err as Error).message || '读取失败'
+    zipChain.value = []
+    if (!photoId || !isZipAsset) {
+      zipEntries.value = []
+      zipSelected.value = ''
+      zipPreview.value = null
+      zipMsg.value = ''
+      return
     }
+    await loadZipEntries(photoId)
   },
   { immediate: true }
 )
@@ -1750,9 +1779,23 @@ async function onZipEntry(e: { name: string; size: number; encrypted?: boolean }
     zipMsg.value = '该条目已加密，Leaf 暂不支持解密预览；请解压后导入原文件'
     return
   }
+  // F-11：进入嵌套 ZIP，右侧列表切换到内层条目
+  if (/\.zip$/i.test(e.name)) {
+    if (zipChain.value.length >= 3) {
+      zipMsg.value = '嵌套层级超过 3 层，请解压外层后浏览'
+      return
+    }
+    zipChain.value = [...zipChain.value, e.name]
+    await loadZipEntries(photoId, zipChain.value.join('/'))
+    return
+  }
   zipMsg.value = '提取中…'
   try {
-    const res = await window.api.photos.extractZipEntry(photoId, e.name)
+    const res = await window.api.photos.extractZipEntry(
+      photoId,
+      e.name,
+      zipChain.value.join('/') || undefined
+    )
     // 双重守卫：素材已切换或用户已选中其它条目时丢弃过期响应（审查 P2-16）
     if (props.photo?.id !== photoId || zipSelected.value !== e.name) return
     if (res.ok && res.dataUrl && res.mime) {
@@ -1770,6 +1813,12 @@ async function onZipEntry(e: { name: string; size: number; encrypted?: boolean }
   } catch (err) {
     if (props.photo?.id === photoId) zipMsg.value = (err as Error).message || '提取失败'
   }
+}
+
+async function goZipUp(): Promise<void> {
+  if (!props.photo || zipChain.value.length === 0) return
+  zipChain.value = zipChain.value.slice(0, -1)
+  await loadZipEntries(props.photo.id, zipChain.value.join('/'))
 }
 
 // —— F4：文本 / Markdown / HTML 预览（kind='text'） ——
