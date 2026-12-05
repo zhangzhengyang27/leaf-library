@@ -186,6 +186,13 @@ Eagle 式智能收藏夹：`rules_json` 存条件集（标签 id / 收藏 / 最�
 删除父夹不级联——子夹留存、按孤儿挂根级展示；环（父级=自己/自己的后代）在
 SmartAlbumRepository 写路径上拒绝。
 
+#### `photo_video_shots`（035）
+
+视频镜头表（D-15）。一行一个镜头：`photo_id + idx` 主键、`start_ms/end_ms`、`thumb_path`
+（`thumbs/video-shots/<photoId>/NNN.jpg`）。由 ffmpeg `select='gt(scene,0.3)',showinfo`
+切分，最多 24 个镜头、切点间隔 ≥800ms；重跑先删后写。无外键，删除素材时在
+`PhotoRepository.deleteByIds` 同事务清掉。
+
 #### `photo_vectors`（021）
 
 图像向量表（D-021 Chinese-CLIP 回归）。与 001 建、019 删掉的那张 `photo_embeddings`
@@ -382,6 +389,7 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 032  | `032_search_bigram.ts`            | 2 字检索：`photo_bigram_content` + `photo_bigram_fts`，触发器随素材写入同步                            |
 | 033  | `033_vector_encoding.ts`          | 向量编码标记 `photo_vectors.encoding`（f32/f16，H-05）                                               |
 | 034  | `034_ocr_confidence.ts`          | OCR 置信度 `ocr_confidence`（0–100，D-12；旧行 NULL）                                                 |
+| 035  | `035_video_shots.ts`             | 视频镜头/关键帧 `photo_video_shots`（D-15）                                                           |
 
 > 字段细节以每个 migration 文件为准；本文档 §5 模块说明反映**最新累计**状态。
 > 2026-09-25 对齐前本文档停在 v11/017，且 014–017 三行还是母项目时代的旧条目——已按实际文件重写。
