@@ -1,4 +1,4 @@
-import { extname, join, basename } from 'path'
+import { extname, join, basename, relative, sep } from 'path'
 import {
   copyFileSync,
   existsSync,
@@ -18,6 +18,7 @@ import { extractPathsFromText } from '../utils/clipboardPaths'
 import { showOpenDialogFor, showSaveDialogFor } from '../modules/dialogs'
 import { getActiveLibrary, activeSubdir } from '../modules/libraryRegistry'
 import { screenshotFileName } from '../utils/screenshotFile'
+import { buildShareGalleryHtml, type GalleryItem } from '../utils/shareGallery'
 import { registerPrefixedHandlers, sanitizeIpcMessage } from './utils'
 import { log } from '../services/LogService'
 import { PHOTO_IPC_SCHEMAS } from './photosSchemas'
@@ -466,7 +467,7 @@ export function registerPhotoIpcHandlers(
     exportSelected: async (
       photoIds: string[],
       opts?: {
-        preset?: 'original' | 'web' | 'delivery'
+        preset?: 'original' | 'web' | 'delivery' | 'gallery'
         layout?: 'flat' | 'folder'
         nameMode?: 'original' | 'sequence' | 'prefix-folder'
       }
@@ -495,6 +496,7 @@ export function registerPhotoIpcHandlers(
       const folderNames = new Map(photoStore.listPhotoFolders().map((f) => [f.id, f.name]))
       const failed: Array<{ id: string; fileName: string; reason: string }> = []
       const manifestRows: Array<Record<string, string | number>> = []
+      const galleryItems: GalleryItem[] = []
       let exported = 0
       const sharp = preset === 'web' ? (await import('sharp')).default : null
 
@@ -550,6 +552,14 @@ export function registerPhotoIpcHandlers(
             }
           }
           exported += 1
+          if (preset === 'gallery') {
+            galleryItems.push({
+              src: relative(dir, outPath).split(sep).join('/'),
+              title: p.fileName,
+              description: p.description,
+              tags: p.tags
+            })
+          }
           manifestRows.push({
             id: p.id,
             fileName: p.fileName,
@@ -608,6 +618,19 @@ export function registerPhotoIpcHandlers(
         writeFileSync(join(dir, 'manifest.csv'), csv, 'utf8')
         writeFileSync(join(dir, 'manifest.json'), json, 'utf8')
         manifest = join(dir, 'manifest.csv')
+      }
+
+      // M-08：静态画廊，index.html + 相对路径图片，整个目录可直接分享
+      if (preset === 'gallery' && galleryItems.length > 0) {
+        const indexPath = join(dir, 'index.html')
+        writeFileSync(
+          indexPath,
+          buildShareGalleryHtml(galleryItems, {
+            title: `Leaf 分享 · ${galleryItems.length} 项`
+          }),
+          'utf8'
+        )
+        manifest = indexPath
       }
 
       return { ok: true, exported, failed, dir, manifest }

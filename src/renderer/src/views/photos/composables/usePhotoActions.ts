@@ -831,7 +831,7 @@ function build() {
   async function exportNow(
     ids: string[],
     opts: {
-      preset: 'original' | 'web' | 'delivery'
+      preset: 'original' | 'web' | 'delivery' | 'gallery'
       layout: 'flat' | 'folder'
       nameMode: 'original' | 'sequence' | 'prefix-folder'
     }

@@ -861,7 +861,7 @@ export interface API {
     exportSelected: (
       photoIds: string[],
       opts?: {
-        preset?: 'original' | 'web' | 'delivery'
+        preset?: 'original' | 'web' | 'delivery' | 'gallery'
         layout?: 'flat' | 'folder'
         nameMode?: 'original' | 'sequence' | 'prefix-folder'
       }

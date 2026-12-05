@@ -15,7 +15,7 @@
     <div class="space-y-4">
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">导出预设</p>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <button
             v-for="p in PRESETS"
             :key="p.value"
@@ -63,6 +63,10 @@
           交付包会额外写入 <code>manifest.csv</code> 与 <code>manifest.json</code>
           （文件名、尺寸、标签、评分、备注、拍摄时间），客户拿到即可对账。
         </template>
+        <template v-else-if="preset === 'gallery'">
+          生成静态 <code>index.html</code> 画廊：图片用相对路径、无脚本，整个目录压缩后即可发给客户；
+          密码/过期/评论需要服务端，不在这一版。
+        </template>
         <template v-else-if="preset === 'web'">
           图片统一转为 WebP（最长边 2048、质量 82）；视频、文档、GIF/SVG 原样拷贝。
         </template>
@@ -89,11 +93,12 @@ import UModal from '@components/ui/UModal.vue'
 import { useExportPreset } from '../composables/useExportPreset'
 import { usePhotoActions } from '../composables/usePhotoActions'
 
-type Preset = 'original' | 'web' | 'delivery'
+type Preset = 'original' | 'web' | 'delivery' | 'gallery'
 const PRESETS: Array<{ value: Preset; label: string; hint: string }> = [
   { value: 'original', label: '原图', hint: '不转码，保真' },
   { value: 'web', label: 'Web 压缩', hint: 'WebP 2048 / 82' },
-  { value: 'delivery', label: '交付包', hint: '原图 + 清单' }
+  { value: 'delivery', label: '交付包', hint: '原图 + 清单' },
+  { value: 'gallery', label: '分享画廊', hint: 'index.html 预览' }
 ]
 
 const dialog = useExportPreset()
