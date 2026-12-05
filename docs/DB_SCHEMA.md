@@ -1,6 +1,6 @@
 # Leaf · 数据库 Schema 设计文档
 
-> 版本：v18（migration 累计到 `029_thumb_error`；2026-12-04 与代码对齐）
+> 版本：v19（migration 累计到 `032_search_bigram`；2026-12-05 与代码对齐）
 > 引擎：SQLite via `better-sqlite3`
 > 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL`
 > 路径：`<userData>/leaf.db`（多资源库后为 `<库路径>/library.db`）
@@ -87,7 +87,7 @@ PRAGMA temp_store = MEMORY;      -- 临时表/索引放内存
 
 ---
 
-## 4. 表清单（30 张业务表 + 1 张 FTS；027 起 `photo_albums`/`photo_album_items` 两张已 DROP）
+## 4. 表清单（30 张业务表 + 3 张 FTS；027 起 `photo_albums`/`photo_album_items` 两张已 DROP）
 
 | #   | 表名                       | 行数预期               | 模块       | 引入版本                               |
 | --- | -------------------------- | ---------------------- | ---------- | -------------------------------------- |
@@ -97,6 +97,8 @@ PRAGMA temp_store = MEMORY;      -- 临时表/索引放内存
 | 4   | ~~`photo_album_items`~~    | —（027 出库）          | Photos     | 001 → 027 DROP（D-027）                |
 | 5   | `photo_tags`               | 数千                   | Photos     | 001 → 014 绑定字典                     |
 | 30  | `photo_smart_albums`       | 数十                   | Photos     | 014 → 026 父级嵌套                     |
+| 31  | `photo_bigram_content`     | 1:1 素材               | Photos     | 032（2 字检索 bigram 文本）            |
+| 32  | `photo_bigram_fts`         | 同上（FTS5）           | Photos     | 032（unicode61，2 字查询）             |
 | 6   | `rec_recordings`           | 数百                   | Recording  | 001                                    |
 | 7   | `rec_markers`              | 数千                   | Recording  | 001                                    |
 | 8   | `rec_clips`                | 数百                   | Recording  | 001                                    |
@@ -373,6 +375,11 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 025  | `025_source_path_index.ts`        | `source_path` 索引（D-020 重复导入判定）                                                             |
 | 026  | `026_smart_album_parent.ts`       | 智能夹树形嵌套：`photo_smart_albums.parent_id` + 索引（D-022 M4）                                     |
 | 027  | `027_drop_manual_albums.ts`       | 撤销手动相册：DROP `photo_album_items`/`photo_albums`（D-027，维度对齐 Eagle）                        |
+| 028  | `028_tag_starred_sort.ts`         | 标签 `starred` / `sort_order` / `is_group`（标签管理整页）                                            |
+| 029  | `029_thumb_error.ts`              | 缩略图失败原因 `thumb_error`                                                                          |
+| 030  | `030_analysis_status.ts`          | 五阶段分析状态 `analysis_status` JSON                                                                 |
+| 031  | `031_taken_sort_index.ts`         | 拍摄日期排序表达式索引                                                                                |
+| 032  | `032_search_bigram.ts`            | 2 字检索：`photo_bigram_content` + `photo_bigram_fts`，触发器随素材写入同步                            |
 
 > 字段细节以每个 migration 文件为准；本文档 §5 模块说明反映**最新累计**状态。
 > 2026-09-25 对齐前本文档停在 v11/017，且 014–017 三行还是母项目时代的旧条目——已按实际文件重写。

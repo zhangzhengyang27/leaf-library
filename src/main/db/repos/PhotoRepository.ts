@@ -26,6 +26,7 @@ import { now, chunkIds } from '../repo'
 import { decodePageCursor, encodePageCursor } from '../pageCursor'
 import { TagRepository } from './TagRepository'
 import { buildSmartAlbumWhere, type CompiledWhere, type SmartAlbumRules } from '../smartAlbumRules'
+import { toBigrams } from '../searchBigram'
 import { extOfFileName, hueBucketOf } from '../../../shared/colorHue'
 import { clusterDuplicates, findSimilar, type PhashItem } from '../photoSimilarity'
 import { kindOfExt, DOC_TEXT_QUERY_EXTENSIONS, type AssetKind } from '@shared/assetTypes'
@@ -1057,11 +1058,47 @@ export class PhotoRepository {
   searchPhotos(query: string): Photo[] {
     const kw = query.trim()
     if (kw === '') return []
-    if ([...kw].length >= 3) {
+    const len = [...kw].length
+    if (len === 2) {
+      const viaBigram = this.searchViaBigram(kw)
+      if (viaBigram) return viaBigram
+    }
+    if (len >= 3) {
       const viaFts = this.searchViaFts(kw)
       if (viaFts) return viaFts
     }
     return this.searchViaLike(kw)
+  }
+
+  /**
+   * D-03：2 字查询走 bigram FTS。标签名仍用 LIKE 并联（标签不在 bigram 表里）。
+   * 失败返回 null，由 searchPhotos 回退 LIKE，保证索引损坏时搜索不中断。
+   */
+  private searchViaBigram(kw: string): Photo[] | null {
+    try {
+      const token = toBigrams(kw)
+      if (!token) return null
+      const match = `"${token.replace(/"/g, '""')}"`
+      const likeKw = `%${escapeLike(kw)}%`
+      return this.getBase(
+        `deleted_at IS NULL AND (
+           rowid IN (SELECT rowid FROM photo_bigram_fts WHERE photo_bigram_fts MATCH ?)
+           OR EXISTS (
+             SELECT 1 FROM photo_tags pt
+             JOIN tag_tags tt ON tt.id = pt.tag_id AND tt.deleted_at IS NULL
+             WHERE pt.photo_id = photo_photos.id AND tt.name LIKE ? ESCAPE '\\'
+           )
+         )`,
+        'imported_at DESC',
+        [match, likeKw]
+      )
+    } catch (e) {
+      console.warn(
+        '[PhotoRepository] bigram search failed, fallback to LIKE:',
+        (e as Error).message
+      )
+      return null
+    }
   }
 
   /** FTS 路径。MATCH 参数用短语转义（内部双引号翻倍），任何用户输入都不会构成 FTS 语法 */

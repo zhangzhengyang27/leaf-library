@@ -12,6 +12,7 @@
 import type Database from 'better-sqlite3'
 import { accuracyToMaxDelta, colorListCloseTo, parseColorList } from '@shared/colorMatch'
 import { isSafeRegexPattern } from '@shared/smartAlbumRules'
+import { toBigramsOfFields } from './searchBigram'
 
 export function registerSqlFunctions(db: Database.Database): void {
   /**
@@ -27,6 +28,19 @@ export function registerSqlFunctions(db: Database.Database): void {
       if (colors.length === 0) return 0
       return colorListCloseTo(colors, String(target), accuracyToMaxDelta(Number(accuracy))) ? 1 : 0
     }
+  )
+
+  // ── D-03 2 字检索 ──
+  // 把四个被检索字段拆成相邻 bigram token，写入 photo_bigram_content 供 FTS 查询。
+  // 字段间不跨界：每个字段单独取 pair 再拼接，避免「文件名尾字 + 描述首字」误命中。
+  db.function(
+    'leaf_bigram',
+    (
+      fileName: string | null,
+      description: string | null,
+      ocrText: string | null,
+      docText: string | null
+    ) => toBigramsOfFields(fileName, description, ocrText, docText)
   )
 
   // ── D-023 正则算子下推 ──
