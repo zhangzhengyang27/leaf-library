@@ -7,6 +7,7 @@
  */
 import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
+import { toastError } from '@composables/useErrorToast'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo, SmartAlbum, SmartAlbumRules } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
@@ -99,7 +100,7 @@ function build() {
       await data.loadPhotos()
     } catch (error) {
       console.error('导入文件夹失败:', error)
-      toast.error('导入失败', { description: (error as Error).message })
+      toastError('导入失败', error)
     } finally {
       data.loading.value = false
     }
@@ -121,7 +122,7 @@ function build() {
       await data.loadPhotos()
     } catch (error) {
       console.error('导入文件失败:', error)
-      toast.error('导入失败', { description: (error as Error).message })
+      toastError('导入失败', error)
     } finally {
       data.loading.value = false
     }
@@ -134,7 +135,7 @@ function build() {
       await runImportFiles(filePaths)
     } catch (error) {
       console.error('导入文件失败:', error)
-      toast.error('导入失败', { description: (error as Error).message })
+      toastError('导入失败', error)
     }
   }
 
@@ -147,7 +148,7 @@ function build() {
     } catch (error) {
       // 代码审查 P1：失败需用户可见（旧实现只 console.error 静默）
       console.error('切换收藏状态失败:', error)
-      toast.error('操作失败', { description: (error as Error).message })
+      toastError('操作失败', error)
     }
   }
 
@@ -157,7 +158,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('评分失败:', error)
-      toast.error('评分失败', { description: (error as Error).message })
+      toastError('评分失败', error)
     }
   }
 
@@ -167,7 +168,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('保存描述失败:', error)
-      toast.error('保存失败', { description: (error as Error).message })
+      toastError('保存失败', error)
     }
   }
 
@@ -208,7 +209,7 @@ function build() {
       }
     } catch (error) {
       console.error('批量更新失败:', error)
-      toast.error('批量更新失败', { description: (error as Error).message })
+      toastError('批量更新失败', error)
     }
   }
 
@@ -218,7 +219,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('添加标签失败:', error)
-      toast.error('添加标签失败', { description: (error as Error).message })
+      toastError('添加标签失败', error)
     }
   }
 
@@ -228,7 +229,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('移除标签失败:', error)
-      toast.error('移除标签失败', { description: (error as Error).message })
+      toastError('移除标签失败', error)
     }
   }
 
@@ -249,7 +250,7 @@ function build() {
       })
       toast.success(`已为 ${ids.length} 项添加标签「${tag.trim()}」`)
     } catch (error) {
-      toast.error('添加标签失败', { description: (error as Error).message })
+      toastError('添加标签失败', error)
     }
   }
 
@@ -263,7 +264,7 @@ function build() {
       await window.api.photos.deleteMultiple(ids)
     } catch (error) {
       console.error('删除图片失败:', error)
-      toast.error('删除失败', { description: (error as Error).message })
+      toastError('删除失败', error)
       return
     }
     operationLog.logOperation({
@@ -288,7 +289,7 @@ function build() {
             })
             .catch((error: unknown) => {
               console.error('撤销删除失败:', error)
-              toast.error('撤销失败', { description: (error as Error).message })
+              toastError('撤销失败', error)
             })
         }
       }
@@ -326,7 +327,7 @@ function build() {
         toast.success(`已恢复 ${ids.length} 项`)
       })
       .catch((error: Error) => {
-        toast.error('恢复失败', { description: error.message })
+        toastError('恢复失败', error)
       })
   }
 
@@ -347,7 +348,7 @@ function build() {
           })
           toast.success(`已彻底清理 ${purged.length} 条记录`)
         } catch (error) {
-          toast.error('清空失败', { description: (error as Error).message })
+          toastError('清空失败', error)
         }
       }
     )
@@ -389,7 +390,7 @@ function build() {
           })
         } catch (error) {
           console.error('移除所有图片失败:', error)
-          toast.error('移除失败', { description: (error as Error).message })
+          toastError('移除失败', error)
         } finally {
           data.loading.value = false
         }
@@ -436,7 +437,7 @@ function build() {
       await data.loadFolders()
       renamingFolderId.value = folder.id
     } catch (error) {
-      toast.error('创建文件夹失败', { description: (error as Error).message })
+      toastError('创建文件夹失败', error)
     }
   }
 
@@ -460,7 +461,7 @@ function build() {
         action: { label: '撤销', onClick: () => void revertFolderRename(fid, folder.name) }
       })
     } catch (error) {
-      toast.error('重命名失败', { description: (error as Error).message })
+      toastError('重命名失败', error)
     }
   }
 
@@ -471,7 +472,7 @@ function build() {
       await data.loadFolders()
       tabs.retitleByViewPrefix('folder:', fid, originalName)
     } catch (error) {
-      toast.error('撤销失败', { description: (error as Error).message })
+      toastError('撤销失败', error)
     }
   }
 
@@ -491,7 +492,7 @@ function build() {
         void data.refreshFolderPhotos(folderId)
       })
       .catch((error: Error) => {
-        toast.error('加入文件夹失败', { description: error.message })
+        toastError('加入文件夹失败', error)
       })
   }
 
@@ -534,7 +535,7 @@ function build() {
           { label: '把文件夹内项目丢到回收站', checked: true }
         )
       } catch (error) {
-        toast.error('删除失败', { description: (error as Error).message })
+        toastError('删除失败', error)
       }
     })()
   }
@@ -610,7 +611,7 @@ function build() {
           : undefined
       })
     } catch (error) {
-      toast.error('删除失败', { description: (error as Error).message })
+      toastError('删除失败', error)
     }
   }
 
@@ -636,7 +637,7 @@ function build() {
       if (wasActive) tabs.setView(`folder:${folderId}`, name)
       toast.success(`已恢复「${name}」`)
     } catch (error) {
-      toast.error('撤销失败', { description: (error as Error).message })
+      toastError('撤销失败', error)
     }
   }
 
@@ -772,7 +773,7 @@ function build() {
           }
           await data.loadPhotos()
         } catch (error) {
-          toast.error('转换失败', { description: (error as Error).message })
+          toastError('转换失败', error)
         } finally {
           data.loading.value = false
         }
@@ -811,7 +812,7 @@ function build() {
         toast.info('没有可转换的图片')
       }
     } catch (error) {
-      toast.error('转换失败', { description: (error as Error).message })
+      toastError('转换失败', error)
     } finally {
       data.loading.value = false
     }
@@ -839,7 +840,7 @@ function build() {
     try {
       const r = await window.api.photos.exportSelected(ids, opts)
       if (!r.ok) {
-        if (r.error !== '已取消') toast.error('导出失败', { description: r.error })
+        if (r.error !== '已取消') toastError('导出失败', r.error)
         return
       }
       if (r.exported > 0) {
@@ -860,7 +861,7 @@ function build() {
       }
       exportPreset.close()
     } catch (error) {
-      toast.error('导出失败', { description: (error as Error).message })
+      toastError('导出失败', error)
     } finally {
       data.loading.value = false
     }
@@ -877,10 +878,10 @@ function build() {
       if (result.ok && result.count) {
         toast.success(`已导出 ${result.count} 条元数据为 CSV`)
       } else if (result.error !== '已取消') {
-        toast.error('CSV 导出失败', { description: result.error })
+        toastError('CSV 导出失败', result.error)
       }
     } catch (error) {
-      toast.error('CSV 导出失败', { description: (error as Error).message })
+      toastError('CSV 导出失败', error)
     }
   }
 
@@ -912,7 +913,7 @@ function build() {
       locked.value = true
       unlockPassword.value = ''
     } catch (error) {
-      toast.error('锁定失败', { description: (error as Error).message })
+      toastError('锁定失败', error)
     }
   }
 
@@ -927,7 +928,7 @@ function build() {
         toast.error('密码不正确')
       }
     } catch (error) {
-      toast.error('解锁失败', { description: (error as Error).message })
+      toastError('解锁失败', error)
     }
   }
 
