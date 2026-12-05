@@ -4,12 +4,7 @@ import type { VectorStatus } from '@shared/vectorTypes'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  SUPPORTED_LOCALES,
-  currentLocale,
-  setLocale,
-  type LocaleCode
-} from '@renderer/i18n'
+import { SUPPORTED_LOCALES, currentLocale, setLocale, type LocaleCode } from '@renderer/i18n'
 import AppIcon from '@components/AppIcon.vue'
 import UBadge from '@components/ui/UBadge.vue'
 import UButton from '@components/ui/UButton.vue'
@@ -1075,6 +1070,61 @@ async function onImportMetadata(): Promise<void> {
     useToast().error('元数据导入失败', { description: (error as Error).message })
   } finally {
     metadataBusy.value = null
+  }
+}
+
+// ── M-01 / M-02：Eagle 库导入与 eaglepack 导出 ──
+const eagleBusy = ref<'import' | 'pack' | 'export' | null>(null)
+const eagleMsg = ref('')
+const eagleConflict = ref<'skip' | 'update'>('skip')
+const eagleIncludeOriginals = ref(true)
+
+async function onImportEagle(fromPack: boolean): Promise<void> {
+  eagleBusy.value = fromPack ? 'pack' : 'import'
+  eagleMsg.value = ''
+  try {
+    const picked = fromPack
+      ? await window.api.photos.selectEaglePack()
+      : await window.api.photos.selectFolder()
+    if (!picked[0]) {
+      eagleMsg.value = '已取消'
+      return
+    }
+    const r = await window.api.photos.importEagle(picked[0], null, eagleConflict.value)
+    eagleMsg.value =
+      `新导入 ${r.imported}，更新 ${r.updated}，跳过 ${r.skipped}，缺原图 ${r.missing}，` +
+      `结构异常 ${r.invalid}；新建文件夹 ${r.foldersCreated}，标注 ${r.annotations}`
+    if (r.imported > 0 || r.updated > 0) {
+      window.dispatchEvent(new CustomEvent('leaf:refresh-photos'))
+    }
+  } catch (error) {
+    useToast().error('Eagle 导入失败', { description: (error as Error).message })
+    eagleMsg.value = `导入失败：${(error as Error).message}`
+  } finally {
+    eagleBusy.value = null
+  }
+}
+
+async function onExportEagle(): Promise<void> {
+  eagleBusy.value = 'export'
+  eagleMsg.value = ''
+  try {
+    const r = await window.api.photos.exportEagle({
+      includeOriginals: eagleIncludeOriginals.value
+    })
+    if (r.canceled) {
+      eagleMsg.value = '已取消导出'
+    } else {
+      const mb = (r.bytes / 1024 / 1024).toFixed(1)
+      eagleMsg.value = `已导出 ${r.photos} 条（${mb} MB）：${r.path}${
+        r.skippedMissing ? `；缺原图跳过 ${r.skippedMissing}` : ''
+      }`
+    }
+  } catch (error) {
+    useToast().error('Eagle 导出失败', { description: (error as Error).message })
+    eagleMsg.value = `导出失败：${(error as Error).message}`
+  } finally {
+    eagleBusy.value = null
   }
 }
 
@@ -2417,6 +2467,60 @@ onBeforeUnmount(() => {
               </div>
               <p v-if="metadataMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                 {{ metadataMsg }}
+              </p>
+            </section>
+
+            <!-- M-01 / M-02：Eagle 互操作 -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">Eagle 迁移</h3>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                直接读取 Eagle 的 <code>.library</code> 文件夹或
+                <code>.eaglepack</code> 包：保留文件夹层级、标签、评分、来源 URL、描述与 标注（Eagle
+                只存纯文本，Leaf 额外保留区域框/时间点）；同名路径默认跳过，
+                也可只回填元数据。导出为 store-only zip，可在 Eagle 与其他 Leaf 库之间往返。
+              </p>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <UButton
+                  size="sm"
+                  variant="secondary"
+                  :loading="eagleBusy === 'import'"
+                  @click="onImportEagle(false)"
+                >
+                  导入 Eagle 库…
+                </UButton>
+                <UButton
+                  size="sm"
+                  variant="secondary"
+                  :loading="eagleBusy === 'pack'"
+                  @click="onImportEagle(true)"
+                >
+                  导入 eaglepack…
+                </UButton>
+                <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
+                  <input v-model="eagleConflict" type="radio" value="skip" />
+                  重复跳过
+                </label>
+                <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
+                  <input v-model="eagleConflict" type="radio" value="update" />
+                  重复项回填元数据
+                </label>
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <UButton
+                  size="sm"
+                  variant="secondary"
+                  :loading="eagleBusy === 'export'"
+                  @click="onExportEagle"
+                >
+                  导出 eaglepack…
+                </UButton>
+                <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
+                  <input v-model="eagleIncludeOriginals" type="checkbox" />
+                  打包原图（关闭则只出清单，体积小、不可直接回导）
+                </label>
+              </div>
+              <p v-if="eagleMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+                {{ eagleMsg }}
               </p>
             </section>
           </template>

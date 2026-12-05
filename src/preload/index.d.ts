@@ -1143,6 +1143,7 @@ export interface API {
     /** 十五轮 A1：存量数据回填完成（渲染层刷新素材列表） */
     onBackfilled: (callback: () => void) => () => void
     selectFolder: () => Promise<string[]>
+    selectEaglePack: () => Promise<string[]>
     selectFiles: () => Promise<string[]>
     /** 导入目录：镜像磁盘层级建夹（Eagle 口径），parentId = 挂载点（当前文件夹视图） */
     importFolderTree: (
@@ -1150,6 +1151,34 @@ export interface API {
       parentId?: string | null,
       duplicatePolicy?: ImportDuplicatePolicy
     ) => Promise<ImportReport<Photo> & { folders: string[] }>
+    /** M-02：导入 Eagle `.library` 目录或 `.eaglepack`；update 只回填元数据 */
+    importEagle: (
+      eaglePath: string,
+      parentId?: string | null,
+      conflict?: 'skip' | 'update'
+    ) => Promise<{
+      total: number
+      imported: number
+      updated: number
+      skipped: number
+      missing: number
+      invalid: number
+      foldersCreated: number
+      tagsApplied: number
+      annotations: number
+    }>
+    /** M-01：导出整库/选中素材为 eaglepack；返回 canceled 或写盘统计 */
+    exportEagle: (opts?: { includeOriginals?: boolean; photoIds?: string[] }) => Promise<
+      | { canceled: true }
+      | {
+          canceled: false
+          path: string
+          photos: number
+          filesWritten: number
+          bytes: number
+          skippedMissing: number
+        }
+    >
     // —— §2.A 收集入口 ——
     importPaths: (
       filePaths: string[],

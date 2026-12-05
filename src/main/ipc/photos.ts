@@ -64,6 +64,7 @@ import {
   isBundlePath
 } from '../utils/pathPolicy'
 import { docTextService } from '../services/DocTextService'
+import { importEagleIntoLibrary, exportLibraryToEaglePack } from '../services/EagleTransferService'
 import { renderOfficePreviewHtml } from '../services/OfficePreviewService'
 import { OFFICE_DOC_EXTENSIONS, extensionOf } from '@shared/assetTypes'
 import { explainSearchHits } from '../services/searchExplain'
@@ -1704,6 +1705,16 @@ export function registerPhotoIpcHandlers(
     return result.filePaths
   })
 
+  // 选择 Eagle pack（M-02）
+  ipcMain.handle('photos:selectEaglePack', async () => {
+    const win = getMainWindow()
+    const result = await showOpenDialogFor(win, {
+      properties: ['openFile'],
+      filters: [{ name: 'Eagle Pack', extensions: ['eaglepack'] }]
+    })
+    return result.canceled ? [] : result.filePaths
+  })
+
   // 选择多个图片文件
   ipcMain.handle('photos:selectFiles', async () => {
     const win = getMainWindow()
@@ -1792,6 +1803,54 @@ export function registerPhotoIpcHandlers(
         }),
         folders: r.folders
       }
+    }
+  )
+
+  /**
+   * M-02：导入 Eagle `.library` 或 `.eaglepack`。
+   * 路径由渲染层通过系统对话框取得（也允许测试直接传临时目录）；目录会登记
+   * 扫描白名单，后续缩略图/正文抽取才能读到它。
+   */
+  ipcMain.handle(
+    'photos:importEagle',
+    async (
+      _event,
+      eaglePath: string,
+      parentId?: string | null,
+      conflict: 'skip' | 'update' = 'skip'
+    ) => {
+      if (typeof eaglePath !== 'string' || !eaglePath) throw new Error('缺少 Eagle 库路径')
+      const granted = eaglePath.toLowerCase().endsWith('.eaglepack')
+        ? eaglePath
+        : (() => {
+            grantScanDir(eaglePath)
+            return eaglePath
+          })()
+      const result = await importEagleIntoLibrary(
+        granted,
+        resolveParentFolder(parentId),
+        conflict === 'update' ? 'update' : 'skip'
+      )
+      return result
+    }
+  )
+
+  /** M-01：导出整库为 `.eaglepack`。includeOriginals=false 只出清单。 */
+  ipcMain.handle(
+    'photos:exportEagle',
+    async (_event, opts?: { includeOriginals?: boolean; photoIds?: string[] }) => {
+      const win = getMainWindow()
+      const picked = await showSaveDialogFor(win, {
+        title: '导出 Eagle 包',
+        defaultPath: `leaf-${new Date().toISOString().slice(0, 10)}.eaglepack`,
+        filters: [{ name: 'Eagle Pack', extensions: ['eaglepack'] }]
+      })
+      if (picked.canceled || !picked.filePath) return { canceled: true as const }
+      const stats = await exportLibraryToEaglePack(picked.filePath, {
+        includeOriginals: opts?.includeOriginals !== false,
+        photoIds: Array.isArray(opts?.photoIds) ? opts.photoIds : undefined
+      })
+      return { canceled: false as const, path: picked.filePath, ...stats }
     }
   )
 }

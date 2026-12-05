@@ -451,9 +451,14 @@ const api: API = {
       return () => ipcRenderer.removeListener('photos:backfilled', listener)
     },
     selectFolder: () => ipcRenderer.invoke('photos:selectFolder'),
+    selectEaglePack: () => ipcRenderer.invoke('photos:selectEaglePack'),
     selectFiles: () => ipcRenderer.invoke('photos:selectFiles'),
     importFolderTree: (folderPath, parentId) =>
       ipcRenderer.invoke('photos:importFolderTree', folderPath, parentId ?? null),
+    // M-01 / M-02：Eagle 库 / eaglepack 互操作
+    importEagle: (eaglePath, parentId, conflict) =>
+      ipcRenderer.invoke('photos:importEagle', eaglePath, parentId ?? null, conflict ?? 'skip'),
+    exportEagle: (opts) => ipcRenderer.invoke('photos:exportEagle', opts),
     // —— §2.A 收集入口 ——
     importPaths: (filePaths, parentId) =>
       ipcRenderer.invoke('photos:importPaths', filePaths, parentId ?? null),
