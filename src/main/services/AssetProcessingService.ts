@@ -159,6 +159,7 @@ export class AssetProcessingService {
   /** E-09：入库自动视觉打标单独排队，单并发且绝不阻塞缩略图/EXIF 主流水线 */
   private visionQueue = new PQueue({ concurrency: 1 })
   private queued = new Set<string>()
+  private runningIds = new Set<string>()
   /** E-09：同一素材只排一次自动视觉打标，重跑缩略图不重复计费 */
   private autoVisionQueued = new Set<string>()
   private doneCount = 0
@@ -220,6 +221,19 @@ export class AssetProcessingService {
     }
   }
 
+  /** G-08：任务中心“取消排队”——清掉还没开始的项，正在跑的让它跑完再入库 */
+  cancelPending(): number {
+    const before = this.queue.size + this.visionQueue.size
+    this.queue.clear()
+    this.visionQueue.clear()
+    // p-queue 的 clear 不会结算被移除任务的 Promise，.finally 也就不会跑；
+    // 这里主动释放排队 id，正在跑的留着，避免同一张图并行处理。
+    for (const id of [...this.queued]) {
+      if (!this.runningIds.has(id)) this.queued.delete(id)
+    }
+    return before
+  }
+
   /**
    * H-12：绑定电源状态。电池供电时主队列降到 1 并发；接回电源恢复 2。
    * 只在主进程 ready 后调用一次；重复调用幂等。
@@ -251,7 +265,17 @@ export class AssetProcessingService {
     this.queued.add(photoId)
     this.totalCount += 1
     void this.queue
-      .add(() => this.processOne(photoId), { priority })
+      .add(
+        async () => {
+          this.runningIds.add(photoId)
+          try {
+            await this.processOne(photoId)
+          } finally {
+            this.runningIds.delete(photoId)
+          }
+        },
+        { priority }
+      )
       .finally(() => {
         this.queued.delete(photoId)
       })

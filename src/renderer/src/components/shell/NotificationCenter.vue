@@ -15,6 +15,47 @@ const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
 const retrying = ref(false)
 
+/** G-08：后台处理队列（缩略图/EXIF/哈希/视觉）统一在通知面板里管 */
+interface QueueState {
+  paused: boolean
+  pending: number
+  running: number
+}
+const queue = ref<QueueState | null>(null)
+let queueTimer: ReturnType<typeof setInterval> | null = null
+
+async function refreshQueue(): Promise<void> {
+  try {
+    queue.value = await window.api.photos.getProcessingState()
+  } catch {
+    queue.value = null
+  }
+}
+
+function startQueuePolling(): void {
+  void refreshQueue()
+  if (queueTimer) return
+  queueTimer = setInterval(() => void refreshQueue(), 1_500)
+}
+
+function stopQueuePolling(): void {
+  if (!queueTimer) return
+  clearInterval(queueTimer)
+  queueTimer = null
+}
+
+async function toggleQueuePaused(): Promise<void> {
+  if (!queue.value) return
+  const paused = await window.api.photos.setProcessingPaused(!queue.value.paused)
+  queue.value = { ...queue.value, paused }
+}
+
+async function cancelQueued(): Promise<void> {
+  if (!queue.value) return
+  await window.api.photos.cancelProcessing()
+  await refreshQueue()
+}
+
 async function retryUpdate(item: NotificationItem): Promise<void> {
   if (retrying.value) return
   retrying.value = true
@@ -31,12 +72,18 @@ async function retryUpdate(item: NotificationItem): Promise<void> {
 
 function toggle(): void {
   open.value = !open.value
-  if (open.value) notif.markAllRead()
+  if (open.value) {
+    notif.markAllRead()
+    startQueuePolling()
+  } else {
+    stopQueuePolling()
+  }
 }
 
 function onDocDown(e: MouseEvent): void {
   if (open.value && rootRef.value && !rootRef.value.contains(e.target as Node)) {
     open.value = false
+    stopQueuePolling()
   }
 }
 
@@ -64,6 +111,7 @@ onMounted(() => {
   document.addEventListener('mousedown', onDocDown, true)
 })
 onBeforeUnmount(() => {
+  stopQueuePolling()
   document.removeEventListener('mousedown', onDocDown, true)
 })
 
@@ -109,6 +157,40 @@ const iconBtn =
           </button>
         </div>
       </header>
+
+      <div
+        v-if="queue && (queue.pending > 0 || queue.running > 0)"
+        class="border-b border-line-subtle px-3 py-2"
+      >
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-fg-primary">后台处理</span>
+          <span class="text-[10px] text-fg-muted">
+            {{ queue.paused ? '已暂停' : `${queue.running} 运行 / ${queue.pending} 排队` }}
+          </span>
+        </div>
+        <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-hover">
+          <div
+            class="h-full rounded-full bg-brand-500 transition-all"
+            :class="queue.paused ? 'w-1/3 opacity-50' : 'w-2/3 animate-pulse'"
+          />
+        </div>
+        <div class="mt-1.5 flex items-center gap-2">
+          <button
+            type="button"
+            class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
+            @click="toggleQueuePaused"
+          >
+            {{ queue.paused ? '继续' : '暂停' }}
+          </button>
+          <button
+            type="button"
+            class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
+            @click="cancelQueued"
+          >
+            取消排队
+          </button>
+        </div>
+      </div>
 
       <div class="max-h-80 overflow-y-auto">
         <p

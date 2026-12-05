@@ -1319,6 +1319,8 @@ export function registerPhotoIpcHandlers(
       return processing.isPaused()
     },
     retryFailedProcessing: async () => (await getAssetProcessing()?.retryFailed()) ?? 0,
+    /** G-08：取消尚未开始的后台处理项（正在跑的会跑完，避免半成品） */
+    cancelProcessing: () => getAssetProcessing()?.cancelPending() ?? 0,
     /**
      * round20：替换文件（保留标签/评分/描述/文件夹等所有元数据）。
      * D-020 起的形状：新字节拷进库（images/YYMM），旧文件**只有落在库内才删**。

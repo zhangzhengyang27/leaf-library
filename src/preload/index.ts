@@ -448,6 +448,7 @@ const api: API = {
     getProcessingState: () => ipcRenderer.invoke('photos:getProcessingState'),
     setProcessingPaused: (paused) => ipcRenderer.invoke('photos:setProcessingPaused', paused),
     retryFailedProcessing: () => ipcRenderer.invoke('photos:retryFailedProcessing'),
+    cancelProcessing: () => ipcRenderer.invoke('photos:cancelProcessing'),
     // F18：ZIP 内容浏览
     listZipEntries: (id, parentPath) => ipcRenderer.invoke('photos:listZipEntries', id, parentPath),
     extractZipEntry: (id, entryName, parentPath) =>

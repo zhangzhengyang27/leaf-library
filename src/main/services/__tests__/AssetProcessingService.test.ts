@@ -40,6 +40,16 @@ describe('H-12 后台处理队列暂停', () => {
     expect(s.getQueueStats().paused).toBe(false)
   })
 
+  it('取消排队清掉未开始项并返回数量', () => {
+    const s = svc()
+    s.pause()
+    s.enqueue('a')
+    s.enqueue('b')
+    expect(s.getQueueStats().pending).toBe(2)
+    expect(s.cancelPending()).toBe(2)
+    expect(s.getQueueStats().pending).toBe(0)
+  })
+
   it('电池供电降为单并发，接回电源恢复', () => {
     const s = svc()
     s.bindPowerSource()

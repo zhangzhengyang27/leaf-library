@@ -1141,6 +1141,7 @@ export interface API {
     } | null>
     setProcessingPaused: (paused: boolean) => Promise<boolean>
     retryFailedProcessing: () => Promise<number>
+    cancelProcessing: () => Promise<number>
     /** F18：ZIP 内容浏览 */
     listZipEntries: (
       id: string,
