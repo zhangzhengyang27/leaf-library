@@ -15,4 +15,11 @@ export function registerClipboardWatchIpcHandlers(): void {
     clipboardWatcherService.setEnabled(Boolean(on))
     return clipboardWatcherService.isEnabled()
   })
+
+  // C-09：全局暂停/继续（监听仍开启，但不导入暂停期间的新内容）
+  ipcMain.handle('clipboardWatch:getState', () => clipboardWatcherService.getState())
+  ipcMain.handle('clipboardWatch:setPaused', (_e, paused: boolean) => {
+    clipboardWatcherService.setPaused(Boolean(paused))
+    return clipboardWatcherService.getState()
+  })
 }

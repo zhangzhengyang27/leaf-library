@@ -25,6 +25,8 @@ import type { PrefRepository } from '../db/repos/PrefRepository'
 import { extractPathsFromText } from '../utils/clipboardPaths'
 
 const PREF_KEY = 'clipboard:watch'
+/** C-09：全局暂停（监听仍开启，但不读取/导入新内容） */
+const PAUSED_KEY = 'clipboard:paused'
 const POLL_MS = 1000
 /** 导入后冻结窗口（防回环） */
 const FREEZE_MS = 2500
@@ -46,6 +48,20 @@ export class ClipboardWatcherService {
 
   isEnabled(): boolean {
     return this.prefs.get(PREF_KEY) === '1'
+  }
+
+  isPaused(): boolean {
+    return this.prefs.get(PAUSED_KEY) === '1'
+  }
+
+  /** C-09：全局暂停/继续；继续时刷新基线，暂停期间复制的旧内容不会补导入 */
+  setPaused(paused: boolean): void {
+    this.prefs.set(PAUSED_KEY, paused ? '1' : '0')
+    if (!paused) void this.refreshBaseline()
+  }
+
+  getState(): { enabled: boolean; paused: boolean } {
+    return { enabled: this.isEnabled(), paused: this.isPaused() }
   }
 
   setEnabled(on: boolean): void {
@@ -131,6 +147,7 @@ export class ClipboardWatcherService {
   }
 
   private async tick(): Promise<void> {
+    if (this.isPaused()) return
     if (Date.now() < this.frozenUntil || this.ticking) return
     this.ticking = true
     try {

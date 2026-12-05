@@ -341,6 +341,8 @@ export interface API {
   clipboardWatch: {
     getEnabled: () => Promise<boolean>
     setEnabled: (on: boolean) => Promise<boolean>
+    getState: () => Promise<{ enabled: boolean; paused: boolean }>
+    setPaused: (paused: boolean) => Promise<{ enabled: boolean; paused: boolean }>
   }
   /** F11：库存储模式 / 断链 / 迁移 */
   storage: {

@@ -11,8 +11,52 @@ import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron'
 import { assetPath } from '../utils/assetPath'
 import trayIcon from '../../../resources/tray.png?asset'
 import { screenshotService } from '../services/ScreenshotService'
+import { clipboardWatcherService } from '../services/ClipboardWatcherService'
 
 let tray: Tray | null = null
+
+function buildTrayMenu(): Menu {
+  const clipboardEnabled = clipboardWatcherService.isEnabled()
+  return Menu.buildFromTemplate([
+    {
+      label: '显示主窗口',
+      click: () => showMainWindow()
+    },
+    {
+      label: '搜索素材…',
+      click: () => sendAfterShow('app:openCommandPalette')
+    },
+    {
+      label: '快速导入文件…',
+      click: () => sendAfterShow('app:menu-action', { action: 'import-files' })
+    },
+    {
+      label: '截图',
+      click: () => {
+        void screenshotService.startCapture('region')
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '暂停剪贴板监听',
+      type: 'checkbox',
+      checked: clipboardWatcherService.isPaused(),
+      enabled: clipboardEnabled,
+      click: (item) => {
+        clipboardWatcherService.setPaused(item.checked)
+        tray?.setContextMenu(buildTrayMenu())
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '退出 Leaf',
+      // app.quit()（而非 app.exit(0)）：走 will-quit 清理（关库/停监控/停剪藏服务）
+      click: () => {
+        app.quit()
+      }
+    }
+  ])
+}
 
 function mainWindow(): BrowserWindow | null {
   return (
@@ -51,36 +95,7 @@ export function createTray(): void {
     console.warn(`[tray] 图标加载为空图: ${imgPath}`)
   }
   tray.setToolTip('Leaf 素材库')
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      {
-        label: '显示主窗口',
-        click: () => showMainWindow()
-      },
-      {
-        label: '搜索素材…',
-        click: () => sendAfterShow('app:openCommandPalette')
-      },
-      {
-        label: '快速导入文件…',
-        click: () => sendAfterShow('app:menu-action', { action: 'import-files' })
-      },
-      {
-        label: '截图',
-        click: () => {
-          void screenshotService.startCapture('region')
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '退出 Leaf',
-        // app.quit()（而非 app.exit(0)）：走 will-quit 清理（关库/停监控/停剪藏服务）
-        click: () => {
-          app.quit()
-        }
-      }
-    ])
-  )
+  tray.setContextMenu(buildTrayMenu())
 }
 
 export function removeTray(): void {

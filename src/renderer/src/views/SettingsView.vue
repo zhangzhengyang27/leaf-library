@@ -961,12 +961,16 @@ async function onPickScreenshotDir(): Promise<void> {
 // ── F8：剪贴板常驻监听自动导入 ──
 
 const clipboardWatchEnabled = ref(false)
+const clipboardWatchPaused = ref(false)
 
 async function loadClipboardWatch(): Promise<void> {
   try {
-    clipboardWatchEnabled.value = await window.api.clipboardWatch.getEnabled()
+    const state = await window.api.clipboardWatch.getState()
+    clipboardWatchEnabled.value = state.enabled
+    clipboardWatchPaused.value = state.paused
   } catch {
     clipboardWatchEnabled.value = false
+    clipboardWatchPaused.value = false
   }
 }
 
@@ -980,6 +984,21 @@ async function toggleClipboardWatch(on: boolean): Promise<void> {
     })
   } catch (error) {
     clipboardWatchEnabled.value = prev
+    useToast().error('切换失败', { description: (error as Error).message })
+  }
+}
+
+async function toggleClipboardPaused(paused: boolean): Promise<void> {
+  const prev = clipboardWatchPaused.value
+  clipboardWatchPaused.value = paused
+  try {
+    const state = await window.api.clipboardWatch.setPaused(paused)
+    clipboardWatchPaused.value = state.paused
+    useToast().info(paused ? '已暂停剪贴板导入' : '已继续剪贴板导入', {
+      description: paused ? '暂停期间复制的内容不会补导入' : undefined
+    })
+  } catch (error) {
+    clipboardWatchPaused.value = prev
     useToast().error('切换失败', { description: (error as Error).message })
   }
 }
@@ -2519,6 +2538,23 @@ onBeforeUnmount(() => {
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
                 开启后，复制到剪贴板的文件路径或图片会自动导入素材库（系统通知提醒）。应用内复制素材操作不会被重复导入。
               </p>
+              <div
+                v-if="clipboardWatchEnabled"
+                class="mt-3 flex items-center justify-between border-t border-line-subtle pt-3"
+              >
+                <div>
+                  <p class="text-xs text-fg-primary">暂停导入</p>
+                  <p class="mt-0.5 text-[11px] text-fg-tertiary">
+                    暂停期间复制的内容不会补导入；托盘菜单也可切换。
+                  </p>
+                </div>
+                <USwitch
+                  size="sm"
+                  :model-value="clipboardWatchPaused"
+                  aria-label="暂停剪贴板导入"
+                  @update:model-value="toggleClipboardPaused"
+                />
+              </div>
             </section>
           </template>
 

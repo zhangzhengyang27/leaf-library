@@ -106,7 +106,9 @@ const api: API = {
   },
   clipboardWatch: {
     getEnabled: () => ipcRenderer.invoke('clipboardWatch:getEnabled'),
-    setEnabled: (on) => ipcRenderer.invoke('clipboardWatch:setEnabled', on)
+    setEnabled: (on) => ipcRenderer.invoke('clipboardWatch:setEnabled', on),
+    getState: () => ipcRenderer.invoke('clipboardWatch:getState'),
+    setPaused: (paused) => ipcRenderer.invoke('clipboardWatch:setPaused', paused)
   },
   watchedFolders: {
     list: () => ipcRenderer.invoke('watched:list'),
