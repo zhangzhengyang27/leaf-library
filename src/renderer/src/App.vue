@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import RouteLoading from './components/RouteLoading.vue'
 import AppShell from './components/shell/AppShell.vue'
@@ -44,6 +44,27 @@ const router = useRouter()
 const HIDE_SHELL_ROUTES = new Set<string>(['screenshotCapture', 'screenRecorderClip'])
 
 const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')))
+
+// G-04：读屏路由播报（无 router meta 的旧路由用兜底文案）
+const ROUTE_LABELS: Record<string, string> = {
+  photos: '素材库',
+  tags: '标签管理',
+  stats: '素材库统计',
+  settings: '设置',
+  duplicateGroups: '重复图片',
+  screenshotCapture: '截图',
+  screenRecorderClip: '录屏剪辑'
+}
+const routeAnnouncement = ref('')
+watch(
+  () => route.fullPath,
+  () => {
+    const label = ROUTE_LABELS[String(route.name || '')] ?? '已切换页面'
+    nextTick(() => {
+      routeAnnouncement.value = label
+    })
+  }
+)
 
 /**
  * 十五轮 C14：选择/批量类菜单动作依赖 photos 视图挂载的弹层与选中态，
@@ -389,6 +410,9 @@ const loadingDelay = computed(() => {
 </script>
 
 <template>
+  <!-- G-04：路由切换读屏播报（视觉隐藏，不打断当前焦点） -->
+  <div class="sr-only" aria-live="polite" aria-atomic="true">{{ routeAnnouncement }}</div>
+
   <!-- 沉浸式路由：直接渲染（无壳子） -->
   <div v-if="!showShell" class="App-router h-screen overflow-auto">
     <router-view v-slot="{ Component }">
