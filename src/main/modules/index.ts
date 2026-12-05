@@ -6,6 +6,12 @@
 export { createWindow as createAppWindow } from './windows'
 export { registerDeepLinkHandlers } from './deepLink'
 export { registerFileOpenHandlers, takePendingOpenFiles } from './fileOpen'
+export {
+  getGlobalShortcutConfig,
+  reapplyGlobalShortcuts,
+  registerGlobalShortcutIpc,
+  unregisterGlobalShortcuts
+} from './globalShortcuts'
 
 // 协议注册（image:// thumb:// rawfile:// video://）
 export { registerProtocols } from './protocols'

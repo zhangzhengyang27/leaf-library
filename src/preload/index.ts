@@ -207,6 +207,9 @@ const api: API = {
     return () => ipcRenderer.removeListener('app:openFiles', l)
   },
   takeAppOpenFiles: () => ipcRenderer.invoke('app:takeOpenFiles'),
+  // G-14：可配置全局快捷键
+  getGlobalShortcuts: () => ipcRenderer.invoke('app:getGlobalShortcuts'),
+  setGlobalShortcuts: (config) => ipcRenderer.invoke('app:setGlobalShortcuts', config),
   onAppOpenCommandPalette: (cb): (() => void) => {
     const l = (): void => cb()
     ipcRenderer.on('app:openCommandPalette', l)

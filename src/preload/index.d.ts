@@ -483,6 +483,18 @@ export interface API {
   // K-05：文件关联（用 Leaf 打开）
   onAppOpenFiles: (cb: (paths: string[]) => void) => () => void
   takeAppOpenFiles: () => Promise<string[]>
+  /** G-14：可配置全局快捷键（默认关闭；保存即重注册） */
+  getGlobalShortcuts: () => Promise<{
+    search: { enabled: boolean; accelerator: string }
+    importFiles: { enabled: boolean; accelerator: string }
+  }>
+  setGlobalShortcuts: (config: {
+    search: { enabled: boolean; accelerator: string }
+    importFiles: { enabled: boolean; accelerator: string }
+  }) => Promise<{
+    ok: boolean
+    errors: Partial<Record<'search' | 'importFiles', string>>
+  }>
   onAppOpenCommandPalette: (cb: () => void) => () => void
   onAppOpenSettings: (cb: () => void) => () => void
   onAppOpenAbout: (cb: () => void) => () => void

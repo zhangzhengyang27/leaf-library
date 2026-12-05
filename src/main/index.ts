@@ -38,6 +38,9 @@ import {
   registerProtocols,
   registerDeepLinkHandlers,
   registerFileOpenHandlers,
+  registerGlobalShortcutIpc,
+  reapplyGlobalShortcuts,
+  unregisterGlobalShortcuts,
   restorePinWindows,
   reapplyScreenshotShortcut,
   unregisterScreenshotShortcut
@@ -152,6 +155,9 @@ if (!gotTheLock) {
     markStartup('app-ready')
     // 注册协议（image:// thumb:// rawfile:// video://）
     registerProtocols()
+    // G-14：全局搜索/快速导入快捷键（默认关闭，按落盘配置注册）
+    registerGlobalShortcutIpc()
+    reapplyGlobalShortcuts()
 
     // dev 补 dock 图标：macOS 26 砍了 dock 私有 API——NativeImage 形态静默失效（electron#47327），
     // 路径字符串形态在 Electron 44 可用（zhiye 同款实证）。打包态走 icns 不需要。
@@ -371,6 +377,7 @@ if (!gotTheLock) {
     app.on('will-quit', () => {
       if (backfillTimer) clearTimeout(backfillTimer)
       unregisterScreenshotShortcut()
+      unregisterGlobalShortcuts()
       // C-12：先落盘贴图位置再销毁窗口，重启可恢复
       closeAllCaptureWindows()
       // 攒批中的错误日志落盘（正常退出路径；崩溃路径由 uncaughtException 兜底）

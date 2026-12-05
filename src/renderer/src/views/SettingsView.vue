@@ -313,6 +313,38 @@ const shortcutQuery = ref('')
 // A-03：首启漏斗只读快照（进入设置页时读取；无上报）
 const funnelState = readFunnel()
 const funnelText = funnelSummary(funnelState)
+// G-14：可配置全局快捷键（默认关闭；保存后主进程立即重注册）
+const globalShortcuts = ref<{
+  search: { enabled: boolean; accelerator: string }
+  importFiles: { enabled: boolean; accelerator: string }
+}>({
+  search: { enabled: false, accelerator: 'CommandOrControl+Shift+K' },
+  importFiles: { enabled: false, accelerator: 'CommandOrControl+Shift+I' }
+})
+const globalShortcutErrors = ref<Partial<Record<'search' | 'importFiles', string>>>({})
+const globalShortcutBusy = ref(false)
+
+async function loadGlobalShortcuts(): Promise<void> {
+  try {
+    globalShortcuts.value = await window.api.getGlobalShortcuts()
+  } catch {
+    /* 保留默认 */
+  }
+}
+
+async function onSaveGlobalShortcuts(): Promise<void> {
+  globalShortcutBusy.value = true
+  try {
+    const r = await window.api.setGlobalShortcuts(globalShortcuts.value)
+    globalShortcutErrors.value = r.errors ?? {}
+    if (r.ok) useToast().success('全局快捷键已保存')
+    else useToast().warning('部分快捷键未注册，请按提示修改')
+  } catch (e) {
+    useToast().error('保存全局快捷键失败', { description: (e as Error).message })
+  } finally {
+    globalShortcutBusy.value = false
+  }
+}
 const filteredShortcutGroups = computed(() => {
   const q = shortcutQuery.value.trim().toLowerCase()
   if (!q) return shortcutGroups
@@ -1606,6 +1638,7 @@ onMounted(() => {
   void loadDescPolicy()
   void loadTagPolicy()
   void loadUpdateChannel()
+  void loadGlobalShortcuts()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
   unsubscribe = window.api.update.onEvent((e: UpdateEvent) => {
@@ -2300,6 +2333,42 @@ onBeforeUnmount(() => {
               <p class="mt-2 text-[10px] text-fg-muted">
                 只记录三个时间点，不上传、不关联素材内容；用于验证新用户是否走完导入 → 搜索 → AI。
               </p>
+            </section>
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="mb-2 text-xs font-medium text-fg-primary">全局快捷键</h3>
+              <p class="mb-3 text-[11px] text-fg-tertiary">
+                默认关闭。开启后在任意应用可用；组合键被其他应用占用时会在下方提示。
+              </p>
+              <div class="space-y-2">
+                <div
+                  v-for="item in [
+                    { key: 'search' as const, label: '搜索素材' },
+                    { key: 'importFiles' as const, label: '快速导入文件' }
+                  ]"
+                  :key="item.key"
+                  class="flex items-center gap-3 rounded-md bg-surface-0 px-3 py-2"
+                >
+                  <USwitch v-model="globalShortcuts[item.key].enabled" />
+                  <span class="w-24 text-xs text-fg-primary">{{ item.label }}</span>
+                  <input
+                    v-model="globalShortcuts[item.key].accelerator"
+                    type="text"
+                    class="h-7 flex-1 rounded-md border border-line-default bg-surface-1 px-2 font-mono text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                    placeholder="CommandOrControl+Shift+K"
+                  />
+                </div>
+              </div>
+              <p v-if="globalShortcutErrors.search" class="mt-2 text-[10px] text-danger-600">
+                搜索：{{ globalShortcutErrors.search }}
+              </p>
+              <p v-if="globalShortcutErrors.importFiles" class="mt-1 text-[10px] text-danger-600">
+                导入：{{ globalShortcutErrors.importFiles }}
+              </p>
+              <div class="mt-3">
+                <UButton size="sm" :loading="globalShortcutBusy" @click="onSaveGlobalShortcuts">
+                  保存并生效
+                </UButton>
+              </div>
             </section>
             <div class="relative mb-4">
               <AppIcon
