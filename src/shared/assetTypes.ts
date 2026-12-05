@@ -190,6 +190,30 @@ export const CAMERA_RAW_EXTENSIONS = [
 ]
 
 /**
+ * F-04：CAD / 3D 交换格式。Leaf 不做内核渲染，但至少保证入库、按文件名搜、
+ * 格式筛选，并在 macOS 交给系统 QuickLook 出代表图；其他平台显示类型卡。
+ */
+export const CAD_3D_EXTENSIONS = [
+  'dwg',
+  'dxf',
+  'dwf',
+  'step',
+  'stp',
+  'iges',
+  'igs',
+  'stl',
+  'obj',
+  '3ds',
+  '3mf',
+  'ply',
+  'gltf',
+  'glb',
+  'skp',
+  'rvt',
+  'ifc'
+]
+
+/**
  * 我们自己没有解码器、但 macOS 系统（sips/ImageIO → QuickLook）大概率能出代表图的族：
  * 相机 RAW + iWork + Adobe/Affinity/矢量/CAD/mindmap。
  * 与 OFFICE_DOC_EXTENSIONS 有重叠（docx 等）是故意的：正文抽取走 officeparser，
@@ -197,6 +221,7 @@ export const CAMERA_RAW_EXTENSIONS = [
  */
 export const SYSTEM_PREVIEW_EXTENSIONS: string[] = [
   ...CAMERA_RAW_EXTENSIONS,
+  ...CAD_3D_EXTENSIONS,
   // open-format Office 才是今天的主流；只登记 doc/xls/ppt 会让最常见的样本落回字母卡
   'docx',
   'xlsx',
@@ -356,7 +381,8 @@ export const FORMAT_FILTER_EXTENSIONS: string[] = [
     ...FONT_EXTENSIONS,
     ...TEXT_EXTENSIONS,
     ...OFFICE_DOC_EXTENSIONS,
-    ...ARCHIVE_EXTENSIONS
+    ...ARCHIVE_EXTENSIONS,
+    ...CAD_3D_EXTENSIONS
   ])
 ]
 
