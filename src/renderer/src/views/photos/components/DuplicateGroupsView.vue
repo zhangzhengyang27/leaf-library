@@ -71,7 +71,14 @@
           <span class="text-sm font-semibold text-fg-primary">
             第 {{ gi + 1 }} 组 · {{ group.photos.length }} 张相似
           </span>
-          <span class="text-xs text-fg-muted">推荐保留分辨率/大小最大的一张</span>
+          <span class="text-xs text-fg-muted">
+            {{
+              scanLabel?.startsWith('相同文件')
+                ? 'MD5 完全相同'
+                : `pHash 汉明距离 ≤ ${threshold}（已做四朝向归一）`
+            }}
+            · 推荐保留分辨率/大小最大的一张
+          </span>
           <div class="flex-1" />
           <button
             class="px-3 py-1.5 rounded-md border border-line-subtle text-fg-secondary text-xs font-medium hover:border-brand-400 hover:text-brand-600 transition-colors"

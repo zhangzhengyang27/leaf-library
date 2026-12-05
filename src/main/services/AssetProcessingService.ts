@@ -20,7 +20,6 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import exifr from 'exifr'
 import PQueue from 'p-queue'
-import pHash from 'sharp-phash'
 import sharp from 'sharp'
 import type { PhotoRepository } from '../db/repos/PhotoRepository'
 import type { ThumbnailService } from './ThumbnailService'
@@ -35,6 +34,7 @@ import {
 } from '@shared/assetTypes'
 import { renderSystemPreview } from '../utils/systemPreview'
 import { clipEmbeddings } from './ClipEmbeddingService'
+import { canonicalPhashOf } from '../utils/canonicalPhash'
 import { getFfmpegPath } from '../utils/ffmpeg'
 import { probeMedia } from '../utils/ffmpegProbe'
 import { MAX_ANALYZE_DURATION_MS, probeAudioFacts } from '../utils/ffmpegAudio'
@@ -515,7 +515,8 @@ export class AssetProcessingService {
       }
 
       // 3) pHash + 主色：对 1024 预览计算，跨格式确定性一致
-      const phash = await pHash(preview)
+      //    D-16：同时算水平/垂直翻转与 180° 旋转，取规范最小哈希，镜像图可召回。
+      const phash = await canonicalPhashOf(preview)
       const dominant = (await sharp(preview).stats()).dominant
       // 十五轮 B4：多色板（Eagle 检查器色点行）；失败不阻断管线
       let palette: string[] | undefined
