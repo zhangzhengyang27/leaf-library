@@ -31,11 +31,6 @@ import { normalizeVariationAxes } from '../utils/fontMeta'
 import { buildSmartAlbumWhere, type CompiledWhere } from '../db/smartAlbumRules'
 import type { PageSortCol } from '../db/repos/PhotoRepository'
 import fontkit from 'fontkit'
-import {
-  getEmbeddingService,
-  isAiAvailable,
-  type EmbeddingProgress
-} from '../services/EmbeddingService'
 import { addBookmark as addBookmarkService } from '../services/BookmarkService'
 import {
   folderHasPassword as folderHasPasswordSvc,
@@ -785,59 +780,10 @@ export function registerPhotoIpcHandlers(
     // —— 以图搜图 / 相似查重（二期） ——
     findSimilar: (photoId: string, threshold?: number) =>
       photoStore.findSimilarPhotos(photoId, threshold),
-    // F15：CLIP 视觉相似（AI 不可用/未建索引时返回空，调用方回退 pHash）
-    findSimilarVisual: async (photoId: string, limit?: number) => {
-      if (!isAiAvailable()) return []
-      try {
-        return await getEmbeddingService().findSimilarVisual(photoId, limit)
-      } catch {
-        return []
-      }
-    },
     getDuplicateGroups: (
       threshold?: number,
       opts?: { mode?: 'phash' | 'hash'; photoIds?: string[] }
     ) => photoStore.getDuplicatePhotoGroups(threshold, opts),
-
-    // —— AI 语义搜索 / 自动打标（三期） ——
-    aiAvailable: () => isAiAvailable(),
-    semanticSearch: async (query: string, limit?: number) => {
-      const svc = getEmbeddingService()
-      const matches = await svc.semanticSearch(query, limit ?? 100)
-      const out: Array<{ photo: Photo; score: number }> = []
-      for (const m of matches) {
-        const photo = photoStore.getPhotoById(m.photoId)
-        if (photo) out.push({ photo, score: m.score })
-      }
-      return out
-    },
-    embeddingStatus: () => {
-      const svc = getEmbeddingService()
-      const total = photoStore.getPhotoCount()
-      const indexed = svc.indexedCount()
-      return { total, indexed, pending: svc.pendingCount, available: isAiAvailable() }
-    },
-    embeddingIndexAll: async () => {
-      const svc = getEmbeddingService()
-      svc.notify = (p: EmbeddingProgress) =>
-        getMainWindow()?.webContents.send('photos:embedding', p)
-      return svc.indexMissingPhotos(() =>
-        photoStore
-          .getPhotos()
-          .map((p) => ({ id: p.id, filePath: p.filePath, thumbStatus: p.thumbStatus }))
-      )
-    },
-    suggestTags: (photoId: string) => getEmbeddingService().suggestTags(photoId),
-    // 阶段 5.3：描述建议 + 全库自动打标（缺标签且已有向量的素材，进度经 photos:embedding 推送）
-    suggestDescription: (photoId: string) => getEmbeddingService().suggestDescription(photoId),
-    // AI 动作扩展：命名建议（top 标签 + 原名）
-    suggestName: (photoId: string) => getEmbeddingService().suggestName(photoId),
-    autoTagLibrary: async () => {
-      const svc = getEmbeddingService()
-      svc.notify = (p: EmbeddingProgress) =>
-        getMainWindow()?.webContents.send('photos:embedding', p)
-      return svc.autoTagLibrary(photoStore.getPhotos().map((p) => ({ id: p.id, tags: p.tags })))
-    },
 
     // —— F18：ZIP 内容浏览（不解压入库，按需提取 ≤10MB 图片/文本项预览） ——
     listZipEntries: async (id: string) => {

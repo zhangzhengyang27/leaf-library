@@ -7,7 +7,6 @@ import {
   registerNotificationIpcHandlers,
   registerPhotoIpcHandlers,
   registerPreferencesIpcHandlers,
-  registerPrettierIpcHandlers,
   registerTagIpcHandlers,
   registerAutoUpdateIpcHandlers,
   registerSystemInfoIpcHandlers,
@@ -224,7 +223,6 @@ if (!gotTheLock) {
     // 注册所有 IPC 处理器（模块化）
     registerNotificationIpcHandlers()
     registerTagIpcHandlers(tagStore)
-    registerPrettierIpcHandlers(preferencesStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(
       () => mainWindow,

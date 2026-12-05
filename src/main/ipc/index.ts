@@ -4,7 +4,7 @@
 
 export { registerNotificationIpcHandlers } from './notifications'
 export { registerPhotoIpcHandlers } from './photos'
-export { registerPreferencesIpcHandlers, registerPrettierIpcHandlers } from './preferences'
+export { registerPreferencesIpcHandlers } from './preferences'
 export { registerTagIpcHandlers } from './tags'
 export { registerAutoUpdateIpcHandlers } from './autoUpdate'
 export { registerSystemInfoIpcHandlers } from './system'

@@ -60,24 +60,3 @@ export function registerPreferencesIpcHandlers(preferencesStore: PreferencesData
     preferencesStore.setFavoriteModules(ids)
   })
 }
-
-export function registerPrettierIpcHandlers(preferencesStore: PreferencesDataStore): void {
-  // Prettier 格式化处理
-  ipcMain.handle('prettier:format', async (_event, payload: { text: string; parser: string }) => {
-    try {
-      const prettier = await import('prettier')
-      const editorSettings = preferencesStore.getEditorSettings()
-      const formatted = await prettier.default.format(payload.text, {
-        parser: payload.parser,
-        tabWidth: editorSettings.tabSize,
-        semi: editorSettings.semi,
-        singleQuote: editorSettings.singleQuote,
-        trailingComma: editorSettings.trailingComma
-      })
-      return formatted
-    } catch (error) {
-      console.error('Prettier 格式化失败:', error)
-      throw error
-    }
-  })
-}
