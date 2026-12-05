@@ -1,0 +1,44 @@
+name: Mutation
+
+# J-14：关键路径变异测试。全量约 18 分钟，成本高，不挂每个 PR；
+# 每周一凌晨跑一次 + 手动触发，基线分 70（break 65）。
+on:
+  schedule:
+    - cron: '0 18 * * 0' # 周一 02:00 CST
+  workflow_dispatch:
+
+concurrency:
+  group: mutation
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Core mutation (import/delete/backup/search/lock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      - name: Stryker mutation
+        run: pnpm test:mutation
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: reports/mutation/mutation.json
+          retention-days: 30

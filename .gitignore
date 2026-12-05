@@ -42,3 +42,7 @@ src/renderer/src/assets/eagle-icons/illustrations/
 *.alt-from-snapshot
 # 反编译参考件专用后缀：真源码不得命名为 *.bundle.ts（会被这里静默忽略，见 AGENTS.md 第三节）
 *.bundle.ts
+
+# J-14：变异测试沙箱与报告（本地生成，不入库）
+/.stryker-tmp/
+/reports/mutation/
