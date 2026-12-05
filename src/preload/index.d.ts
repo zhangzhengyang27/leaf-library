@@ -693,7 +693,7 @@ export interface API {
     ) => Promise<Photo | undefined>
     delete: (id: string) => Promise<boolean>
     deleteMultiple: (ids: string[]) => Promise<number>
-    search: (query: string) => Promise<Photo[]>
+    search: (query: string, alias?: boolean) => Promise<Photo[]>
     filterByTags: (tags: string[]) => Promise<Photo[]>
     getFavorites: () => Promise<Photo[]>
     toggleFavorite: (id: string) => Promise<Photo | undefined>
@@ -736,6 +736,8 @@ export interface API {
       limit?: number
       /** 阶段 3：筛选维度语义 spec */
       filters?: SmartAlbumRules
+      /** D-04：关闭拼音/繁简/同义词/纠错扩展 */
+      alias?: boolean
     }) => Promise<PhotoPage>
     restoreMultiple: (ids: string[]) => Promise<number>
     clearRecycleBin: () => Promise<string[]>

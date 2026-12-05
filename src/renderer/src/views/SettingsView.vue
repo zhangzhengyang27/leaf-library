@@ -31,6 +31,10 @@ import {
   setSearchAnalyticsEnabled
 } from '@renderer/utils/searchAnalytics'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
+import {
+  isSearchAliasEnabled,
+  setSearchAliasEnabled
+} from '@renderer/utils/searchAliasPref'
 import { loadDoubleClickAction, type DoubleClickAction } from './photos/constants/appPreferences'
 import { funnelSummary, readFunnel } from '@renderer/utils/onboardingFunnel'
 import type { UpdateStatus, UpdateEvent } from '../types/update'
@@ -115,6 +119,12 @@ const NAV_META: Record<string, { group: string; keywords: string[] }> = {
 
 const requestedTab = typeof route.query.tab === 'string' ? route.query.tab : ''
 const activeTab = ref(NAV.some((n) => n.id === requestedTab) ? requestedTab : 'general')
+// D-04：拼音/繁简/同义词/拼写纠错开关
+const searchAliasOn = ref(isSearchAliasEnabled())
+function toggleSearchAlias(on: boolean): void {
+  searchAliasOn.value = on
+  setSearchAliasEnabled(on)
+}
 // D-18：本地搜索质量记录开关与摘要
 const searchAnalyticsOn = ref(isSearchAnalyticsEnabled())
 const searchAnalyticsStats = ref(getSearchAnalyticsSummary())
@@ -2567,6 +2577,22 @@ onBeforeUnmount(() => {
                 <code class="rounded bg-surface-1 px-1 py-0.5 text-[10px]"
                   >docs/数据库加密评估-2026-12.md</code
                 >。
+              </p>
+            </section>
+
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-medium text-fg-primary">搜索别名与纠错</h3>
+                <USwitch
+                  size="sm"
+                  :model-value="searchAliasOn"
+                  aria-label="启用搜索别名与纠错"
+                  @update:model-value="toggleSearchAlias"
+                />
+              </div>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                开启后支持拼音全拼/首字母（lo → logo、chengshi → 城市）、常见繁简互转、
+                海报/标志等中英同义词，以及零结果时的一次拼写纠错。关闭后只按原词匹配。
               </p>
             </section>
 

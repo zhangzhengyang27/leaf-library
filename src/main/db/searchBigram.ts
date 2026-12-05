@@ -6,7 +6,12 @@
  * 查询 2 字时同样折成一个 bigram token，走索引命中。
  *
  * 只在字段内部取相邻对，字段之间不跨边界（由 leaf_bigram 四参数分别处理后拼接）。
+ *
+ * D-04：文件名与描述额外写入拼音全拼/首字母 token（如“城市夜景”→chengshiyejing / csyj），
+ * 让 ASCII 查询也能命中中文素材；OCR/正文不折拼音，避免长文本拖慢写入。
  */
+import { pinyinAliases, toSimplified } from './searchAlias'
+
 export function toBigrams(text: string | null | undefined): string {
   if (!text) return ''
   const chars = [...String(text).normalize('NFKC').toLowerCase()].filter((c) => !/\s/u.test(c))
@@ -23,8 +28,21 @@ export function toBigramsOfFields(
   ocrText: string | null | undefined,
   docText: string | null | undefined
 ): string {
-  return [fileName, description, ocrText, docText]
+  const fields = [fileName, description, ocrText, docText]
+  const bigrams = fields
     .map((v) => toBigrams(v))
     .filter(Boolean)
     .join(' ')
+  // D-04：繁体内容同时写一份简体 bigram，让简体查询也能命中繁体文件名/正文。
+  const simplifiedBigrams = fields
+    .map((v) => toBigrams(toSimplified(v ?? '')))
+    .filter(Boolean)
+    .join(' ')
+  // 只给文件名与描述加拼音别名；去重后拼接，避免同一 token 重复写。
+  const aliases = [...new Set([...pinyinAliases(fileName), ...pinyinAliases(description)])]
+  const tokens = [bigrams, simplifiedBigrams, aliases.join(' ')]
+    .join(' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  return [...new Set(tokens)].join(' ')
 }

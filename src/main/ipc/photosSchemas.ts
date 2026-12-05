@@ -32,7 +32,9 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
         desc: z.boolean().optional(),
         cursor: z.string().max(4096).optional(),
         limit: z.number().int().min(1).max(500).optional(),
-        filters: pageFilters.optional()
+        filters: pageFilters.optional(),
+        /** D-04：关闭拼音/繁简/同义词/纠错扩展 */
+        alias: z.boolean().optional()
       })
       .strict()
   ]),

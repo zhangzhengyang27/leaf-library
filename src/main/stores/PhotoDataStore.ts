@@ -738,8 +738,8 @@ export class PhotoDataStore {
     photoRepository.setLastViewed(id)
   }
 
-  searchPhotos(query: string): Photo[] {
-    return photoRepository.searchPhotos(query)
+  searchPhotos(query: string, opts?: { alias?: boolean }): Photo[] {
+    return photoRepository.searchPhotos(query, opts)
   }
 
   filterPhotosByTags(tags: string[]): Photo[] {

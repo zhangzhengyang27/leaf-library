@@ -17,7 +17,7 @@ describe('D-03 2 字检索 bigram', () => {
   it('bigram 归一化：全半角/大小写/空白不跨界', () => {
     expect(toBigrams('城市夜景')).toBe('城市 市夜 夜景')
     expect(toBigrams('ＬＯＧＯ')).toBe('lo og go')
-    expect(toBigramsOfFields('cat', '狗', null, null)).toBe('ca at')
+    expect(toBigramsOfFields('cat', '狗', null, null)).toBe('ca at cat gou')
     expect(toBigrams('a')).toBe('')
   })
 

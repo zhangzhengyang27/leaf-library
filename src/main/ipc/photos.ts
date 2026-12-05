@@ -652,7 +652,7 @@ export function registerPhotoIpcHandlers(
     update: (id: string, updates: Partial<Photo>) => photoStore.updatePhoto(id, updates),
     delete: (id: string) => photoStore.deletePhoto(id),
     deleteMultiple: (ids: string[]) => photoStore.deletePhotos(ids),
-    search: (query: string) => photoStore.searchPhotos(query),
+    search: (query: string, alias?: boolean) => photoStore.searchPhotos(query, { alias }),
     filterByTags: (tags: string[]) => photoStore.filterPhotosByTags(tags),
     getFavorites: () => photoStore.getFavoritePhotos(),
     toggleFavorite: (id: string) => photoStore.toggleFavorite(id),
@@ -692,6 +692,8 @@ export function registerPhotoIpcHandlers(
       limit?: number
       /** 阶段 3：筛选维度语义 spec（渲染层不可传 SQL 片段） */
       filters?: SmartAlbumRules
+      /** D-04：关闭拼音/繁简/同义词/纠错扩展 */
+      alias?: boolean
     }) => {
       const params: unknown[] = []
       let where: string
@@ -753,7 +755,8 @@ export function registerPhotoIpcHandlers(
           where: mergedWhere,
           params: mergedParams,
           query: q,
-          limit: req.limit
+          limit: req.limit,
+          alias: req.alias
         })
         ranked.items = ranked.items.map((p) => ({ ...p, searchHits: explainSearchHits(p, q) }))
         return ranked

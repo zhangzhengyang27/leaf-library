@@ -18,6 +18,7 @@ import { useToast } from '@composables/useToast'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { loadTrashRetentionDays } from './trashRetention'
 import { recordSearch } from '@renderer/utils/searchAnalytics'
+import { isSearchAliasEnabled } from '@renderer/utils/searchAliasPref'
 
 const toast = useToast()
 
@@ -539,7 +540,8 @@ const loadSearchPage = async (
       sort: 'relevance',
       desc: true,
       cursor: reset ? undefined : (searchCursor.value ?? undefined),
-      limit: SEARCH_PAGE_SIZE
+      limit: SEARCH_PAGE_SIZE,
+      alias: isSearchAliasEnabled()
     })
     searchPoolPhotos.value = reset ? page.items : [...searchPoolPhotos.value, ...page.items]
     searchCursor.value = page.nextCursor

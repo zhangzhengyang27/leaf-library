@@ -26,7 +26,7 @@ import { now, chunkIds } from '../repo'
 import { decodePageCursor, encodePageCursor } from '../pageCursor'
 import { TagRepository } from './TagRepository'
 import { buildSmartAlbumWhere, type CompiledWhere, type SmartAlbumRules } from '../smartAlbumRules'
-import { toBigrams } from '../searchBigram'
+import { nearestWord, queryToken, synonymVariants, toSimplified } from '../searchAlias'
 import { extOfFileName, hueBucketOf } from '../../../shared/colorHue'
 import { clusterDuplicates, findSimilar, type PhashItem } from '../photoSimilarity'
 import { kindOfExt, DOC_TEXT_QUERY_EXTENSIONS, type AssetKind } from '@shared/assetTypes'
@@ -1055,13 +1055,39 @@ export class PhotoRepository {
    *   大库下把 O(n) 全表扫降为索引查找；标签名不在 FTS 内，保持 LIKE EXISTS 并联。
    * - 1-2 字符（中文短词常见）或 FTS 异常：回退旧 LIKE 路径（trigram 最短匹配 3 字符）。
    */
-  searchPhotos(query: string): Photo[] {
+  searchPhotos(query: string, opts?: { alias?: boolean }): Photo[] {
     const kw = query.trim()
     if (kw === '') return []
+    const primary = this.searchPhotosCore(kw, opts?.alias !== false)
+    if (opts?.alias === false) return primary
+    // D-04：繁体查询折简体再搜一次，结果按主查询优先合并。
+    const simplified = toSimplified(kw)
+    let merged = primary
+    if (simplified !== kw) merged = mergePhotos(merged, this.searchPhotosCore(simplified))
+    if (merged.length > 0) return merged
+    // D-04：同义词（海报↔poster 等）只在零结果时兜底，避免扩张淹没原词。
+    for (const variant of synonymVariants(kw)) {
+      const extra = this.searchPhotosCore(variant)
+      if (extra.length > 0) return mergePhotos(merged, extra)
+    }
+    // D-04：轻量拼写纠错（仅 ASCII、零结果、候选文件名 5,000 行内）。
+    const corrected = this.suggestSearchCorrection(kw)
+    if (corrected) return this.searchPhotosCore(corrected)
+    return merged
+  }
+
+  /** 实际检索策略；别名包装只在 searchPhotos 外层做，避免递归扩张。 */
+  private searchPhotosCore(kw: string, allowAlias = true): Photo[] {
     const len = [...kw].length
-    if (len === 2) {
+    const ascii = /^[a-z0-9]+$/i.test(kw)
+    if ((len === 2 && allowAlias) || (allowAlias && ascii && len >= 3)) {
       const viaBigram = this.searchViaBigram(kw)
-      if (viaBigram) return viaBigram
+      if (viaBigram && viaBigram.length > 0) {
+        // ASCII ≥3 同时跑 trigram：bigram 命中拼音别名，trigram 命中英文原名。
+        if (!ascii) return viaBigram
+        const viaFts = this.searchViaFts(kw)
+        return viaFts ? mergePhotos(viaBigram, viaFts) : viaBigram
+      }
     }
     if (len >= 3) {
       const viaFts = this.searchViaFts(kw)
@@ -1070,15 +1096,38 @@ export class PhotoRepository {
     return this.searchViaLike(kw)
   }
 
+  /** 零结果时从文件名里找汉明距离 1 的 ASCII 词；读 5,000 行封顶，避免大库拖慢。 */
+  private suggestSearchCorrection(kw: string): string | null {
+    if (!/^[a-z0-9]{4,}$/i.test(kw)) return null
+    try {
+      const rows = this.db
+        .prepare(
+          `SELECT file_name FROM photo_photos WHERE deleted_at IS NULL ORDER BY imported_at DESC LIMIT 5000`
+        )
+        .all() as Array<{ file_name: string }>
+      const tokens = new Set<string>()
+      for (const row of rows) {
+        for (const token of String(row.file_name).toLowerCase().split(/[^a-z0-9]+/)) {
+          if (token.length >= 4) tokens.add(token)
+        }
+      }
+      return nearestWord(kw, tokens)
+    } catch {
+      return null
+    }
+  }
+
   /**
    * D-03：2 字查询走 bigram FTS。标签名仍用 LIKE 并联（标签不在 bigram 表里）。
    * 失败返回 null，由 searchPhotos 回退 LIKE，保证索引损坏时搜索不中断。
    */
   private searchViaBigram(kw: string): Photo[] | null {
     try {
-      const token = toBigrams(kw)
+      const token = queryToken(kw)
       if (!token) return null
-      const match = `"${token.replace(/"/g, '""')}"`
+      // ASCII 查询用前缀匹配：全拼 chengshi 命中 chengshiyejing，首字母 cs 命中 csyj。
+      const escaped = token.replace(/"/g, '""')
+      const match = /^[a-z0-9]+$/i.test(token) ? `"${escaped}"*` : `"${escaped}"`
       const likeKw = `%${escapeLike(kw)}%`
       return this.getBase(
         `deleted_at IS NULL AND (
@@ -1156,10 +1205,19 @@ export class PhotoRepository {
     params?: unknown[]
     query: string
     limit?: number
+    alias?: boolean
   }): PhotoPage {
     const q = opts.query.trim().toLowerCase()
     const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 100), 1), 500)
     if (!q) return { items: [], nextCursor: null, total: 0 }
+    // D-04：先用别名检索收窄候选集（拼音/繁简/同义词/纠错都在 searchPhotos 内），
+    // 再做相关性打分；否则只排序不过滤会把全库都当成“搜索结果”。
+    const matchedIds = this.searchPhotos(q, { alias: opts.alias !== false })
+      .slice(0, 5000)
+      .map((p) => p.id)
+    if (matchedIds.length === 0) return { items: [], nextCursor: null, total: 0 }
+    const idPlaceholders = matchedIds.map(() => '?').join(',')
+    const where = `(${opts.where}) AND photo_photos.id IN (${idPlaceholders})`
     const like = `%${escapeLike(q)}%`
     const prefix = `${escapeLike(q)}%`
     const recentCutoff = now() - 30 * 24 * 60 * 60 * 1000
@@ -1180,16 +1238,16 @@ export class PhotoRepository {
       + CASE WHEN pinned_at IS NOT NULL THEN 25 ELSE 0 END
       + CASE WHEN imported_at > ? THEN 5 ELSE 0 END
     )`
-    const whereParams = opts.params ?? []
+    const whereParams = [...(opts.params ?? []), ...matchedIds]
     const total = (
       this.db
-        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${opts.where}`)
+        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${where}`)
         .get(...whereParams) as { n: number }
     ).n
     const rows = this.db
       .prepare(
         `SELECT photo_photos.* FROM photo_photos
-         WHERE ${opts.where}
+         WHERE ${where}
          ORDER BY (pinned_at IS NOT NULL) DESC, ${scoreSql} DESC, imported_at DESC
          LIMIT ?`
       )
@@ -2351,6 +2409,20 @@ function dateSectionOf(ts: number): string {
 /** LIKE 通配符转义（% _ \） */
 export function escapeLike(input: string): string {
   return input.replace(/[\\%_]/g, (c) => `\\${c}`)
+}
+
+/** 合并多路检索结果：保留前一组顺序，后组只补 id 不重复的项 */
+function mergePhotos(primary: Photo[], extra: Photo[]): Photo[] {
+  if (extra.length === 0) return primary
+  const seen = new Set(primary.map((p) => p.id))
+  const out = primary.slice()
+  for (const p of extra) {
+    if (!seen.has(p.id)) {
+      seen.add(p.id)
+      out.push(p)
+    }
+  }
+  return out
 }
 
 export const photoRepository = new PhotoRepository()
