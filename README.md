@@ -10,6 +10,8 @@
 连同上层的标签、智能夹、语义检索一起，沉淀成可被下一次创作直接调用的本地记忆。
 与 Eagle 的关系见 [`docs/定位与竞品差异.md`](docs/定位与竞品差异.md)——我们是独立实现，不是 Eagle 的替代品或复刻版。
 
+![Leaf 素材库主界面](docs/images/screenshot-main.png)
+
 ## 5 分钟上手
 
 1. **安装**：到 [Releases](https://github.com/zhangzhengyang27/leaf-library/releases/latest) 下载当前平台安装包（macOS `.dmg` / Windows `.exe` / Linux `.AppImage`）。未签名包首次打开需在系统设置里放行，见 [`docs/RELEASE_SIGNING.md`](docs/RELEASE_SIGNING.md)。
