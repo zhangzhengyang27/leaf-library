@@ -104,6 +104,15 @@
             <AppIcon icon="ic_cog" :size="15" />
           </button>
           <button
+            v-if="isRasterImage && props.photos.length > 1"
+            class="pv-icon text-[10px] font-semibold tracking-tight"
+            :class="compareOn ? 'is-on' : ''"
+            title="A/B 对比（并排 / 叠加）"
+            @click="toggleCompare"
+          >
+            A/B
+          </button>
+          <button
             class="pv-icon"
             title="找相似 / 设为壁纸 / 重命名 / 导出 / 移除"
             @click="openMoreMenu"
@@ -600,6 +609,121 @@
               :on-retry="retryFailedThumb"
               retry-label="重新生成缩略图"
             />
+          </div>
+          <!-- F-13：A/B 对比层。并排看构图差异，叠加看位移/配色，透明度可调 -->
+          <div
+            v-if="compareOn && comparePhoto"
+            class="absolute inset-0 z-30 flex flex-col bg-[#0b0b0c]"
+            @click.stop
+          >
+            <div
+              class="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2 text-xs text-white/80"
+            >
+              <span class="font-medium text-white/90">A/B 对比</span>
+              <button
+                class="rounded px-1.5 py-0.5 hover:bg-white/15"
+                title="上一张"
+                @click="cycleCompare(-1)"
+              >
+                ‹
+              </button>
+              <span class="max-w-[38vw] truncate" :title="comparePhoto.fileName">
+                B：{{ comparePhoto.fileName }}
+              </span>
+              <button
+                class="rounded px-1.5 py-0.5 hover:bg-white/15"
+                title="下一张"
+                @click="cycleCompare(1)"
+              >
+                ›
+              </button>
+              <button
+                class="rounded px-2 py-0.5 hover:bg-white/15"
+                :class="compareMode === 'split' ? 'bg-white/15' : ''"
+                @click="compareMode = 'split'"
+              >
+                并排
+              </button>
+              <button
+                class="rounded px-2 py-0.5 hover:bg-white/15"
+                :class="compareMode === 'overlay' ? 'bg-white/15' : ''"
+                @click="compareMode = 'overlay'"
+              >
+                叠加
+              </button>
+              <label v-if="compareMode === 'overlay'" class="flex items-center gap-2">
+                透明度
+                <input
+                  v-model.number="compareOpacity"
+                  type="range"
+                  min="0.05"
+                  max="0.95"
+                  step="0.05"
+                  class="w-24 accent-white"
+                />
+                <span class="w-8 tabular-nums text-white/60"
+                  >{{ Math.round(compareOpacity * 100) }}%</span
+                >
+              </label>
+              <button
+                class="ml-auto rounded px-2 py-0.5 hover:bg-white/15"
+                @click="compareOn = false"
+              >
+                关闭
+              </button>
+            </div>
+
+            <div v-if="compareMode === 'split'" class="flex min-h-0 flex-1">
+              <div
+                class="relative flex min-w-0 flex-1 items-center justify-center border-r border-white/10 p-2"
+              >
+                <img
+                  :src="previewSrc"
+                  :alt="photo.fileName"
+                  class="max-h-full max-w-full object-contain"
+                  draggable="false"
+                />
+                <span
+                  class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+                >
+                  A · {{ photo.fileName }}
+                </span>
+              </div>
+              <div class="relative flex min-w-0 flex-1 items-center justify-center p-2">
+                <img
+                  :src="compareUrl(comparePhoto)"
+                  :alt="comparePhoto.fileName"
+                  class="max-h-full max-w-full object-contain"
+                  draggable="false"
+                />
+                <span
+                  class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+                >
+                  B · {{ comparePhoto.fileName }}
+                </span>
+              </div>
+            </div>
+
+            <div v-else class="relative min-h-0 flex-1">
+              <img
+                :src="previewSrc"
+                :alt="photo.fileName"
+                class="absolute inset-0 m-auto max-h-full max-w-full object-contain"
+                draggable="false"
+              />
+              <img
+                :src="compareUrl(comparePhoto)"
+                :alt="comparePhoto.fileName"
+                class="absolute inset-0 m-auto max-h-full max-w-full object-contain"
+                :style="{ opacity: compareOpacity }"
+                draggable="false"
+              />
+              <span
+                class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+              >
+                A + B 叠加 · 拖动滑杆调整 B 的透明度
+              </span>
+            </div>
           </div>
           <!-- M1 标注 overlay：只在图片态、标注模式开着、自然尺寸已知时挂载。
                不设 z-index（DOM 序在缩放 HUD 之前），滚轮缩放经 stage 的 wheel 照常生效 -->
@@ -1098,6 +1222,7 @@ watch(slideLoop, (on) => {
 
 function startSlideshow(): void {
   if (props.photos.length <= 1) return
+  compareOn.value = false
   slideshow.value = true
   if (slideTimer) clearInterval(slideTimer)
   slideTimer = setInterval(() => {
@@ -1986,6 +2111,52 @@ const openWallpaperMenu = (x: number, y: number): void => {
 /** PDF/AI 也归 kind='image'（要进缩略图与文档索引链路），但按位图设计的动作对它们无意义 */
 const isRasterImage = computed(
   () => props.photo?.kind === 'image' && !/\.(pdf|ai)$/i.test(props.photo.fileName)
+)
+
+// —— F-13 A/B 对比：并排 / 叠加，叠加可调透明度 ——
+const compareOn = ref(false)
+const compareId = ref<string | null>(null)
+const compareMode = ref<'split' | 'overlay'>('split')
+const compareOpacity = ref(0.5)
+const compareCandidates = computed(() =>
+  props.photos.filter(
+    (p) => p.id !== props.photo?.id && p.kind === 'image' && !/\.(pdf|ai)$/i.test(p.fileName)
+  )
+)
+const comparePhoto = computed(
+  () => compareCandidates.value.find((p) => p.id === compareId.value) ?? null
+)
+
+function compareUrl(p: Photo): string {
+  return getImageUrl(p.filePath)
+}
+
+function cycleCompare(step: number): void {
+  const list = compareCandidates.value
+  if (list.length === 0) return
+  const current = list.findIndex((p) => p.id === compareId.value)
+  const next = (current + step + list.length) % list.length
+  compareId.value = list[next]!.id
+}
+
+function toggleCompare(): void {
+  if (compareOn.value) {
+    compareOn.value = false
+    return
+  }
+  if (!isRasterImage.value) return
+  if (!comparePhoto.value) compareId.value = compareCandidates.value[0]?.id ?? null
+  compareOn.value = comparePhoto.value !== null
+}
+
+watch(
+  () => props.photo?.id,
+  (id) => {
+    if (!compareOn.value) return
+    // 主图切到 B 时自动换一张候选，避免对比层瞬间失效
+    if (compareId.value === id) compareId.value = compareCandidates.value[0]?.id ?? null
+    if (!comparePhoto.value) compareOn.value = false
+  }
 )
 
 const shortcutHint = computed((): string => {
