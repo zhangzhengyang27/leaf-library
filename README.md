@@ -98,6 +98,8 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 ## 参与与合规
 
 - 参与开发：[CONTRIBUTING.md](CONTRIBUTING.md)；行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- 提问/讨论：[GitHub Discussions](https://github.com/zhangzhengyang27/leaf-library/discussions)；反馈渠道与响应节奏见 [docs/社区与支持.md](docs/社区与支持.md)
+- 贡献者名单：[CONTRIBUTORS.md](CONTRIBUTORS.md)；赞助：[GitHub Sponsors](https://github.com/sponsors/zhangzhengyang27)
 - 隐私说明：[PRIVACY.md](PRIVACY.md)；使用条款：[TERMS.md](TERMS.md)
 - 安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 Issue
 - 变更记录：[CHANGELOG.md](CHANGELOG.md)；待办与路线：[docs/BACKLOG.md](docs/BACKLOG.md)

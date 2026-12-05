@@ -6,3 +6,9 @@ contact_links:
   - name: 使用与开发文档
     url: https://github.com/zhangzhengyang27/leaf-library/tree/main/docs
     about: 先查文档，可能已有答案
+  - name: 使用提问 / 工作流讨论
+    url: https://github.com/zhangzhengyang27/leaf-library/discussions
+    about: 不确定是不是 bug，或想讨论素材管理流程，请到 Discussions
+  - name: 社区与支持说明
+    url: https://github.com/zhangzhengyang27/leaf-library/blob/main/docs/社区与支持.md
+    about: 反馈渠道、响应节奏、赞助用途与安全披露
