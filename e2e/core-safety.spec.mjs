@@ -17,6 +17,7 @@ const MAIN_ENTRY = join(ROOT, 'out/main/index.js')
 let app = null
 let userDataDir = null
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- JS spec 无 TS 返回类型
 const getMainWindow = async () => {
   const deadline = Date.now() + 30000
   while (Date.now() < deadline) {

@@ -92,7 +92,7 @@
             title="选择图片作为自定义缩略图"
             @click="chooseCustomThumbnail"
           >
-            <AppIcon icon="ic-toolbar-crop" :size="15" />
+            <AppIcon icon="ic_photo" :size="15" />
           </button>
           <button
             v-if="photo.kind === 'image' || photo.kind === 'video'"
@@ -100,7 +100,7 @@
             title="恢复原图缩略图"
             @click="clearCustomThumbnail"
           >
-            <AppIcon icon="ic-refresh" :size="15" />
+            <AppIcon icon="ic_refresh" :size="15" />
           </button>
           <button
             class="pv-icon"
