@@ -1,0 +1,7 @@
+fileName,rating,favorite,description,tags,sourceUrl
+01-设计参考-日落渐变.svg,5,是,暖色日落渐变封面参考，用于活动主视觉与公众号题图。,"设计参考|渐变|暖色|封面",https://example.com/inspiration/sunset-gradient
+02-设计参考-字体样张.svg,4,否,宋体/无衬线对比样张，记录字号与字重层级。,"设计参考|字体|排版|样张",https://example.com/inspiration/type-specimen
+03-工程素材-处理链路.svg,5,是,Leaf 素材处理链路示意图：导入→解析→索引→检索。,"工程素材|架构图|处理链路|文档",https://example.com/docs/architecture
+04-工程素材-导入日志.txt,3,否,一段带 EBUSY 重试的导入日志，用来演示按正文/备注搜索排错。,"工程素材|日志|排错|EBUSY",
+05-网页剪藏-编辑排版.svg,4,否,编辑排版风格落地页参考，三段式信息结构。,"网页剪藏|排版|落地页|参考",https://example.com/blog/editorial-layout
+06-网页剪藏-产品文章.svg,5,是,本地优先素材库的 7 个设计取舍，产品思路参考。,"网页剪藏|产品思考|竞品|文章",https://example.com/blog/local-first-library

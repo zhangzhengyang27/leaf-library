@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7d9c4"/>
+      <stop offset="0.45" stop-color="#e88b6a"/>
+      <stop offset="1" stop-color="#3d3b7a"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f4858"/>
+      <stop offset="1" stop-color="#101820"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="900" cy="210" r="92" fill="#ffe8b0" opacity="0.92"/>
+  <path d="M0 590 C220 500 360 610 560 545 C760 480 940 560 1200 470 L1200 800 L0 800 Z" fill="url(#hill)"/>
+  <path d="M0 680 C260 610 420 700 650 640 C860 585 1020 650 1200 600 L1200 800 L0 800 Z" fill="#0a1116" opacity="0.9"/>
+  <g fill="#ffffff" opacity="0.85" font-family="Inter, Arial, sans-serif">
+    <text x="72" y="112" font-size="26" letter-spacing="8">COLOR STUDY</text>
+    <text x="72" y="174" font-size="64" font-weight="700">Sunset / 03</text>
+    <text x="72" y="220" font-size="22" opacity="0.75">warm gradient · editorial cover</text>
+  </g>
+</svg>

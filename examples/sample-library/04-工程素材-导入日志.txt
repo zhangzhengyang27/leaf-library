@@ -1,0 +1,14 @@
+2026-12-05T09:12:44.118Z INFO  import.start batch=42 files=6
+2026-12-05T09:12:44.203Z INFO  db.migrate version=19 ok
+2026-12-05T09:12:45.007Z INFO  thumb.generate id=p_01 size=256 ok
+2026-12-05T09:12:45.220Z WARN  ocr.skip id=p_04 reason=ocr:enabled=false
+2026-12-05T09:12:46.031Z INFO  vector.index id=p_01 dims=512 ok
+2026-12-05T09:12:46.442Z ERROR export.write path=交付包/design.zip code=EBUSY
+2026-12-05T09:12:46.443Z WARN  export.retry attempt=1 max=3
+2026-12-05T09:12:47.915Z INFO  export.write retry=1 ok bytes=1843200
+2026-12-05T09:12:48.002Z INFO  import.done ok=6 skipped=0 failed=0 total_ms=3884
+
+排查提示：
+- EBUSY 通常是目标文件被网盘/杀毒软件占用，重试或换目录即可。
+- ocr.skip 不是错误，是设置里没开 OCR。
+- 搜索这段日志可用 `note:` 或直接搜 `EBUSY`。

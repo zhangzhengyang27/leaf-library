@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#f8fafc"/>
+  <rect x="64" y="56" width="1072" height="688" rx="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+  <rect x="64" y="56" width="1072" height="54" rx="22" fill="#eef2ff"/>
+  <g font-family="Inter, Arial, sans-serif">
+    <text x="96" y="90" font-size="18" fill="#4338ca">收藏 · 2026-12-05</text>
+    <text x="900" y="90" font-size="16" fill="#64748b">来源已保存</text>
+    <text x="104" y="180" font-size="42" font-weight="700" fill="#0f172a">本地优先素材库的 7 个设计取舍</text>
+    <text x="104" y="220" font-size="18" fill="#64748b">为什么不做云同步、为什么保留原文件路径、为什么先做搜索</text>
+  </g>
+  <line x1="104" y1="252" x2="1096" y2="252" stroke="#e2e8f0"/>
+  <g font-family="Inter, Arial, sans-serif" font-size="20" fill="#334155">
+    <text x="104" y="306">1. 库是索引，不是文件仓库：原文件留在自己的目录，迁移不锁死。</text>
+    <text x="104" y="348">2. 导入先可用后智能：缩略图优先，OCR/向量在空闲时补。</text>
+    <text x="104" y="390">3. 搜索先保证“找得到”：字段语法、拼音、2 字中文与零结果建议。</text>
+    <text x="104" y="432">4. AI 默认只读缩略图，可切仅本地；每条调用有成本与去向。</text>
+    <text x="104" y="474">5. 批量动作必须可预览、可停止、可撤销。</text>
+    <text x="104" y="516">6. 插件是扩展，不是权限后门：manifest 声明、运行时检查。</text>
+    <text x="104" y="558">7. 数据能带走：CSV/JSON、XMP、分享页与 MCP。</text>
+  </g>
+  <rect x="104" y="618" width="240" height="44" rx="22" fill="#e0e7ff"/>
+  <text x="224" y="646" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" fill="#3730a3">tag: 产品思考</text>
+  <rect x="360" y="618" width="200" height="44" rx="22" fill="#dcfce7"/>
+  <text x="460" y="646" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="16" fill="#166534">tag: 竞品</text>
+</svg>

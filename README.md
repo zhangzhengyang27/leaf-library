@@ -26,6 +26,9 @@
 - **工程素材**：代码截图、图标、字体统一入库，用 `ext:svg`、`ext:ttf` 和标签快速定位。
 - **网页剪藏**：装浏览器剪藏插件，网页正文与截图存进库；外部 AI 可通过本地 MCP 只读检索。
 
+想直接试：导入 [`examples/sample-library`](examples/sample-library/README.md) 的 6 个原创素材，
+按里面的 3 个场景走一遍（设计参考 / 工程素材 / 网页剪藏），5 分钟能跑完“收集→描述→找回”。
+
 数据默认在 `<userData>/leaf.db` 与 `images/`，可用「设置 → 数据与备份」导出；迁移旧库见 [`docs/数据迁移-从工具箱.md`](docs/数据迁移-从工具箱.md)。
 
 ## 为什么叫 Leaf Library
