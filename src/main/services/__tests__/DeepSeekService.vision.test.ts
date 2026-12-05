@@ -561,14 +561,14 @@ describe('batchVisionMeta（批量看图打标）', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('入参超 200 条截断（与文本链同一上限）', async () => {
+  it('入参超 1,000 条截断（与文本链同一上限）', async () => {
     await configureVision()
     repos.photoRepository.getPhotoById.mockImplementation((id: string) => makePhoto({ id }))
     fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
-    const ids = Array.from({ length: 210 }, (_, i) => `img${i}`)
+    const ids = Array.from({ length: 1010 }, (_, i) => `img${i}`)
     const r = await batchVisionMeta(ids)
-    expect(r.requested).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(200)
+    expect(r.requested).toBe(1000)
+    expect(fetchMock).toHaveBeenCalledTimes(1000)
   }, 60000)
 
   it('E-08 取消在飞任务：当前条完成后停止，已完成部分保留', async () => {
