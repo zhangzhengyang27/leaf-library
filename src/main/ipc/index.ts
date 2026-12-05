@@ -27,6 +27,7 @@ export { registerPluginsIpcHandlers } from './plugins'
 export { registerScreenshotIpcHandlers } from './screenshots'
 export { registerDeepSeekIpcHandlers } from './deepseek'
 export { registerShortcutIpcHandlers } from './shortcuts'
+export { registerVideoIpcHandlers } from './video'
 
 // 导出工具函数
 export { registerHandlers, registerPrefixedHandlers } from './utils'

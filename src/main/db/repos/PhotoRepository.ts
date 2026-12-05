@@ -935,6 +935,10 @@ export class PhotoRepository {
         this.db
           .prepare(`DELETE FROM photo_vectors WHERE photo_id IN (${placeholders})`)
           .run(...chunk)
+        // D-15 视频镜头同样无外键；不干净会让重导入的新素材复用旧镜头行
+        this.db
+          .prepare(`DELETE FROM photo_video_shots WHERE photo_id IN (${placeholders})`)
+          .run(...chunk)
         this.db.prepare(`DELETE FROM photo_photos WHERE id IN (${placeholders})`).run(...chunk)
         for (const t of tagCounts) this.tagRepo.bumpUsage(t.tag_id, -t.n)
       }

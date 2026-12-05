@@ -151,6 +151,45 @@
             />
           </video>
         </div>
+        <!-- D-15：镜头条。有缓存直接显示；没有时手动触发检测（长视频会起多个 ffmpeg） -->
+        <div v-if="isVideoInline" class="w-full max-w-2xl">
+          <div v-if="videoShots.length" class="flex gap-1 overflow-x-auto pb-1">
+            <button
+              v-for="shot in videoShots"
+              :key="shot.idx"
+              class="group relative shrink-0 overflow-hidden rounded border border-white/15 hover:border-brand-400"
+              :title="`镜头 ${shot.idx + 1} · ${formatVideoTime(shot.startMs / 1000)}`"
+              @click="seekVideoToMs(shot.startMs)"
+            >
+              <img
+                v-if="shot.thumbDataUrl"
+                :src="shot.thumbDataUrl"
+                :alt="`镜头 ${shot.idx + 1}`"
+                class="h-12 w-20 object-cover"
+              />
+              <span
+                v-else
+                class="flex h-12 w-20 items-center justify-center bg-white/10 text-[10px] text-white/60"
+                >{{ shot.idx + 1 }}</span
+              >
+              <span
+                class="absolute bottom-0 left-0 right-0 bg-black/55 text-center text-[9px] text-white/90"
+                >{{ formatVideoTime(shot.startMs / 1000) }}</span
+              >
+            </button>
+          </div>
+          <div v-else class="flex items-center gap-2 text-[11px] text-white/60">
+            <button
+              class="rounded bg-white/10 px-2 py-1 hover:bg-white/20 disabled:cursor-wait disabled:opacity-50"
+              :disabled="videoShotsBusy"
+              @click="detectVideoScenes"
+            >
+              {{ videoShotsBusy ? '识别镜头中…' : '识别镜头 / 关键帧' }}
+            </button>
+            <span v-if="videoShotsError" class="text-danger-300">{{ videoShotsError }}</span>
+            <span v-else>按画面切换切分，可点缩略图跳转</span>
+          </div>
+        </div>
         <!-- M2：atMs 标注刻度条（有标注才出现；时长未知时不渲染，percent 恒 0 也不会画出假点）。
              hover 浮层用共用组件 AnnotationTickRail——原生 title 贴近边缘会被本容器 overflow-hidden 裁掉 -->
         <AnnotationTickRail
@@ -1719,6 +1758,52 @@ const isAudio = computed(() => props.photo?.kind === 'audio')
 
 // —— 六期：视频逐帧步进 / 倍速 ——
 const videoRef = ref<HTMLVideoElement | null>(null)
+// D-15：镜头/关键帧
+interface VideoShotRow {
+  idx: number
+  startMs: number
+  endMs: number
+  thumbDataUrl?: string
+}
+const videoShots = ref<VideoShotRow[]>([])
+const videoShotsBusy = ref(false)
+const videoShotsError = ref('')
+
+async function loadVideoShots(): Promise<void> {
+  const id = props.photo?.id
+  videoShots.value = []
+  videoShotsError.value = ''
+  if (!id || props.photo?.kind !== 'video') return
+  try {
+    videoShots.value = await window.api.video.getShots(id)
+  } catch {
+    /* 缓存读不到就当没识别过 */
+  }
+}
+
+async function detectVideoScenes(): Promise<void> {
+  const id = props.photo?.id
+  if (!id || videoShotsBusy.value) return
+  videoShotsBusy.value = true
+  videoShotsError.value = ''
+  try {
+    const r = await window.api.video.detectShots(id)
+    if (r.ok) videoShots.value = r.shots
+    else videoShotsError.value = r.error
+  } catch (error) {
+    videoShotsError.value = (error as Error).message
+  } finally {
+    videoShotsBusy.value = false
+  }
+}
+
+watch(
+  () => [props.photo?.id, props.photo?.kind] as const,
+  () => {
+    void loadVideoShots()
+  },
+  { immediate: true }
+)
 /** 音频播放器：空格键走 toggle；M2 时间点笔记读 getTimeSec、刻度点击走 seekToSec */
 const audioPlayerRef = ref<{
   toggle: () => Promise<void>

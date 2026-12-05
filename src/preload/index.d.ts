@@ -29,6 +29,14 @@ export interface ShortcutValidationResult {
   error?: string
 }
 
+/** D-15：视频镜头 */
+export interface VideoShot {
+  idx: number
+  startMs: number
+  endMs: number
+  thumbDataUrl?: string
+}
+
 export interface AiTextProviderConfig {
   provider: AiTextProviderId
   label: string
@@ -1351,6 +1359,11 @@ export interface API {
     subtitles: (
       photoId: string
     ) => Promise<Array<{ label: string; srclang?: string; vtt: string; isDefault: boolean }>>
+    /** D-15：已缓存镜头；thumbDataUrl 可直接喂 <img> */
+    getShots: (photoId: string) => Promise<VideoShot[]>
+    detectShots: (
+      photoId: string
+    ) => Promise<{ ok: true; shots: VideoShot[] } | { ok: false; error: string }>
   }
   // 搜索链：中文分词
   search: {

@@ -44,6 +44,7 @@ import { m031_taken_sort_index } from './031_taken_sort_index'
 import { m032_search_bigram } from './032_search_bigram'
 import { m033_vector_encoding } from './033_vector_encoding'
 import { m034_ocr_confidence } from './034_ocr_confidence'
+import { m035_video_shots } from './035_video_shots'
 
 export const migrations: Migration[] = [
   m001_library_init,
@@ -78,5 +79,6 @@ export const migrations: Migration[] = [
   m031_taken_sort_index,
   m032_search_bigram,
   m033_vector_encoding,
-  m034_ocr_confidence
+  m034_ocr_confidence,
+  m035_video_shots
 ]

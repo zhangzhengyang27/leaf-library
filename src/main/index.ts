@@ -28,7 +28,8 @@ import {
   registerAnnotationIpcHandlers,
   registerPluginsIpcHandlers,
   registerScreenshotIpcHandlers,
-  registerShortcutIpcHandlers
+  registerShortcutIpcHandlers,
+  registerVideoIpcHandlers
 } from './ipc'
 // 主进程模块
 import {
@@ -236,6 +237,7 @@ if (!gotTheLock) {
     // 注册所有 IPC 处理器（模块化）
     registerNotificationIpcHandlers()
     registerShortcutIpcHandlers()
+    registerVideoIpcHandlers()
     registerTagIpcHandlers(tagStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(

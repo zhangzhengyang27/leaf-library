@@ -551,7 +551,10 @@ const api: API = {
   },
   // P1：视频同目录字幕（只传 id，路径由主进程从库里取）
   video: {
-    subtitles: (photoId) => ipcRenderer.invoke('video:subtitles', String(photoId ?? ''))
+    subtitles: (photoId) => ipcRenderer.invoke('video:subtitles', String(photoId ?? '')),
+    // D-15：镜头/关键帧（打开预览时读缓存；手动触发检测）
+    getShots: (photoId) => ipcRenderer.invoke('video:getShots', String(photoId ?? '')),
+    detectShots: (photoId) => ipcRenderer.invoke('video:detectShots', String(photoId ?? ''))
   },
   // P1 图片就地编辑：只传 id 与枚举，路径由主进程从库里取
   edit: {
