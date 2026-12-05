@@ -153,7 +153,7 @@
           @seek="seekVideoToMs"
         />
         <!-- 六期：视频逐帧步进 / 倍速；M2 追加「时间点笔记」小键 -->
-        <div v-if="isVideo && canInlinePlay" class="flex items-center gap-2 text-white">
+        <div v-if="isVideo && canInlinePlay" class="flex flex-wrap items-center gap-2 text-white">
           <button
             class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
             :title="`后退一帧（${frameStepLabel}）`"
@@ -174,6 +174,41 @@
             @click="cyclePlaybackRate"
           >
             {{ playbackRateLabel }}
+          </button>
+          <!-- F-07：A/B 循环。起止都设好后，≤30 秒片段自动进入循环，长片段手动开 -->
+          <button
+            class="rounded px-2 py-1 text-xs"
+            :class="videoLoopStart != null ? 'bg-brand-500/80' : 'bg-white/10 hover:bg-white/20'"
+            title="把当前时间设为循环起点 A"
+            @click="setVideoLoopStart"
+          >
+            A{{ videoLoopStart != null ? ` ${formatVideoTime(videoLoopStart)}` : '' }}
+          </button>
+          <button
+            class="rounded px-2 py-1 text-xs"
+            :class="videoLoopEnd != null ? 'bg-brand-500/80' : 'bg-white/10 hover:bg-white/20'"
+            :disabled="videoLoopStart == null"
+            title="把当前时间设为循环终点 B（先设 A）"
+            @click="setVideoLoopEnd"
+          >
+            B{{ videoLoopEnd != null ? ` ${formatVideoTime(videoLoopEnd)}` : '' }}
+          </button>
+          <button
+            v-if="videoAbSpan != null"
+            class="rounded px-2 py-1 text-xs"
+            :class="videoAbLoop ? 'bg-brand-500/80' : 'bg-white/10 hover:bg-white/20'"
+            :title="`A/B 循环：${formatVideoTime(videoLoopStart ?? 0)} – ${formatVideoTime(videoLoopEnd ?? 0)}`"
+            @click="videoAbEnabled = !videoAbEnabled"
+          >
+            {{ videoAbLoop ? 'AB 循环中' : 'AB 循环' }}
+          </button>
+          <button
+            v-if="videoLoopStart != null || videoLoopEnd != null"
+            class="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+            title="清除 A/B 循环"
+            @click="clearVideoLoop"
+          >
+            AB×
           </button>
           <button
             class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
@@ -2290,6 +2325,62 @@ async function loadAnnotations(): Promise<void> {
 // 探测值，再不行就 0——0 的语义是「不可用」，刻度不渲染、笔记键禁用，不硬造位置。
 const videoDurationSec = ref(0)
 
+// F-07：A/B 循环。A/B 都是绝对秒；≤30 秒片段在设 B 时自动开循环
+const videoLoopStart = ref<number | null>(null)
+const videoLoopEnd = ref<number | null>(null)
+const videoAbEnabled = ref(false)
+const VIDEO_AB_AUTO_LOOP_SEC = 30
+
+const videoAbSpan = computed(() => {
+  const a = videoLoopStart.value
+  const b = videoLoopEnd.value
+  return a != null && b != null && b > a ? b - a : null
+})
+const videoAbLoop = computed(() => videoAbEnabled.value && videoAbSpan.value != null)
+
+function formatVideoTime(sec: number): string {
+  const safe = Number.isFinite(sec) && sec > 0 ? sec : 0
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  const seconds = Math.floor(safe % 60)
+  const tenths = Math.floor((safe % 1) * 10)
+  const mm = String(minutes).padStart(2, '0')
+  const ss = String(seconds).padStart(2, '0')
+  return hours > 0 ? `${hours}:${mm}:${ss}.${tenths}` : `${minutes}:${ss}.${tenths}`
+}
+
+function currentVideoTime(): number | null {
+  const v = videoRef.value
+  if (!v || !Number.isFinite(v.currentTime)) return null
+  return Math.max(0, v.currentTime)
+}
+
+function setVideoLoopStart(): void {
+  const t = currentVideoTime()
+  if (t == null) return
+  videoLoopStart.value = t
+  if (videoLoopEnd.value != null && videoLoopEnd.value <= t) videoLoopEnd.value = null
+  videoAbEnabled.value = false
+}
+
+function setVideoLoopEnd(): void {
+  const t = currentVideoTime()
+  const a = videoLoopStart.value
+  if (t == null || a == null) return
+  if (t <= a) {
+    useToast().error('B 点需在 A 点之后', { description: '先把播放头移到 A 之后，再设终点' })
+    return
+  }
+  videoLoopEnd.value = t
+  videoAbEnabled.value = t - a <= VIDEO_AB_AUTO_LOOP_SEC
+}
+
+function clearVideoLoop(): void {
+  videoLoopStart.value = null
+  videoLoopEnd.value = null
+  videoAbEnabled.value = false
+}
+
 function refreshVideoDuration(): void {
   const d = videoRef.value?.duration
   // typeof 收窄 + isFinite 双保险：undefined / NaN / Infinity 都进不了赋值分支
@@ -2308,6 +2399,13 @@ function onVideoMeta(): void {
 function onVideoTime(): void {
   // 元数据晚到时 timeupdate 先来：补一次时长探测
   if (!(videoDurationSec.value > 0)) refreshVideoDuration()
+  // F-07：A/B 循环只在播放中回跳，暂停时拖到 B 之后不会被强行拉回
+  const v = videoRef.value
+  const a = videoLoopStart.value
+  const b = videoLoopEnd.value
+  if (v && videoAbLoop.value && a != null && b != null && !v.paused && v.currentTime >= b) {
+    v.currentTime = a
+  }
 }
 
 const videoNoteOpen = ref(false)
@@ -2429,6 +2527,7 @@ watch(
     videoNoteOpen.value = false
     audioNoteOpen.value = false
     videoDurationSec.value = 0
+    clearVideoLoop()
     void loadAnnotations()
   },
   { immediate: true }
