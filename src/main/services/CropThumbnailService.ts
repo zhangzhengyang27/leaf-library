@@ -24,7 +24,14 @@ export interface CropSidecar {
   updatedAt: number
 }
 
+const CROP_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function assertSafePhotoId(photoId: string): void {
+  if (!CROP_ID_RE.test(photoId)) throw new Error('素材 id 不合法')
+}
+
 export function cropSidecarPath(photoId: string): string {
+  assertSafePhotoId(photoId)
   return join(activeSubdir('crops'), `${photoId}.json`)
 }
 
@@ -50,8 +57,11 @@ export async function applyCropThumbnail(
 
   const rect = normalizeCropRect(input)
   const meta = await sharp(photo.filePath).metadata()
-  const sourceWidth = meta.width ?? 0
-  const sourceHeight = meta.height ?? 0
+  // 预览缩略图会按 EXIF 摆正；裁切坐标也必须基于摆正后的画面，否则手机竖拍会裁错边。
+  const orientation = meta.orientation ?? 1
+  const swap = orientation >= 5 && orientation <= 8
+  const sourceWidth = swap ? (meta.height ?? 0) : (meta.width ?? 0)
+  const sourceHeight = swap ? (meta.width ?? 0) : (meta.height ?? 0)
   if (sourceWidth <= 0 || sourceHeight <= 0) throw new Error('无法读取原图尺寸')
 
   const left = Math.floor(rect.x * sourceWidth)
@@ -65,6 +75,7 @@ export async function applyCropThumbnail(
   const tmp = `${out}.crop-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
   try {
     await sharp(photo.filePath)
+      .rotate() // 与缩略图管线一致：先按 EXIF 摆正，再按摆正后的像素坐标 extract
       .extract({ left, top, width, height })
       .resize(1024, 1024, { fit: 'cover', position: 'centre' })
       .jpeg({ quality: 88 })
@@ -83,11 +94,24 @@ export async function applyCropThumbnail(
     sourceHeight,
     updatedAt: Date.now()
   }
-  writeFileSync(cropSidecarPath(photo.id), JSON.stringify(sidecar, null, 2), 'utf8')
+  const sidecarPath = cropSidecarPath(photo.id)
+  const sidecarTmp = `${sidecarPath}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+  try {
+    writeFileSync(sidecarTmp, JSON.stringify(sidecar, null, 2), 'utf8')
+    renameSync(sidecarTmp, sidecarPath)
+  } catch (err) {
+    rmSync(sidecarTmp, { force: true })
+    throw err
+  }
   return { rect, sourceWidth, sourceHeight }
 }
 
-export function clearCropThumbnail(photoId: string): void {
+export function clearCropSidecar(photoId: string): void {
   rmSync(cropSidecarPath(photoId), { force: true })
+}
+
+export function clearCropThumbnail(photoId: string): void {
+  // 先清 custom 再删 sidecar：custom 清理失败时保留参数，避免出现「有封面但无记录」
   getThumbnailService().clearCustom(photoId)
+  clearCropSidecar(photoId)
 }

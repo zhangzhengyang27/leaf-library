@@ -36,6 +36,7 @@ export interface StartTaskInput {
 
 interface TaskInternal extends TaskSnapshot {
   samples: Array<{ t: number; current: number }>
+  pausedAt?: number
   cancelHandler?: () => void
   pauseHandler?: (paused: boolean) => void
 }
@@ -88,7 +89,7 @@ export class TaskRegistry {
     if (typeof patch.current === 'number') {
       task.current = Math.max(0, Math.min(patch.current, task.total || patch.current))
       const last = task.samples[task.samples.length - 1]
-      if (!last || last.current !== task.current) {
+      if (task.status !== 'paused' && (!last || last.current !== task.current)) {
         task.samples.push({ t: now, current: task.current })
         if (task.samples.length > MAX_SAMPLES) task.samples.shift()
       }
@@ -123,7 +124,10 @@ export class TaskRegistry {
   finish(id: string): void {
     const task = this.tasks.get(id)
     if (!task) return
+    // 终态不可被 finally 里的 finish 覆盖：失败/取消必须保留原始结果
+    if (task.status === 'failed' || task.status === 'cancelled' || task.status === 'done') return
     task.status = 'done'
+    task.pausedAt = undefined
     if (task.total > 0) task.current = task.total
     task.etaSec = 0
     task.updatedAt = Date.now()
@@ -133,6 +137,7 @@ export class TaskRegistry {
     const task = this.tasks.get(id)
     if (!task) return
     task.status = 'failed'
+    task.pausedAt = undefined
     task.error = error.slice(0, 500)
     task.updatedAt = Date.now()
   }
@@ -144,6 +149,7 @@ export class TaskRegistry {
     }
     task.cancelHandler?.()
     task.status = 'cancelled'
+    task.pausedAt = undefined
     task.updatedAt = Date.now()
     return true
   }
@@ -152,8 +158,20 @@ export class TaskRegistry {
     const task = this.tasks.get(id)
     if (!task || !task.pausable) return false
     if (task.status !== 'running' && task.status !== 'paused') return false
+    if (paused === (task.status === 'paused')) return true
     task.pauseHandler?.(paused)
-    task.status = paused ? 'paused' : 'running'
+    if (paused) {
+      task.pausedAt = Date.now()
+      task.status = 'paused'
+      task.etaSec = null
+    } else {
+      // 暂停时长不该算进速度/ETA：把采样窗口整体后移，再重置采样
+      const pausedFor = task.pausedAt ? Date.now() - task.pausedAt : 0
+      task.startedAt += pausedFor
+      task.samples = [{ t: Date.now(), current: task.current }]
+      task.pausedAt = undefined
+      task.status = 'running'
+    }
     task.updatedAt = Date.now()
     return true
   }
@@ -174,6 +192,7 @@ export class TaskRegistry {
   }
 
   list(): TaskSnapshot[] {
+    this.prune()
     return [...this.tasks.values()]
       .sort((a, b) => {
         const rank = (s: TaskStatus): number =>

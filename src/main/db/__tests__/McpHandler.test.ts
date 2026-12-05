@@ -529,11 +529,11 @@ describe('McpHandler', () => {
     expect(annoData.items[0].body).toBe('客户要求留白')
   })
 
-  it('E-16 智能夹 CRUD：创建/改规则/软删，dryRun 不写库', async () => {
+  it('E-16 智能夹 CRUD：创建/改规则/软删，dryRun 不写库，坏规则拒绝', async () => {
     const created = await handleMcpJsonRpc(
       rpc(44, 'tools/call', {
         name: 'leaf_create_smart_album',
-        arguments: { name: '夜景', rules: { version: 2, root: { kind: 'group' } } }
+        arguments: { name: '夜景', rules: { match: 'all', minRating: 4 } }
       }),
       ctx
     )
@@ -543,10 +543,19 @@ describe('McpHandler', () => {
     expect(album.album.name).toBe('夜景')
     expect(smartAlbums.list().some((a) => a.id === album.album.id)).toBe(true)
 
+    const bad = await handleMcpJsonRpc(
+      rpc(441, 'tools/call', {
+        name: 'leaf_create_smart_album',
+        arguments: { name: '坏规则', rules: { groups: 'not-an-array' } }
+      }),
+      ctx
+    )
+    expect((bad.body!.result as { isError: boolean }).isError).toBe(true)
+
     const updated = await handleMcpJsonRpc(
       rpc(45, 'tools/call', {
         name: 'leaf_update_smart_album',
-        arguments: { id: album.album.id, name: '夜景精选', rules: { version: 2, root: {} } }
+        arguments: { id: album.album.id, name: '夜景精选', rules: { match: 'any', minRating: 5 } }
       }),
       ctx
     )

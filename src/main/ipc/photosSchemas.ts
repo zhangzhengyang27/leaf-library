@@ -67,6 +67,22 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
     id.nullable().optional(),
     z.enum(['skip', 'replace', 'keepBoth', 'metadataOnly']).optional()
   ]),
+  // F-12：封面候选与裁切框都只接受库内 UUID，禁止把任意路径/id 传进 sidecar 拼路径
+  chooseCustomThumbnail: z.tuple([id]),
+  clearCustomThumbnail: z.tuple([id]),
+  setCropThumbnail: z.tuple([
+    id,
+    z
+      .object({
+        x: z.number().finite().min(0).max(1),
+        y: z.number().finite().min(0).max(1),
+        w: z.number().finite().min(0.01).max(1),
+        h: z.number().finite().min(0.01).max(1)
+      })
+      .strict()
+  ]),
+  getCropThumbnail: z.tuple([id]),
+  clearCropThumbnail: z.tuple([id]),
   renamePhotos: z.tuple([
     z
       .array(

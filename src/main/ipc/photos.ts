@@ -66,6 +66,7 @@ import {
 } from '../services/ExternalEditService'
 import {
   applyCropThumbnail,
+  clearCropSidecar,
   clearCropThumbnail as clearCropThumbnailFile,
   readCropSidecar
 } from '../services/CropThumbnailService'
@@ -1369,6 +1370,8 @@ export function registerPhotoIpcHandlers(
       if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
       try {
         await getThumbnailService().setCustom(id, picked.filePaths[0])
+        // 整图封面覆盖了裁切结果，旧 crop sidecar 必须失效，否则「清除裁切」会误删新封面
+        clearCropSidecar(id)
         return { ok: true }
       } catch (err) {
         return { ok: false, error: (err as Error).message }

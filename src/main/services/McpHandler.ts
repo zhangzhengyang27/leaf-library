@@ -875,18 +875,19 @@ const TOOLS: ToolDef[] = [
       type: 'object',
       properties: {
         photoId: { type: 'string', description: '素材 id' },
-        body: { type: 'string', description: '标注正文' },
+        body: { type: 'string', description: '标注正文（最长 2000 字）', maxLength: 2000 },
         rect: {
           type: 'object',
-          description: '区域框（0–1 归一化坐标）',
+          description: '区域框（源图像素坐标，x/y/w/h 必填，最小 10×10，最大 100000）',
           properties: {
-            x: { type: 'number' },
-            y: { type: 'number' },
-            w: { type: 'number' },
-            h: { type: 'number' }
-          }
+            x: { type: 'number', minimum: 0, maximum: 100000 },
+            y: { type: 'number', minimum: 0, maximum: 100000 },
+            w: { type: 'number', minimum: 10, maximum: 100000 },
+            h: { type: 'number', minimum: 10, maximum: 100000 }
+          },
+          required: ['x', 'y', 'w', 'h']
         },
-        atMs: { type: 'number', description: '视频时间点（毫秒）' },
+        atMs: { type: 'number', minimum: 0, description: '视频时间点（毫秒）' },
         dryRun: { type: 'boolean', description: '仅校验，不写库' }
       },
       required: ['photoId', 'body']

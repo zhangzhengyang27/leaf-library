@@ -86,9 +86,11 @@ function onKey(e: KeyboardEvent): void {
 
 onMounted(async () => {
   state.value = await window.api.presenter.getState()
+  if (state.value) startedAt.value = state.value.updatedAt || Date.now()
   offState = window.api.presenter.onState((next) => {
     state.value = next
-    startedAt.value = next.updatedAt || Date.now()
+    // 计时从本次演示打开时开始，不能被翻页/播放态的状态推送重置
+    if (startedAt.value === null) startedAt.value = next.updatedAt || Date.now()
   })
   offClosed = window.api.presenter.onClosed(() => {
     state.value = null

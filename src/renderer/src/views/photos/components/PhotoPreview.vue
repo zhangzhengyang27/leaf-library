@@ -2610,6 +2610,8 @@ async function applyCropThumbnail(rect: CropRect): Promise<void> {
     cropOpen.value = false
     useToast().success('已按选区生成封面')
     emit('refresh')
+  } catch (err) {
+    useToast().error('裁切封面失败', { description: (err as Error).message })
   } finally {
     cropBusy.value = false
   }

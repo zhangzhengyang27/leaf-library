@@ -120,6 +120,33 @@ async function makeSplitImage(path) {
   return path
 }
 
+/** 同上，但写 EXIF orientation=6：预览会转成 200×400，裁切坐标也应按摆正后算 */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无 TS 返回类型
+async function makeOrientedSplitImage(path) {
+  const w = 400
+  const h = 200
+  const px = Buffer.alloc(w * h * 3)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 3
+      if (x < w / 2) {
+        px[i] = 220
+        px[i + 1] = 30
+        px[i + 2] = 30
+      } else {
+        px[i] = 30
+        px[i + 1] = 30
+        px[i + 2] = 220
+      }
+    }
+  }
+  await sharp(px, { raw: { width: w, height: h, channels: 3 } })
+    .jpeg({ quality: 96 })
+    .withMetadata({ orientation: 6 })
+    .toFile(path)
+  return path
+}
+
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无 TS 返回类型
 async function waitProcessed(page, id) {
   await expect
@@ -190,6 +217,39 @@ test('按框裁切生成 1024 方图 + sidecar；原图不动，clear 可恢复'
   }
 })
 
+test('EXIF orientation=6 按摆正后的画面裁切，而不是按原始存储方向', async () => {
+  test.setTimeout(240_000)
+  const page = await launch()
+  const src = await makeOrientedSplitImage(join(libraryDir, 'oriented.jpg'))
+  const meta0 = await sharp(src).metadata()
+  expect(meta0.orientation).toBe(6)
+  try {
+    await page.evaluate(async (p) => await window.api.photos.importPaths([p]), src)
+    const id = await page.evaluate(() =>
+      window.api.photos.getByDateSection().then((s) => s.flatMap((x) => x.photos)[0]?.id ?? '')
+    )
+    expect(id).not.toBe('')
+    await waitProcessed(page, id)
+
+    // 摆正后是 200×400，上半是原来的左半（红），下半是右半（蓝）
+    const r = await page.evaluate(
+      async (pid) =>
+        await window.api.photos.setCropThumbnail(pid, { x: 0, y: 0, w: 1, h: 0.5 }),
+      id
+    )
+    expect(r.ok, r.error ?? '').toBe(true)
+    const sidecar = JSON.parse(readFileSync(join(libraryDir, 'crops', `${id}.json`), 'utf8'))
+    expect([sidecar.sourceWidth, sidecar.sourceHeight]).toEqual([200, 400])
+
+    const { channels } = await sharp(join(libraryDir, 'thumbs', id, 'custom.jpg')).stats()
+    const means = channels.map((c) => c.mean)
+    expect(means[0]).toBeGreaterThan(150)
+    expect(means[2]).toBeLessThan(100)
+  } finally {
+    await closeApp()
+  }
+})
+
 test('非法框在 IPC 层被拒绝：0 面积、越界、非数字', async () => {
   test.setTimeout(180_000)
   const page = await launch()
@@ -214,12 +274,17 @@ test('非法框在 IPC 层被拒绝：0 面积、越界、非数字', async () =
       { x: 0, y: 0, w: 'x', h: 1 },
       null
     ]) {
-      const r = await page.evaluate(
-        async ([pid, rect]) => await window.api.photos.setCropThumbnail(pid, rect),
-        [id, bad]
-      )
-      expect(r.ok, JSON.stringify(bad)).toBe(false)
+      await expect(
+        page.evaluate(
+          async ([pid, rect]) => await window.api.photos.setCropThumbnail(pid, rect),
+          [id, bad]
+        ),
+        JSON.stringify(bad)
+      ).rejects.toThrow(/IPC_INVALID_ARGS photos:setCropThumbnail/)
     }
+    await expect(
+      page.evaluate(async () => await window.api.photos.clearCropThumbnail('../../x'))
+    ).rejects.toThrow(/IPC_INVALID_ARGS photos:clearCropThumbnail/)
     expect(existsSync(join(libraryDir, 'crops'))).toBe(false)
   } finally {
     await closeApp()

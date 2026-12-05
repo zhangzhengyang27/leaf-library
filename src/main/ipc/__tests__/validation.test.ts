@@ -47,6 +47,36 @@ describe('I-07 · IPC schema 校验', () => {
     ).toThrow(IpcValidationError)
   })
 
+  it('裁切封面：uuid + 0–1 归一化框；路径/坏 id/越界框拒绝', () => {
+    const rect = { x: 0.1, y: 0.2, w: 0.5, h: 0.6 }
+    expect(
+      validateIpcArgs('photos:setCropThumbnail', PHOTO_IPC_SCHEMAS.setCropThumbnail, [id, rect])
+    ).toEqual([id, rect])
+    expect(
+      validateIpcArgs('photos:getCropThumbnail', PHOTO_IPC_SCHEMAS.getCropThumbnail, [id])
+    ).toEqual([id])
+    expect(() =>
+      validateIpcArgs('photos:getCropThumbnail', PHOTO_IPC_SCHEMAS.getCropThumbnail, ['../../x'])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:clearCropThumbnail', PHOTO_IPC_SCHEMAS.clearCropThumbnail, [
+        'not-uuid'
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:setCropThumbnail', PHOTO_IPC_SCHEMAS.setCropThumbnail, [
+        id,
+        { ...rect, w: 2 }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:setCropThumbnail', PHOTO_IPC_SCHEMAS.setCropThumbnail, [
+        id,
+        { ...rect, extra: 1 }
+      ])
+    ).toThrow(IpcValidationError)
+  })
+
   it('文件夹改名 trim 后不能为空；锁定口令不能为空', () => {
     expect(
       validateIpcArgs('photos:renamePhotoFolder', PHOTO_IPC_SCHEMAS.renamePhotoFolder, [

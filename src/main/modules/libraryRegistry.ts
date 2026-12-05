@@ -180,17 +180,32 @@ export interface CreateLibraryResult {
   entry: LibraryEntry
 }
 
-/** 新建资源库：创建目录骨架并注册；库表结构在切换（重启）后由迁移链初始化 */
-export function createLibrary(name: string, parentDir?: string): CreateLibraryResult {
+/**
+ * 库名到目录名的唯一口径。迁移向导也用它做目标预检，避免「预检 A/B、实际 A-B」。
+ * 只做文件名安全化，不创建目录。
+ */
+export function libraryDirFor(name: string, parentDir?: string): string {
   const trimmed = name.trim()
   if (!trimmed) throw new Error('资源库名称不能为空')
   const base = parentDir?.trim() || app.getPath('userData')
   let safe = trimmed.replace(/[\\/:*?"<>|]/g, '-')
   // 防目录逃逸：库名为 . / .. 时 join(base, safe) 会落在 base 之外
   if (safe === '.' || safe === '..') safe = '-'
-  const path = join(base, safe)
-  if (existsSync(path) && existsSync(join(path, LIBRARY_DB))) {
-    throw new Error(`目录已存在资源库：${path}`)
+  return join(base, safe)
+}
+
+/** 新建资源库：创建目录骨架并注册；库表结构在切换（重启）后由迁移链初始化 */
+export function createLibrary(name: string, parentDir?: string): CreateLibraryResult {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('资源库名称不能为空')
+  const path = libraryDirFor(trimmed, parentDir)
+  if (existsSync(path)) {
+    if (existsSync(join(path, LIBRARY_DB))) {
+      throw new Error(`目录已存在资源库：${path}`)
+    }
+    if (readdirSync(path).length > 0) {
+      throw new Error(`目录已存在且不为空：${path}`)
+    }
   }
   for (const sub of ['thumbs', 'wallpaper', 'bookmarks', 'clips', 'converted']) {
     mkdirSync(join(path, sub), { recursive: true })

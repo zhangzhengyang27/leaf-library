@@ -10,6 +10,7 @@
 import { test, expect } from 'playwright/test'
 import { _electron as electron } from 'playwright'
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -129,6 +130,32 @@ test('迁移到空目录：DB 快照 + 素材/缩略图 + 注册新库；非空�
       )
       .toBe(1)
 
+    // 造一条截图素材：迁移必须连 screenshots/ 一起搬，否则目标库会断链
+    const probe = await page.evaluate(async () => {
+      const s = await window.api.photos.getByDateSection()
+      return s.flatMap((x) => x.photos)[0]
+    })
+    const screenshotDir = join(libraryDir, 'screenshots')
+    mkdirSync(screenshotDir, { recursive: true })
+    const screenshotPath = join(screenshotDir, 'shot.jpg')
+    copyFileSync(probe.filePath, screenshotPath)
+    const sourceDb = new Database(join(libraryDir, 'library.db'))
+    try {
+      // 库里有 leaf_bigram 触发器；测试只改一行，不关心 FTS 内容，注册空实现让 UPDATE 能跑
+      sourceDb.function('leaf_bigram', (_a, _b, _c, _d) => {
+        void _a
+        void _b
+        void _c
+        void _d
+        return ''
+      })
+      sourceDb
+        .prepare('UPDATE photo_photos SET file_path = ?, file_name = ? WHERE id = ?')
+        .run(screenshotPath, 'shot.jpg', probe.id)
+    } finally {
+      sourceDb.close()
+    }
+
     const parent = mkdtempSync(join(tmpdir(), 'leaf-migrate-target-'))
     tempDirs.push(parent)
     const r = await page.evaluate(
@@ -147,6 +174,9 @@ test('迁移到空目录：DB 快照 + 素材/缩略图 + 注册新库；非空�
       const rows = db.pragma('integrity_check')
       expect(rows[0].integrity_check).toBe('ok')
       expect(db.prepare('SELECT COUNT(*) AS n FROM photo_photos').get().n).toBe(1)
+      const stored = db.prepare('SELECT file_path FROM photo_photos').get().file_path
+      expect(stored.startsWith(targetRoot)).toBe(true)
+      expect(existsSync(stored)).toBe(true)
     } finally {
       db.close()
     }
@@ -155,6 +185,7 @@ test('迁移到空目录：DB 快照 + 素材/缩略图 + 注册新库；非空�
     expect(imageDirs.length).toBeGreaterThan(0)
     const thumbs = readdirSync(join(targetRoot, 'thumbs'))
     expect(thumbs.length).toBeGreaterThan(0)
+    expect(existsSync(join(targetRoot, 'screenshots', 'shot.jpg'))).toBe(true)
 
     // 注册表出现新库，且原库仍保留
     const libs = await page.evaluate(() => window.api.libraries.list())
@@ -170,6 +201,24 @@ test('迁移到空目录：DB 快照 + 素材/缩略图 + 注册新库；非空�
     )
     expect(bad.ok).toBe(false)
     expect(bad.error).toMatch(/已存在且不为空/)
+
+    // 名称安全化后落点必须与预检一致：A/B 实际落到 A-B，不能误写进已有 A-B
+    mkdirSync(join(parent, 'A-B'), { recursive: true })
+    writeFileSync(join(parent, 'A-B', 'sentinel.txt'), 'keep')
+    const slash = await page.evaluate(
+      async (p) => await window.api.libraries.migrateTo(p, 'A/B'),
+      parent
+    )
+    expect(slash.ok).toBe(false)
+    expect(existsSync(join(parent, 'A-B', 'sentinel.txt'))).toBe(true)
+
+    // 目标落在当前库内会边迁边扫自己，直接拒绝
+    const inside = await page.evaluate(
+      async (p) => await window.api.libraries.migrateTo(p, 'Nested'),
+      libraryDir
+    )
+    expect(inside.ok).toBe(false)
+    expect(inside.error).toMatch(/互相包含/)
 
     // G-08：导入任务已以 done 收口
     const tasks = await page.evaluate(() => window.api.tasks.list())

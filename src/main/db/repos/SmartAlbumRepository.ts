@@ -16,7 +16,7 @@ import { v4 as uuidv4 } from 'uuid'
 import type Database from 'better-sqlite3'
 import { database } from '../database'
 import { now } from '../repo'
-import { parseSmartAlbumRules, type SmartAlbumRules } from '../smartAlbumRules'
+import { parseSmartAlbumRules, buildSmartAlbumWhere, type SmartAlbumRules } from '../smartAlbumRules'
 
 export interface SmartAlbum {
   id: string
@@ -151,6 +151,20 @@ export class SmartAlbumRepository {
    * - 父级不存在或已软删；
    * - 父级是自己/自己的后代（沿目标父级的祖先链向上走，撞到 id 即成环）。
    */
+  /** 规则必须能编译成 WHERE；否则坏 JSON 会在打开智能夹时才炸 UI。 */
+  private assertRules(rules: SmartAlbumRules): void {
+    if (typeof rules !== 'object' || rules === null) {
+      throw new Error('[SmartAlbumRepository] rules must be an object')
+    }
+    try {
+      buildSmartAlbumWhere(rules)
+    } catch (err) {
+      throw new Error(
+        `[SmartAlbumRepository] invalid rules: ${err instanceof Error ? err.message : String(err)}`
+      )
+    }
+  }
+
   private assertValidParent(id: string, parentId: string | null): void {
     if (parentId === null) return // 根级永远合法
     if (parentId === id) {
@@ -175,6 +189,7 @@ export class SmartAlbumRepository {
   create(name: string, rules: SmartAlbumRules, parentId?: string | null): SmartAlbum {
     const trimmed = name.trim()
     if (!trimmed) throw new Error('[SmartAlbumRepository] name is required')
+    this.assertRules(rules)
     const ts = now()
     const id = uuidv4()
     const parent = parentId ?? null
@@ -194,6 +209,7 @@ export class SmartAlbumRepository {
   ): SmartAlbum | undefined {
     const existing = this.getById(id)
     if (!existing) return undefined
+    if (updates.rules !== undefined) this.assertRules(updates.rules)
     const ts = now()
     const name = updates.name !== undefined ? updates.name.trim() : existing.name
     if (!name) throw new Error('[SmartAlbumRepository] name cannot be empty')
