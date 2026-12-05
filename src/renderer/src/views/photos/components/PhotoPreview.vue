@@ -240,13 +240,15 @@
             class="max-h-[55vh] rounded-lg object-contain"
             alt=""
           />
-          <p class="mt-3 text-sm text-gray-300">.{{ fileExt }} 容器无法在应用内播放，已生成封面</p>
-          <button
-            class="mt-2 rounded bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20"
-            @click="openWithSystemApp"
-          >
-            用系统播放器打开
-          </button>
+          <PreviewFailureCard
+            class="mt-3"
+            title="视频无法在应用内播放"
+            :reason="`.${fileExt} 容器或编码不受 Chromium 支持；已生成封面，可用系统播放器打开原片。`"
+            :file-path="photo.filePath"
+            :file-name="photo.fileName"
+            :on-retry="retryFailedThumb"
+            retry-label="重新抓取封面"
+          />
         </div>
         <!-- 音频：波形条 + 播放/暂停（峰值与 BPM 入库时算好，这里按 id 取一次） -->
         <div v-else-if="isAudio" class="w-full max-w-lg">
@@ -482,17 +484,21 @@
             v-html="renderedCode.html"
           />
           <!-- eslint-enable vue/no-v-html -->
-          <div
-            v-else-if="textTooLarge"
-            class="cursor-default text-center text-white"
-            @dblclick="openWithSystemApp"
-          >
-            <div class="text-6xl">📃</div>
-            <p class="mt-3 text-sm text-gray-400">文件过大（超过 1MB），不支持预览</p>
-            <p class="mt-1 text-xs text-gray-500">可双击用系统程序打开</p>
+          <div v-else-if="textTooLarge" class="flex justify-center">
+            <PreviewFailureCard
+              title="文件过大，无法内嵌预览"
+              reason="文本超过 1MB；可用系统应用打开，或复制路径后交给编辑器。"
+              :file-path="photo.filePath"
+              :file-name="photo.fileName"
+            />
           </div>
-          <div v-else class="cursor-default text-center text-white" @dblclick="openWithSystemApp">
-            <p class="text-sm text-gray-400">文件读取失败，可双击用系统程序打开</p>
+          <div v-else class="flex justify-center">
+            <PreviewFailureCard
+              title="文本读取失败"
+              reason="文件可能损坏、没有读取权限，或编码不受支持。"
+              :file-path="photo.filePath"
+              :file-name="photo.fileName"
+            />
           </div>
         </div>
         <!-- 阶段 5.1：格式预览插件（按扩展名注册的渲染器，沙箱 iframe） -->
@@ -511,14 +517,13 @@
           </div>
         </div>
         <!-- 兜底文件 -->
-        <div
-          v-else-if="isGenericFile"
-          class="cursor-default text-center text-white"
-          @dblclick="openWithSystemApp"
-        >
-          <div class="text-8xl mb-4">📄</div>
-          <p class="text-lg">{{ photo.fileName }}</p>
-          <p class="mt-2 text-sm text-gray-400">该类型暂不支持预览，可双击用系统程序打开</p>
+        <div v-else-if="isGenericFile" class="flex w-full max-w-xl justify-center">
+          <PreviewFailureCard
+            title="该类型暂不支持预览"
+            :reason="`.${fileExt} 没有内置渲染器；可用系统应用打开，或安装对应格式预览插件。`"
+            :file-path="photo.filePath"
+            :file-name="photo.fileName"
+          />
         </div>
         <!-- 阶段 4.3：PDF/AI 多页预览（pdfjs 渲染 + 翻页） -->
         <div v-else-if="isPdf" class="flex min-h-0 w-full flex-1 flex-col items-center gap-3">
@@ -529,9 +534,15 @@
               class="max-h-full max-w-full rounded-lg shadow-2xl"
             />
             <div v-if="pdfLoading" class="text-sm text-gray-300">正在加载 PDF…</div>
-            <p v-else-if="pdfError" class="max-w-xl break-all text-center text-sm text-red-300">
-              {{ pdfError }}
-            </p>
+            <PreviewFailureCard
+              v-else-if="pdfError"
+              title="PDF 打开失败"
+              :reason="pdfError"
+              :file-path="photo.filePath"
+              :file-name="photo.fileName"
+              :on-retry="openPdf"
+              retry-label="重新加载 PDF"
+            />
           </div>
           <div v-if="pdfPageCount > 0 && !pdfError" class="flex items-center gap-4 text-white">
             <button
@@ -582,38 +593,13 @@
             class="absolute inset-0 flex items-center justify-center bg-black/55 p-6"
             @click.stop
           >
-            <div
-              class="w-full max-w-md rounded-xl border border-white/15 bg-surface-1 p-4 text-left shadow-2xl"
-            >
-              <div class="text-sm font-medium text-fg-primary">预览打不开</div>
-              <p class="mt-1 text-xs leading-5 text-fg-secondary">{{ previewFailureReason }}</p>
-              <p class="mt-1 truncate text-[11px] text-fg-muted" :title="photo.filePath">
-                {{ photo.fileName }} · {{ photo.filePath }}
-              </p>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
-                  @click="openFailedWithSystem"
-                >
-                  用系统应用打开
-                </button>
-                <button
-                  type="button"
-                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
-                  @click="copyFailedPath"
-                >
-                  复制路径
-                </button>
-                <button
-                  type="button"
-                  class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
-                  @click="retryFailedThumb"
-                >
-                  重新生成缩略图
-                </button>
-              </div>
-            </div>
+            <PreviewFailureCard
+              :reason="previewFailureReason"
+              :file-path="photo.filePath"
+              :file-name="photo.fileName"
+              :on-retry="retryFailedThumb"
+              retry-label="重新生成缩略图"
+            />
           </div>
           <!-- M1 标注 overlay：只在图片态、标注模式开着、自然尺寸已知时挂载。
                不设 z-index（DOM 序在缩放 HUD 之前），滚轮缩放经 stage 的 wheel 照常生效 -->
@@ -922,6 +908,7 @@ import PluginSandbox from '@components/plugins/PluginSandbox.vue'
 import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import AppIcon from '@components/AppIcon.vue'
 import AudioPlayer from './AudioPlayer.vue'
+import PreviewFailureCard from './PreviewFailureCard.vue'
 import AnnotationTickRail from './AnnotationTickRail.vue'
 import PhotoAnnotationOverlay from './PhotoAnnotationOverlay.vue'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
@@ -2110,18 +2097,6 @@ const previewFailureReason = computed(() => {
   }
   return '文件可能损坏、没有读取权限，或格式不被内置预览支持。'
 })
-
-async function openFailedWithSystem(): Promise<void> {
-  if (!props.photo) return
-  const ok = await window.api.system.openPath(props.photo.filePath)
-  if (!ok) useToast().error('系统打开失败', { description: '文件不存在或没有关联应用' })
-}
-
-async function copyFailedPath(): Promise<void> {
-  if (!props.photo) return
-  await window.api.photos.copyText(props.photo.filePath)
-  useToast().info('已复制文件路径')
-}
 
 async function retryFailedThumb(): Promise<void> {
   if (!props.photo) return
