@@ -26,6 +26,14 @@ const cacheMsg = ref('')
 const thumbLimitMb = ref(2048)
 const thumbLastAutoAt = ref(0)
 const rebuildBusy = ref(false)
+const analysisStageFilter = ref<'all' | AnalysisStage>('all')
+const analysisBusy = ref('')
+const filteredAnalysisFailures = computed(() => {
+  const list = report.value?.analysisFailures ?? []
+  return analysisStageFilter.value === 'all'
+    ? list
+    : list.filter((f) => f.stage === analysisStageFilter.value)
+})
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
@@ -208,6 +216,42 @@ async function copyPath(path: string): Promise<void> {
   await window.api.photos.copyText(path)
   useToast().info('已复制路径')
 }
+
+async function retryFailure(item: {
+  photoId: string
+  stage: string
+  fileName: string
+}): Promise<void> {
+  analysisBusy.value = `${item.photoId}:${item.stage}`
+  try {
+    const r = await window.api.photos.retryAnalysis(item.photoId, item.stage as AnalysisStage)
+    if (r.ok) useToast().success('已重新排队', { description: item.fileName })
+    else useToast().error('重试失败', { description: r.error ?? '未知错误' })
+    await load()
+  } catch (e) {
+    useToast().error('重试失败', { description: (e as Error).message })
+  } finally {
+    analysisBusy.value = ''
+  }
+}
+
+async function ignoreFailure(item: {
+  photoId: string
+  stage: string
+  fileName: string
+}): Promise<void> {
+  analysisBusy.value = `${item.photoId}:${item.stage}`
+  try {
+    const r = await window.api.photos.ignoreAnalysis(item.photoId, item.stage as AnalysisStage)
+    if (r.ok) useToast().success('已忽略', { description: item.fileName })
+    else useToast().error('忽略失败', { description: r.error ?? '未知错误' })
+    await load()
+  } catch (e) {
+    useToast().error('忽略失败', { description: (e as Error).message })
+  } finally {
+    analysisBusy.value = ''
+  }
+}
 </script>
 
 <template>
@@ -342,17 +386,32 @@ async function copyPath(path: string): Promise<void> {
             </div>
           </section>
 
-          <!-- E-10：分析失败明细（最多 50 条；逐项在检查器里重试/忽略） -->
+          <!-- E-10：分析失败明细（最多 50 条；可按阶段筛选并就地重试/忽略） -->
           <section v-if="report.analysisFailures?.length">
-            <div class="mb-2 flex items-center justify-between">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-medium text-fg-primary">分析失败明细</h3>
-              <span class="text-[11px] text-fg-muted">
-                共 {{ report.analysisFailures.length }} 条（最多显示 50）
-              </span>
+              <div class="flex items-center gap-2">
+                <select
+                  v-model="analysisStageFilter"
+                  class="h-7 rounded-md border border-line-subtle bg-surface-1 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                >
+                  <option value="all">全部阶段</option>
+                  <option
+                    v-for="(label, stage) in ANALYSIS_STAGE_LABELS"
+                    :key="stage"
+                    :value="stage"
+                  >
+                    {{ label }}
+                  </option>
+                </select>
+                <span class="text-[11px] text-fg-muted">
+                  {{ filteredAnalysisFailures.length }} / {{ report.analysisFailures.length }} 条
+                </span>
+              </div>
             </div>
             <div class="space-y-1.5">
               <div
-                v-for="item in report.analysisFailures"
+                v-for="item in filteredAnalysisFailures"
                 :key="`${item.photoId}-${item.stage}`"
                 class="rounded-lg border border-line-subtle px-3 py-2"
               >
@@ -368,7 +427,28 @@ async function copyPath(path: string): Promise<void> {
                 <p class="mt-0.5 truncate text-[10px] text-fg-tertiary" :title="item.filePath">
                   {{ item.filePath }}
                 </p>
+                <div class="mt-1.5 flex gap-2">
+                  <button
+                    type="button"
+                    class="rounded-md border border-line-default px-2 py-0.5 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                    :disabled="analysisBusy === `${item.photoId}:${item.stage}`"
+                    @click="retryFailure(item)"
+                  >
+                    重试
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-md border border-line-default px-2 py-0.5 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                    :disabled="analysisBusy === `${item.photoId}:${item.stage}`"
+                    @click="ignoreFailure(item)"
+                  >
+                    忽略
+                  </button>
+                </div>
               </div>
+              <p v-if="filteredAnalysisFailures.length === 0" class="text-[11px] text-fg-muted">
+                该阶段没有失败项。
+              </p>
             </div>
           </section>
 
