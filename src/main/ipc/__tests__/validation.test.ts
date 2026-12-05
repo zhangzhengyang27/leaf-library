@@ -2,7 +2,12 @@
 import { describe, it, expect } from 'vitest'
 import { randomUUID } from 'crypto'
 import { PHOTO_IPC_SCHEMAS } from '../photosSchemas'
-import { IpcValidationError, validateIpcArgs } from '../validation'
+import {
+  IpcValidationError,
+  declaredMaxArgs,
+  validateIpcArgs,
+  validateIpcArity
+} from '../validation'
 
 describe('I-07 · IPC schema 校验', () => {
   const id = randomUUID()
@@ -95,5 +100,18 @@ describe('I-07 · IPC schema 校验', () => {
     expect(() =>
       validateIpcArgs('photos:getPage', PHOTO_IPC_SCHEMAS.getPage, [{ view: 'all', where: '1=1' }])
     ).toThrow(IpcValidationError)
+  })
+})
+
+describe('I-07 · 未显式 schema 通道的参数个数兜底', () => {
+  it('按 handler 形参个数推导上限；rest 形参不设限', () => {
+    expect(declaredMaxArgs((_event: unknown, a: string, b?: number) => [a, b], true)).toBe(2)
+    expect(declaredMaxArgs((a: string, b: string) => [a, b])).toBe(2)
+    expect(declaredMaxArgs((...args: unknown[]) => args)).toBeNull()
+  })
+
+  it('多余实参拒绝，正常实参原样返回', () => {
+    expect(validateIpcArity('demo:one', 1, ['x'])).toEqual(['x'])
+    expect(() => validateIpcArity('demo:one', 1, ['x', 'extra'])).toThrow(IpcValidationError)
   })
 })

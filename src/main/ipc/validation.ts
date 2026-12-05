@@ -32,3 +32,25 @@ export function validateIpcArgs(
   if (!parsed.success) throw new IpcValidationError(channel, parsed.error.issues)
   return parsed.data as unknown[]
 }
+
+/**
+ * I-07 的兜底门禁：没显式 schema 的通道至少限制参数个数。
+ * 超过 handler 声明形参的多余实参一律拒绝——IPC 是外部可调用边界，
+ * 多出来的参数过去会被静默忽略，既掩盖调用方 bug，也方便将来某个
+ * `...args` 重构把内部函数暴露成任意入参。rest 形参无法可靠计数，放行。
+ */
+export function validateIpcArity(channel: string, maxArgs: number, args: unknown[]): unknown[] {
+  if (args.length > maxArgs) {
+    throw new IpcValidationError(channel, [
+      { path: [], message: `expected at most ${maxArgs} argument(s), got ${args.length}` }
+    ])
+  }
+  return args
+}
+
+/** 从 handler 形参个数推默认上限；rest 形参返回 null（不设限） */
+export function declaredMaxArgs(fn: (...args: never[]) => unknown, skipFirst = false): number | null {
+  const src = Function.prototype.toString.call(fn)
+  if (/\.\.\.[A-Za-z_$]/.test(src)) return null
+  return Math.max(0, fn.length - (skipFirst ? 1 : 0))
+}

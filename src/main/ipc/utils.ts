@@ -1,7 +1,12 @@
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { homedir } from 'node:os'
 import { log } from '../services/LogService'
-import { validateIpcArgs, type IpcArgsSchema } from './validation'
+import {
+  declaredMaxArgs,
+  validateIpcArgs,
+  validateIpcArity,
+  type IpcArgsSchema
+} from './validation'
 
 // IPC 边界：参数由各 handler 自行收窄，这里只能表达任意入参/返回值
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,10 +42,12 @@ export function sanitizeIpcMessage(err: unknown): string {
  */
 export function registerHandlers(map: Record<string, IpcHandler>): void {
   for (const [channel, handler] of Object.entries(map)) {
+    const maxArgs = declaredMaxArgs(handler, true)
     ipcMain.removeHandler(channel)
     ipcMain.handle(channel, async (event, ...args) => {
       try {
-        return await handler(event, ...args)
+        const checked = maxArgs === null ? args : validateIpcArity(channel, maxArgs, args)
+        return await handler(event, ...checked)
       } catch (err) {
         log.error('ipc', `${channel} failed`, err)
         throw sanitizeError(err)
@@ -66,10 +73,15 @@ export function registerPrefixedHandlers(
   for (const [name, fn] of Object.entries(methods)) {
     const channel = `${prefix}:${name}`
     const schema = schemas[name]
+    const maxArgs = schema ? null : declaredMaxArgs(fn)
     ipcMain.removeHandler(channel)
     ipcMain.handle(channel, async (_event, ...args) => {
       try {
-        const parsed = schema ? validateIpcArgs(channel, schema, args) : args
+        const parsed = schema
+          ? validateIpcArgs(channel, schema, args)
+          : maxArgs === null
+            ? args
+            : validateIpcArity(channel, maxArgs, args)
         return await fn(...parsed)
       } catch (err) {
         log.error('ipc', `${channel} failed`, err)
