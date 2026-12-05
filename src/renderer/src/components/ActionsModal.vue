@@ -33,7 +33,8 @@ const STEP_LABELS: Record<MacroStep['type'], string> = {
   rating: '评分',
   description: '备注',
   webp: '转换为 WebP',
-  moveToFolder: '移入文件夹'
+  moveToFolder: '移入文件夹',
+  aiMeta: 'AI 摘要 + 标签'
 }
 
 function startCreate(): void {
@@ -53,7 +54,8 @@ function addStep(type: MacroStep['type']): void {
     rating: { type: 'rating', value: 5 },
     description: { type: 'description', text: '' },
     webp: { type: 'webp' },
-    moveToFolder: { type: 'moveToFolder', folderId: data.folders.value[0]?.id ?? '' }
+    moveToFolder: { type: 'moveToFolder', folderId: data.folders.value[0]?.id ?? '' },
+    aiMeta: { type: 'aiMeta' }
   }
   stepsDraft.value.push(defaults[type])
 }
@@ -73,6 +75,8 @@ function stepSummary(s: MacroStep): string {
       const f = data.folders.value.find((x) => x.id === s.folderId)
       return `移入「${f?.name ?? '未知文件夹'}」`
     }
+    case 'aiMeta':
+      return 'AI 生成摘要与标签'
   }
 }
 
@@ -85,6 +89,29 @@ function saveDraft(): void {
 }
 
 const selectedIds = computed(() => selection.selectedIds.value)
+
+/** 步骤拖拽排序（HTML5 DnD，无需引第三方库） */
+const dragIndex = ref<number | null>(null)
+function onDragStart(i: number): void {
+  dragIndex.value = i
+}
+function onDrop(i: number): void {
+  const from = dragIndex.value
+  dragIndex.value = null
+  if (from === null || from === i) return
+  const [moved] = stepsDraft.value.splice(from, 1)
+  if (moved) stepsDraft.value.splice(i, 0, moved)
+}
+
+/** E-06：克隆预设，方便在副本上改参数 */
+function cloneMacro(m: AssetMacro): void {
+  save({
+    ...m,
+    id: `m-${Date.now()}`,
+    name: `${m.name} 副本`,
+    steps: JSON.parse(JSON.stringify(m.steps)) as MacroStep[]
+  })
+}
 
 async function run(m: AssetMacro): Promise<void> {
   const ok = await runMacro(m, [...selectedIds.value])
@@ -108,8 +135,13 @@ async function run(m: AssetMacro): Promise<void> {
           <div
             v-for="(s, i) in stepsDraft"
             :key="i"
-            class="flex items-center gap-1.5 rounded-md border border-line-default bg-surface-0 p-1.5"
+            draggable="true"
+            class="flex cursor-grab items-center gap-1.5 rounded-md border border-line-default bg-surface-0 p-1.5 active:cursor-grabbing"
+            @dragstart="onDragStart(i)"
+            @dragover.prevent
+            @drop="onDrop(i)"
           >
+            <span class="shrink-0 text-[10px] text-fg-muted" title="拖拽排序">⋮⋮</span>
             <span class="w-28 shrink-0 text-[11px] text-fg-secondary">{{
               STEP_LABELS[s.type]
             }}</span>
@@ -205,6 +237,14 @@ async function run(m: AssetMacro): Promise<void> {
           <UButton size="sm" :disabled="selectedIds.length === 0" @click="run(m)">
             运行{{ selectedIds.length ? `(${selectedIds.length})` : '' }}
           </UButton>
+          <button
+            type="button"
+            class="shrink-0 text-[10px] text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"
+            title="克隆"
+            @click="cloneMacro(m)"
+          >
+            克隆
+          </button>
           <button
             type="button"
             class="shrink-0 text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"

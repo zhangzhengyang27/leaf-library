@@ -2,8 +2,8 @@
  * 十五轮批5：素材动作宏（Eagle ✦ 动作系统的 Leaf 自研 MVP）
  *
  * - 动作 = 有序步骤集，对「当前选中」按序批量执行；定义存 localStorage（leaf.macros.v1）
- * - 步骤类型：重命名 / 添加标签 / 评分 / 备注 / 转 WebP / 移入文件夹
- * - 执行失败即中断并提示已完成进度；与 Eagle 的差异：无宏录制器（手工编排）、无全局快捷键绑定
+ * - 步骤类型：重命名 / 添加标签 / 评分 / 备注 / 转 WebP / 移入文件夹 / AI 摘要+标签
+ * - 执行失败即中断并提示已完成进度；AI 步骤走 batchMeta，描述与标签按设置页策略写入
  */
 import { ref } from 'vue'
 import { useToast } from './useToast'
@@ -15,6 +15,7 @@ export type MacroStep =
   | { type: 'description'; text: string }
   | { type: 'webp' }
   | { type: 'moveToFolder'; folderId: string }
+  | { type: 'aiMeta' }
 
 export interface AssetMacro {
   id: string
@@ -107,6 +108,13 @@ export function useAssetMacros(): {
           case 'moveToFolder':
             await window.api.photos.assignPhotosToFolder(step.folderId, ids)
             break
+          case 'aiMeta': {
+            const r = await window.api.ai.batchMeta(ids)
+            if (r.failed > 0) {
+              toast.warning(`AI 摘要/标签：${r.done} 成功，${r.skipped} 跳过，${r.failed} 失败`)
+            }
+            break
+          }
         }
       } catch (error) {
         toast.error(`动作「${macro.name}」第 ${i + 1} 步失败`, {
