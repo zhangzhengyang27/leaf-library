@@ -9,8 +9,10 @@ import type {
   WallpaperSetResult
 } from '@shared/wallpaper'
 import type { ImportDuplicatePolicy, ImportFailure, ImportReport } from '@shared/importTypes'
+import type { AiTagPolicy } from '@shared/aiTags'
 
 export type { ImportDuplicatePolicy, ImportFailure, ImportReport }
+export type { AiTagPolicy }
 
 /** E-12：AI 生成描述写入策略 */
 export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
@@ -511,6 +513,9 @@ export interface API {
     setDescriptionPolicy: (
       policy: DescriptionPolicy
     ) => Promise<{ ok: true } | { ok: false; error: string }>
+    /** E-11：AI 标签去污策略（归一化/同义/黑名单/置信度/上限） */
+    getTagPolicy: () => Promise<AiTagPolicy>
+    setTagPolicy: (policy: AiTagPolicy) => Promise<{ ok: true } | { ok: false; error: string }>
     batchMeta: (ids: string[]) => Promise<{
       done: number
       skipped: number

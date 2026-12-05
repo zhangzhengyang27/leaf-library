@@ -14,6 +14,7 @@ import {
   getBatchState,
   getConfig,
   getDescriptionPolicy,
+  getAiTagPolicy,
   pauseBatch,
   resumeBatch,
   isAllowedVisionEndpoint,
@@ -23,6 +24,7 @@ import {
   setApiKey,
   setAutoVisionOnImport,
   setDescriptionPolicy,
+  setAiTagPolicy,
   setVisionConfig,
   suggestVisionMeta,
   testVisionConnection,
@@ -606,6 +608,42 @@ describe('E-12 AI 描述写入策略', () => {
     expect(setDescriptionPolicy('garbage').ok).toBe(false)
     expect(getDescriptionPolicy()).toBe('overwrite')
     expect(setDescriptionPolicy('empty-only')).toEqual({ ok: true })
+  })
+})
+
+describe('E-11 AI 标签策略', () => {
+  it('策略按库读写，解析时应用同义词/黑名单/置信度/上限', () => {
+    expect(
+      setAiTagPolicy({
+        blacklist: ['logo'],
+        synonyms: { 猫咪: '猫', cat: '猫' },
+        minConfidence: 0.6,
+        maxPerPhoto: 3
+      })
+    ).toEqual({ ok: true })
+    expect(getAiTagPolicy()).toMatchObject({
+      blacklist: ['logo'],
+      synonyms: { 猫咪: '猫', cat: '猫' },
+      minConfidence: 0.6,
+      maxPerPhoto: 3
+    })
+    const r = parseSuggest(
+      JSON.stringify({
+        description: '一只猫',
+        tags: [
+          { name: '猫咪', confidence: 0.9 },
+          { name: 'cat', confidence: 0.9 },
+          { name: 'logo', confidence: 0.9 },
+          { name: '窗台', confidence: 0.2 },
+          '室内',
+          '橘色',
+          '阳光'
+        ]
+      }),
+      getAiTagPolicy()
+    )
+    expect(r?.tags).toEqual(['猫', '室内', '橘色'])
+    setAiTagPolicy({ blacklist: [], synonyms: {}, minConfidence: 0.55, maxPerPhoto: 6 })
   })
 })
 

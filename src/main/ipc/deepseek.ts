@@ -7,11 +7,13 @@ import {
   getBatchState,
   getConfig,
   getDescriptionPolicy,
+  getAiTagPolicy,
   pauseBatch,
   resumeBatch,
   setApiKey,
   setAutoVisionOnImport,
   setDescriptionPolicy,
+  setAiTagPolicy,
   setVisionConfig,
   suggestMeta,
   suggestRenamePattern,
@@ -72,6 +74,11 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
     'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
 
     'ai:setDescriptionPolicy': (_e, policy: unknown) => setDescriptionPolicy(policy),
+
+    // E-11：AI 标签归一化/同义/黑名单/置信度策略（按库保存）
+    'ai:getTagPolicy': () => getAiTagPolicy(),
+
+    'ai:setTagPolicy': (_e, policy: unknown) => setAiTagPolicy(policy),
 
     'ai:batchMeta': async (_e, ids: unknown) => {
       const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : []

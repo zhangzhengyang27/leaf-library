@@ -983,6 +983,12 @@ const visionTest = ref('')
 /** E-12：AI 描述写入策略 */
 const descPolicy = ref<'empty-only' | 'overwrite' | 'append' | 'keep'>('empty-only')
 const descPolicyBusy = ref(false)
+/** E-11：AI 标签去污策略 */
+const tagBlacklistText = ref('')
+const tagSynonymsText = ref('')
+const tagMinConfidence = ref(0.55)
+const tagMaxPerPhoto = ref(6)
+const tagPolicyBusy = ref(false)
 /** E-05：AI 用量/成本 */
 const aiUsage = ref<Awaited<ReturnType<typeof window.api.ai.usage>> | null>(null)
 const priceIn = ref(0)
@@ -1003,6 +1009,46 @@ async function onSaveDescPolicy(): Promise<void> {
   if (r.ok) useToast().success('描述写入策略已保存')
   else useToast().error('保存失败', { description: r.error })
   descPolicyBusy.value = false
+}
+
+/** E-11：AI 标签策略回填（同义词一行一条「旧名=保留名」） */
+async function loadTagPolicy(): Promise<void> {
+  try {
+    const p = await window.api.ai.getTagPolicy()
+    tagBlacklistText.value = p.blacklist.join('\n')
+    tagSynonymsText.value = Object.entries(p.synonyms)
+      .map(([from, to]) => `${from}=${to}`)
+      .join('\n')
+    tagMinConfidence.value = p.minConfidence
+    tagMaxPerPhoto.value = p.maxPerPhoto
+  } catch {
+    tagBlacklistText.value = ''
+    tagSynonymsText.value = ''
+    tagMinConfidence.value = 0.55
+    tagMaxPerPhoto.value = 6
+  }
+}
+
+async function onSaveTagPolicy(): Promise<void> {
+  const blacklist = tagBlacklistText.value
+    .split(/[\n,，;；]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const synonyms: Record<string, string> = {}
+  for (const line of tagSynonymsText.value.split('\n')) {
+    const [from, to] = line.split(/[=＝]/)
+    if (from?.trim() && to?.trim()) synonyms[from.trim()] = to.trim()
+  }
+  tagPolicyBusy.value = true
+  const r = await window.api.ai.setTagPolicy({
+    blacklist,
+    synonyms,
+    minConfidence: Number(tagMinConfidence.value),
+    maxPerPhoto: Number(tagMaxPerPhoto.value)
+  })
+  if (r.ok) useToast().success('AI 标签策略已保存')
+  else useToast().error('保存失败', { description: r.error })
+  tagPolicyBusy.value = false
 }
 
 async function loadAiConfig(): Promise<void> {
@@ -1340,6 +1386,7 @@ function onSaveSettings(): void {
 onMounted(() => {
   void loadVectorStatus()
   void loadDescPolicy()
+  void loadTagPolicy()
   void loadUpdateChannel()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
@@ -2516,6 +2563,75 @@ onBeforeUnmount(() => {
                   <option value="keep">保留描述，不写入</option>
                 </select>
               </div>
+            </section>
+
+            <!-- E-11：AI 标签归一化/同义/黑名单 -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">AI 标签净化</h3>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                模型返回的标签会先做 NFC/空白归一化、大小写去重，再按下面的黑名单、同义词、
+                置信度与每张上限筛选后写入；只影响新生成的标签，不改已有标签。
+              </p>
+              <div class="mt-3 grid gap-3 md:grid-cols-2">
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary"
+                    >黑名单（每行/逗号分隔）</span
+                  >
+                  <textarea
+                    v-model="tagBlacklistText"
+                    rows="3"
+                    placeholder="logo&#10;水印&#10;无关"
+                    class="w-full rounded-md border border-line-default bg-surface-0 px-2 py-1.5 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">
+                    同义词（一行一条「旧名=保留名」）
+                  </span>
+                  <textarea
+                    v-model="tagSynonymsText"
+                    rows="3"
+                    placeholder="猫咪=猫&#10;cat=猫"
+                    class="w-full rounded-md border border-line-default bg-surface-0 px-2 py-1.5 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+              </div>
+              <div class="mt-3 flex flex-wrap items-end gap-4">
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">最低置信度（0–1）</span>
+                  <input
+                    v-model.number="tagMinConfidence"
+                    type="number"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    class="h-8 w-28 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+                <label class="block">
+                  <span class="mb-1 block text-[11px] text-fg-secondary">每张最多标签数</span>
+                  <input
+                    v-model.number="tagMaxPerPhoto"
+                    type="number"
+                    min="1"
+                    max="20"
+                    step="1"
+                    class="h-8 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+                  />
+                </label>
+                <button
+                  type="button"
+                  class="h-8 rounded-md bg-brand-500 px-3 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                  :disabled="tagPolicyBusy"
+                  @click="onSaveTagPolicy"
+                >
+                  {{ tagPolicyBusy ? '保存中…' : '保存标签策略' }}
+                </button>
+              </div>
+              <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
+                模型未返回置信度时按 1 处理；旧模型返回字符串数组仍兼容。置信度过滤只在模型
+                返回对象标签时生效。
+              </p>
             </section>
 
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
