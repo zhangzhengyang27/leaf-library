@@ -1426,7 +1426,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
 
 <template>
   <aside
-    class="flex h-full w-[var(--shell-library-panel-w)] shrink-0 flex-col overflow-hidden border-r border-line-subtle bg-[rgba(44,47,50,0.03)] dark:bg-[rgba(248,249,251,0.03)]"
+    class="relative flex h-full w-[var(--shell-library-panel-w)] shrink-0 flex-col overflow-hidden border-r border-line-subtle bg-[rgba(44,47,50,0.03)] dark:bg-[rgba(248,249,251,0.03)]"
   >
     <div class="flex-1 overflow-y-auto px-2 pb-3 pt-2">
       <!-- 库名行（Eagle：整行点击弹出资源库菜单；回「全部」走「全部」项） -->
@@ -1701,5 +1701,13 @@ function onDrop(item: TreeItem, e: DragEvent): void {
         </div>
       </div>
     </Teleport>
+
+    <!-- C-13：拖动时明确落点语义与取消方式（不遮挡列表，Esc 由 onDragEscape 处理） -->
+    <div
+      v-if="dragOverKey && dragOverKind"
+      class="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-md border border-line-default bg-surface-3/95 px-2 py-1.5 text-center text-[11px] text-fg-secondary shadow-sm backdrop-blur"
+    >
+      松开鼠标{{ dragOverKind === 'copy' ? '复制' : '移动到' }}文件夹 · 按 Esc 取消
+    </div>
   </aside>
 </template>
