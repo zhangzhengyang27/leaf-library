@@ -7,6 +7,7 @@ import { _electron as electron } from 'playwright'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import sharp from 'sharp'
 
@@ -14,10 +15,23 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 const ROOT = join(__dirname, '..')
 const MAIN_ENTRY = join(ROOT, 'out/main/index.js')
-const REMBG = join(
-  process.env.USERPROFILE ?? '',
-  'AppData/Local/Doubao/User Data/sandbox_runtime/bases/fa694f517e5995233c80a9a8db5212c2/python/Scripts/rembg.exe'
-)
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type
+function findRembg() {
+  if (process.env.LEAF_REMBG_BIN) return process.env.LEAF_REMBG_BIN
+  try {
+    return execFileSync(process.platform === 'win32' ? 'where' : 'which', ['rembg'], {
+      encoding: 'utf8',
+      timeout: 3000,
+      windowsHide: true
+    })
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .find(Boolean) ?? 'rembg'
+  } catch {
+    return 'rembg'
+  }
+}
+const REMBG = findRembg()
 const SOURCE = join(ROOT, 'e2e/fixtures/ai-eval-real/images/cat-01.jpg')
 test.setTimeout(120000)
 
