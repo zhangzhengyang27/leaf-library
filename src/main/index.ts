@@ -47,6 +47,7 @@ import { assetPath } from './utils/assetPath'
 import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
 import { openDatabaseWithRecovery } from './db/startupRecovery'
 import { log, installGlobalLogHandlers } from './services/LogService'
+import { markStartup, startupSummary } from './services/StartupMetrics'
 import { databaseHealthService } from './services/DatabaseHealthService'
 // 素材库处理管线（缩略图/EXIF/哈希/主色）
 import { AssetProcessingService } from './services/AssetProcessingService'
@@ -143,6 +144,7 @@ if (!gotTheLock) {
   })
 
   app.whenReady().then(async () => {
+    markStartup('app-ready')
     // 注册协议（image:// thumb:// rawfile:// video://）
     registerProtocols()
 
@@ -187,6 +189,7 @@ if (!gotTheLock) {
         return
       }
     }
+    markStartup('db-ready')
     try {
       log.loadTelemetryMode()
     } catch {
@@ -205,14 +208,7 @@ if (!gotTheLock) {
     })
     setAssetProcessingRef(assetProcessing)
 
-    // 浏览器剪藏服务：本地回环 HTTP API（扩展/MCP 共用）
-    import('./services/ClipServer')
-      .then(({ getClipServer }) => getClipServer().start())
-      .catch((error) => console.error('[Main] ClipServer 启动失败:', error))
-
-    void assetProcessing.recoverPending().catch((error) => {
-      console.error('[Main] 素材处理恢复失败:', error)
-    })
+    // 浏览器剪藏服务与未完成处理任务在窗口创建后再启动（H-08：不抢首屏）
 
     electronApp.setAppUserModelId('com.leaf.library')
 
@@ -303,12 +299,29 @@ if (!gotTheLock) {
     setTimeout(backfillFileDatesLoop, 3000)
 
     // 创建新窗口 IPC 处理
+    markStartup('ipc-ready')
     ipcMain.handle('create-new-window', (_event, route: string) => {
       createAppWindow(route)
       return true
     })
 
     mainWindow = createAppWindow()
+    markStartup('window-created')
+
+    // H-08：首屏之后再启动剪藏服务与断点续跑，避免与窗口加载抢主进程
+    setTimeout(() => {
+      void import('./services/ClipServer')
+        .then(({ getClipServer }) => getClipServer().start())
+        .catch((error) => console.error('[Main] ClipServer 启动失败:', error))
+      void assetProcessing?.recoverPending().catch((error) => {
+        console.error('[Main] 素材处理恢复失败:', error)
+      })
+    }, 0)
+
+    mainWindow?.webContents.once('did-finish-load', () => {
+      markStartup('renderer-loaded')
+      log.info('startup', startupSummary())
+    })
 
     mainWindow.on('closed', () => {
       mainWindow = null
