@@ -27,6 +27,83 @@ export function vectorToBlob(v: Float32Array): Buffer {
   return Buffer.from(v.buffer, v.byteOffset, v.byteLength)
 }
 
+/** IEEE 754 binary16 编码（H-05：磁盘占用减半，CLIP 检索精度足够） */
+function float32ToHalf(x: number): number {
+  const f32 = new Float32Array(1)
+  const u32 = new Uint32Array(f32.buffer)
+  f32[0] = x
+  const bits = u32[0]
+  const sign = (bits >>> 16) & 0x8000
+  const exp = (bits >>> 23) & 0xff
+  let mant = bits & 0x7fffff
+  if (exp === 0xff) return sign | (mant ? 0x7e00 : 0x7c00)
+  let e = exp - 127 + 15
+  if (e >= 0x1f) return sign | 0x7c00
+  if (e <= 0) {
+    if (e < -10) return sign
+    mant |= 0x800000
+    const shift = 14 - e
+    let half = (mant + (1 << (shift - 1))) >>> shift
+    // 舍入进位到指数位：回落到最小规格化数
+    if (half >= 0x400) half = 0x400
+    return sign | half
+  }
+  // round-to-nearest-even
+  const round = mant & 0x1fff
+  mant >>>= 13
+  if (round > 0x1000 || (round === 0x1000 && (mant & 1) === 1)) {
+    mant += 1
+    if (mant === 0x400) {
+      mant = 0
+      e += 1
+      if (e >= 0x1f) return sign | 0x7c00
+    }
+  }
+  return sign | (e << 10) | mant
+}
+
+function halfToFloat32(h: number): number {
+  const sign = h & 0x8000 ? -1 : 1
+  const exp = (h >>> 10) & 0x1f
+  const mant = h & 0x3ff
+  if (exp === 0) return sign * mant * Math.pow(2, -24)
+  if (exp === 0x1f) return mant ? NaN : sign * Infinity
+  return sign * (1 + mant / 1024) * Math.pow(2, exp - 15)
+}
+
+export function vectorToFloat16Blob(v: Float32Array): Buffer {
+  const out = Buffer.allocUnsafe(v.length * 2)
+  for (let i = 0; i < v.length; i++) {
+    const half = float32ToHalf(v[i])
+    out.writeUInt16LE(half, i * 2)
+  }
+  return out
+}
+
+export type VectorEncoding = 'f32' | 'f16'
+
+/** 读取任一编码的向量；f16 先升回 Float32，再做与 f32 相同的长度/有限性/模长校验 */
+export function parseStoredVector(
+  blob: Buffer | Uint8Array,
+  dim: number,
+  encoding: VectorEncoding = 'f32'
+): Float32Array | null {
+  if (encoding === 'f32') return parseVector(blob, dim)
+  if (!blob || blob.byteLength !== dim * 2) return null
+  const v = new Float32Array(dim)
+  for (let i = 0; i < dim; i++) {
+    const half = blob[i * 2] | (blob[i * 2 + 1] << 8)
+    v[i] = halfToFloat32(half)
+  }
+  let sum = 0
+  for (let i = 0; i < dim; i++) {
+    if (!Number.isFinite(v[i])) return null
+    sum += v[i] * v[i]
+  }
+  if (sum < 0.9 || sum > 1.1) return null
+  return v
+}
+
 /** 长度/维度/有限性任一不合格返回 null（调用方按"这条没有向量"处理） */
 export function parseVector(blob: Buffer | Uint8Array, dim: number): Float32Array | null {
   if (!blob || blob.byteLength !== dim * 4) return null

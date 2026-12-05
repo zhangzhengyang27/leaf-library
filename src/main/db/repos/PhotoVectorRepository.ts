@@ -2,18 +2,22 @@
  * Leaf · PhotoVectorRepository（G1 图像向量塔）
  *
  * 只管 photo_vectors 的读写与批量取，不算相似度（那是 VisionEmbeddingService 的事）。
- * 一次全库检索要把候选向量都读进内存：768 维 Float32 = 3KB/条，5 万条约 150MB ——
- * 所以 `allByModel` 只在检索时调用，且必须带 model 过滤（跨模型混比会得出无意义的余弦）。
+ * 一次全库检索要把候选向量都读进内存：512 维 Float16 = 1KB/条，5 万条约 50MB
+ * （H-05 起新写入 f16，旧行 f32 仍兼容读取）——所以 `allByModel` 只在检索时调用，
+ * 且必须带 model 过滤（跨模型混比会得出无意义的余弦）。
  */
 import type Database from 'better-sqlite3'
 import { database } from '../database'
 import { now } from '../repo'
+import type { VectorEncoding } from '@shared/vectors'
 
 export interface VectorRow {
   photo_id: string
   model: string
   dim: number
   vec: Buffer
+  /** H-05：f32（旧行）/ f16（新写入） */
+  encoding: VectorEncoding
 }
 
 export class PhotoVectorRepository {
@@ -23,27 +27,34 @@ export class PhotoVectorRepository {
     return this._db ?? database.handle
   }
 
-  upsert(photoId: string, model: string, dim: number, vec: Buffer): void {
+  upsert(
+    photoId: string,
+    model: string,
+    dim: number,
+    vec: Buffer,
+    encoding: VectorEncoding = 'f32'
+  ): void {
     this.db
       .prepare(
-        `INSERT INTO photo_vectors (photo_id, model, dim, vec, created_at)
-         VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO photo_vectors (photo_id, model, dim, vec, encoding, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(photo_id) DO UPDATE SET
-           model = excluded.model, dim = excluded.dim, vec = excluded.vec, created_at = excluded.created_at`
+           model = excluded.model, dim = excluded.dim, vec = excluded.vec,
+           encoding = excluded.encoding, created_at = excluded.created_at`
       )
-      .run(photoId, model, dim, vec, now())
+      .run(photoId, model, dim, vec, encoding, now())
   }
 
   get(photoId: string): VectorRow | undefined {
     return this.db
-      .prepare(`SELECT photo_id, model, dim, vec FROM photo_vectors WHERE photo_id = ?`)
+      .prepare(`SELECT photo_id, model, dim, vec, encoding FROM photo_vectors WHERE photo_id = ?`)
       .get(photoId) as VectorRow | undefined
   }
 
   /** 指定模型的全部向量（跨模型的行天然被排除） */
   allByModel(model: string): VectorRow[] {
     return this.db
-      .prepare(`SELECT photo_id, model, dim, vec FROM photo_vectors WHERE model = ?`)
+      .prepare(`SELECT photo_id, model, dim, vec, encoding FROM photo_vectors WHERE model = ?`)
       .all(model) as VectorRow[]
   }
 

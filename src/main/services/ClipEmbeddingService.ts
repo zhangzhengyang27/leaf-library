@@ -39,7 +39,7 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import sharp from 'sharp'
 import * as ort from 'onnxruntime-node'
-import { cosine, l2Normalize, parseVector, vectorToBlob } from '@shared/vectors'
+import { cosine, l2Normalize, parseStoredVector, vectorToFloat16Blob } from '@shared/vectors'
 import type { VectorProgress, VectorStatus } from '@shared/vectorTypes'
 
 export type { VectorProgress, VectorStatus }
@@ -430,7 +430,7 @@ export class ClipEmbeddingService {
   async indexOne(photoId: string, filePath: string): Promise<boolean> {
     const v = await this.embedPhoto(photoId, filePath)
     if (!v) return false
-    this.repo.upsert(photoId, CLIP_MODEL_ID, v.length, vectorToBlob(v))
+    this.repo.upsert(photoId, CLIP_MODEL_ID, v.length, vectorToFloat16Blob(v), 'f16')
     return true
   }
 
@@ -506,7 +506,7 @@ export class ClipEmbeddingService {
     const scored: Array<{ id: string; score: number }> = []
     for (const r of rows) {
       if (r.photo_id === excludeId) continue
-      const v = parseVector(r.vec, r.dim)
+      const v = parseStoredVector(r.vec, r.dim, r.encoding)
       if (!v) continue
       const s = cosine(vec, v)
       if (s > minScore) scored.push({ id: r.photo_id, score: s })

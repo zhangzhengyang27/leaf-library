@@ -42,6 +42,7 @@ import { m029_thumb_error } from './029_thumb_error'
 import { m030_analysis_status } from './030_analysis_status'
 import { m031_taken_sort_index } from './031_taken_sort_index'
 import { m032_search_bigram } from './032_search_bigram'
+import { m033_vector_encoding } from './033_vector_encoding'
 
 export const migrations: Migration[] = [
   m001_library_init,
@@ -74,5 +75,6 @@ export const migrations: Migration[] = [
   m029_thumb_error,
   m030_analysis_status,
   m031_taken_sort_index,
-  m032_search_bigram
+  m032_search_bigram,
+  m033_vector_encoding
 ]
