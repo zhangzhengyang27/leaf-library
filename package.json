@@ -18,6 +18,7 @@
     "check:deps": "node scripts/check-dependency-policy.mjs",
     "check:release": "node scripts/check-release-tag.mjs",
     "check:repro": "node scripts/compare-builds.mjs",
+    "notes": "node scripts/generate-release-notes.mjs",
     "check:worktree": "node scripts/check-worktree-state.mjs",
     "licenses": "node scripts/generate-third-party-notices.mjs",
     "licenses:check": "node scripts/generate-third-party-notices.mjs --check",

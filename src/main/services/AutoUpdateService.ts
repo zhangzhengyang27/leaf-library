@@ -27,6 +27,24 @@ export type { UpdateEvent, UpdateStatus }
 /** K-06：稳定版 / 测试版通道（beta 会拉 GitHub prerelease） */
 export type UpdateChannel = 'stable' | 'beta'
 const UPDATE_CHANNEL_KEY = 'update:channel'
+const UPDATE_MIRROR_ENV = 'LEAF_UPDATE_MIRROR'
+
+/**
+ * K-10：国内镜像。必须是 https（localhost/127.0.0.1 允许 http 便于调试）。
+ * 返回去掉末尾斜杠的 base URL；未设置或非法时返回 null，走原有 GitHub 源。
+ */
+function updateMirror(): string | null {
+  const raw = process.env[UPDATE_MIRROR_ENV]?.trim()
+  if (!raw) return null
+  try {
+    const url = new URL(raw)
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
+    return raw.replace(/\/+$/, '')
+  } catch {
+    return null
+  }
+}
 
 export function getUpdateChannel(): UpdateChannel {
   return prefRepository.get(UPDATE_CHANNEL_KEY) === 'beta' ? 'beta' : 'stable'
@@ -44,6 +62,16 @@ export function setUpdateChannel(channel: unknown): { ok: boolean; error?: strin
 /** 切通道后下一次检查立即生效；已下载的旧通道包不自动安装 */
 function applyUpdateChannel(): void {
   const beta = getUpdateChannel() === 'beta'
+  const mirror = updateMirror()
+  if (mirror) {
+    autoUpdater.setFeedURL({
+      provider: 'generic',
+      url: mirror,
+      channel: beta ? 'beta' : 'latest'
+    })
+    autoUpdater.allowPrerelease = beta
+    return
+  }
   autoUpdater.channel = beta ? 'beta' : 'latest'
   autoUpdater.allowPrerelease = beta
 }
@@ -112,6 +140,8 @@ const PLACEHOLDER_FEED = /https:\/\/(example\.com|your-domain\.com)/i
  */
 function updateSourceProblem(): string | null {
   if (!app.isPackaged) return '开发模式不检查更新（electron-updater 仅在安装包内生效）'
+  // K-10：设置国内镜像时不再依赖 app-update.yml 的 GitHub 源
+  if (updateMirror()) return null
   const configPath = join(process.resourcesPath, 'app-update.yml')
   if (!existsSync(configPath)) {
     return '当前构建未配置更新源（缺少 app-update.yml），请用 electron-builder 重新打包'
