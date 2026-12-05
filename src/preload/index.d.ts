@@ -933,6 +933,10 @@ export interface API {
       pendingTotal: number
     }>
     runDocText: () => Promise<{ queued: number }>
+    /** F-03：Office 文档转无脚本 HTML（只接受库内 id） */
+    officePreview: (
+      id: string
+    ) => Promise<{ ok: true; html: string; warnings: string[] } | { ok: false; error: string }>
     /** E-10：单素材分析阶段重试/忽略 */
     retryAnalysis: (
       id: string,

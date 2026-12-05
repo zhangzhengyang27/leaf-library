@@ -43,6 +43,9 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
   retryAnalysis: z.tuple([id, z.enum(['thumb', 'ocr', 'doc', 'vector', 'vision'])]),
   ignoreAnalysis: z.tuple([id, z.enum(['thumb', 'ocr', 'doc', 'vector', 'vision'])]),
 
+  // F-03：Office 可视预览只按库内 id 取，渲染层不能传路径
+  officePreview: z.tuple([id]),
+
   // 删除 / 回收站（不可逆或批量破坏）
   delete: z.tuple([id]),
   deleteMultiple: z.tuple([ids]),

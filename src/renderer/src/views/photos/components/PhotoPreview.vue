@@ -534,6 +534,10 @@
             </div>
           </div>
         </div>
+        <!-- F-03：Office 文档轻量可视预览（docx/xlsx/pptx/odt/ods/odp/rtf/epub） -->
+        <div v-else-if="isOfficeAsset" class="flex h-full w-full items-stretch justify-center">
+          <OfficeDocPreview v-if="photo" :photo="photo" />
+        </div>
         <!-- F4：文本 / Markdown / HTML 预览（Eagle 文本素材预览） -->
         <div v-else-if="isTextAsset" class="flex h-full w-full max-w-4xl flex-col gap-2">
           <div class="flex items-center justify-between text-sm">
@@ -1176,7 +1180,13 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@composables/useToast'
 import { useContextMenu, type MenuItem } from '@composables/useContextMenu'
-import { isArchiveFile, isFontFile, isPlayableVideoFile, isTextFile } from '@shared/assetTypes'
+import {
+  isArchiveFile,
+  isFontFile,
+  isPlayableVideoFile,
+  isTextFile,
+  OFFICE_DOC_EXTENSIONS
+} from '@shared/assetTypes'
 import { hasAiWorthyText } from '@shared/ocrText'
 // 标注消费端（M1 框选 / M2 时间点）：形状与校验单源在 @shared/annotations
 import { normalizeAnnotationInput, type PhotoAnnotation } from '@shared/annotations'
@@ -1194,6 +1204,7 @@ import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import AppIcon from '@components/AppIcon.vue'
 import AudioPlayer from './AudioPlayer.vue'
 import PreviewFailureCard from './PreviewFailureCard.vue'
+import OfficeDocPreview from './OfficeDocPreview.vue'
 import AnnotationTickRail from './AnnotationTickRail.vue'
 import PhotoAnnotationOverlay from './PhotoAnnotationOverlay.vue'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
@@ -1883,6 +1894,10 @@ const isTextAsset = computed((): boolean => {
 })
 const isMarkdown = computed(() => ['md', 'markdown'].includes(fileExt.value))
 const isHtmlDoc = computed(() => ['html', 'htm'].includes(fileExt.value))
+/** F-03：PDF 走自己的 pdfjs 分支，其余 Office 文档走 officeparser HTML 预览 */
+const isOfficeAsset = computed(
+  () => !!props.photo && OFFICE_DOC_EXTENSIONS.includes(fileExt.value) && fileExt.value !== 'pdf'
+)
 const textContent = ref<string | null>(null)
 const textTooLarge = ref(false)
 

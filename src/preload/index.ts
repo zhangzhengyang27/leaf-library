@@ -399,6 +399,7 @@ const api: API = {
     docTextStatus: () => ipcRenderer.invoke('photos:docTextStatus'),
     setDocTextEnabled: (on) => ipcRenderer.invoke('photos:setDocTextEnabled', on),
     runDocText: () => ipcRenderer.invoke('photos:runDocText'),
+    officePreview: (id) => ipcRenderer.invoke('photos:officePreview', id),
     retryAnalysis: (id, stage) => ipcRenderer.invoke('photos:retryAnalysis', id, stage),
     ignoreAnalysis: (id, stage) => ipcRenderer.invoke('photos:ignoreAnalysis', id, stage),
     getProcessingState: () => ipcRenderer.invoke('photos:getProcessingState'),

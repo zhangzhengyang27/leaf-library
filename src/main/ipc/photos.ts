@@ -64,6 +64,8 @@ import {
   isBundlePath
 } from '../utils/pathPolicy'
 import { docTextService } from '../services/DocTextService'
+import { renderOfficePreviewHtml } from '../services/OfficePreviewService'
+import { OFFICE_DOC_EXTENSIONS, extensionOf } from '@shared/assetTypes'
 import { explainSearchHits } from '../services/searchExplain'
 import { importDirectoryTree, SCAN_LIMIT as FOLDER_SCAN_LIMIT } from '../services/ImportFolderTree'
 import { MAX_FAILURE_LIST, type ImportDeps, type ScanFailure } from '../services/ImportFolderTree'
@@ -886,6 +888,16 @@ export function registerPhotoIpcHandlers(
       }
     },
     runDocText: () => ({ queued: docTextService.runPending() }),
+
+    // —— F-03：Office 文档可视预览（仅库内素材，HTML 白名单后交沙箱 iframe）——
+    officePreview: async (id: string) => {
+      const photo = photoRepository.getPhotoById(id)
+      if (!photo) throw new Error('素材不存在')
+      if (!OFFICE_DOC_EXTENSIONS.includes(extensionOf(photo.fileName))) {
+        throw new Error('该格式不支持 Office 预览')
+      }
+      return renderOfficePreviewHtml(photo.filePath)
+    },
 
     // —— E-10：单素材分析阶段重试/忽略 ——
     retryAnalysis: (id: string, stage: AnalysisStage) => retryAnalysisStage(id, stage),
