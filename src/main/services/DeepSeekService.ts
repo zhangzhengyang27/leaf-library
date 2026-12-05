@@ -37,6 +37,11 @@ import { getAiLocalOnly, getAiUsageSummary, recordAiUsage } from './AiUsageServi
 import { withImageDecode } from '../utils/decodeSemaphore'
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions'
+const LOCAL_TEXT_DEFAULT_ENDPOINT = 'http://127.0.0.1:11434/v1/chat/completions'
+const LOCAL_TEXT_DEFAULT_MODEL = 'qwen2.5:3b'
+const PREF_TEXT_PROVIDER = 'ai:textProvider'
+const PREF_LOCAL_ENDPOINT = 'ai:localTextEndpoint'
+const PREF_LOCAL_MODEL = 'ai:localTextModel'
 /**
  * 视觉档默认模型：DeepSeek 4.1 起官方支持视觉（2026-09-27 用户确认；公开检索口径滞后，
  * 以控制台模型列表为准）。端点默认就是官方主端点，配合既有 Key 开箱即用；
@@ -222,7 +227,71 @@ export function setVisionConfig(input: {
 }
 
 export function isConfigured(): boolean {
-  return readStoredKey() !== null
+  return readStoredKey() !== null || getTextProviderConfig().provider === 'local'
+}
+
+/** 本地文本端点只允许 localhost，避免把“本地”配成远程绕过 Key 检查 */
+function isLocalHttpEndpoint(endpoint: string): boolean {
+  try {
+    const url = new URL(endpoint)
+    if (url.protocol === 'https:') return true
+    if (url.protocol !== 'http:') return false
+    return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(url.hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
+function localChatEndpoint(endpoint: string): string {
+  const base = endpoint.trim().replace(/\/+$/, '')
+  if (!base) return LOCAL_TEXT_DEFAULT_ENDPOINT
+  if (!isLocalHttpEndpoint(base)) throw new Error('本地文本端点必须是 localhost 或 HTTPS')
+  return /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`
+}
+
+export interface TextProviderConfig {
+  provider: 'deepseek' | 'local'
+  localEndpoint: string
+  localModel: string
+}
+
+export function getTextProviderConfig(): TextProviderConfig {
+  let provider: TextProviderConfig['provider'] = 'deepseek'
+  let localEndpoint = LOCAL_TEXT_DEFAULT_ENDPOINT
+  let localModel = LOCAL_TEXT_DEFAULT_MODEL
+  try {
+    if (prefRepository.get(PREF_TEXT_PROVIDER) === 'local') provider = 'local'
+    const endpoint = prefRepository.get(PREF_LOCAL_ENDPOINT)
+    if (endpoint) localEndpoint = endpoint
+    const model = prefRepository.get(PREF_LOCAL_MODEL)
+    if (model) localModel = model
+  } catch {
+    /* prefs 不可用时用默认 */
+  }
+  return { provider, localEndpoint, localModel }
+}
+
+/** E-04：文本任务切 DeepSeek / 本地 OpenAI 兼容端点（Ollama/LM Studio） */
+export function setTextProviderConfig(input: {
+  provider?: unknown
+  localEndpoint?: unknown
+  localModel?: unknown
+}): { ok: true } | { ok: false; error: string } {
+  const provider = input.provider === 'local' ? 'local' : 'deepseek'
+  const endpoint = (typeof input.localEndpoint === 'string' ? input.localEndpoint : '').trim()
+  const model = (typeof input.localModel === 'string' ? input.localModel : '').trim().slice(0, 120)
+  if (endpoint && !isLocalHttpEndpoint(endpoint)) {
+    return { ok: false, error: '本地文本端点必须是 localhost 或 HTTPS' }
+  }
+  if (provider === 'local' && !model) return { ok: false, error: '本地文本模型名不能为空' }
+  try {
+    prefRepository.set(PREF_TEXT_PROVIDER, provider)
+    prefRepository.set(PREF_LOCAL_ENDPOINT, endpoint || LOCAL_TEXT_DEFAULT_ENDPOINT)
+    prefRepository.set(PREF_LOCAL_MODEL, model || LOCAL_TEXT_DEFAULT_MODEL)
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: (err as Error).message }
+  }
 }
 
 /** 设置页展示用：永不回传 Key 本体 */
@@ -246,6 +315,7 @@ export function getConfig(): {
   configured: boolean
   model: string
   hint: string
+  text: TextProviderConfig
   vision: VisionConfig & { configured: boolean }
   autoVisionOnImport: boolean
 } {
@@ -255,6 +325,7 @@ export function getConfig(): {
     configured: key !== null,
     model: MODEL,
     hint: key ? `…${key.slice(-4)}` : '',
+    text: getTextProviderConfig(),
     vision: { ...vision, configured: isVisionConfigured() },
     autoVisionOnImport: getAutoVisionOnImport()
   }
@@ -282,7 +353,8 @@ async function postChat(
   endpoint: string,
   model: string,
   messages: Array<{ role: string; content: unknown }>,
-  label: string
+  label: string,
+  options: { local?: boolean } = {}
 ): Promise<ChatResult> {
   const started = Date.now()
   const finish = (r: ChatResult): ChatResult => {
@@ -300,18 +372,21 @@ async function postChat(
     return r
   }
   const key = readStoredKey()
-  if (!key) return { ok: false, error: '未配置 DeepSeek API Key' }
-  if (getAiLocalOnly()) {
+  const local = options.local === true
+  if (!key && !local) return { ok: false, error: '未配置 DeepSeek API Key' }
+  if (!local && getAiLocalOnly()) {
     return {
       ok: false,
       error: '已开启“仅本地处理”，远程 AI 请求被停用；可在设置页关闭该开关'
     }
   }
-  const budgetState = getAiUsageSummary(1)
-  if (budgetState.budgetExceeded) {
-    return {
-      ok: false,
-      error: `AI 预算 ¥${budgetState.budgetCny} 已用完（估算 ¥${budgetState.estimatedCost.toFixed(4)}），可在设置页调高或清零用量`
+  if (!local) {
+    const budgetState = getAiUsageSummary(1)
+    if (budgetState.budgetExceeded) {
+      return {
+        ok: false,
+        error: `AI 预算 ¥${budgetState.budgetCny} 已用完（估算 ¥${budgetState.estimatedCost.toFixed(4)}），可在设置页调高或清零用量`
+      }
     }
   }
   const ctrl = new AbortController()
@@ -320,7 +395,10 @@ async function postChat(
     const res = await fetch(endpoint, {
       method: 'POST',
       signal: ctrl.signal,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+      headers: {
+        'content-type': 'application/json',
+        ...(key && !local ? { authorization: `Bearer ${key}` } : {})
+      },
       body: JSON.stringify({ model, messages, temperature: 0.3, max_tokens: 600 })
     })
     if (!res.ok) {
@@ -354,6 +432,15 @@ async function postChat(
 }
 
 async function chat(messages: Array<{ role: string; content: string }>): Promise<ChatResult> {
+  const cfg = getTextProviderConfig()
+  if (cfg.provider === 'local') {
+    try {
+      const endpoint = localChatEndpoint(cfg.localEndpoint)
+      return postChat(endpoint, cfg.localModel, messages, '本地模型', { local: true })
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  }
   return postChat(ENDPOINT, MODEL, messages, 'DeepSeek')
 }
 

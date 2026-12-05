@@ -15,6 +15,7 @@ import {
   getConfig,
   getDescriptionPolicy,
   getAiTagPolicy,
+  getTextProviderConfig,
   pauseBatch,
   resumeBatch,
   isAllowedVisionEndpoint,
@@ -25,8 +26,10 @@ import {
   setAutoVisionOnImport,
   setDescriptionPolicy,
   setAiTagPolicy,
+  setTextProviderConfig,
   setVisionConfig,
   suggestVisionMeta,
+  testConnection,
   testVisionConnection,
   toVisionJpeg,
   type BatchMetaProgress,
@@ -675,6 +678,40 @@ describe('E-11 AI 标签策略', () => {
     )
     expect(r?.tags).toEqual(['猫', '室内', '橘色'])
     setAiTagPolicy({ blacklist: [], synonyms: {}, minConfidence: 0.55, maxPerPhoto: 6 })
+  })
+})
+
+describe('E-04 本地文本离线路由', () => {
+  it('默认走 DeepSeek；本地端点只允许 localhost，非法输入被拒', () => {
+    expect(getTextProviderConfig()).toMatchObject({
+      provider: 'deepseek',
+      localModel: 'qwen2.5:3b'
+    })
+    expect(
+      setTextProviderConfig({ provider: 'local', localEndpoint: 'http://example.com/v1', localModel: 'x' })
+    ).toMatchObject({ ok: false })
+    expect(getTextProviderConfig().provider).toBe('deepseek')
+  })
+
+  it('切到本地后请求 localhost 且不带 Authorization；仅本地开关不拦本地请求', async () => {
+    expect(
+      setTextProviderConfig({
+        provider: 'local',
+        localEndpoint: 'http://127.0.0.1:11434/v1',
+        localModel: 'qwen2.5:3b'
+      })
+    ).toEqual({ ok: true })
+    const { setAiLocalOnly } = await import('../AiUsageService')
+    setAiLocalOnly(true)
+    fetchMock.mockResolvedValue(chatResponse('正常'))
+    const r = await testConnection()
+    expect(r).toMatchObject({ ok: true, text: '正常' })
+    const [url, init] = fetchMock.mock.calls[0] as [string, { headers: Record<string, string> }]
+    expect(url).toBe('http://127.0.0.1:11434/v1/chat/completions')
+    expect(init.headers.authorization).toBeUndefined()
+    expect(JSON.parse((init as unknown as { body: string }).body).model).toBe('qwen2.5:3b')
+    setAiLocalOnly(false)
+    setTextProviderConfig({ provider: 'deepseek' })
   })
 })
 

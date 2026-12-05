@@ -1098,6 +1098,7 @@ const aiCfg = ref<{
   configured: boolean
   model: string
   hint: string
+  text: { provider: 'deepseek' | 'local'; localEndpoint: string; localModel: string }
   vision: { model: string; endpoint: string; enabled: boolean; configured: boolean }
   autoVisionOnImport: boolean
 } | null>(null)
@@ -1140,6 +1141,8 @@ const localModels = ref<
 const probingLocalModels = ref(false)
 const probedLocalModels = ref(false)
 const pullingLocalModel = ref(false)
+const textProvider = ref<'deepseek' | 'local'>('deepseek')
+const localTextModel = ref('qwen2.5:3b')
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1206,6 +1209,8 @@ async function loadAiConfig(): Promise<void> {
     visionEndpointInput.value = aiCfg.value.vision.endpoint
     visionEnabledInput.value = aiCfg.value.vision.enabled
     autoVisionInput.value = aiCfg.value.autoVisionOnImport
+    textProvider.value = aiCfg.value.text.provider
+    localTextModel.value = aiCfg.value.text.localModel
     aiLocalOnly.value = await window.api.ai.localOnly()
     await loadAiUsage()
   } catch {
@@ -1300,6 +1305,34 @@ async function onPullLocalModel(): Promise<void> {
     }
   } finally {
     pullingLocalModel.value = false
+  }
+}
+
+async function onUseLocalText(p: { endpoint: string; models: string[] }): Promise<void> {
+  const model = p.models[0] || localTextModel.value || 'qwen2.5:3b'
+  const r = await window.api.ai.setTextConfig({
+    provider: 'local',
+    localEndpoint: p.endpoint,
+    localModel: model
+  })
+  if (r.ok) {
+    textProvider.value = 'local'
+    localTextModel.value = model
+    useToast().success(`文本任务已切到本地：${model}`, {
+      description: '远程 Key 不再用于文本；视觉仍按视觉档配置'
+    })
+  } else {
+    useToast().error('切换本地文本失败', { description: r.error })
+  }
+}
+
+async function onUseDeepSeekText(): Promise<void> {
+  const r = await window.api.ai.setTextConfig({ provider: 'deepseek' })
+  if (r.ok) {
+    textProvider.value = 'deepseek'
+    useToast().success('文本任务已切回 DeepSeek')
+  } else {
+    useToast().error('切换失败', { description: r.error })
   }
 }
 
@@ -3334,7 +3367,18 @@ onBeforeUnmount(() => {
                   <div>
                     <div class="text-[11px] font-medium text-fg-primary">本地模型检测</div>
                     <div class="text-[10px] text-fg-tertiary">
-                      探测 Ollama / LM Studio / llama.cpp；命中后可把 endpoint 填入视觉配置
+                      探测 Ollama / LM Studio / llama.cpp；可填入视觉 endpoint，或把文本任务切到本地
+                    </div>
+                    <div class="mt-1 text-[10px] text-fg-tertiary">
+                      当前文本模型：{{ textProvider === 'local' ? `本地 ${localTextModel}` : 'DeepSeek' }}
+                      <button
+                        v-if="textProvider === 'local'"
+                        type="button"
+                        class="ml-1 text-brand-600 hover:underline"
+                        @click="onUseDeepSeekText"
+                      >
+                        切回 DeepSeek
+                      </button>
                     </div>
                   </div>
                   <UButton size="sm" :loading="probingLocalModels" @click="onProbeLocalModels">
@@ -3367,6 +3411,14 @@ onBeforeUnmount(() => {
                         @click="visionEndpointInput = p.endpoint"
                       >
                         填入视觉 endpoint
+                      </button>
+                      <button
+                        v-if="p.models.length"
+                        type="button"
+                        class="text-brand-600 hover:underline"
+                        @click="onUseLocalText(p)"
+                      >
+                        设为文本模型
                       </button>
                     </span>
                   </div>

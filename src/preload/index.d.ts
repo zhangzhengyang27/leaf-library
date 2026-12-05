@@ -550,6 +550,12 @@ export interface API {
       configured: boolean
       model: string
       hint: string
+      /** E-04：文本任务走 DeepSeek 还是本地 OpenAI 兼容端点 */
+      text: {
+        provider: 'deepseek' | 'local'
+        localEndpoint: string
+        localModel: string
+      }
       vision: {
         /** 视觉模型名（OpenAI 兼容端点，如 DeepSeek-VL2 托管档）；空 = 未配置 */
         model: string
@@ -562,6 +568,16 @@ export interface API {
       /** E-09：入库自动视觉打标（按库 opt-in，默认关） */
       autoVisionOnImport: boolean
     }>
+    textConfig: () => Promise<{
+      provider: 'deepseek' | 'local'
+      localEndpoint: string
+      localModel: string
+    }>
+    setTextConfig: (cfg: {
+      provider?: 'deepseek' | 'local'
+      localEndpoint?: string
+      localModel?: string
+    }) => Promise<{ ok: true } | { ok: false; error: string }>
     setKey: (key: string) => Promise<{ ok: true } | { ok: false; error: string }>
     clearKey: () => Promise<{ ok: true } | { ok: false; error: string }>
     test: () => Promise<{ ok: true; text: string } | { ok: false; error: string }>

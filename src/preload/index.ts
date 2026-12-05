@@ -252,6 +252,8 @@ const api: API = {
   // DeepSeek 文本模型（D-017）+ 视觉打标（M3）：Key 只写不读，图片由主进程按 photoId 反查缩略图
   ai: {
     config: () => ipcRenderer.invoke('ai:config'),
+    textConfig: () => ipcRenderer.invoke('ai:textConfig'),
+    setTextConfig: (cfg) => ipcRenderer.invoke('ai:setTextConfig', cfg),
     setKey: (key) => ipcRenderer.invoke('ai:setKey', key),
     clearKey: () => ipcRenderer.invoke('ai:clearKey'),
     test: () => ipcRenderer.invoke('ai:test'),

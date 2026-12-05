@@ -8,12 +8,14 @@ import {
   getConfig,
   getDescriptionPolicy,
   getAiTagPolicy,
+  getTextProviderConfig,
   pauseBatch,
   resumeBatch,
   setApiKey,
   setAutoVisionOnImport,
   setDescriptionPolicy,
   setAiTagPolicy,
+  setTextProviderConfig,
   setVisionConfig,
   suggestMeta,
   suggestRenamePattern,
@@ -47,6 +49,15 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
 
   registerHandlers({
     'ai:config': () => getConfig(),
+
+    'ai:textConfig': () => getTextProviderConfig(),
+
+    'ai:setTextConfig': (_e, cfg: unknown) =>
+      setTextProviderConfig(
+        cfg && typeof cfg === 'object'
+          ? (cfg as { provider?: unknown; localEndpoint?: unknown; localModel?: unknown })
+          : {}
+      ),
 
     'ai:setKey': (_e, key: unknown) => setApiKey(typeof key === 'string' ? key : ''),
 
