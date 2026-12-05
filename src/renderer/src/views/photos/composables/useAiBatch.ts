@@ -29,12 +29,35 @@ function build() {
     })
   }
 
-  function run(ids: string[]): void {
+  /**
+   * E-12：确认框要说清当前描述策略，不能固定写“描述为空时才写入”——
+   * 用户改成覆盖/追加后，这句话会与实际行为相反。
+   */
+  async function descriptionPolicyHint(): Promise<string> {
+    try {
+      const policy = await window.api.ai.getDescriptionPolicy()
+      switch (policy) {
+        case 'overwrite':
+          return 'AI 描述会覆盖已有备注'
+        case 'append':
+          return 'AI 描述会追加到已有备注后'
+        case 'keep':
+          return '保留已有备注，不写入 AI 描述'
+        default:
+          return '描述为空时才写入摘要，已有备注不覆盖'
+      }
+    } catch {
+      return '描述为空时才写入摘要，已有备注不覆盖'
+    }
+  }
+
+  async function run(ids: string[]): Promise<void> {
     if (running || ids.length === 0) return
+    const policyHint = await descriptionPolicyHint()
     requestConfirm(
       'AI 批量摘要与标签',
       `将对 ${ids.length} 个素材逐个调用 DeepSeek（每条一次请求，最多 200 条）。` +
-        '\n\n只有带正文或 OCR 文字的素材会被处理；描述为空时才写入摘要，已有备注不覆盖；' +
+        `\n\n只有带正文或 OCR 文字的素材会被处理；${policyHint}；` +
         '标签按同名复用、重复跑不会长重复行。',
       '开始',
       async () => {
@@ -78,7 +101,7 @@ function build() {
    * 两段串行、成本确认与 token 用量合并成一次。visionIds 由调用方按 kind==='image'
    * 筛好，且只在视觉模型已配置时才会被调用（入口门禁在 index.vue）。
    */
-  function runVision(visionIds: string[], textIds: string[]): void {
+  async function runVision(visionIds: string[], textIds: string[]): Promise<void> {
     if (running || (visionIds.length === 0 && textIds.length === 0)) return
     const visionCount = Math.min(visionIds.length, 200)
     const textCount = Math.min(textIds.length, 200)
@@ -86,11 +109,12 @@ function build() {
     if (visionCount) routes.push(`${visionCount} 张图片走视觉模型`)
     if (textCount) routes.push(`${textCount} 个素材走文本模型`)
     const scope = routes.join('，')
+    const policyHint = await descriptionPolicyHint()
     requestConfirm(
       'AI 摘要与标签',
       `将对 ${scope}（每条一次请求，最多 200 条）。` +
-        '\n\n看图打标只把库内缩略图（≤768px）发给模型，原图不出库；' +
-        '描述为空时才写入摘要，已有备注不覆盖；标签按同名复用、重复跑不会长重复行。',
+        `\n\n看图打标只把库内缩略图（≤768px）发给模型，原图不出库；` +
+        `${policyHint}；标签按同名复用、重复跑不会长重复行。`,
       '开始',
       async () => {
         running = true

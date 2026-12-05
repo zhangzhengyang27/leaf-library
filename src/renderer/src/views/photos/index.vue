@@ -1234,12 +1234,12 @@ async function handleMenuAction(rawKey: string, ids: string[], photo: Photo): Pr
         .filter((p) => p.kind === 'image')
         .map((p) => p.id)
       if (bitmapIds.length && visionReady.value) {
-        aiBatch.runVision(
+        void aiBatch.runVision(
           bitmapIds,
           ids.filter((id) => !bitmapIds.includes(id))
         )
       } else {
-        aiBatch.run(ids)
+        void aiBatch.run(ids)
       }
     } else if (key === 'new-folder-with') {
       requestPrompt({
@@ -1628,7 +1628,7 @@ function aiSummarySelectedFromCommand(): void {
     toast.info('先在网格里选中素材')
     return
   }
-  aiBatch.run(ids)
+  void aiBatch.run(ids)
 }
 
 function moveSelectedFromCommand(): void {
