@@ -83,6 +83,15 @@ const MAX_TEXT_TOKENS = 77
  * 没有这道闸，搜"钢琴"会返回一张不相干的图并假装它是答案。
  */
 export const SEMANTIC_MIN_SCORE = 0.4
+
+/**
+ * D-05：阈值可在换模型/换库后覆盖，不把 0.40 写死。
+ * 环境变量只接受 (0,1) 的数；坏值回落 0.40，避免 0 让所有查询都“命中”。
+ */
+export function semanticMinScore(): number {
+  const raw = Number(process.env.LEAF_SEMANTIC_MIN_SCORE)
+  return Number.isFinite(raw) && raw > 0 && raw < 1 ? raw : SEMANTIC_MIN_SCORE
+}
 /**
  * 图像档的下限。**它是"挡脏数据"的闸，不是相似度判据**——别再拿它当文本档那个 0.40 用。
  *
@@ -203,7 +212,7 @@ export class ClipEmbeddingService {
       modelUrl: MODEL_URL,
       approxBytes: APPROX_MODEL_BYTES,
       lastError: this.lastError ?? this.lastEmbedError,
-      minScore: { text: SEMANTIC_MIN_SCORE, image: IMAGE_MIN_SCORE }
+      minScore: { text: semanticMinScore(), image: IMAGE_MIN_SCORE }
     }
   }
 
@@ -568,7 +577,7 @@ export class ClipEmbeddingService {
   async searchText(
     text: string,
     topK = 60,
-    minScore = SEMANTIC_MIN_SCORE
+    minScore = semanticMinScore()
   ): Promise<Array<{ id: string; score: number }>> {
     if (!this.isReady()) return []
     const v = await this.embedText(text)

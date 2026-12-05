@@ -46,3 +46,6 @@ src/renderer/src/assets/eagle-icons/illustrations/
 # J-14：变异测试沙箱与报告（本地生成，不入库）
 /.stryker-tmp/
 /reports/mutation/
+
+# F-02：相机 RAW 矩阵样本按需下载，不进 git（6 个约 130MB）
+e2e/fixtures/raw-matrix/
