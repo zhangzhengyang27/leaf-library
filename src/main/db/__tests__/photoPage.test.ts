@@ -50,6 +50,25 @@ describe('PhotoRepository · getPhotosPage（keyset 分页）', () => {
     expect(new Set(walked)).toEqual(new Set(ids))
   })
 
+  it('拍摄时间排序：无 EXIF 归到 0 排最后，翻页无重无漏', () => {
+    const old = photos.addPhoto('/taken-old.jpg', { createdAt: 1_000 })
+    const mid = photos.addPhoto('/taken-mid.jpg', { createdAt: 2_000 })
+    const newer = photos.addPhoto('/taken-new.jpg', { createdAt: 3_000 })
+    const noExif = photos.addPhoto('/taken-none.jpg', { createdAt: 9_000 })
+    db.prepare('UPDATE photo_photos SET taken_at = NULL WHERE id = ?').run(noExif.id)
+
+    const desc = walkAll({ where: 'deleted_at IS NULL', sort: 'taken', desc: true, limit: 2 })
+    expect(desc.ids).toEqual([newer.id, mid.id, old.id, noExif.id])
+    const asc = walkAll({ where: 'deleted_at IS NULL', sort: 'taken', desc: false, limit: 3 })
+    expect(asc.ids).toEqual([noExif.id, old.id, mid.id, newer.id])
+    const idx = db
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type='index' AND name='idx_photo_photos_taken_sort'`
+      )
+      .get() as { name: string } | undefined
+    expect(idx?.name).toBe('idx_photo_photos_taken_sort')
+  })
+
   it('file_name 升序 + 同名重复（不同目录）遍历正确', () => {
     for (const dir of ['d1', 'd2', 'd3']) {
       for (const name of ['alpha.jpg', 'beta.jpg', 'gamma.jpg']) {
