@@ -158,6 +158,13 @@ jobs:
           SEARCH_BENCH_N: '100000'
         run: pnpm exec vitest run src/main/db/__tests__/searchScale.bench.test.ts
 
+      # H-07：100 张 100MP 全分辨率解码；并发闸下 RSS 峰值必须 <4GB。
+      - name: Image decode stress (100MP x100)
+        env:
+          IMAGE_BENCH: '1'
+          IMAGE_BENCH_COUNT: '100'
+        run: pnpm exec vitest run src/main/utils/__tests__/imageDecode100mp.bench.test.ts
+
   build:
     name: Build (Linux)
     runs-on: ubuntu-latest
