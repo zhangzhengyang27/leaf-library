@@ -28,6 +28,12 @@ import { useTheme } from '@composables/useTheme'
 import { mediaUrl } from '@renderer/utils/mediaPath'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { useLibraryCommandPalette } from '@composables/useLibraryCommandPalette'
+import {
+  INSPECTOR_SECTIONS,
+  moveSection,
+  normalizeSectionOrder,
+  type InspectorSectionId
+} from './inspectorSectionOrder'
 
 /**
  * 代码审查 P0-11：props 从 photoIds（内部再 find）改为直接接收 Photo[]，
@@ -625,6 +631,57 @@ function loadInspectorCollapsed(): Record<string, boolean> {
 
 const inspectorCollapsed = ref<Record<string, boolean>>(loadInspectorCollapsed())
 
+// —— G-12：检查器区块拖拽排序 + 重置（折叠状态仍由上方独立记忆） ——
+const SECTION_ORDER_KEY = 'leaf.inspector-section-order'
+
+function loadSectionOrder(): InspectorSectionId[] {
+  try {
+    const raw = localStorage.getItem(SECTION_ORDER_KEY)
+    return normalizeSectionOrder(raw ? JSON.parse(raw) : null)
+  } catch {
+    return [...INSPECTOR_SECTIONS]
+  }
+}
+
+const sectionOrder = ref<InspectorSectionId[]>(loadSectionOrder())
+const draggedSection = ref<InspectorSectionId | null>(null)
+const sectionOrderChanged = computed(
+  () => sectionOrder.value.join(',') !== INSPECTOR_SECTIONS.join(',')
+)
+
+function sectionOrderStyle(id: InspectorSectionId): Record<string, number> {
+  return { order: sectionOrder.value.indexOf(id) }
+}
+
+function onSectionDragStart(id: InspectorSectionId, e: DragEvent): void {
+  draggedSection.value = id
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', id)
+  }
+}
+
+function onSectionDrop(target: InspectorSectionId): void {
+  const from = draggedSection.value
+  draggedSection.value = null
+  if (!from || from === target) return
+  sectionOrder.value = moveSection(sectionOrder.value, from, target)
+  try {
+    localStorage.setItem(SECTION_ORDER_KEY, JSON.stringify(sectionOrder.value))
+  } catch {
+    /* ignore */
+  }
+}
+
+function resetInspectorOrder(): void {
+  sectionOrder.value = [...INSPECTOR_SECTIONS]
+  try {
+    localStorage.removeItem(SECTION_ORDER_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
 // —— 阶段 4.2 · 迷你地图（有 GPS 时展示，点击跳地图视图） ——
 
 const tabs = useLibraryTabs()
@@ -888,7 +945,18 @@ function pickWallpaper(event: MouseEvent): void {
     class="relative flex h-full w-[var(--shell-inspector-w)] shrink-0 flex-col border-l border-line-default bg-surface-1 animate-in slide-in-right duration-150"
   >
     <!-- Eagle：header 高 48px、内容右对齐、仅图钉（F8 高级模式=信息全展开，不改宽度） -->
-    <header class="flex h-12 shrink-0 items-center justify-end border-b border-line-default pr-2">
+    <header
+      class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-line-default pr-2"
+    >
+      <button
+        v-if="sectionOrderChanged"
+        type="button"
+        class="flex size-6 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+        title="重置检查器区块顺序"
+        @click="resetInspectorOrder"
+      >
+        ↺
+      </button>
       <button
         v-if="single"
         type="button"
@@ -1126,283 +1194,387 @@ function pickWallpaper(event: MouseEvent): void {
           </div>
         </div>
 
-        <!-- 基本信息（Eagle：label + 值列左对齐两栏；评分为首行小星星） -->
-        <div class="mt-3 border-t border-line-default pt-3">
-          <button
-            type="button"
-            class="mb-2 flex w-full items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
-            @click="toggleInspectorSection('info')"
-          >
-            <span>基本信息</span>
-            <span class="text-[10px]">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
-          </button>
-          <!-- F11 收尾：原文件丢失警示 + 就地重新定位 -->
+        <!-- G-12：以下可折叠区块支持拖拽排序；order 由 localStorage 记忆 -->
+        <div class="inspector-sortable">
+          <!-- 基本信息（Eagle：label + 值列左对齐两栏；评分为首行小星星） -->
           <div
-            v-if="single.missingAt"
-            class="mb-2.5 flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5"
+            class="mt-3 border-t border-line-default pt-3"
+            :style="sectionOrderStyle('info')"
+            @dragover.prevent
+            @drop.prevent="onSectionDrop('info')"
           >
-            <span class="flex-1 text-[11px] text-amber-600 dark:text-amber-400">
-              原文件丢失（路径不可访问）
-            </span>
-            <button
-              type="button"
-              class="shrink-0 text-[11px] text-fg-brand hover:underline"
-              @click="relinkFromInspector"
-            >
-              重新定位…
-            </button>
-          </div>
-          <dl
-            v-show="!inspectorCollapsed.info"
-            class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-[7px] text-xs"
-          >
-            <div class="contents">
-              <dt class="text-fg-tertiary">评分</dt>
-              <dd class="flex items-center gap-0.5">
-                <button
-                  v-for="r in 5"
-                  :key="r"
-                  type="button"
-                  class="text-[13px] leading-none transition-colors"
-                  :class="
-                    r <= single.rating ? 'text-amber-400' : 'text-fg-muted hover:text-amber-300'
-                  "
-                  :aria-label="`评 ${r} 星`"
-                  @click="toggleRating(r)"
-                >
-                  ★
-                </button>
-              </dd>
-            </div>
-            <div v-if="single.width || single.height" class="contents">
-              <dt class="text-fg-tertiary">尺寸</dt>
-              <dd class="text-fg-secondary">
-                {{ single.width || '—' }} × {{ single.height || '—' }}
-              </dd>
-            </div>
-            <div class="contents">
-              <dt class="text-fg-tertiary">文件大小</dt>
-              <dd class="text-fg-secondary">{{ fmtSize(single.fileSize) }}</dd>
-            </div>
-            <div class="contents">
-              <dt class="text-fg-tertiary">格式</dt>
-              <dd class="text-fg-secondary">{{ extLabel(single) }}</dd>
-            </div>
-            <div v-if="single.kind === 'video' || single.kind === 'audio'" class="contents">
-              <dt class="text-fg-tertiary">时长</dt>
-              <dd class="text-fg-secondary">{{ fmtDuration(single.durationMs) }}</dd>
-            </div>
-            <!-- 节拍是估的（迁移 024：能量包络自相关，只看前 120 秒），所以带"≈"并在
-                 title 里交代算法边界 —— 慢歌常被读成两倍速，无节拍感的音频干脆没有这行 -->
-            <div v-if="single.kind === 'audio' && single.bpm" class="contents">
-              <dt class="text-fg-tertiary">节拍</dt>
-              <dd
-                class="text-fg-secondary"
-                title="按前 120 秒的能量包络起拍算出的估计值；慢速素材可能给出两倍速"
+            <div class="mb-2 flex items-center gap-1">
+              <span
+                class="inspector-drag"
+                draggable="true"
+                title="拖动调整区块顺序"
+                aria-label="拖动调整基本信息区块顺序"
+                @dragstart="onSectionDragStart('info', $event)"
+                @dragend="draggedSection = null"
+                >⠿</span
               >
-                ≈ {{ Math.round(single.bpm) }} BPM
-              </dd>
-            </div>
-            <div class="contents">
-              <dt class="text-fg-tertiary">添加日期</dt>
-              <dd class="text-fg-secondary">{{ fmtDate(single.importedAt, expanded) }}</dd>
-            </div>
-            <div class="contents">
-              <dt class="text-fg-tertiary">创建日期</dt>
-              <dd class="text-fg-secondary">
-                {{ fmtDate(single.fsCreatedAt ?? single.createdAt, expanded) }}
-              </dd>
-            </div>
-            <div class="contents">
-              <dt class="text-fg-tertiary">修改日期</dt>
-              <dd class="text-fg-secondary">
-                {{ fmtDate(single.fsModifiedAt ?? single.modifiedAt, expanded) }}
-              </dd>
-            </div>
-            <div v-for="row in advancedRows" :key="row.label" class="contents">
-              <dt class="shrink-0 text-fg-tertiary">{{ row.label }}</dt>
-              <dd
-                class="flex min-w-0 items-start gap-2 break-all select-text text-fg-secondary"
-                :title="row.value"
-                data-inspector-advanced-row
-              >
-                <span class="min-w-0 flex-1">{{ row.value }}</span>
-                <button
-                  v-if="row.reveal"
-                  type="button"
-                  class="shrink-0 text-[11px] text-fg-brand hover:underline"
-                  @click="revealSourcePath(row.value)"
-                >
-                  显示
-                </button>
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <!-- EXIF 有数据时并入基本信息展示（Eagle 检查器无独立 EXIF 区） -->
-        <div v-if="hasExif" class="mt-3 border-t border-line-default pt-3">
-          <button
-            type="button"
-            class="mb-2 flex w-full items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
-            @click="toggleInspectorSection('exif')"
-          >
-            <span>EXIF</span>
-            <span class="text-[10px]">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
-          </button>
-          <dl
-            v-show="!inspectorCollapsed.exif"
-            class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-[7px] text-xs"
-          >
-            <div v-for="row in exifRows" :key="row.label" class="contents">
-              <dt class="shrink-0 text-fg-tertiary">{{ row.label }}</dt>
-              <dd
-                class="text-fg-secondary"
-                :class="expanded ? 'break-all' : 'truncate'"
-                :title="row.value"
-              >
-                {{ row.value }}
-              </dd>
-            </div>
-          </dl>
-
-          <!-- 阶段 4.2：迷你地图（带 GPS 时），点击跳地图视图 -->
-          <div v-if="hasGps && !inspectorCollapsed.exif" class="mt-2">
-            <div class="relative h-28 overflow-hidden rounded-md border border-line-default">
-              <div ref="miniMapEl" class="absolute inset-0" />
               <button
                 type="button"
-                class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-[10px] text-white"
-                title="在地图视图中查看"
-                @click="openInMapView"
+                class="flex flex-1 items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
+                @click="toggleInspectorSection('info')"
               >
-                <span class="truncate">{{ cityLabel || '在地图中查看' }}</span>
+                <span>基本信息</span>
+                <span class="text-[10px]">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
               </button>
             </div>
-            <p class="mt-1 text-[10px] text-fg-tertiary">© OpenStreetMap © CARTO</p>
-          </div>
-        </div>
-
-        <!-- F12：OCR 图片文字（识别完成后展示；可复制） -->
-        <div v-if="single.ocrText" class="mt-3 border-t border-line-default pt-3">
-          <div class="mb-1 flex items-center justify-between">
-            <button
-              type="button"
-              class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
-              @click="toggleInspectorSection('ocr')"
-            >
-              <span class="text-[10px]">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
-              <span>图片文字</span>
-            </button>
-            <button
-              type="button"
-              class="text-[11px] text-fg-brand hover:underline"
-              @click="copyOcrText"
-            >
-              复制
-            </button>
-          </div>
-          <p
-            v-show="!inspectorCollapsed.ocr"
-            class="overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-fg-secondary"
-            :class="expanded ? 'max-h-72' : 'max-h-32'"
-          >
-            {{ single.ocrText }}
-          </p>
-        </div>
-
-        <!-- 文档正文（officeparser 抽取完成后展示；与「图片文字」分列，语义不同） -->
-        <div v-if="single.docText" class="mt-3 border-t border-line-default pt-3">
-          <div class="mb-1 flex items-center justify-between">
-            <button
-              type="button"
-              class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
-              @click="toggleInspectorSection('docText')"
-            >
-              <span class="text-[10px]">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
-              <span>文档正文</span>
-            </button>
-            <button
-              type="button"
-              class="text-[11px] text-fg-brand hover:underline"
-              @click="copyDocText"
-            >
-              复制
-            </button>
-          </div>
-          <p
-            v-show="!inspectorCollapsed.docText"
-            class="overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-fg-secondary"
-            :class="expanded ? 'max-h-72' : 'max-h-32'"
-          >
-            {{ single.docText }}
-          </p>
-        </div>
-
-        <!-- E-10：分析流水线状态（失败可重试/忽略，不必整库重跑） -->
-        <div v-if="analysisRows.length" class="mt-3 border-t border-line-default pt-3">
-          <button
-            type="button"
-            class="mb-1 flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
-            @click="toggleInspectorSection('analysis')"
-          >
-            <span class="text-[10px]">{{ inspectorCollapsed.analysis ? '▸' : '▾' }}</span>
-            <span>分析状态</span>
-          </button>
-          <div v-show="!inspectorCollapsed.analysis" class="flex flex-col gap-1.5">
+            <!-- F11 收尾：原文件丢失警示 + 就地重新定位 -->
             <div
-              v-for="row in analysisRows"
-              :key="row.stage"
-              class="rounded-sm border border-line-default px-2 py-1.5"
+              v-if="single.missingAt"
+              class="mb-2.5 flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5"
             >
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] text-fg-secondary">{{ row.label }}</span>
-                <span class="text-[11px]" :class="analysisStateClass(row.state)">
-                  {{ ANALYSIS_STATE_LABELS[row.state] }}
-                </span>
+              <span class="flex-1 text-[11px] text-amber-600 dark:text-amber-400">
+                原文件丢失（路径不可访问）
+              </span>
+              <button
+                type="button"
+                class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                @click="relinkFromInspector"
+              >
+                重新定位…
+              </button>
+            </div>
+            <dl
+              v-show="!inspectorCollapsed.info"
+              class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-[7px] text-xs"
+            >
+              <div class="contents">
+                <dt class="text-fg-tertiary">评分</dt>
+                <dd class="flex items-center gap-0.5">
+                  <button
+                    v-for="r in 5"
+                    :key="r"
+                    type="button"
+                    class="text-[13px] leading-none transition-colors"
+                    :class="
+                      r <= single.rating ? 'text-amber-400' : 'text-fg-muted hover:text-amber-300'
+                    "
+                    :aria-label="`评 ${r} 星`"
+                    @click="toggleRating(r)"
+                  >
+                    ★
+                  </button>
+                </dd>
               </div>
-              <p
-                v-if="row.error"
-                class="mt-0.5 break-words text-[10px] leading-4 text-danger"
-                :title="row.error"
+              <div v-if="single.width || single.height" class="contents">
+                <dt class="text-fg-tertiary">尺寸</dt>
+                <dd class="text-fg-secondary">
+                  {{ single.width || '—' }} × {{ single.height || '—' }}
+                </dd>
+              </div>
+              <div class="contents">
+                <dt class="text-fg-tertiary">文件大小</dt>
+                <dd class="text-fg-secondary">{{ fmtSize(single.fileSize) }}</dd>
+              </div>
+              <div class="contents">
+                <dt class="text-fg-tertiary">格式</dt>
+                <dd class="text-fg-secondary">{{ extLabel(single) }}</dd>
+              </div>
+              <div v-if="single.kind === 'video' || single.kind === 'audio'" class="contents">
+                <dt class="text-fg-tertiary">时长</dt>
+                <dd class="text-fg-secondary">{{ fmtDuration(single.durationMs) }}</dd>
+              </div>
+              <!-- 节拍是估的（迁移 024：能量包络自相关，只看前 120 秒），所以带"≈"并在
+                 title 里交代算法边界 —— 慢歌常被读成两倍速，无节拍感的音频干脆没有这行 -->
+              <div v-if="single.kind === 'audio' && single.bpm" class="contents">
+                <dt class="text-fg-tertiary">节拍</dt>
+                <dd
+                  class="text-fg-secondary"
+                  title="按前 120 秒的能量包络起拍算出的估计值；慢速素材可能给出两倍速"
+                >
+                  ≈ {{ Math.round(single.bpm) }} BPM
+                </dd>
+              </div>
+              <div class="contents">
+                <dt class="text-fg-tertiary">添加日期</dt>
+                <dd class="text-fg-secondary">{{ fmtDate(single.importedAt, expanded) }}</dd>
+              </div>
+              <div class="contents">
+                <dt class="text-fg-tertiary">创建日期</dt>
+                <dd class="text-fg-secondary">
+                  {{ fmtDate(single.fsCreatedAt ?? single.createdAt, expanded) }}
+                </dd>
+              </div>
+              <div class="contents">
+                <dt class="text-fg-tertiary">修改日期</dt>
+                <dd class="text-fg-secondary">
+                  {{ fmtDate(single.fsModifiedAt ?? single.modifiedAt, expanded) }}
+                </dd>
+              </div>
+              <div v-for="row in advancedRows" :key="row.label" class="contents">
+                <dt class="shrink-0 text-fg-tertiary">{{ row.label }}</dt>
+                <dd
+                  class="flex min-w-0 items-start gap-2 break-all select-text text-fg-secondary"
+                  :title="row.value"
+                  data-inspector-advanced-row
+                >
+                  <span class="min-w-0 flex-1">{{ row.value }}</span>
+                  <button
+                    v-if="row.reveal"
+                    type="button"
+                    class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                    @click="revealSourcePath(row.value)"
+                  >
+                    显示
+                  </button>
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- EXIF 有数据时并入基本信息展示（Eagle 检查器无独立 EXIF 区） -->
+          <div
+            v-if="hasExif"
+            class="mt-3 border-t border-line-default pt-3"
+            :style="sectionOrderStyle('exif')"
+            @dragover.prevent
+            @drop.prevent="onSectionDrop('exif')"
+          >
+            <div class="mb-2 flex items-center gap-1">
+              <span
+                class="inspector-drag"
+                draggable="true"
+                title="拖动调整区块顺序"
+                aria-label="拖动调整 EXIF 区块顺序"
+                @dragstart="onSectionDragStart('exif', $event)"
+                @dragend="draggedSection = null"
+                >⠿</span
               >
-                {{ row.error }}
-              </p>
+              <button
+                type="button"
+                class="flex flex-1 items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
+                @click="toggleInspectorSection('exif')"
+              >
+                <span>EXIF</span>
+                <span class="text-[10px]">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
+              </button>
+            </div>
+            <dl
+              v-show="!inspectorCollapsed.exif"
+              class="grid grid-cols-[auto_1fr] gap-x-5 gap-y-[7px] text-xs"
+            >
+              <div v-for="row in exifRows" :key="row.label" class="contents">
+                <dt class="shrink-0 text-fg-tertiary">{{ row.label }}</dt>
+                <dd
+                  class="text-fg-secondary"
+                  :class="expanded ? 'break-all' : 'truncate'"
+                  :title="row.value"
+                >
+                  {{ row.value }}
+                </dd>
+              </div>
+            </dl>
+
+            <!-- 阶段 4.2：迷你地图（带 GPS 时），点击跳地图视图 -->
+            <div v-if="hasGps && !inspectorCollapsed.exif" class="mt-2">
+              <div class="relative h-28 overflow-hidden rounded-md border border-line-default">
+                <div ref="miniMapEl" class="absolute inset-0" />
+                <button
+                  type="button"
+                  class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-[10px] text-white"
+                  title="在地图视图中查看"
+                  @click="openInMapView"
+                >
+                  <span class="truncate">{{ cityLabel || '在地图中查看' }}</span>
+                </button>
+              </div>
+              <p class="mt-1 text-[10px] text-fg-tertiary">© OpenStreetMap © CARTO</p>
+            </div>
+          </div>
+
+          <!-- F12：OCR 图片文字（识别完成后展示；可复制） -->
+          <div
+            v-if="single.ocrText"
+            class="mt-3 border-t border-line-default pt-3"
+            :style="sectionOrderStyle('ocr')"
+            @dragover.prevent
+            @drop.prevent="onSectionDrop('ocr')"
+          >
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-1">
+                <span
+                  class="inspector-drag"
+                  draggable="true"
+                  title="拖动调整区块顺序"
+                  aria-label="拖动调整图片文字区块顺序"
+                  @dragstart="onSectionDragStart('ocr', $event)"
+                  @dragend="draggedSection = null"
+                  >⠿</span
+                >
+                <button
+                  type="button"
+                  class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
+                  @click="toggleInspectorSection('ocr')"
+                >
+                  <span class="text-[10px]">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
+                  <span>图片文字</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                @click="copyOcrText"
+              >
+                复制
+              </button>
+            </div>
+            <p
+              v-show="!inspectorCollapsed.ocr"
+              class="overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-fg-secondary"
+              :class="expanded ? 'max-h-72' : 'max-h-32'"
+            >
+              {{ single.ocrText }}
+            </p>
+          </div>
+
+          <!-- 文档正文（officeparser 抽取完成后展示；与「图片文字」分列，语义不同） -->
+          <div
+            v-if="single.docText"
+            class="mt-3 border-t border-line-default pt-3"
+            :style="sectionOrderStyle('docText')"
+            @dragover.prevent
+            @drop.prevent="onSectionDrop('docText')"
+          >
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-1">
+                <span
+                  class="inspector-drag"
+                  draggable="true"
+                  title="拖动调整区块顺序"
+                  aria-label="拖动调整文档正文区块顺序"
+                  @dragstart="onSectionDragStart('docText', $event)"
+                  @dragend="draggedSection = null"
+                  >⠿</span
+                >
+                <button
+                  type="button"
+                  class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
+                  @click="toggleInspectorSection('docText')"
+                >
+                  <span class="text-[10px]">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
+                  <span>文档正文</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                @click="copyDocText"
+              >
+                复制
+              </button>
+            </div>
+            <p
+              v-show="!inspectorCollapsed.docText"
+              class="overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-fg-secondary"
+              :class="expanded ? 'max-h-72' : 'max-h-32'"
+            >
+              {{ single.docText }}
+            </p>
+          </div>
+
+          <!-- E-10：分析流水线状态（失败可重试/忽略，不必整库重跑） -->
+          <div
+            v-if="analysisRows.length"
+            class="mt-3 border-t border-line-default pt-3"
+            :style="sectionOrderStyle('analysis')"
+            @dragover.prevent
+            @drop.prevent="onSectionDrop('analysis')"
+          >
+            <div class="mb-1 flex items-center gap-1">
+              <span
+                class="inspector-drag"
+                draggable="true"
+                title="拖动调整区块顺序"
+                aria-label="拖动调整分析状态区块顺序"
+                @dragstart="onSectionDragStart('analysis', $event)"
+                @dragend="draggedSection = null"
+                >⠿</span
+              >
+              <button
+                type="button"
+                class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
+                @click="toggleInspectorSection('analysis')"
+              >
+                <span class="text-[10px]">{{ inspectorCollapsed.analysis ? '▸' : '▾' }}</span>
+                <span>分析状态</span>
+              </button>
+            </div>
+            <div v-show="!inspectorCollapsed.analysis" class="flex flex-col gap-1.5">
               <div
-                v-if="row.state === 'failed' || row.state === 'ignored'"
-                class="mt-1 flex items-center gap-2"
+                v-for="row in analysisRows"
+                :key="row.stage"
+                class="rounded-sm border border-line-default px-2 py-1.5"
               >
-                <button
-                  type="button"
-                  class="text-[11px] text-fg-brand hover:underline disabled:opacity-50"
-                  :disabled="analysisBusy[row.stage]"
-                  @click="retryAnalysis(row.stage)"
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] text-fg-secondary">{{ row.label }}</span>
+                  <span class="text-[11px]" :class="analysisStateClass(row.state)">
+                    {{ ANALYSIS_STATE_LABELS[row.state] }}
+                  </span>
+                </div>
+                <p
+                  v-if="row.error"
+                  class="mt-0.5 break-words text-[10px] leading-4 text-danger"
+                  :title="row.error"
                 >
-                  重试
-                </button>
-                <button
-                  v-if="row.state === 'failed'"
-                  type="button"
-                  class="text-[11px] text-fg-tertiary hover:text-fg-secondary disabled:opacity-50"
-                  :disabled="analysisBusy[row.stage]"
-                  @click="ignoreAnalysis(row.stage)"
+                  {{ row.error }}
+                </p>
+                <div
+                  v-if="row.state === 'failed' || row.state === 'ignored'"
+                  class="mt-1 flex items-center gap-2"
                 >
-                  忽略
-                </button>
+                  <button
+                    type="button"
+                    class="text-[11px] text-fg-brand hover:underline disabled:opacity-50"
+                    :disabled="analysisBusy[row.stage]"
+                    @click="retryAnalysis(row.stage)"
+                  >
+                    重试
+                  </button>
+                  <button
+                    v-if="row.state === 'failed'"
+                    type="button"
+                    class="text-[11px] text-fg-tertiary hover:text-fg-secondary disabled:opacity-50"
+                    :disabled="analysisBusy[row.stage]"
+                    @click="ignoreAnalysis(row.stage)"
+                  >
+                    忽略
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- 阶段 5.1：检查器插件区块（沙箱 iframe） -->
-        <div v-if="inspectorPlugins.length > 0" class="mt-3 flex flex-col gap-2">
-          <p class="text-[11px] font-medium text-fg-secondary">插件</p>
-          <PluginSandbox
-            v-for="p in inspectorPlugins"
-            :key="p.id"
-            :plugin="p"
-            :payload="pluginPayload"
-          />
+          <!-- 阶段 5.1：检查器插件区块（沙箱 iframe） -->
+          <div
+            v-if="inspectorPlugins.length > 0"
+            class="mt-3 flex flex-col gap-2"
+            :style="sectionOrderStyle('plugin')"
+            @dragover.prevent
+            @drop.prevent="onSectionDrop('plugin')"
+          >
+            <div class="flex items-center gap-1">
+              <span
+                class="inspector-drag"
+                draggable="true"
+                title="拖动调整区块顺序"
+                aria-label="拖动调整插件区块顺序"
+                @dragstart="onSectionDragStart('plugin', $event)"
+                @dragend="draggedSection = null"
+                >⠿</span
+              >
+              <p class="text-[11px] font-medium text-fg-secondary">插件</p>
+            </div>
+            <PluginSandbox
+              v-for="p in inspectorPlugins"
+              :key="p.id"
+              :plugin="p"
+              :payload="pluginPayload"
+            />
+          </div>
         </div>
       </template>
 
@@ -1541,5 +1713,24 @@ function pickWallpaper(event: MouseEvent): void {
 <style scoped>
 .inspector-action {
   @apply flex size-7 shrink-0 items-center justify-center rounded text-fg-muted transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary;
+}
+
+/* G-12：可拖拽区块容器；各区块用内联 order 排列 */
+.inspector-sortable {
+  display: flex;
+  flex-direction: column;
+}
+
+.inspector-drag {
+  @apply flex size-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-[11px] leading-none text-fg-muted;
+  letter-spacing: -2px;
+}
+
+.inspector-drag:hover {
+  @apply bg-surface-hover text-fg-primary;
+}
+
+.inspector-drag:active {
+  cursor: grabbing;
 }
 </style>
