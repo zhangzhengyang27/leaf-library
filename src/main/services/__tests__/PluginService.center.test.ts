@@ -8,6 +8,7 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import yazl from 'yazl'
 import { crc32 } from 'zlib'
+import { createHash } from 'node:crypto'
 import { PluginService } from '../PluginService'
 
 /** 测试夹具：构造 .leafplugin zip（yazl 写、yauzl 读，同作者包配对） */
@@ -207,6 +208,23 @@ describe('PluginService · .leafplugin 导入', () => {
     expect(res.ok).toBe(true)
     expect(existsSync(join(root, 'nice', 'index.html'))).toBe(true)
     expect(s.listAll().find((p) => p.id === 'nice')?.source).toBe('imported')
+  })
+
+  it('I-09 inspect 回传插件包 SHA256，供安装前核对', async () => {
+    const s = svc()
+    const zip = join(base, 'hash.leafplugin')
+    await makeLeafPlugin(zip, {
+      id: 'hashed',
+      name: 'Hashed',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html',
+      permissions: ['read:selection']
+    })
+    const res = await s.inspectPlugin(zip)
+    expect(res.ok).toBe(true)
+    const expected = createHash('sha256').update(readFileSync(zip)).digest('hex')
+    expect(res.meta?.sha256).toBe(expected)
   })
 
   it('zip slip（../ 逃逸）整包拒绝且不落盘', async () => {

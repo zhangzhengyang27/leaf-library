@@ -409,7 +409,7 @@ async function pickAndImport(): Promise<void> {
     await new Promise<void>((resolveConfirm, rejectConfirm) => {
       dialogs.requestConfirm(
         '安装插件',
-        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}`,
+        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}\nSHA256：${meta.sha256}\n\n请核对哈希与来源一致；未知来源插件不会获得宿主写权限。`,
         '安装',
         async () => {
           try {

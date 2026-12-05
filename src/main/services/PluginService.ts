@@ -17,6 +17,7 @@ import {
   statSync,
   realpathSync
 } from 'fs'
+import { createHash } from 'node:crypto'
 import { dirname, join, resolve, sep } from 'path'
 import { createWriteStream, mkdirSync } from 'fs'
 import { app } from 'electron'
@@ -320,9 +321,12 @@ export class PluginService {
       category: PluginCategory
       description?: string
       permissions: string[]
+      /** I-09：插件包文件哈希，安装确认时展示，便于用户核对来源 */
+      sha256: string
     }
   }> {
     if (!existsSync(zipPath)) return { ok: false, error: '插件包不存在' }
+    const sha256 = createHash('sha256').update(readFileSync(zipPath)).digest('hex')
     const tempDir = join(this.root, `.inspect-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     try {
       mkdirSync(tempDir, { recursive: true })
@@ -345,7 +349,8 @@ export class PluginService {
           version: m.version,
           category: m.category,
           description: m.description,
-          permissions: m.permissions ?? []
+          permissions: m.permissions ?? [],
+          sha256
         }
       }
     } catch (err) {

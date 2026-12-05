@@ -276,6 +276,7 @@ export interface API {
         category: 'inspector' | 'format' | 'window' | 'development'
         description?: string
         permissions: string[]
+        sha256: string
       }
     }>
     /** 两段式第二段：确认后落盘 */
