@@ -23,6 +23,9 @@ const autoCheck = ref<Awaited<ReturnType<typeof window.api.libraryHealth.getAuto
 )
 const cacheBusy = ref(false)
 const cacheMsg = ref('')
+const thumbLimitMb = ref(2048)
+const thumbLastAutoAt = ref(0)
+const rebuildBusy = ref(false)
 
 function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B'
@@ -71,6 +74,9 @@ async function load(): Promise<void> {
   try {
     report.value = await window.api.libraryHealth.getReport()
     autoCheck.value = await window.api.libraryHealth.getAutoCheck()
+    const thumbCfg = await window.api.libraryHealth.getThumbCacheConfig()
+    thumbLimitMb.value = thumbCfg.limitMb
+    thumbLastAutoAt.value = thumbCfg.lastAutoPruneAt
   } catch (e) {
     error.value = (e as Error).message || '读取失败'
   } finally {
@@ -166,6 +172,35 @@ async function runPruneCache(maxBytes?: number): Promise<void> {
     cacheMsg.value = `清理失败：${(e as Error).message}`
   } finally {
     cacheBusy.value = false
+  }
+}
+
+async function saveThumbLimit(): Promise<void> {
+  cacheBusy.value = true
+  cacheMsg.value = ''
+  try {
+    const r = await window.api.libraryHealth.setThumbCacheLimit(thumbLimitMb.value)
+    thumbLimitMb.value = r.limitMb
+    cacheMsg.value = `上限已设为 ${r.limitMb}MB；本次释放 ${formatBytes(r.result.freedBytes)}`
+    await load()
+  } catch (e) {
+    cacheMsg.value = `保存失败：${(e as Error).message}`
+  } finally {
+    cacheBusy.value = false
+  }
+}
+
+async function rebuildThumbs(): Promise<void> {
+  rebuildBusy.value = true
+  cacheMsg.value = ''
+  try {
+    const r = await window.api.libraryHealth.rebuildThumbs(200)
+    cacheMsg.value = `重建完成：新生成 ${r.rebuilt} 张，失败 ${r.failed} 张，已有 ${r.skipped} 张`
+    await load()
+  } catch (e) {
+    cacheMsg.value = `重建失败：${(e as Error).message}`
+  } finally {
+    rebuildBusy.value = false
   }
 }
 
@@ -453,6 +488,33 @@ async function copyPath(path: string): Promise<void> {
                 孤儿目录 {{ report.storage.orphanThumbDirs }} 个 ·
                 {{ formatBytes(report.storage.orphanThumbBytes) }}
               </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2">
+                <label class="text-[11px] text-fg-muted">上限</label>
+                <input
+                  v-model.number="thumbLimitMb"
+                  type="number"
+                  min="128"
+                  max="10240"
+                  class="h-7 w-20 rounded-md border border-line-default bg-surface-1 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                />
+                <span class="text-[11px] text-fg-muted">MB</span>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="cacheBusy"
+                  @click="saveThumbLimit"
+                >
+                  保存并整理
+                </button>
+                <button
+                  type="button"
+                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  :disabled="cacheBusy || rebuildBusy"
+                  @click="rebuildThumbs"
+                >
+                  {{ rebuildBusy ? '重建中…' : '重建缺失缩略图' }}
+                </button>
+              </div>
               <div class="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -462,15 +524,11 @@ async function copyPath(path: string): Promise<void> {
                 >
                   {{ cacheBusy ? '清理中…' : '清理孤儿缩略图' }}
                 </button>
-                <button
-                  type="button"
-                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
-                  :disabled="cacheBusy"
-                  @click="runPruneCache(2 * 1024 * 1024 * 1024)"
-                >
-                  按 2GB 上限整理
-                </button>
               </div>
+              <p class="mt-1 text-[11px] text-fg-muted">
+                自动整理：启动 90 秒后首次，之后每 6 小时检查、24 小时内最多一次（上次
+                {{ formatDate(thumbLastAutoAt || null) }}）
+              </p>
               <p v-if="cacheMsg" class="mt-1 text-[11px] text-fg-secondary">{{ cacheMsg }}</p>
             </div>
           </section>

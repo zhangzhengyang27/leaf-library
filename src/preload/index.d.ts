@@ -211,6 +211,25 @@ export interface API {
       freedBytes: number
       totalBytes: number
     }>
+    /** H-06：缓存容量上限（MB）与上次自动整理时间 */
+    getThumbCacheConfig: () => Promise<{ limitMb: number; lastAutoPruneAt: number }>
+    /** H-06：设置上限并立即按新上限整理一次 */
+    setThumbCacheLimit: (mb: number) => Promise<{
+      limitMb: number
+      result: {
+        removedOrphanDirs: number
+        removedFiles: number
+        freedBytes: number
+        totalBytes: number
+      }
+    }>
+    /** H-06：重建缺失的 256 缩略图（只图片，单次最多 200） */
+    rebuildThumbs: (limit?: number) => Promise<{
+      scanned: number
+      rebuilt: number
+      failed: number
+      skipped: number
+    }>
   }
   /** 阶段 5.1 插件系统 */
   plugins: {

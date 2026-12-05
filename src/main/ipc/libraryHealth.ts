@@ -16,6 +16,7 @@ import { getActiveLibrary, activeRoot } from '../modules/libraryRegistry'
 import { getThumbnailService } from '../services/ThumbnailService'
 import { backupSchedulerService } from '../services/BackupSchedulerService'
 import { databaseHealthService } from '../services/DatabaseHealthService'
+import { thumbnailCacheService } from '../services/ThumbnailCacheService'
 import { photoRepository } from '../db/repos'
 
 export interface HealthIssue {
@@ -447,4 +448,24 @@ export function registerLibraryHealthIpcHandlers(): void {
     const ids = new Set(rows.map((r) => r.id))
     return svc.prune(ids, maxBytes)
   })
+
+  // H-06：容量上限可配 + 缺失缩略图重建
+  ipcMain.removeHandler('libraryHealth:getThumbCacheConfig')
+  ipcMain.handle('libraryHealth:getThumbCacheConfig', () => ({
+    limitMb: thumbnailCacheService.getLimitMb(),
+    lastAutoPruneAt: thumbnailCacheService.getLastAutoPruneAt()
+  }))
+  ipcMain.removeHandler('libraryHealth:setThumbCacheLimit')
+  ipcMain.handle('libraryHealth:setThumbCacheLimit', async (_e, mb: number) => {
+    const limitMb = thumbnailCacheService.setLimitMb(mb)
+    const result = await thumbnailCacheService.run(false)
+    return { limitMb, result }
+  })
+  ipcMain.removeHandler('libraryHealth:rebuildThumbs')
+  ipcMain.handle('libraryHealth:rebuildThumbs', async (_e, limit?: number) =>
+    thumbnailCacheService.rebuildMissing(limit)
+  )
+
+  // 自动整理：启动 90 秒后首次，之后每 6 小时检查，24 小时内最多跑一次
+  thumbnailCacheService.start()
 }

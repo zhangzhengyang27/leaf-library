@@ -61,7 +61,10 @@ const api: API = {
     getAutoCheck: () => ipcRenderer.invoke('libraryHealth:getAutoCheck'),
     runAutoCheck: () => ipcRenderer.invoke('libraryHealth:runAutoCheck'),
     vacuumDb: () => ipcRenderer.invoke('libraryHealth:vacuumDb'),
-    pruneThumbs: (opts) => ipcRenderer.invoke('libraryHealth:pruneThumbs', opts)
+    pruneThumbs: (opts) => ipcRenderer.invoke('libraryHealth:pruneThumbs', opts),
+    getThumbCacheConfig: () => ipcRenderer.invoke('libraryHealth:getThumbCacheConfig'),
+    setThumbCacheLimit: (mb) => ipcRenderer.invoke('libraryHealth:setThumbCacheLimit', mb),
+    rebuildThumbs: (limit) => ipcRenderer.invoke('libraryHealth:rebuildThumbs', limit)
   },
   // 阶段 5.1 插件系统（沙箱 iframe + postMessage 桥，仅读取插件元数据与资源）
   plugins: {
