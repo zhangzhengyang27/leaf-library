@@ -205,7 +205,8 @@ const api: API = {
     listCrashes: () => ipcRenderer.invoke('log:listCrashes'),
     openCrashDir: () => ipcRenderer.invoke('log:openCrashDir'),
     getMode: () => ipcRenderer.invoke('log:getMode'),
-    setMode: (mode) => ipcRenderer.invoke('log:setMode', mode)
+    setMode: (mode) => ipcRenderer.invoke('log:setMode', mode),
+    renderer: (payload) => ipcRenderer.invoke('log:renderer', payload)
   },
   // 主进程菜单 / dock / tray 跳转订阅
   // leaf:// 深链：主进程 push（热启动）+ 起来后主动 take（冷启动时 push 没人听）

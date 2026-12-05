@@ -420,3 +420,51 @@ export function installGlobalLogHandlers(): void {
     log.captureCrash('unhandledRejection', reason)
   })
 }
+
+/**
+ * J-09：主进程 console.warn/error 统一进 LogService。
+ * 很多老代码只在 catch 里 console.warn，没有 scope/堆栈；包一层后至少能进
+ * 内存 ring buffer、落库、导出诊断包。带重入锁：LogService 自身落库失败会
+ * console.warn，若不拦住会递归。
+ */
+let consoleBridged = false
+let consoleBridging = false
+
+export function installConsoleBridge(): void {
+  if (consoleBridged) return
+  consoleBridged = true
+  const originalWarn = console.warn.bind(console)
+  const originalError = console.error.bind(console)
+
+  const formatArg = (v: unknown): string => {
+    if (v instanceof Error) return v.message
+    if (typeof v === 'string') return v
+    try {
+      return JSON.stringify(v)
+    } catch {
+      return String(v)
+    }
+  }
+  const write = (level: 'warn' | 'error', args: unknown[]): void => {
+    if (consoleBridging) return
+    consoleBridging = true
+    try {
+      const message = args.map(formatArg).join(' ').slice(0, 2000)
+      const err = args.find((a) => a instanceof Error) as Error | undefined
+      log.log(level, 'console', message, err)
+    } catch {
+      /* 日志桥自身失败绝不递归、不影响业务 */
+    } finally {
+      consoleBridging = false
+    }
+  }
+
+  console.warn = (...args: unknown[]): void => {
+    originalWarn(...args)
+    write('warn', args)
+  }
+  console.error = (...args: unknown[]): void => {
+    originalError(...args)
+    write('error', args)
+  }
+}

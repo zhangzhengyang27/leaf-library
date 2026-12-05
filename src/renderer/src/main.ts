@@ -12,6 +12,30 @@ import App from './App.vue'
 import router from './router'
 import { i18n } from './i18n'
 
+// J-09：渲染层未捕获错误与未处理 Promise 统一上报主进程日志（脱敏在主进程做）
+function installRendererErrorReporting(): void {
+  const report = (level: 'warn' | 'error', message: string, stack?: string): void => {
+    try {
+      void window.api.log.renderer({ level, message, stack }).catch(() => undefined)
+    } catch {
+      /* 预加载未就绪时不阻塞启动 */
+    }
+  }
+  window.addEventListener('error', (e) => {
+    report('error', e.message || 'window error', e.error instanceof Error ? e.error.stack : undefined)
+  })
+  window.addEventListener('unhandledrejection', (e) => {
+    const reason = e.reason
+    report(
+      'error',
+      reason instanceof Error ? reason.message : `unhandled rejection: ${String(reason)}`,
+      reason instanceof Error ? reason.stack : undefined
+    )
+  })
+}
+
+installRendererErrorReporting()
+
 const app = createApp(App)
 app.use(createPinia())
 app.use(i18n)

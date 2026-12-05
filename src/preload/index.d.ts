@@ -567,6 +567,12 @@ export interface API {
     openCrashDir: () => Promise<string>
     getMode: () => Promise<TelemetryMode>
     setMode: (mode: TelemetryMode) => Promise<TelemetryMode>
+    /** J-09：渲染层未捕获错误/未处理 Promise 上报到主进程日志 */
+    renderer: (payload: {
+      level: 'warn' | 'error'
+      message: string
+      stack?: string
+    }) => Promise<boolean>
   }
   // leaf:// 深链（形状与校验都在 @shared/deepLink）
   onAppDeepLink: (cb: (t: { kind: 'item' | 'folder'; id: string }) => void) => () => void

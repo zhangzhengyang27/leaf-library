@@ -52,7 +52,7 @@ import { assetPath } from './utils/assetPath'
 // SQLite 单例
 import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
 import { openDatabaseWithRecovery } from './db/startupRecovery'
-import { log, installGlobalLogHandlers } from './services/LogService'
+import { log, installGlobalLogHandlers, installConsoleBridge } from './services/LogService'
 import { markStartup, startupSummary } from './services/StartupMetrics'
 import { databaseHealthService } from './services/DatabaseHealthService'
 // 素材库处理管线（缩略图/EXIF/哈希/主色）
@@ -106,6 +106,7 @@ process.on('unhandledRejection', (reason) => {
   log.error('main', `unhandledRejection: ${String(reason)}`, reason)
 })
 installGlobalLogHandlers()
+installConsoleBridge()
 
 // 抑制 macOS 输入法相关的警告（需要在应用启动前设置）
 if (process.platform === 'darwin') {

@@ -17,6 +17,19 @@ import type { TelemetryMode } from '../../shared/types'
 export function registerLogIpcHandlers(): void {
   ipcMain.handle('log:preview', () => log.preview())
 
+  // J-09：渲染层未捕获错误/未处理 Promise 统一落主进程日志。
+  // 只收字符串并截断，不接收任意对象，避免把 DOM/大对象带进来。
+  ipcMain.handle('log:renderer', (_e, payload: unknown): boolean => {
+    const p = payload as { level?: unknown; message?: unknown; stack?: unknown } | null
+    if (!p || (p.level !== 'warn' && p.level !== 'error')) return false
+    const message = typeof p.message === 'string' ? p.message.slice(0, 1000) : ''
+    const stack = typeof p.stack === 'string' ? p.stack.slice(0, 4000) : undefined
+    if (!message) return false
+    if (p.level === 'error') log.error('renderer', message, stack ? new Error(stack) : undefined)
+    else log.warn('renderer', message)
+    return true
+  })
+
   ipcMain.handle(
     'log:export',
     async (_e, options?: { onlyErrors?: boolean }): Promise<string | null> => {
