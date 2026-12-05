@@ -741,6 +741,21 @@
             :stage-h="stageSize.h"
             @refresh="loadAnnotations"
           />
+          <!-- F-15：超大图先降采样，给明确入口再加载原图 -->
+          <div
+            v-if="oversizeImage && !fullResRequested && !briefMode"
+            class="absolute right-3 top-3 z-10 flex items-center gap-2 rounded-lg bg-black/65 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur-sm"
+            @click.stop
+          >
+            <span>大图已降采样（{{ photo.width }}×{{ photo.height }}）</span>
+            <button
+              class="rounded bg-white/15 px-1.5 py-0.5 hover:bg-white/25"
+              title="全分辨率解码可能占用较多内存"
+              @click="fullResRequested = true"
+            >
+              加载原图
+            </button>
+          </div>
           <!-- 缩放 HUD（简报模式下随 UI 一起隐藏）：Eagle 同款图标键，百分比保留可读 -->
           <div
             v-if="!briefMode && naturalKnown"
@@ -1026,6 +1041,7 @@ import { useDialogs } from '../composables/useDialogs'
 import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePreview'
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
 import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
+import { shouldDownsamplePreview } from '../utils/previewMemory'
 import { usePhotoActions } from '../composables/usePhotoActions'
 import { useWallpaper } from '../composables/useWallpaper'
 import PluginSandbox from '@components/plugins/PluginSandbox.vue'
@@ -2256,10 +2272,19 @@ const PLACEHOLDER_SVG =
  *  仍失败才显示占位。image:// 因素材已删/HEIC 转换失败等 404 时同样受益。 */
 const imgFailed = ref(false)
 const thumbFallback = ref(false)
+// F-15：超大图默认走 2048 缩略图，避免 Chromium 全分辨率解码把内存打满；
+// 用户明确点“加载原图”才换 image://。
+const fullResRequested = ref(false)
+const oversizeImage = computed(() => {
+  const p = props.photo
+  if (!p || !isRasterImage.value) return false
+  return shouldDownsamplePreview(p.width, p.height)
+})
 
 const previewSrc = computed(() => {
   if (imgFailed.value || !props.photo) return PLACEHOLDER_SVG
   if (thumbFallback.value) return `thumb://1024/${props.photo.id}`
+  if (oversizeImage.value && !fullResRequested.value) return `thumb://2048/${props.photo.id}`
   return getImageUrl(props.photo.filePath)
 })
 
@@ -2301,6 +2326,7 @@ watch(
   () => {
     imgFailed.value = false
     thumbFallback.value = false
+    fullResRequested.value = false
     nat.value = { w: 0, h: 0 }
     resetView()
   }
