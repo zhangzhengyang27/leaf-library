@@ -13,6 +13,21 @@ import { useNotifications, type NotificationItem } from '@composables/useNotific
 const notif = useNotifications()
 const open = ref(false)
 const rootRef = ref<HTMLElement | null>(null)
+const retrying = ref(false)
+
+async function retryUpdate(item: NotificationItem): Promise<void> {
+  if (retrying.value) return
+  retrying.value = true
+  try {
+    await window.api.update.check()
+    notif.markRead(item.id)
+  } catch (e) {
+    // 错误会经 update:event 再推一条；这里只保证按钮恢复可点
+    console.warn('[notification] retry update failed:', e)
+  } finally {
+    retrying.value = false
+  }
+}
 
 function toggle(): void {
   open.value = !open.value
@@ -127,6 +142,16 @@ const iconBtn =
               </span>
               <span class="shrink-0 text-[10px] text-fg-muted">{{ fmtTime(item.ts) }}</span>
             </button>
+            <div v-if="item.action === 'retry-update'" class="px-3 pb-2">
+              <button
+                type="button"
+                class="rounded-md border border-line-default px-2 py-1 text-[10px] text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary disabled:opacity-50"
+                :disabled="retrying"
+                @click.stop="retryUpdate(item)"
+              >
+                {{ retrying ? '检查中…' : '重试检查' }}
+              </button>
+            </div>
           </li>
         </ul>
       </div>
