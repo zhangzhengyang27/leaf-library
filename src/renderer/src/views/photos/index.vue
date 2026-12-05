@@ -192,6 +192,7 @@
       @close="preview.close"
       @previous="preview.previous"
       @next="preview.next"
+      @restart="preview.first"
       @toggle-favorite="actions.handleToggleFavorite"
       @set-rating="actions.handleSetRating"
       @set-description="actions.handleSetDescription"

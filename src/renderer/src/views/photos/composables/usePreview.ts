@@ -69,7 +69,14 @@ function build() {
     if (idx >= 0 && idx < pool.length - 1) show(pool[idx + 1])
   }
 
-  return { previewPhoto, lastViewedId, openPhoto, openById, close, previous, next }
+  /** 幻灯片循环：回到当前翻页池第一张 */
+  function first(): void {
+    if (!previewId.value) return
+    const pool = pagePool()
+    if (pool.length > 0) show(pool[0])
+  }
+
+  return { previewPhoto, lastViewedId, openPhoto, openById, close, previous, next, first }
 }
 
 type Preview = ReturnType<typeof build>

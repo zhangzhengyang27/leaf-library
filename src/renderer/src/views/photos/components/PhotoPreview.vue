@@ -1,10 +1,25 @@
 <template>
   <div
     v-if="photo"
+    ref="previewRoot"
     class="photo-preview fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-5"
     @click.self="$emit('close')"
     @mousemove="onPreviewMouseMove"
   >
+    <audio
+      v-if="slideshow && slideshowMusicUrl"
+      :src="slideshowMusicUrl"
+      loop
+      autoplay
+      class="hidden"
+    />
+    <input
+      ref="slideshowMusicInput"
+      type="file"
+      accept="audio/*"
+      class="hidden"
+      @change="onSlideshowMusicPicked"
+    />
     <div class="max-w-7xl w-full h-full flex flex-col">
       <!-- 工具栏（简报模式下隐藏）：Eagle 预览是「看图」的，不是第二个工具栏——
            全部收成 32px 图标键，只留 关闭/翻页/评分/收藏/幻灯片/更多，
@@ -74,10 +89,19 @@
             class="pv-icon"
             :class="slideshow ? 'is-on' : ''"
             :disabled="props.photos.length <= 1"
-            :title="slideshow ? '停止幻灯片（空格）' : '幻灯片播放（每 3 秒切换）'"
+            :title="
+              slideshow ? '停止幻灯片（空格）' : `幻灯片播放（每 ${slideInterval / 1000} 秒切换）`
+            "
             @click="toggleSlideshow"
           >
             <AppIcon :icon="slideshow ? 'ic-status-pause' : 'ic-toolbar-play'" :size="15" />
+          </button>
+          <button
+            class="pv-icon"
+            title="幻灯片设置（间隔 / 循环 / 配乐 / 全屏）"
+            @click="openSlideshowMenu"
+          >
+            <AppIcon icon="ic_cog" :size="15" />
           </button>
           <button
             class="pv-icon"
@@ -828,6 +852,13 @@
         >
           ›
         </button>
+        <button
+          class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/30"
+          title="幻灯片设置（间隔 / 循环 / 配乐 / 全屏）"
+          @click="openSlideshowMenu"
+        >
+          <AppIcon icon="ic_cog" :size="15" />
+        </button>
         <span class="pointer-events-auto ml-2 text-sm text-white/80">
           {{ currentIndex + 1 }} / {{ props.photos.length }}
         </span>
@@ -840,7 +871,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@composables/useToast'
-import { useContextMenu } from '@composables/useContextMenu'
+import { useContextMenu, type MenuItem } from '@composables/useContextMenu'
 import { isArchiveFile, isFontFile, isPlayableVideoFile, isTextFile } from '@shared/assetTypes'
 import { hasAiWorthyText } from '@shared/ocrText'
 // 标注消费端（M1 框选 / M2 时间点）：形状与校验单源在 @shared/annotations
@@ -881,6 +912,8 @@ const emit = defineEmits<{
   close: []
   previous: []
   next: []
+  /** 幻灯片循环：播到末尾时回到池内第一张 */
+  restart: []
   'toggle-favorite': [photoId: string]
   'set-rating': [photoId: string, rating: number]
   'set-description': [photoId: string, description: string]
@@ -990,22 +1023,74 @@ const handleAddTag = (): void => {
   newTag.value = ''
 }
 
-// —— §2.D 幻灯片播放 ——
+// —— §2.D 幻灯片播放 · F-14 间隔/循环/配乐/全屏 ——
 const slideshow = ref(false)
 let slideTimer: ReturnType<typeof setInterval> | null = null
-const SLIDE_MS = 3000
+const previewRoot = ref<HTMLElement | null>(null)
+const slideshowMusicInput = ref<HTMLInputElement | null>(null)
+const slideshowMusicUrl = ref<string | null>(null)
+const slideshowMusicName = ref('')
+
+const SLIDE_INTERVAL_OPTIONS = [1000, 3000, 5000, 10000] as const
+const SLIDE_INTERVAL_KEY = 'leaf.slideshow.interval'
+const SLIDE_LOOP_KEY = 'leaf.slideshow.loop'
+
+function readSlideInterval(): number {
+  try {
+    const stored = Number(localStorage.getItem(SLIDE_INTERVAL_KEY))
+    if ((SLIDE_INTERVAL_OPTIONS as readonly number[]).includes(stored)) return stored
+  } catch (err) {
+    console.warn('[preview] 读取幻灯片间隔失败', err)
+  }
+  return 3000
+}
+
+function readSlideLoop(): boolean {
+  try {
+    return localStorage.getItem(SLIDE_LOOP_KEY) === '1'
+  } catch (err) {
+    console.warn('[preview] 读取幻灯片循环设置失败', err)
+    return false
+  }
+}
+
+const slideInterval = ref(readSlideInterval())
+const slideLoop = ref(readSlideLoop())
+
+watch(slideInterval, (ms) => {
+  try {
+    localStorage.setItem(SLIDE_INTERVAL_KEY, String(ms))
+  } catch (err) {
+    console.warn('[preview] 保存幻灯片间隔失败', err)
+  }
+  if (slideshow.value) startSlideshow()
+})
+
+watch(slideLoop, (on) => {
+  try {
+    localStorage.setItem(SLIDE_LOOP_KEY, on ? '1' : '0')
+  } catch (err) {
+    console.warn('[preview] 保存幻灯片循环设置失败', err)
+  }
+})
+
 function startSlideshow(): void {
   if (props.photos.length <= 1) return
   slideshow.value = true
   if (slideTimer) clearInterval(slideTimer)
   slideTimer = setInterval(() => {
     if (!hasNext.value) {
+      if (slideLoop.value) {
+        emit('restart')
+        return
+      }
       stopSlideshow()
       return
     }
     emit('next')
-  }, SLIDE_MS)
+  }, slideInterval.value)
 }
+
 function stopSlideshow(): void {
   slideshow.value = false
   if (slideTimer) {
@@ -1013,11 +1098,91 @@ function stopSlideshow(): void {
     slideTimer = null
   }
 }
+
 function toggleSlideshow(): void {
   if (slideshow.value) stopSlideshow()
   else startSlideshow()
 }
+
+function revokeSlideshowMusic(): void {
+  if (slideshowMusicUrl.value) {
+    URL.revokeObjectURL(slideshowMusicUrl.value)
+    slideshowMusicUrl.value = null
+    slideshowMusicName.value = ''
+  }
+}
+
+function onSlideshowMusicPicked(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (!file.type.startsWith('audio/')) {
+    useToast().error('配乐格式不支持', { description: '请选择音频文件（mp3 / wav / m4a / ogg）' })
+    return
+  }
+  revokeSlideshowMusic()
+  slideshowMusicUrl.value = URL.createObjectURL(file)
+  slideshowMusicName.value = file.name
+}
+
+async function toggleFullscreen(): Promise<void> {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+      return
+    }
+    const el = previewRoot.value
+    if (!el || typeof el.requestFullscreen !== 'function') {
+      useToast().error('全屏不可用', { description: '当前窗口不支持元素全屏' })
+      return
+    }
+    await el.requestFullscreen()
+  } catch (err) {
+    useToast().error('切换全屏失败', {
+      description: err instanceof Error ? err.message : String(err)
+    })
+  }
+}
+
+/** 预览工具栏与简报控制栏共用：间隔 / 循环 / 配乐 / 全屏 */
+function openSlideshowMenu(event: MouseEvent): void {
+  const items: MenuItem[] = SLIDE_INTERVAL_OPTIONS.map((ms) => ({
+    key: `interval:${ms}`,
+    label: `每 ${ms / 1000} 秒切换`,
+    checked: slideInterval.value === ms
+  }))
+  items.push({ key: 'd0', divider: true })
+  items.push({ key: 'loop', label: '循环播放', checked: slideLoop.value })
+  items.push({
+    key: 'music',
+    label: slideshowMusicUrl.value ? `更换配乐（${slideshowMusicName.value}）` : '选择配乐…'
+  })
+  if (slideshowMusicUrl.value) {
+    items.push({ key: 'music-clear', label: '移除配乐' })
+  }
+  items.push({ key: 'd1', divider: true })
+  items.push({
+    key: 'fullscreen',
+    label: document.fullscreenElement ? '退出全屏' : '全屏演示'
+  })
+  openMenuAt(event.clientX, event.clientY, items, (key) => {
+    if (key.startsWith('interval:')) {
+      slideInterval.value = Number(key.slice('interval:'.length))
+    } else if (key === 'loop') {
+      slideLoop.value = !slideLoop.value
+    } else if (key === 'music') {
+      slideshowMusicInput.value?.click()
+    } else if (key === 'music-clear') {
+      revokeSlideshowMusic()
+    } else if (key === 'fullscreen') {
+      void toggleFullscreen()
+    }
+  })
+}
+
 onUnmounted(stopSlideshow)
+onUnmounted(revokeSlideshowMusic)
 
 // ── 外框静止淡出（十八轮 P3 简报控制栏的同一套计时，现覆盖普通预览）──
 
