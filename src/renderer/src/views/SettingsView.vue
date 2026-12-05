@@ -8,6 +8,7 @@ import UBadge from '@components/ui/UBadge.vue'
 import UButton from '@components/ui/UButton.vue'
 import UProgress from '@components/ui/UProgress.vue'
 import USwitch from '@components/ui/USwitch.vue'
+import UModal from '@components/ui/UModal.vue'
 import { useToast } from '@composables/useToast'
 import { notify } from '@composables/useNotifications'
 import { useTheme, type Theme } from '../composables/useTheme'
@@ -36,6 +37,7 @@ import type { InstalledPlugin } from '@renderer/types/plugin'
 import { PLUGIN_CATEGORY_LABELS } from '@renderer/types/plugin'
 import type { SystemInfo } from '../types/system'
 import type { TelemetryMode } from '../types/log'
+import type { LogPreview } from '@shared/types'
 
 /**
  * 二十八轮：偏好设置一比一复刻 Eagle（窗口卡 840×650：左侧导航 + 右侧卡片 +
@@ -1274,11 +1276,27 @@ const onSelectTelemetry = async (id: TelemetryMode): Promise<void> => {
   }
 }
 
+// I-13：导出前先看计数 + 最近几条脱敏样本，再决定是否只导错误
+const logPreviewOpen = ref(false)
+const logPreview = ref<LogPreview | null>(null)
+const logOnlyErrors = ref(false)
+
+const onOpenLogPreview = async (): Promise<void> => {
+  try {
+    logPreview.value = await window.api.log.preview()
+    logOnlyErrors.value = false
+    logPreviewOpen.value = true
+  } catch (e) {
+    useToast().error('读取日志失败', { description: (e as Error).message })
+  }
+}
+
 const onExportLogs = async (): Promise<void> => {
   try {
-    await window.api.log.export()
+    await window.api.log.export({ onlyErrors: logOnlyErrors.value })
+    logPreviewOpen.value = false
   } catch (e) {
-    console.warn('[SettingsView] export failed:', e)
+    useToast().error('导出日志失败', { description: (e as Error).message })
   }
 }
 
@@ -3038,7 +3056,9 @@ onBeforeUnmount(() => {
               </div>
               <div class="flex items-center justify-between py-1.5">
                 <span class="text-xs text-fg-secondary">导出日志</span>
-                <UButton size="sm" variant="secondary" @click="onExportLogs">导出</UButton>
+                <UButton size="sm" variant="secondary" @click="onOpenLogPreview"
+                  >预览并导出</UButton
+                >
               </div>
               <div class="flex items-center justify-between py-1.5">
                 <div class="min-w-0">
@@ -3099,5 +3119,40 @@ onBeforeUnmount(() => {
         </footer>
       </section>
     </div>
+
+    <!-- I-13：导出前预览。条目在写入日志时已脱敏，这里再让用户肉眼确认一次 -->
+    <UModal v-model="logPreviewOpen" title="导出日志前确认" size="md">
+      <div v-if="logPreview" class="space-y-3 text-xs text-fg-secondary">
+        <p>
+          内存中最近 <b class="text-fg-primary">{{ logPreview.total }}</b> 条：错误
+          {{ logPreview.error }} · 警告 {{ logPreview.warn }} · 信息 {{ logPreview.info }}。
+          导出时会自动把 home/userData 路径、URL token、Authorization/Bearer 替换为
+          ~ / &lt;userData&gt; / &lt;redacted&gt;。
+        </p>
+        <label class="flex items-center gap-2 rounded-md border border-line-subtle px-3 py-2">
+          <input v-model="logOnlyErrors" type="checkbox" />
+          <span>只导出错误（{{ logPreview.error }} 条）</span>
+        </label>
+        <div>
+          <p class="mb-1 text-[11px] text-fg-tertiary">最近 5 条（已脱敏）</p>
+          <ul class="max-h-56 space-y-1 overflow-y-auto rounded-md bg-surface-1 p-2 font-mono">
+            <li v-for="(entry, i) in logPreview.sample" :key="i" class="leading-5">
+              <span class="text-fg-tertiary">{{ new Date(entry.ts).toLocaleTimeString() }}</span>
+              <span
+                class="mx-1"
+                :class="entry.level === 'error' ? 'text-danger' : 'text-fg-secondary'"
+                >{{ entry.level }}</span
+              >
+              <span class="text-fg-tertiary">[{{ entry.scope }}]</span>
+              <span class="break-all text-fg-primary">{{ entry.msg }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <UButton size="sm" variant="secondary" @click="logPreviewOpen = false">取消</UButton>
+        <UButton size="sm" variant="primary" @click="onExportLogs">导出</UButton>
+      </div>
+    </UModal>
   </div>
 </template>

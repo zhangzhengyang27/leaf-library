@@ -22,7 +22,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { release as osRelease, type as osType } from 'node:os'
-import type { LogEntry, LogExportPayload, TelemetryMode } from '../../shared/types'
+import type { LogEntry, LogExportPayload, LogPreview, TelemetryMode } from '../../shared/types'
 import { database } from '../db/database'
 import { redactLogText, type LogRedactionOptions } from './logRedaction'
 
@@ -221,11 +221,26 @@ class LogService {
     if (this.unflushed.length > 0) void this.flushToDisk()
   }
 
+  /** I-13：导出前预览。buffer 里的条目在 log() 写入时已脱敏。 */
+  preview(sampleSize = 5): LogPreview {
+    const entries = this.buffer
+    return {
+      total: entries.length,
+      error: entries.filter((e) => e.level === 'error').length,
+      warn: entries.filter((e) => e.level === 'warn').length,
+      info: entries.filter((e) => e.level === 'info').length,
+      sample: entries.slice(-Math.max(1, sampleSize)).reverse()
+    }
+  }
+
   /** 用户触发：导出为 json。即便 telemetryMode='off' 也允许（用户主动行为不受模式限制） */
-  async export(): Promise<string> {
+  async export(options: { onlyErrors?: boolean } = {}): Promise<string> {
     await this.flushToDisk()
+    const entries = options.onlyErrors
+      ? this.buffer.filter((e) => e.level === 'error')
+      : this.buffer.slice()
     const payload: LogExportPayload = {
-      entries: this.buffer.slice(),
+      entries,
       meta: {
         platform: process.platform,
         arch: process.arch,

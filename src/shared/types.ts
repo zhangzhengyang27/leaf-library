@@ -22,6 +22,16 @@ export interface LogExportPayload {
   }
 }
 
+/** I-13：导出前预览（只读内存 ring buffer，条目已在写入时脱敏） */
+export interface LogPreview {
+  total: number
+  error: number
+  warn: number
+  info: number
+  /** 最近几条，供导出前肉眼确认没有隐私残留 */
+  sample: LogEntry[]
+}
+
 /**
  * 上报模式：
  * - 'off'   : 只保留内存 ring buffer；不落库、不写文件

@@ -15,22 +15,28 @@ import { log } from '../services/LogService'
 import type { TelemetryMode } from '../../shared/types'
 
 export function registerLogIpcHandlers(): void {
-  ipcMain.handle('log:export', async (): Promise<string | null> => {
-    const filePath = await log.export()
-    // 友好地弹一个「保存到…」对话框，让用户主动选路径
-    const result = await dialog.showMessageBox({
-      type: 'info',
-      message: '日志已导出（已脱敏）',
-      detail: `${filePath}\n\n导出前已把 home/userData 路径、URL token、Authorization/Bearer 替换为 ~ / <userData> / <redacted>。`,
-      buttons: ['打开所在目录', '确定'],
-      defaultId: 0,
-      cancelId: 1
-    })
-    if (result.response === 0) {
-      shell.showItemInFolder(filePath)
+  ipcMain.handle('log:preview', () => log.preview())
+
+  ipcMain.handle(
+    'log:export',
+    async (_e, options?: { onlyErrors?: boolean }): Promise<string | null> => {
+      const onlyErrors = options?.onlyErrors === true
+      const filePath = await log.export({ onlyErrors })
+      // 友好地弹一个「保存到…」对话框，让用户主动选路径
+      const result = await dialog.showMessageBox({
+        type: 'info',
+        message: onlyErrors ? '错误日志已导出（已脱敏）' : '日志已导出（已脱敏）',
+        detail: `${filePath}\n\n导出前已把 home/userData 路径、URL token、Authorization/Bearer 替换为 ~ / <userData> / <redacted>。`,
+        buttons: ['打开所在目录', '确定'],
+        defaultId: 0,
+        cancelId: 1
+      })
+      if (result.response === 0) {
+        shell.showItemInFolder(filePath)
+      }
+      return filePath
     }
-    return filePath
-  })
+  )
 
   ipcMain.handle('log:exportDiagnostics', async (): Promise<string | null> => {
     const filePath = await log.exportDiagnostics()

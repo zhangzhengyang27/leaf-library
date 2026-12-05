@@ -1,6 +1,6 @@
 import type { UpdateEvent, UpdateStatus } from '../renderer/src/types/update'
 import type { SmartAlbumRules } from '@shared/smartAlbumRules'
-import type { FolderDeleteImpact, FolderDeleteResult } from '@shared/types'
+import type { FolderDeleteImpact, FolderDeleteResult, LogPreview } from '@shared/types'
 import type { VectorStatus } from '@shared/vectorTypes'
 import type { AnnotationInput, PhotoAnnotation } from '@shared/annotations'
 import type {
@@ -420,7 +420,9 @@ export interface API {
     revealInApp: (filePath: string, appPath: string) => Promise<boolean>
   }
   log: {
-    export: () => Promise<string | null>
+    /** I-13：导出前预览（计数 + 最近几条脱敏样本） */
+    preview: () => Promise<LogPreview>
+    export: (options?: { onlyErrors?: boolean }) => Promise<string | null>
     /** K-08：诊断包（运行环境 + 脱敏日志 + DB 摘要） */
     exportDiagnostics: () => Promise<string | null>
     /** I-14：本地崩溃报告开关（默认关） */

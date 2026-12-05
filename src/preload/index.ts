@@ -177,7 +177,8 @@ const api: API = {
   },
   // 日志 / 反馈
   log: {
-    export: () => ipcRenderer.invoke('log:export'),
+    preview: () => ipcRenderer.invoke('log:preview'),
+    export: (options) => ipcRenderer.invoke('log:export', options),
     exportDiagnostics: () => ipcRenderer.invoke('log:exportDiagnostics'),
     getCrashReporting: () => ipcRenderer.invoke('log:getCrashReporting'),
     setCrashReporting: (enabled) => ipcRenderer.invoke('log:setCrashReporting', enabled),
