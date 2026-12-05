@@ -34,6 +34,7 @@ import { tagRepository } from '../db/repos/TagRepository'
 import { prefRepository } from '../db/repos/PrefRepository'
 import { getThumbnailService } from './ThumbnailService'
 import { recordAiUsage } from './AiUsageService'
+import { withImageDecode } from '../utils/decodeSemaphore'
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions'
 /**
@@ -438,11 +439,13 @@ export async function suggestMeta(photoId: string): Promise<SuggestMeta> {
  */
 export async function toVisionJpeg(sourcePath: string): Promise<Buffer> {
   const encode = (quality: number): Promise<Buffer> =>
-    sharp(sourcePath)
-      .rotate()
-      .resize(VISION_MAX_EDGE, VISION_MAX_EDGE, { fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality, mozjpeg: true })
-      .toBuffer()
+    withImageDecode(() =>
+      sharp(sourcePath)
+        .rotate()
+        .resize(VISION_MAX_EDGE, VISION_MAX_EDGE, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality, mozjpeg: true })
+        .toBuffer()
+    )
   let buf = await encode(80)
   let quality = 80
   while (buf.length > VISION_MAX_BYTES && quality > 40) {

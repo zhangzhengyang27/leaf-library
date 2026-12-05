@@ -12,6 +12,7 @@ import { join } from 'path'
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
 import { photoRepository } from '../db/repos/PhotoRepository'
+import { withImageDecode } from '../utils/decodeSemaphore'
 
 const PREF_KEY = 'ocr:enabled'
 const IDLE_YIELD_MS = 0
@@ -95,12 +96,14 @@ export class OcrService {
     let workerReady = false
     try {
       const sharp = (await import('sharp')).default
-      const buf = await sharp(photo.filePath)
-        .flatten({ background: '#ffffff' })
-        .greyscale()
-        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
-        .png()
-        .toBuffer()
+      const buf = await withImageDecode(() =>
+        sharp(photo.filePath)
+          .flatten({ background: '#ffffff' })
+          .greyscale()
+          .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+          .png()
+          .toBuffer()
+      )
       await this.ensureWorker()
       workerReady = true
       const { data } = await this.worker!.recognize(buf)

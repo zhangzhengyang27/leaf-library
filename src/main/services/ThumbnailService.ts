@@ -17,6 +17,7 @@ import sharp from 'sharp'
 import { convertHeicToPng, isHeicPath } from '../utils/imageConvert'
 import { isFfmpegRasterizable, toSharpReadableViaFfmpeg } from '../utils/ffmpegRaster'
 import { activeSubdir } from '../modules/libraryRegistry'
+import { withImageDecode } from '../utils/decodeSemaphore'
 
 export const THUMB_SIZES = [256, 1024] as const
 export type ThumbSize = (typeof THUMB_SIZES)[number]
@@ -278,11 +279,13 @@ export class ThumbnailService {
     // 原子替换（审查 P2-24）：直写目标时 thumb:// 并发读/并发写会留下永久损坏的缓存
     const tmpPath = `${outPath}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`
     try {
-      await sharp(source)
-        .rotate() // 按 EXIF 方向摆正
-        .resize(size, size, { fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: JPEG_QUALITY[size], mozjpeg: true })
-        .toFile(tmpPath)
+      await withImageDecode(async () => {
+        await sharp(source)
+          .rotate() // 按 EXIF 方向摆正
+          .resize(size, size, { fit: 'inside', withoutEnlargement: true })
+          .jpeg({ quality: JPEG_QUALITY[size], mozjpeg: true })
+          .toFile(tmpPath)
+      })
       renameSync(tmpPath, outPath)
     } catch (err) {
       rmSync(tmpPath, { force: true })
