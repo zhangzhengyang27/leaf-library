@@ -42,6 +42,7 @@ const LOCAL_TEXT_DEFAULT_MODEL = 'qwen2.5:3b'
 const PREF_TEXT_PROVIDER = 'ai:textProvider'
 const PREF_LOCAL_ENDPOINT = 'ai:localTextEndpoint'
 const PREF_LOCAL_MODEL = 'ai:localTextModel'
+const PREF_TEXT_FALLBACK = 'ai:textFallback'
 /**
  * 视觉档默认模型：DeepSeek 4.1 起官方支持视觉（2026-09-27 用户确认；公开检索口径滞后，
  * 以控制台模型列表为准）。端点默认就是官方主端点，配合既有 Key 开箱即用；
@@ -257,22 +258,26 @@ export interface TextProviderConfig {
   provider: 'deepseek' | 'local'
   localEndpoint: string
   localModel: string
+  /** 本地失败时是否允许回退 DeepSeek（会产生远程费用，默认关） */
+  fallback: boolean
 }
 
 export function getTextProviderConfig(): TextProviderConfig {
   let provider: TextProviderConfig['provider'] = 'deepseek'
   let localEndpoint = LOCAL_TEXT_DEFAULT_ENDPOINT
   let localModel = LOCAL_TEXT_DEFAULT_MODEL
+  let fallback = false
   try {
     if (prefRepository.get(PREF_TEXT_PROVIDER) === 'local') provider = 'local'
     const endpoint = prefRepository.get(PREF_LOCAL_ENDPOINT)
     if (endpoint) localEndpoint = endpoint
     const model = prefRepository.get(PREF_LOCAL_MODEL)
     if (model) localModel = model
+    fallback = prefRepository.get(PREF_TEXT_FALLBACK) === '1'
   } catch {
     /* prefs 不可用时用默认 */
   }
-  return { provider, localEndpoint, localModel }
+  return { provider, localEndpoint, localModel, fallback }
 }
 
 /** E-04：文本任务切 DeepSeek / 本地 OpenAI 兼容端点（Ollama/LM Studio） */
@@ -280,10 +285,12 @@ export function setTextProviderConfig(input: {
   provider?: unknown
   localEndpoint?: unknown
   localModel?: unknown
+  fallback?: unknown
 }): { ok: true } | { ok: false; error: string } {
   const provider = input.provider === 'local' ? 'local' : 'deepseek'
   const endpoint = (typeof input.localEndpoint === 'string' ? input.localEndpoint : '').trim()
   const model = (typeof input.localModel === 'string' ? input.localModel : '').trim().slice(0, 120)
+  const fallback = input.fallback === true
   if (endpoint && !isLocalHttpEndpoint(endpoint)) {
     return { ok: false, error: '本地文本端点必须是 localhost 或 HTTPS' }
   }
@@ -292,6 +299,7 @@ export function setTextProviderConfig(input: {
     prefRepository.set(PREF_TEXT_PROVIDER, provider)
     prefRepository.set(PREF_LOCAL_ENDPOINT, endpoint || LOCAL_TEXT_DEFAULT_ENDPOINT)
     prefRepository.set(PREF_LOCAL_MODEL, model || LOCAL_TEXT_DEFAULT_MODEL)
+    prefRepository.set(PREF_TEXT_FALLBACK, fallback ? '1' : '0')
     return { ok: true }
   } catch (err) {
     return { ok: false, error: (err as Error).message }
@@ -438,12 +446,18 @@ async function postChat(
 async function chat(messages: Array<{ role: string; content: string }>): Promise<ChatResult> {
   const cfg = getTextProviderConfig()
   if (cfg.provider === 'local') {
+    let localResult: ChatResult
     try {
       const endpoint = localChatEndpoint(cfg.localEndpoint)
-      return postChat(endpoint, cfg.localModel, messages, '本地模型', { local: true })
+      localResult = await postChat(endpoint, cfg.localModel, messages, '本地模型', { local: true })
     } catch (err) {
-      return { ok: false, error: (err as Error).message }
+      localResult = { ok: false, error: (err as Error).message }
     }
+    if (!localResult.ok && cfg.fallback && readStoredKey() !== null && !getAiLocalOnly()) {
+      const remote = await postChat(ENDPOINT, MODEL, messages, 'DeepSeek')
+      if (remote.ok) return remote
+    }
+    return localResult
   }
   return postChat(ENDPOINT, MODEL, messages, 'DeepSeek')
 }

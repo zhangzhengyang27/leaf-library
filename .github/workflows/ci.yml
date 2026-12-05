@@ -158,6 +158,13 @@ jobs:
           SEARCH_BENCH_N: '100000'
         run: pnpm exec vitest run src/main/db/__tests__/searchScale.bench.test.ts
 
+      # H-04/D-06：5 万条 512 维 f16 向量，分片缓存全库余弦，p95 必须 <300ms。
+      - name: Vector search benchmark (50k)
+        env:
+          VECTOR_BENCH: '1'
+          VECTOR_BENCH_N: '50000'
+        run: pnpm exec vitest run src/main/db/__tests__/vectorSearch.bench.test.ts
+
       # H-07：100 张 100MP 全分辨率解码；并发闸下 RSS 峰值必须 <4GB。
       - name: Image decode stress (100MP x100)
         env:

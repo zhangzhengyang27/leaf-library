@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   cosine,
+  cosineFloat16,
   l2Normalize,
   parseStoredVector,
   parseVector,
@@ -57,6 +58,7 @@ describe('H-05 Float16 存储', () => {
     const back = parseStoredVector(blob, v.length, 'f16')!
     expect(back).not.toBeNull()
     expect(cosine(v, back)).toBeGreaterThan(0.9999)
+    expect(Math.abs(cosineFloat16(v, blob) - cosine(v, back))).toBeLessThan(1e-5)
     expect(Math.max(...Array.from(back).map((x, i) => Math.abs(x - v[i])))).toBeLessThan(5e-4)
   })
 

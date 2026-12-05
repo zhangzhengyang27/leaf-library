@@ -21,7 +21,14 @@ export interface VectorRow {
 }
 
 export class PhotoVectorRepository {
+  /** H-04：写代数，供检索层判断内存缓存是否过期 */
+  private writeRevision = 0
+
   constructor(private readonly _db?: Database.Database) {}
+
+  get revision(): number {
+    return this.writeRevision
+  }
 
   private get db(): Database.Database {
     return this._db ?? database.handle
@@ -43,6 +50,7 @@ export class PhotoVectorRepository {
            encoding = excluded.encoding, created_at = excluded.created_at`
       )
       .run(photoId, model, dim, vec, encoding, now())
+    this.writeRevision += 1
   }
 
   get(photoId: string): VectorRow | undefined {
@@ -94,10 +102,13 @@ export class PhotoVectorRepository {
 
   delete(photoId: string): void {
     this.db.prepare(`DELETE FROM photo_vectors WHERE photo_id = ?`).run(photoId)
+    this.writeRevision += 1
   }
 
   /** 换模型/换量化档时的全量重建入口 */
   clearAll(): number {
-    return this.db.prepare(`DELETE FROM photo_vectors`).run().changes
+    const changes = this.db.prepare(`DELETE FROM photo_vectors`).run().changes
+    this.writeRevision += 1
+    return changes
   }
 }

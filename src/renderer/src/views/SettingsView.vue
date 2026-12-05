@@ -76,8 +76,7 @@ const NAV: Array<{ id: string; label: string; icon?: string; glyph?: string }> =
   { id: 'notification', label: '通知', icon: 'ic_notification' },
   { id: 'privacy', label: '密码保护', icon: 'ic-lock' },
   { id: 'autoimport', label: '自动导入', icon: 'ic_download' },
-  { id: 'ai', label: '内容识别', icon: 'ic-ai' },
-  { id: 'assistant', label: 'AI 助手', icon: 'ic-ai' },
+  { id: 'ai', label: 'AI 模型与任务', icon: 'ic-ai' },
   { id: 'plugins', label: '插件', icon: 'ic-toolbar-plugin' },
   { id: 'clip', label: '剪藏', icon: 'ic_chrome' },
   { id: 'developer', label: '开发者选项', icon: 'ic-developer' }
@@ -109,9 +108,21 @@ const NAV_META: Record<string, { group: string; keywords: string[] }> = {
   autoimport: { group: 'collect', keywords: ['导入', '监控文件夹', '自动导入', 'watch'] },
   ai: {
     group: 'retrieve',
-    keywords: ['ai', '语义', '向量', '搜图', '以图搜图', '模型', '内容识别']
+    keywords: [
+      'ai',
+      '语义',
+      '向量',
+      '搜图',
+      '以图搜图',
+      '模型',
+      '内容识别',
+      'ai 助手',
+      'deepseek',
+      '摘要',
+      'api key',
+      '本地模型'
+    ]
   },
-  assistant: { group: 'automation', keywords: ['ai 助手', 'deepseek', '摘要', '对话', 'api key'] },
   plugins: { group: 'automation', keywords: ['插件', '扩展', 'plugin'] },
   clip: { group: 'collect', keywords: ['剪藏', '浏览器', 'chrome', 'edge', '书签'] },
   developer: { group: 'system', keywords: ['开发者', '日志', '调试', 'devtools'] }
@@ -1098,7 +1109,12 @@ const aiCfg = ref<{
   configured: boolean
   model: string
   hint: string
-  text: { provider: 'deepseek' | 'local'; localEndpoint: string; localModel: string }
+  text: {
+    provider: 'deepseek' | 'local'
+    localEndpoint: string
+    localModel: string
+    fallback: boolean
+  }
   vision: { model: string; endpoint: string; enabled: boolean; configured: boolean }
   autoVisionOnImport: boolean
 } | null>(null)
@@ -1143,6 +1159,7 @@ const probedLocalModels = ref(false)
 const pullingLocalModel = ref(false)
 const textProvider = ref<'deepseek' | 'local'>('deepseek')
 const localTextModel = ref('qwen2.5:3b')
+const textFallback = ref(false)
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1211,6 +1228,7 @@ async function loadAiConfig(): Promise<void> {
     autoVisionInput.value = aiCfg.value.autoVisionOnImport
     textProvider.value = aiCfg.value.text.provider
     localTextModel.value = aiCfg.value.text.localModel
+    textFallback.value = aiCfg.value.text.fallback
     aiLocalOnly.value = await window.api.ai.localOnly()
     await loadAiUsage()
   } catch {
@@ -1313,7 +1331,8 @@ async function onUseLocalText(p: { endpoint: string; models: string[] }): Promis
   const r = await window.api.ai.setTextConfig({
     provider: 'local',
     localEndpoint: p.endpoint,
-    localModel: model
+    localModel: model,
+    fallback: textFallback.value
   })
   if (r.ok) {
     textProvider.value = 'local'
@@ -1333,6 +1352,20 @@ async function onUseDeepSeekText(): Promise<void> {
     useToast().success('文本任务已切回 DeepSeek')
   } else {
     useToast().error('切换失败', { description: r.error })
+  }
+}
+
+async function onToggleTextFallback(on: boolean): Promise<void> {
+  const r = await window.api.ai.setTextConfig({
+    provider: textProvider.value,
+    localEndpoint: aiCfg.value?.text.localEndpoint,
+    localModel: localTextModel.value,
+    fallback: on
+  })
+  if (r.ok) {
+    textFallback.value = on
+  } else {
+    useToast().error('保存回退设置失败', { description: r.error })
   }
 }
 
@@ -2915,6 +2948,31 @@ onBeforeUnmount(() => {
 
           <!-- ════════ AI 搜索 ════════ -->
           <template v-else-if="activeTab === 'ai'">
+            <!-- E-01/E-03：一页看清三条任务链各自走哪个模型 -->
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="text-xs font-medium text-fg-primary">任务路由</h3>
+              <div class="mt-2 grid gap-1.5 text-[11px] text-fg-tertiary sm:grid-cols-3">
+                <div class="rounded-md bg-surface-0 px-2 py-1.5">
+                  <span class="text-fg-secondary">文本</span>
+                  <span class="ml-1">
+                    {{ textProvider === 'local' ? `本地 ${localTextModel}` : 'DeepSeek' }}
+                  </span>
+                </div>
+                <div class="rounded-md bg-surface-0 px-2 py-1.5">
+                  <span class="text-fg-secondary">视觉</span>
+                  <span class="ml-1">
+                    {{ aiCfg?.vision.enabled ? aiCfg.vision.model || '未填模型' : '未启用' }}
+                  </span>
+                </div>
+                <div class="rounded-md bg-surface-0 px-2 py-1.5">
+                  <span class="text-fg-secondary">嵌入</span>
+                  <span class="ml-1">本地 CLIP · 512 维</span>
+                </div>
+              </div>
+              <p class="mt-2 text-[10px] leading-4 text-fg-muted">
+                三条链各自独立：切换文本模型不会影响视觉打标与向量索引；视觉端点留空时走 DeepSeek 主端点。
+              </p>
+            </section>
             <!-- F12：文字识别（OCR） -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
@@ -3065,8 +3123,8 @@ onBeforeUnmount(() => {
             </section>
           </template>
 
-          <!-- ════════ AI 助手（DeepSeek 文本模型） ════════ -->
-          <template v-else-if="activeTab === 'assistant'">
+          <!-- ════════ AI 模型与任务（E-01：文本/视觉/嵌入同页） ════════ -->
+          <template v-if="activeTab === 'ai'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
                 <h3 class="text-xs font-medium text-fg-primary">DeepSeek 文本模型</h3>
@@ -3370,7 +3428,9 @@ onBeforeUnmount(() => {
                       探测 Ollama / LM Studio / llama.cpp；可填入视觉 endpoint，或把文本任务切到本地
                     </div>
                     <div class="mt-1 text-[10px] text-fg-tertiary">
-                      当前文本模型：{{ textProvider === 'local' ? `本地 ${localTextModel}` : 'DeepSeek' }}
+                      当前文本模型：{{
+                        textProvider === 'local' ? `本地 ${localTextModel}` : 'DeepSeek'
+                      }}
                       <button
                         v-if="textProvider === 'local'"
                         type="button"
@@ -3380,6 +3440,17 @@ onBeforeUnmount(() => {
                         切回 DeepSeek
                       </button>
                     </div>
+                    <label
+                      v-if="textProvider === 'local'"
+                      class="mt-1 flex items-center gap-1.5 text-[10px] text-fg-tertiary"
+                    >
+                      <input
+                        type="checkbox"
+                        :checked="textFallback"
+                        @change="onToggleTextFallback(($event.target as HTMLInputElement).checked)"
+                      />
+                      本地失败时回退 DeepSeek（会产生远程费用）
+                    </label>
                   </div>
                   <UButton size="sm" :loading="probingLocalModels" @click="onProbeLocalModels">
                     检测

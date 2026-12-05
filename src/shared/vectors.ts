@@ -82,6 +82,30 @@ export function vectorToFloat16Blob(v: Float32Array): Buffer {
 
 export type VectorEncoding = 'f32' | 'f16'
 
+/** f16 位型 → 数值查表（65536 项，首次用时构建）。批量检索避免逐条分配 Float32。 */
+let halfTable: Float32Array | null = null
+function getHalfTable(): Float32Array {
+  if (halfTable) return halfTable
+  const t = new Float32Array(65536)
+  for (let h = 0; h < 65536; h++) t[h] = halfToFloat32(h)
+  halfTable = t
+  return t
+}
+
+/**
+ * H-05/H-04：f16 向量与 f32 查询直接点积，不构造中间 Float32Array。
+ * 存储向量写入前已 L2 归一，因此点积即余弦；长度不符返回 -1。
+ */
+export function cosineFloat16(query: Float32Array, blob: Buffer | Uint8Array): number {
+  if (!blob || blob.byteLength !== query.length * 2) return -1
+  const t = getHalfTable()
+  let dot = 0
+  for (let i = 0; i < query.length; i++) {
+    dot += query[i] * t[blob[i * 2] | (blob[i * 2 + 1] << 8)]
+  }
+  return dot
+}
+
 /** 读取任一编码的向量；f16 先升回 Float32，再做与 f32 相同的长度/有限性/模长校验 */
 export function parseStoredVector(
   blob: Buffer | Uint8Array,

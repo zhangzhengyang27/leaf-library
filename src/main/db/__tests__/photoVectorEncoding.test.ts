@@ -36,4 +36,17 @@ describe('H-05 photo_vectors 编码列', () => {
     expect(repo.get('p')!.encoding).toBe('f16')
     expect(repo.get('p')!.vec.byteLength).toBe(6)
   })
+
+  it('写代数随 upsert/delete/clear 变化，检索缓存据此失效', () => {
+    const v = l2Normalize(new Float32Array([1, 0, 0]))!
+    const before = repo.revision
+    repo.upsert('p', 'm', 3, vectorToFloat16Blob(v), 'f16')
+    expect(repo.revision).toBeGreaterThan(before)
+    const afterInsert = repo.revision
+    repo.delete('p')
+    expect(repo.revision).toBeGreaterThan(afterInsert)
+    const afterDelete = repo.revision
+    repo.clearAll()
+    expect(repo.revision).toBeGreaterThan(afterDelete)
+  })
 })

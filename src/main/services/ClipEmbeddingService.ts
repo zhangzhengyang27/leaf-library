@@ -39,7 +39,13 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import sharp from 'sharp'
 import * as ort from 'onnxruntime-node'
-import { cosine, l2Normalize, parseStoredVector, vectorToFloat16Blob } from '@shared/vectors'
+import {
+  cosine,
+  cosineFloat16,
+  l2Normalize,
+  parseStoredVector,
+  vectorToFloat16Blob
+} from '@shared/vectors'
 import type { VectorProgress, VectorStatus } from '@shared/vectorTypes'
 
 export type { VectorProgress, VectorStatus }
@@ -127,8 +133,23 @@ export class ClipEmbeddingService {
 
   /** status() 要查库，测试里没有 production database 单例可拿 */
   private repo: PhotoVectorRepository = new PhotoVectorRepository()
+  /** H-04：按模型缓存 f16 行，避免每次搜索重新从 SQLite 读 50MB；写代数变化即失效 */
+  private rowsCache: {
+    revision: number
+    rows: ReturnType<PhotoVectorRepository['allByModel']>
+  } | null = null
+
   setRepoForTests(repo: PhotoVectorRepository): void {
     this.repo = repo
+    this.rowsCache = null
+  }
+
+  private cachedRows(): ReturnType<PhotoVectorRepository['allByModel']> {
+    const rev = this.repo.revision
+    if (this.rowsCache && this.rowsCache.revision === rev) return this.rowsCache.rows
+    const rows = this.repo.allByModel(CLIP_MODEL_ID)
+    this.rowsCache = { revision: rev, rows }
+    return rows
   }
 
   get dir(): string {
@@ -502,14 +523,25 @@ export class ClipEmbeddingService {
     excludeId?: string,
     minScore = IMAGE_MIN_SCORE
   ): Array<{ id: string; score: number }> {
-    const rows = this.repo.allByModel(CLIP_MODEL_ID)
+    const rows = this.cachedRows()
     const scored: Array<{ id: string; score: number }> = []
-    for (const r of rows) {
-      if (r.photo_id === excludeId) continue
-      const v = parseStoredVector(r.vec, r.dim, r.encoding)
-      if (!v) continue
-      const s = cosine(vec, v)
-      if (s > minScore) scored.push({ id: r.photo_id, score: s })
+    // H-04：分片扫描（8k/片）保持单次工作集可控；行来自内存缓存，避免每查一次读 50MB BLOB
+    const CHUNK = 8192
+    for (let start = 0; start < rows.length; start += CHUNK) {
+      const end = Math.min(start + CHUNK, rows.length)
+      for (let i = start; i < end; i++) {
+        const r = rows[i]
+        if (r.photo_id === excludeId) continue
+        // f16 直接点积（查表），不逐条分配 Float32；f32 旧行仍走解析校验
+        let s = -1
+        if (r.encoding === 'f16') {
+          s = cosineFloat16(vec, r.vec)
+        } else {
+          const v = parseStoredVector(r.vec, r.dim, r.encoding)
+          if (v) s = cosine(vec, v)
+        }
+        if (Number.isFinite(s) && s > minScore) scored.push({ id: r.photo_id, score: s })
+      }
     }
     scored.sort((a, b) => b.score - a.score)
     return scored.slice(0, topK)

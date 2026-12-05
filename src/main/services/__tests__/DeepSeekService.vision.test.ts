@@ -688,7 +688,11 @@ describe('E-04 本地文本离线路由', () => {
       localModel: 'qwen2.5:3b'
     })
     expect(
-      setTextProviderConfig({ provider: 'local', localEndpoint: 'http://example.com/v1', localModel: 'x' })
+      setTextProviderConfig({
+        provider: 'local',
+        localEndpoint: 'http://example.com/v1',
+        localModel: 'x'
+      })
     ).toMatchObject({ ok: false })
     expect(getTextProviderConfig().provider).toBe('deepseek')
   })
@@ -712,6 +716,25 @@ describe('E-04 本地文本离线路由', () => {
     expect(JSON.parse((init as unknown as { body: string }).body).model).toBe('qwen2.5:3b')
     setAiLocalOnly(false)
     setTextProviderConfig({ provider: 'deepseek' })
+  })
+
+  it('开启回退后本地失败才走 DeepSeek；关闭时保持失败', async () => {
+    expect(setApiKey('sk-fallback-test-key-12345678').ok).toBe(true)
+    expect(
+      setTextProviderConfig({
+        provider: 'local',
+        localEndpoint: 'http://127.0.0.1:11434/v1',
+        localModel: 'qwen2.5:3b',
+        fallback: true
+      })
+    ).toEqual({ ok: true })
+    fetchMock
+      .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+      .mockResolvedValueOnce(chatResponse('远程兜底'))
+    const r = await testConnection()
+    expect(r).toMatchObject({ ok: true, text: '远程兜底' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    setTextProviderConfig({ provider: 'deepseek', fallback: false })
   })
 
   it('本地视觉端点无需 DeepSeek Key；请求不带 Authorization', async () => {

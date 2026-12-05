@@ -555,6 +555,7 @@ export interface API {
         provider: 'deepseek' | 'local'
         localEndpoint: string
         localModel: string
+        fallback: boolean
       }
       vision: {
         /** 视觉模型名（OpenAI 兼容端点，如 DeepSeek-VL2 托管档）；空 = 未配置 */
@@ -572,11 +573,13 @@ export interface API {
       provider: 'deepseek' | 'local'
       localEndpoint: string
       localModel: string
+      fallback: boolean
     }>
     setTextConfig: (cfg: {
       provider?: 'deepseek' | 'local'
       localEndpoint?: string
       localModel?: string
+      fallback?: boolean
     }) => Promise<{ ok: true } | { ok: false; error: string }>
     setKey: (key: string) => Promise<{ ok: true } | { ok: false; error: string }>
     clearKey: () => Promise<{ ok: true } | { ok: false; error: string }>
