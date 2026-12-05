@@ -91,7 +91,10 @@ const api: API = {
     pickPluginZip: () => ipcRenderer.invoke('plugins:pickPluginZip'),
     inspectPlugin: (zipPath) => ipcRenderer.invoke('plugins:inspectPlugin', String(zipPath ?? '')),
     audit: (pluginId, method, allowed, detail) =>
-      ipcRenderer.invoke('plugins:audit', pluginId, method, allowed === true, detail)
+      ipcRenderer.invoke('plugins:audit', pluginId, method, allowed === true, detail),
+    downloadPlugin: (url, expectedSha256) =>
+      ipcRenderer.invoke('plugins:downloadPlugin', String(url ?? ''), expectedSha256),
+    fetchRegistry: (url) => ipcRenderer.invoke('plugins:fetchRegistry', String(url ?? ''))
   },
   // 阶段 4.4 监控文件夹自动导入
   storage: {

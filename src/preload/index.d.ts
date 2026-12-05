@@ -364,6 +364,27 @@ export interface API {
       allowed: boolean,
       detail?: string
     ) => Promise<{ ok: boolean; error?: string }>
+    /** M-06：下载 .leafplugin 到临时目录（不安装；随后走 inspect/confirm/import） */
+    downloadPlugin: (
+      url: string,
+      expectedSha256?: string
+    ) => Promise<{ ok: boolean; path?: string; sha256?: string; error?: string }>
+    /** M-06：拉静态 registry（JSON 数组或 { plugins: [...] }） */
+    fetchRegistry: (url: string) => Promise<{
+      ok: boolean
+      entries?: Array<{
+        id: string
+        name: string
+        version: string
+        url: string
+        sha256?: string
+        description?: string
+        category?: 'inspector' | 'format' | 'window' | 'development'
+        permissions?: string[]
+      }>
+      skipped?: number
+      error?: string
+    }>
   }
   /** 阶段 4.4 监控文件夹自动导入 */
   watchedFolders: {

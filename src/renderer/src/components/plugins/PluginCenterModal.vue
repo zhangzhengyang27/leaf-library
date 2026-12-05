@@ -116,10 +116,26 @@ interface RowItem {
   category: PluginCategory
   installed: boolean
   enabled: boolean
-  source: 'builtin' | 'imported' | 'dev'
+  source: 'builtin' | 'imported' | 'dev' | 'registry'
   permissions: string[]
   entry: string
+  /** M-06：在线目录条目的下载地址与哈希 */
+  url?: string
+  sha256?: string
 }
+
+interface RegistryRow {
+  id: string
+  name: string
+  version: string
+  url: string
+  sha256?: string
+  description?: string
+  category?: PluginCategory
+  permissions?: string[]
+}
+
+const registryRaw = ref<RegistryRow[]>([])
 
 const builtinRaw = ref<
   Array<{
@@ -145,7 +161,8 @@ const filteredBuiltin = computed(() =>
 const SOURCE_LABEL: Record<RowItem['source'], string> = {
   builtin: 'Leaf 内置',
   imported: '本地导入',
-  dev: '开发者目录'
+  dev: '开发者目录',
+  registry: '在线目录'
 }
 
 const allRows = computed<RowItem[]>(() => {
@@ -177,7 +194,23 @@ const allRows = computed<RowItem[]>(() => {
       permissions: b.permissions ?? [],
       entry: b.entry
     }))
-  return [...installedRows.sort(byName), ...builtinRows.sort(byName)]
+  const registryRows: RowItem[] = registryRaw.value
+    .filter((r) => !installedIds.has(r.id))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      version: r.version,
+      description: r.description,
+      category: r.category ?? 'inspector',
+      installed: false,
+      enabled: false,
+      source: 'registry' as const,
+      permissions: r.permissions ?? [],
+      entry: '',
+      url: r.url,
+      sha256: r.sha256
+    }))
+  return [...installedRows.sort(byName), ...builtinRows.sort(byName), ...registryRows.sort(byName)]
 })
 
 const query = ref('')
@@ -341,7 +374,11 @@ async function toggleEnabled(row: RowItem): Promise<void> {
 const installingIds = reactive(new Set<string>())
 
 /** 安装内置插件（列表与详情页共用；敏感动作过 requestConfirm） */
-function installBuiltin(row: RowItem): void {
+function installRow(row: RowItem): void {
+  if (row.source === 'registry' && row.url) {
+    void installFromUrl(row.url, row.sha256)
+    return
+  }
   dialogs.requestConfirm(
     '安装内置插件',
     `安装「${row.name}」到 userData/plugins/。\n\n权限：${describePluginPermissions(row.permissions)}`,
@@ -393,6 +430,49 @@ function uninstallSelected(): void {
 
 const importing = ref(false)
 
+/** 两个入口共用：inspect → 权限/签名确认 → importPlugin（会再次核对 SHA256） */
+async function inspectAndInstall(zipPath: string): Promise<void> {
+  const inspected = await window.api.plugins.inspectPlugin(zipPath)
+  if (!inspected.ok || !inspected.meta) {
+    toast.error('导入失败', { description: inspected.error ?? '未知错误' })
+    return
+  }
+  const meta = inspected.meta
+  const trustLine =
+    meta.signature === 'verified'
+      ? `来源：已签名 · ${meta.publisher}（指纹 ${meta.fingerprint}${meta.publisherKnown ? '，已记录' : '，首次使用'}）`
+      : '来源：未签名（无法验证发布者）'
+  if (meta.signature !== 'verified' || !meta.publisherKnown) {
+    const accepted = window.confirm(
+      `${trustLine}\n\n该插件来源未经过本机信任记录，安装后仅以沙箱 iframe 运行。确认继续？`
+    )
+    if (!accepted) return
+  }
+  await new Promise<void>((resolveConfirm, rejectConfirm) => {
+    dialogs.requestConfirm(
+      '安装插件',
+      `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}\nSHA256：${meta.sha256}\n${trustLine}\n\n安装时会再次核对 SHA256；包内容变化将拒绝。`,
+      '安装',
+      async () => {
+        try {
+          const res = await window.api.plugins.importPlugin(zipPath, meta.sha256, true)
+          if (!res.ok) {
+            toast.error('导入失败', { description: res.error ?? '未知错误' })
+            rejectConfirm(new Error(res.error ?? '导入失败'))
+            return
+          }
+          await refresh()
+          selectedId.value = res.id ?? null
+          toast.success(`插件已导入：${res.id}`)
+          resolveConfirm()
+        } catch (error) {
+          rejectConfirm(error as Error)
+        }
+      }
+    )
+  })
+}
+
 /** 导入 .leafplugin（Leaf 独有，Eagle 无此按钮）：两段式选文件 → inspect → 权限确认 → 落盘 */
 async function pickAndImport(): Promise<void> {
   if (importing.value) return
@@ -400,49 +480,51 @@ async function pickAndImport(): Promise<void> {
   try {
     const zipPath = await window.api.plugins.pickPluginZip()
     if (!zipPath) return // 用户取消选择
-    const inspected = await window.api.plugins.inspectPlugin(zipPath)
-    if (!inspected.ok || !inspected.meta) {
-      toast.error('导入失败', { description: inspected.error ?? '未知错误' })
-      return
-    }
-    const meta = inspected.meta
-    const trustLine =
-      meta.signature === 'verified'
-        ? `来源：已签名 · ${meta.publisher}（指纹 ${meta.fingerprint}${meta.publisherKnown ? '，已记录' : '，首次使用'}）`
-        : '来源：未签名（无法验证发布者）'
-    if (meta.signature !== 'verified' || !meta.publisherKnown) {
-      const accepted = window.confirm(
-        `${trustLine}\n\n该插件来源未经过本机信任记录，安装后仅以沙箱 iframe 运行。确认继续？`
-      )
-      if (!accepted) return
-    }
-    await new Promise<void>((resolveConfirm, rejectConfirm) => {
-      dialogs.requestConfirm(
-        '安装插件',
-        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}\nSHA256：${meta.sha256}\n${trustLine}\n\n安装时会再次核对 SHA256；包内容变化将拒绝。`,
-        '安装',
-        async () => {
-          try {
-            const res = await window.api.plugins.importPlugin(zipPath, meta.sha256, true)
-            if (!res.ok) {
-              toast.error('导入失败', { description: res.error ?? '未知错误' })
-              rejectConfirm(new Error(res.error ?? '导入失败'))
-              return
-            }
-            await refresh()
-            selectedId.value = res.id ?? null
-            toast.success(`插件已导入：${res.id}`)
-            resolveConfirm()
-          } catch (error) {
-            rejectConfirm(error as Error)
-          }
-        }
-      )
-    })
+    await inspectAndInstall(zipPath)
   } catch {
     /* 用户在确认弹窗点了取消——静默 */
   } finally {
     importing.value = false
+  }
+}
+
+/** M-06：从 https 地址下载 .leafplugin，再走同一套 inspect/confirm/import */
+async function installFromUrl(url: string, expectedSha256?: string): Promise<void> {
+  if (importing.value) return
+  importing.value = true
+  try {
+    const dl = await window.api.plugins.downloadPlugin(url, expectedSha256)
+    if (!dl.ok || !dl.path) {
+      toast.error('下载失败', { description: dl.error ?? '未知错误' })
+      return
+    }
+    await inspectAndInstall(dl.path)
+  } catch {
+    /* 用户取消确认——静默 */
+  } finally {
+    importing.value = false
+  }
+}
+
+/** 让用户粘一个 registry JSON 地址，拉回条目并入列表（安装仍逐条走 URL 流程） */
+async function loadRegistry(): Promise<void> {
+  const url = window.prompt('插件 registry 地址（JSON，https://…）')
+  if (!url) return
+  installingIds.add('__registry__')
+  try {
+    const res = await window.api.plugins.fetchRegistry(url)
+    if (!res.ok) {
+      toast.error('目录加载失败', { description: res.error ?? '未知错误' })
+      return
+    }
+    registryRaw.value = res.entries ?? []
+    toast.success(`已载入 ${registryRaw.value.length} 个在线插件`, {
+      description: res.skipped ? `${res.skipped} 条非法/重复条目已跳过` : undefined
+    })
+  } catch (error) {
+    toast.error('目录加载失败', { description: (error as Error).message })
+  } finally {
+    installingIds.delete('__registry__')
   }
 }
 </script>
@@ -482,6 +564,14 @@ async function pickAndImport(): Promise<void> {
                   <div class="badge">{{ categoryCounts[c.slug] ?? 0 }}</div>
                 </div>
               </nav>
+              <button
+                type="button"
+                class="pc-btn grey import-btn"
+                :disabled="importing || installingIds.has('__registry__')"
+                @click="loadRegistry"
+              >
+                在线目录…
+              </button>
               <button
                 type="button"
                 class="pc-btn grey import-btn"
@@ -563,7 +653,7 @@ async function pickAndImport(): Promise<void> {
                         v-else-if="!row.installed"
                         type="button"
                         class="pc-btn primary"
-                        @click.stop="installBuiltin(row)"
+                        @click.stop="installRow(row)"
                       >
                         <AppIcon icon="ic-plugin-list-download" :size="16" />
                         安装
@@ -617,7 +707,7 @@ async function pickAndImport(): Promise<void> {
                       v-else-if="!detail.installed"
                       type="button"
                       class="pc-btn primary block"
-                      @click="installBuiltin(detail)"
+                      @click="installRow(detail)"
                     >
                       <AppIcon icon="ic-plugin-list-download" :size="16" />
                       安装

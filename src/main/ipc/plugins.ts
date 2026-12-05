@@ -71,4 +71,14 @@ export function registerPluginsIpcHandlers(getMainWindow: () => BrowserWindow | 
         typeof detail === 'string' ? detail : ''
       )
   )
+  // M-06：URL 下载 / 静态 registry（下载后仍走 inspect → confirm → import）
+  ipcMain.handle('plugins:downloadPlugin', (_e, url: string, expectedSha256?: string) =>
+    pluginService.downloadPlugin(
+      String(url ?? ''),
+      typeof expectedSha256 === 'string' ? expectedSha256 : undefined
+    )
+  )
+  ipcMain.handle('plugins:fetchRegistry', (_e, url: string) =>
+    pluginService.fetchRegistry(String(url ?? ''))
+  )
 }

@@ -17,7 +17,8 @@ import {
   renameSync,
   rmSync,
   statSync,
-  realpathSync
+  realpathSync,
+  writeFileSync
 } from 'fs'
 import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
 import { dirname, join, resolve, sep } from 'path'
@@ -28,6 +29,14 @@ import type { ManagedPlugin, PluginCategory, PluginManifest, InstalledPlugin } f
 import { isPluginPermission } from '@shared/plugin'
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
+import {
+  PLUGIN_DOWNLOAD_MAX_BYTES,
+  PLUGIN_DOWNLOAD_MAX_REDIRECTS,
+  PLUGIN_REGISTRY_MAX_BYTES,
+  assertPublicPluginUrl,
+  readBodyWithLimit,
+  validatePluginDownloadUrl
+} from './pluginDownloadPolicy'
 
 const PLUGIN_ROOT = 'plugins'
 const EXTRA_DIR_PREF = 'plugins:extraDir'
@@ -49,6 +58,18 @@ interface PluginSignatureInfo {
   /** 该 publisher 的指纹是否与首次安装时一致 */
   publisherKnown?: boolean
   error?: string
+}
+
+/** M-06：静态 registry 的一条目；url/sha256 必须由发布方给出，宿主只按此下载校验 */
+export interface PluginRegistryEntry {
+  id: string
+  name: string
+  version: string
+  url: string
+  sha256?: string
+  description?: string
+  category?: PluginCategory
+  permissions?: string[]
 }
 
 function fingerprintOf(publicKeyPem: string): string {
@@ -460,6 +481,175 @@ export class PluginService {
     } finally {
       rmSync(tempDir, { recursive: true, force: true })
     }
+  }
+
+  /**
+   * M-06：从 https URL 下载 .leafplugin 到临时目录（不直接安装）。
+   * 下载后仍走 inspectPlugin → 用户确认 → importPlugin，签名/哈希/权限口径完全一致。
+   */
+  async downloadPlugin(
+    rawUrl: string,
+    expectedSha256?: string
+  ): Promise<{ ok: boolean; path?: string; sha256?: string; error?: string }> {
+    const allowLocalhost = !app.isPackaged
+    let current = String(rawUrl ?? '').trim()
+    for (let hop = 0; hop <= PLUGIN_DOWNLOAD_MAX_REDIRECTS; hop++) {
+      const checked = await assertPublicPluginUrl(current, { allowLocalhost })
+      if (!checked.ok) return { ok: false, error: checked.error }
+      let res: Response
+      try {
+        res = await fetch(checked.url, {
+          redirect: 'manual',
+          signal: AbortSignal.timeout(30_000),
+          headers: { accept: 'application/zip, application/octet-stream' }
+        })
+      } catch (err) {
+        return { ok: false, error: `下载失败：${(err as Error).message}` }
+      }
+      if ([301, 302, 303, 307, 308].includes(res.status)) {
+        const location = res.headers.get('location')
+        await res.body?.cancel().catch(() => undefined)
+        if (!location) return { ok: false, error: '重定向缺少 Location' }
+        current = new URL(location, checked.url).toString()
+        continue
+      }
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined)
+        return { ok: false, error: `下载失败：HTTP ${res.status}` }
+      }
+      const body = await readBodyWithLimit(res.body, PLUGIN_DOWNLOAD_MAX_BYTES)
+      if (!body.ok) return { ok: false, error: body.error }
+      const sha256 = createHash('sha256').update(body.buf).digest('hex')
+      if (expectedSha256 && expectedSha256 !== sha256) {
+        return {
+          ok: false,
+          error: `SHA256 与 registry 不一致（期望 ${expectedSha256.slice(0, 12)}…）`
+        }
+      }
+      try {
+        const dir = join(app.getPath('temp'), 'leaf-plugin-downloads')
+        mkdirSync(dir, { recursive: true })
+        const zipPath = join(dir, `${Date.now()}-${Math.random().toString(36).slice(2)}.leafplugin`)
+        writeFileSync(zipPath, body.buf)
+        await this.tryFetchSignature(current, zipPath, allowLocalhost)
+        return { ok: true, path: zipPath, sha256 }
+      } catch (err) {
+        return { ok: false, error: `写入临时文件失败：${(err as Error).message}` }
+      }
+    }
+    return { ok: false, error: `重定向超过 ${PLUGIN_DOWNLOAD_MAX_REDIRECTS} 次` }
+  }
+
+  /** 包旁分离签名 `<url>.sig`：有就带上给 inspectPlugin 验，404 不算错 */
+  private async tryFetchSignature(
+    packageUrl: string,
+    zipPath: string,
+    allowLocalhost: boolean
+  ): Promise<void> {
+    try {
+      const sigUrl = new URL(packageUrl)
+      sigUrl.pathname = `${sigUrl.pathname}.sig`
+      const checked = validatePluginDownloadUrl(sigUrl.toString(), { allowLocalhost })
+      if (!checked.ok) return
+      const res = await fetch(checked.url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000)
+      })
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined)
+        return
+      }
+      const body = await readBodyWithLimit(res.body, 64 * 1024)
+      if (body.ok) writeFileSync(`${zipPath}.sig`, body.buf)
+    } catch {
+      /* 签名是可选件；拿不到就按未签名走二次确认 */
+    }
+  }
+
+  /**
+   * M-06：拉静态 registry（JSON 数组或 `{ plugins: [...] }`）。
+   * 只做发现与展示；安装仍逐条走 URL 下载 + 哈希校验 + 权限确认。
+   */
+  async fetchRegistry(rawUrl: string): Promise<{
+    ok: boolean
+    entries?: PluginRegistryEntry[]
+    skipped?: number
+    error?: string
+  }> {
+    const allowLocalhost = !app.isPackaged
+    const checked = await assertPublicPluginUrl(rawUrl, { allowLocalhost })
+    if (!checked.ok) return { ok: false, error: checked.error }
+    let res: Response
+    try {
+      res = await fetch(checked.url, {
+        redirect: 'follow',
+        signal: AbortSignal.timeout(20_000),
+        headers: { accept: 'application/json' }
+      })
+    } catch (err) {
+      return { ok: false, error: `registry 拉取失败：${(err as Error).message}` }
+    }
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => undefined)
+      return { ok: false, error: `registry 拉取失败：HTTP ${res.status}` }
+    }
+    const body = await readBodyWithLimit(res.body, PLUGIN_REGISTRY_MAX_BYTES)
+    if (!body.ok) return { ok: false, error: body.error }
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(body.buf.toString('utf-8'))
+    } catch {
+      return { ok: false, error: 'registry 不是合法 JSON' }
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed &&
+          typeof parsed === 'object' &&
+          Array.isArray((parsed as { plugins?: unknown }).plugins)
+        ? ((parsed as { plugins: unknown[] }).plugins as unknown[])
+        : null
+    if (!list) return { ok: false, error: 'registry 需要是数组或 { plugins: [...] }' }
+    if (list.length > 200) return { ok: false, error: 'registry 条目超过 200 个上限' }
+    const entries: PluginRegistryEntry[] = []
+    const seen = new Set<string>()
+    let skipped = 0
+    const categories: PluginCategory[] = ['inspector', 'format', 'window', 'development']
+    for (const item of list) {
+      const row = item as Partial<PluginRegistryEntry>
+      const id = typeof row.id === 'string' ? row.id.trim() : ''
+      const name = typeof row.name === 'string' ? row.name.trim() : ''
+      const version = typeof row.version === 'string' ? row.version.trim() : ''
+      const url = typeof row.url === 'string' ? row.url.trim() : ''
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) || !name || !version || !url) {
+        skipped++
+        continue
+      }
+      if (!validatePluginDownloadUrl(url, { allowLocalhost }).ok) {
+        skipped++
+        continue
+      }
+      if (seen.has(id)) {
+        skipped++
+        continue
+      }
+      seen.add(id)
+      const permissions = Array.isArray(row.permissions)
+        ? row.permissions.filter((p): p is string => typeof p === 'string' && isPluginPermission(p))
+        : []
+      entries.push({
+        id,
+        name,
+        version,
+        url,
+        sha256: typeof row.sha256 === 'string' ? row.sha256 : undefined,
+        description: typeof row.description === 'string' ? row.description : undefined,
+        category: categories.includes(row.category as PluginCategory)
+          ? (row.category as PluginCategory)
+          : undefined,
+        permissions
+      })
+    }
+    return { ok: true, entries, skipped }
   }
 
   /**
