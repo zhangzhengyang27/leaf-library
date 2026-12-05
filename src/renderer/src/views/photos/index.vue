@@ -1641,6 +1641,14 @@ onMounted(() => window.addEventListener('leaf:open-duplicates', openDuplicatesFr
 onUnmounted(() => window.removeEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
 
 /** G-01：命令面板的选中素材动作；选中集是页面级状态，只能在 index 里接 */
+/** E-19：命令面板的自然语言“找”只填搜索词，复用现有搜索/语义档 */
+function searchTextFromCommand(e: Event): void {
+  const text = e instanceof CustomEvent ? String(e.detail ?? '').trim() : ''
+  if (!text) return
+  filters.tab.value.searchKeyword = text
+  search.handleSearch(text)
+}
+
 function exportSelectedFromCommand(): void {
   if (selectedIds.value.length === 0) {
     toast.info('先在网格里选中素材')
@@ -1671,16 +1679,17 @@ function toggleFavoriteSelectedFromCommand(): void {
 }
 
 /** G-01：命令面板批量加标签 */
-function addTagSelectedFromCommand(): void {
+function addTagSelectedFromCommand(e?: Event): void {
   const ids = [...selectedIds.value]
   if (ids.length === 0) {
     toast.info('先在网格里选中素材')
     return
   }
+  const preset = e instanceof CustomEvent && typeof e.detail === 'string' ? e.detail.trim() : ''
   requestPrompt({
     title: `给 ${ids.length} 项添加标签`,
     label: '标签名称',
-    initialValue: '',
+    initialValue: preset,
     confirmLabel: '添加',
     onSubmit: async (tag) => {
       await actions.addTagToMany(ids, tag)
@@ -1715,6 +1724,7 @@ function deleteSelectedFromCommand(): void {
 }
 
 onMounted(() => {
+  window.addEventListener('leaf:search-text', searchTextFromCommand)
   window.addEventListener('leaf:export-selected', exportSelectedFromCommand)
   window.addEventListener('leaf:batch-rating', rateSelectedFromCommand)
   window.addEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
@@ -1724,6 +1734,7 @@ onMounted(() => {
   window.addEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
 onUnmounted(() => {
+  window.removeEventListener('leaf:search-text', searchTextFromCommand)
   window.removeEventListener('leaf:export-selected', exportSelectedFromCommand)
   window.removeEventListener('leaf:batch-rating', rateSelectedFromCommand)
   window.removeEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)

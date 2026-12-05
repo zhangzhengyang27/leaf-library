@@ -27,6 +27,7 @@ import type { ThumbnailService } from './ThumbnailService'
 import { ocrService } from './OcrService'
 import { docTextService } from './DocTextService'
 import {
+  CAMERA_RAW_EXTENSIONS,
   isDocTextFile,
   isFontFile,
   isSystemPreviewFile,
@@ -34,6 +35,7 @@ import {
   type AssetKind
 } from '@shared/assetTypes'
 import { renderSystemPreview } from '../utils/systemPreview'
+import { extractRawPreview } from '../utils/rawPreview'
 import { clipEmbeddings } from './ClipEmbeddingService'
 import { canonicalPhashOf } from '../utils/canonicalPhash'
 import { getFfmpegPath } from '../utils/ffmpeg'
@@ -540,7 +542,16 @@ export class AssetProcessingService {
         const tmpPng = join(tmpdir(), `leaf-sys_${photoId}_${Date.now()}.png`)
         let ok = false
         try {
-          ok = await renderSystemPreview(photo.filePath, tmpPng, 1024)
+          // F-02：RAW 先抽相机内嵌 JPEG（跨平台、不依赖 libraw）；抽不到再走系统预览
+          const ext = photo.fileName.split('.').pop()?.toLowerCase() ?? ''
+          if (CAMERA_RAW_EXTENSIONS.includes(ext)) {
+            const raw = await extractRawPreview(photo.filePath, tmpPng, 1024)
+            ok = raw.ok
+            if (!ok && raw.error) {
+              console.info(`[raw] ${photo.fileName} 内嵌预览不可用，回退系统：${raw.error}`)
+            }
+          }
+          if (!ok) ok = await renderSystemPreview(photo.filePath, tmpPng, 1024)
           if (ok) {
             await thumbs.rasterize(tmpPng, thumbs.pathFor(photoId, 256), 256)
             await thumbs.rasterize(tmpPng, thumbs.pathFor(photoId, 1024), 1024)

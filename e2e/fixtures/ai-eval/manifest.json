@@ -1,0 +1,747 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-05T09:47:00.682Z",
+  "note": "50 张可控素材（5 类×10 变体）+ 20 查询（10 有目标/10 无目标）+ 10 个动作；用于每次模型/prompt 变更的固定回归",
+  "images": [
+    {
+      "id": "apple-1",
+      "file": "images/apple-01.png",
+      "category": "apple",
+      "title": "红苹果 1",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-2",
+      "file": "images/apple-02.png",
+      "category": "apple",
+      "title": "红苹果 2",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-3",
+      "file": "images/apple-03.png",
+      "category": "apple",
+      "title": "红苹果 3",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-4",
+      "file": "images/apple-04.png",
+      "category": "apple",
+      "title": "红苹果 4",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-5",
+      "file": "images/apple-05.png",
+      "category": "apple",
+      "title": "红苹果 5",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-6",
+      "file": "images/apple-06.png",
+      "category": "apple",
+      "title": "红苹果 6",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-7",
+      "file": "images/apple-07.png",
+      "category": "apple",
+      "title": "红苹果 7",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-8",
+      "file": "images/apple-08.png",
+      "category": "apple",
+      "title": "红苹果 8",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-9",
+      "file": "images/apple-09.png",
+      "category": "apple",
+      "title": "红苹果 9",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "apple-10",
+      "file": "images/apple-10.png",
+      "category": "apple",
+      "title": "红苹果 10",
+      "tags": [
+        "水果",
+        "红色",
+        "圆形"
+      ]
+    },
+    {
+      "id": "car-1",
+      "file": "images/car-01.png",
+      "category": "car",
+      "title": "蓝色汽车 1",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-2",
+      "file": "images/car-02.png",
+      "category": "car",
+      "title": "蓝色汽车 2",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-3",
+      "file": "images/car-03.png",
+      "category": "car",
+      "title": "蓝色汽车 3",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-4",
+      "file": "images/car-04.png",
+      "category": "car",
+      "title": "蓝色汽车 4",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-5",
+      "file": "images/car-05.png",
+      "category": "car",
+      "title": "蓝色汽车 5",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-6",
+      "file": "images/car-06.png",
+      "category": "car",
+      "title": "蓝色汽车 6",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-7",
+      "file": "images/car-07.png",
+      "category": "car",
+      "title": "蓝色汽车 7",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-8",
+      "file": "images/car-08.png",
+      "category": "car",
+      "title": "蓝色汽车 8",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-9",
+      "file": "images/car-09.png",
+      "category": "car",
+      "title": "蓝色汽车 9",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "car-10",
+      "file": "images/car-10.png",
+      "category": "car",
+      "title": "蓝色汽车 10",
+      "tags": [
+        "交通工具",
+        "蓝色",
+        "蓝色的车"
+      ]
+    },
+    {
+      "id": "leaf-1",
+      "file": "images/leaf-01.png",
+      "category": "leaf",
+      "title": "绿色树叶 1",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-2",
+      "file": "images/leaf-02.png",
+      "category": "leaf",
+      "title": "绿色树叶 2",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-3",
+      "file": "images/leaf-03.png",
+      "category": "leaf",
+      "title": "绿色树叶 3",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-4",
+      "file": "images/leaf-04.png",
+      "category": "leaf",
+      "title": "绿色树叶 4",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-5",
+      "file": "images/leaf-05.png",
+      "category": "leaf",
+      "title": "绿色树叶 5",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-6",
+      "file": "images/leaf-06.png",
+      "category": "leaf",
+      "title": "绿色树叶 6",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-7",
+      "file": "images/leaf-07.png",
+      "category": "leaf",
+      "title": "绿色树叶 7",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-8",
+      "file": "images/leaf-08.png",
+      "category": "leaf",
+      "title": "绿色树叶 8",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-9",
+      "file": "images/leaf-09.png",
+      "category": "leaf",
+      "title": "绿色树叶 9",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "leaf-10",
+      "file": "images/leaf-10.png",
+      "category": "leaf",
+      "title": "绿色树叶 10",
+      "tags": [
+        "植物",
+        "绿色"
+      ]
+    },
+    {
+      "id": "flower-1",
+      "file": "images/flower-01.png",
+      "category": "flower",
+      "title": "黄色花朵 1",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-2",
+      "file": "images/flower-02.png",
+      "category": "flower",
+      "title": "黄色花朵 2",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-3",
+      "file": "images/flower-03.png",
+      "category": "flower",
+      "title": "黄色花朵 3",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-4",
+      "file": "images/flower-04.png",
+      "category": "flower",
+      "title": "黄色花朵 4",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-5",
+      "file": "images/flower-05.png",
+      "category": "flower",
+      "title": "黄色花朵 5",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-6",
+      "file": "images/flower-06.png",
+      "category": "flower",
+      "title": "黄色花朵 6",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-7",
+      "file": "images/flower-07.png",
+      "category": "flower",
+      "title": "黄色花朵 7",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-8",
+      "file": "images/flower-08.png",
+      "category": "flower",
+      "title": "黄色花朵 8",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-9",
+      "file": "images/flower-09.png",
+      "category": "flower",
+      "title": "黄色花朵 9",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "flower-10",
+      "file": "images/flower-10.png",
+      "category": "flower",
+      "title": "黄色花朵 10",
+      "tags": [
+        "植物",
+        "黄色"
+      ]
+    },
+    {
+      "id": "cat-1",
+      "file": "images/cat-01.png",
+      "category": "cat",
+      "title": "灰色猫咪 1",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-2",
+      "file": "images/cat-02.png",
+      "category": "cat",
+      "title": "灰色猫咪 2",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-3",
+      "file": "images/cat-03.png",
+      "category": "cat",
+      "title": "灰色猫咪 3",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-4",
+      "file": "images/cat-04.png",
+      "category": "cat",
+      "title": "灰色猫咪 4",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-5",
+      "file": "images/cat-05.png",
+      "category": "cat",
+      "title": "灰色猫咪 5",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-6",
+      "file": "images/cat-06.png",
+      "category": "cat",
+      "title": "灰色猫咪 6",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-7",
+      "file": "images/cat-07.png",
+      "category": "cat",
+      "title": "灰色猫咪 7",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-8",
+      "file": "images/cat-08.png",
+      "category": "cat",
+      "title": "灰色猫咪 8",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-9",
+      "file": "images/cat-09.png",
+      "category": "cat",
+      "title": "灰色猫咪 9",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    },
+    {
+      "id": "cat-10",
+      "file": "images/cat-10.png",
+      "category": "cat",
+      "title": "灰色猫咪 10",
+      "tags": [
+        "动物",
+        "灰色"
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "hit-1",
+      "text": "红苹果",
+      "expect": "apple"
+    },
+    {
+      "id": "hit-2",
+      "text": "蓝色的车",
+      "expect": "car"
+    },
+    {
+      "id": "hit-3",
+      "text": "绿色树叶",
+      "expect": "leaf"
+    },
+    {
+      "id": "hit-4",
+      "text": "黄色花朵",
+      "expect": "flower"
+    },
+    {
+      "id": "hit-5",
+      "text": "灰色猫咪",
+      "expect": "cat"
+    },
+    {
+      "id": "hit2-1",
+      "text": "红苹果 图片",
+      "expect": "apple"
+    },
+    {
+      "id": "hit2-2",
+      "text": "蓝色汽车 图片",
+      "expect": "car"
+    },
+    {
+      "id": "hit2-3",
+      "text": "绿色树叶 图片",
+      "expect": "leaf"
+    },
+    {
+      "id": "hit2-4",
+      "text": "黄色花朵 图片",
+      "expect": "flower"
+    },
+    {
+      "id": "hit2-5",
+      "text": "灰色猫咪 图片",
+      "expect": "cat"
+    },
+    {
+      "id": "miss-1",
+      "text": "钢琴",
+      "expect": null
+    },
+    {
+      "id": "miss-2",
+      "text": "雪山",
+      "expect": null
+    },
+    {
+      "id": "miss-3",
+      "text": "紫色蝴蝶",
+      "expect": null
+    },
+    {
+      "id": "miss-4",
+      "text": "橙色篮球",
+      "expect": null
+    },
+    {
+      "id": "miss-5",
+      "text": "黑色键盘",
+      "expect": null
+    },
+    {
+      "id": "miss-6",
+      "text": "白色杯子",
+      "expect": null
+    },
+    {
+      "id": "miss-7",
+      "text": "红色跑车",
+      "expect": null
+    },
+    {
+      "id": "miss-8",
+      "text": "绿色青蛙",
+      "expect": null
+    },
+    {
+      "id": "miss-9",
+      "text": "黄色香蕉",
+      "expect": null
+    },
+    {
+      "id": "miss-10",
+      "text": "灰色大楼",
+      "expect": null
+    }
+  ],
+  "actions": [
+    {
+      "id": "A01",
+      "name": "文件名清理",
+      "module": "shared/filename",
+      "fn": "sanitizeFileNameBase",
+      "input": "a:b*c?.png",
+      "expect": "a-b-c-.png"
+    },
+    {
+      "id": "A02",
+      "name": "AI 标签归一",
+      "module": "shared/aiTags",
+      "fn": "normalizeAiTagName",
+      "input": "  Red Apple  ",
+      "expect": "Red Apple"
+    },
+    {
+      "id": "A03",
+      "name": "颜色 hex 归一",
+      "module": "shared/colorMatch",
+      "fn": "normalizeColorHexes",
+      "input": [
+        "#ff0000",
+        "#FF0000",
+        "bad"
+      ],
+      "expect": [
+        "#FF0000"
+      ]
+    },
+    {
+      "id": "A04",
+      "name": "OCR 文本归一",
+      "module": "shared/ocrText",
+      "fn": "normalizeOcrText",
+      "input": "  你好  世界  第二行  ",
+      "expect": "你好世界第二行"
+    },
+    {
+      "id": "A05",
+      "name": "批量书签解析",
+      "module": "shared/bookmarkBatch",
+      "fn": "normalizeBookmarkUrls",
+      "input": "example.com\nhttps://example.com/",
+      "expect": [
+        "https://example.com/"
+      ]
+    },
+    {
+      "id": "A06",
+      "name": "深链接解析",
+      "module": "shared/deepLink",
+      "fn": "parseDeepLink",
+      "input": "leaf://item/11111111-1111-4111-8111-111111111111",
+      "expect": {
+        "kind": "item",
+        "id": "11111111-1111-4111-8111-111111111111"
+      }
+    },
+    {
+      "id": "A07",
+      "name": "快捷键归一",
+      "module": "shared/shortcut",
+      "fn": "normalizeAccelerator",
+      "input": "cmd+shift+k",
+      "expect": "CmdOrCtrl+Shift+K"
+    },
+    {
+      "id": "A08",
+      "name": "书签 URL 去重",
+      "module": "shared/bookmarkBatch",
+      "fn": "normalizeBookmarkUrls",
+      "input": "https://a.com/x/\nhttps://a.com/x",
+      "expect": [
+        "https://a.com/x"
+      ]
+    },
+    {
+      "id": "A09",
+      "name": "颜色匹配解析",
+      "module": "shared/colorMatch",
+      "fn": "parseColorList",
+      "input": "[\"red\",\"#00ff00\"]",
+      "expect": [
+        "red",
+        "#00ff00"
+      ]
+    },
+    {
+      "id": "A10",
+      "name": "AI 标签策略清洗",
+      "module": "shared/aiTags",
+      "fn": "sanitizeAiTagPolicy",
+      "input": {
+        "maxTags": 999,
+        "minConfidence": -1
+      },
+      "expect": {
+        "blacklist": [],
+        "synonyms": {},
+        "minConfidence": 0,
+        "maxPerPhoto": 6
+      }
+    }
+  ],
+  "metrics": {
+    "retrieval": [
+      "top1",
+      "top5",
+      "missFalsePositiveRate",
+      "avgLatencyMs"
+    ],
+    "actions": [
+      "passRate",
+      "p95LatencyMs"
+    ]
+  }
+}

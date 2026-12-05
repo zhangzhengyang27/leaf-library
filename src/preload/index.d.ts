@@ -1162,6 +1162,15 @@ export interface API {
       id: string
     ) => Promise<{ ok: boolean; canceled?: boolean; error?: string }>
     clearCustomThumbnail: (id: string) => Promise<{ ok: boolean }>
+    /** E-22：外部 AI 编辑器（rembg / Real-ESRGAN / IOPaint）是否安装 */
+    listExternalEditors: () => Promise<
+      Array<{ id: 'rembg' | 'upscale' | 'erase'; name: string; available: boolean; hint: string }>
+    >
+    /** E-22：运行一次外部 AI 编辑，产物作为新素材入库（原图保留） */
+    runExternalEdit: (
+      id: string,
+      preset: 'rembg' | 'upscale' | 'erase'
+    ) => Promise<{ ok: boolean; error?: string; photoId?: string; outputPath?: string }>
     /** F18：ZIP 内容浏览 */
     listZipEntries: (
       id: string,

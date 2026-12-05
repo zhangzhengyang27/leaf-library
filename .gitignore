@@ -49,3 +49,9 @@ src/renderer/src/assets/eagle-icons/illustrations/
 
 # F-02：相机 RAW 矩阵样本按需下载，不进 git（6 个约 130MB）
 e2e/fixtures/raw-matrix/
+
+# D-14：1 小时转写用的中间 WAV（约 180MB），只保留压缩后的 m4a 与转写 JSON
+e2e/fixtures/audio-1h/*.wav
+
+# D-05/E-20：Chinese-CLIP ONNX 权重缓存（754MB），按脚本按需下载
+/.cache/

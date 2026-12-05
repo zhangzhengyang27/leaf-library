@@ -87,6 +87,15 @@
           </button>
           <!-- F-12：自定义缩略图 / 恢复默认（仅图片与视频） -->
           <button
+            v-if="photo.kind === 'image'"
+            class="pv-icon"
+            :class="externalOpen ? 'is-on' : ''"
+            title="AI 编辑（抠图 / 放大 / 擦除，外部工具）"
+            @click="toggleExternalEditors"
+          >
+            <AppIcon icon="ic-ai" :size="15" />
+          </button>
+          <button
             v-if="photo.kind === 'image' || photo.kind === 'video'"
             class="pv-icon"
             title="选择图片作为自定义缩略图"
@@ -137,6 +146,38 @@
             <AppIcon icon="ic-more-actions" :size="15" />
           </button>
         </div>
+      </div>
+
+      <!-- E-22：外部 AI 编辑器入口；工具没装只提示，不假装成功 -->
+      <div
+        v-if="externalOpen"
+        class="absolute right-5 top-16 z-30 w-72 rounded-lg border border-white/15 bg-neutral-900/95 p-3 text-left shadow-xl"
+      >
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs font-medium text-white">AI 编辑（外部工具）</span>
+          <button class="text-[11px] text-gray-400 hover:text-white" @click="externalOpen = false">
+            关闭
+          </button>
+        </div>
+        <p class="mb-2 text-[11px] leading-4 text-gray-400">
+          产物作为新素材入库并打「AI编辑」标签，原图保留。
+        </p>
+        <button
+          v-for="ed in externalEditors"
+          :key="ed.id"
+          type="button"
+          class="mb-1.5 w-full rounded border border-white/10 px-2 py-1.5 text-left text-[11px] text-gray-200 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+          :disabled="!ed.available || externalBusy"
+          :title="ed.hint"
+          @click="runExternal(ed.id)"
+        >
+          <span class="font-medium">{{ ed.name }}</span>
+          <span v-if="!ed.available" class="ml-1 text-amber-400">未安装</span>
+          <span v-else-if="externalBusyId === ed.id" class="ml-1 text-sky-400">处理中…</span>
+        </button>
+        <p v-if="externalMsg" class="mt-1 text-[11px] leading-4 text-amber-300">
+          {{ externalMsg }}
+        </p>
       </div>
 
       <!-- 图片显示区域 -->
@@ -2388,6 +2429,52 @@ watch(
 )
 
 /** F-12：自定义封面；文件选择与缩放都在主进程完成，原图不动 */
+// E-22：外部 AI 编辑器列表与执行状态
+type ExternalEditor = {
+  id: 'rembg' | 'upscale' | 'erase'
+  name: string
+  available: boolean
+  hint: string
+}
+const externalOpen = ref(false)
+const externalEditors = ref<ExternalEditor[]>([])
+const externalBusy = ref(false)
+const externalBusyId = ref<string | null>(null)
+const externalMsg = ref('')
+
+async function toggleExternalEditors(): Promise<void> {
+  externalOpen.value = !externalOpen.value
+  externalMsg.value = ''
+  if (externalOpen.value) {
+    try {
+      externalEditors.value = await window.api.photos.listExternalEditors()
+    } catch (err) {
+      externalMsg.value = err instanceof Error ? err.message : String(err)
+    }
+  }
+}
+
+async function runExternal(id: ExternalEditor['id']): Promise<void> {
+  if (!props.photo || externalBusy.value) return
+  externalBusy.value = true
+  externalBusyId.value = id
+  externalMsg.value = ''
+  try {
+    const r = await window.api.photos.runExternalEdit(props.photo.id, id)
+    if (r.ok) {
+      externalMsg.value = '已生成新素材（标签：AI编辑）'
+      emit('refresh')
+    } else {
+      externalMsg.value = r.error ?? '执行失败'
+    }
+  } catch (err) {
+    externalMsg.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    externalBusy.value = false
+    externalBusyId.value = null
+  }
+}
+
 async function chooseCustomThumbnail(): Promise<void> {
   if (!props.photo) return
   const r = await window.api.photos.chooseCustomThumbnail(props.photo.id)

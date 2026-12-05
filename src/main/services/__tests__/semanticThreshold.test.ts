@@ -8,9 +8,10 @@ afterEach(() => {
 })
 
 describe('D-05 语义阈值可调', () => {
-  it('默认 0.40', () => {
+  it('默认 0.41（真实 50 图评估集的两侧中间）', () => {
     delete process.env.LEAF_SEMANTIC_MIN_SCORE
     expect(semanticMinScore()).toBe(SEMANTIC_MIN_SCORE)
+    expect(SEMANTIC_MIN_SCORE).toBe(0.41)
   })
 
   it('env 合法值覆盖，坏值回落，绝不返回 0/1 之外', () => {

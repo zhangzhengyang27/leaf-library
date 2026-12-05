@@ -452,6 +452,9 @@ const api: API = {
     cancelProcessing: () => ipcRenderer.invoke('photos:cancelProcessing'),
     chooseCustomThumbnail: (id) => ipcRenderer.invoke('photos:chooseCustomThumbnail', id),
     clearCustomThumbnail: (id) => ipcRenderer.invoke('photos:clearCustomThumbnail', id),
+    // E-22：外部 AI 编辑器（固定预设，产物回库为新素材）
+    listExternalEditors: () => ipcRenderer.invoke('photos:listExternalEditors'),
+    runExternalEdit: (id, preset) => ipcRenderer.invoke('photos:runExternalEdit', id, preset),
     // F18：ZIP 内容浏览
     listZipEntries: (id, parentPath) => ipcRenderer.invoke('photos:listZipEntries', id, parentPath),
     extractZipEntry: (id, entryName, parentPath) =>

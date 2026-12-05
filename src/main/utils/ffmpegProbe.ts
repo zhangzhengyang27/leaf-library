@@ -14,6 +14,8 @@ const execFileAsync = promisify(execFile)
 export interface MediaProbe {
   durationMs: number | null
   fps: number | null
+  /** F-08：display matrix 旋转角（0/90/180/270），无旋转为 null */
+  rotation: number | null
 }
 
 /** 探测媒体时长与帧率；ffmpeg 缺失/文件不可读时两项都为 null（不抛） */
@@ -22,10 +24,14 @@ export async function probeMedia(filePath: string): Promise<MediaProbe> {
     await execFileAsync(getFfmpegPath(), ['-i', filePath], { timeout: 20000 })
   } catch (err) {
     const stderr = String((err as { stderr?: string }).stderr ?? '')
-    return { durationMs: parseDurationMs(stderr), fps: parseFps(stderr) }
+    return {
+      durationMs: parseDurationMs(stderr),
+      fps: parseFps(stderr),
+      rotation: parseRotationDegrees(stderr)
+    }
   }
   // 正常退出反而说明没拿到诊断输出
-  return { durationMs: null, fps: null }
+  return { durationMs: null, fps: null, rotation: null }
 }
 
 /** `Duration: 00:00:05.00` → 毫秒（第四组是百分之一秒） */
@@ -47,4 +53,21 @@ export function parseFps(stderr: string): number | null {
   if (!m) return null
   const v = Number(m[1])
   return Number.isFinite(v) && v > 0 && v < 1000 ? v : null
+}
+
+/**
+ * 旋转元数据两种打印都认：
+ * - 老容器：`rotate          : 90`
+ * - 新 ffmpeg：`displaymatrix: rotation of -90.00 degrees`
+ * 归一到 [0,360)，只返回 0/90/180/270；其它角度（如 45°）返回 null，交给播放器。
+ */
+export function parseRotationDegrees(stderr: string): number | null {
+  const m =
+    /rotate\s*:\s*(-?\d+(?:\.\d+)?)/i.exec(stderr) ??
+    /displaymatrix:\s*rotation of\s*(-?\d+(?:\.\d+)?)\s*degrees/i.exec(stderr)
+  if (!m) return null
+  const raw = Number(m[1])
+  if (!Number.isFinite(raw)) return null
+  const norm = ((Math.round(raw) % 360) + 360) % 360
+  return norm === 0 || norm === 90 || norm === 180 || norm === 270 ? norm : null
 }

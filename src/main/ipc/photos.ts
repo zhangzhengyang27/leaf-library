@@ -57,6 +57,12 @@ import { listZipEntries, listNestedZipEntries, extractZipEntryDataUrl } from '..
 import { uniqueFilePath } from '../utils/screenshotFile'
 import { sanitizeFileNameBase } from '@shared/filename'
 import { probeImportFiles } from '../utils/importPreflight'
+import { sanitizeDragPaths } from '../utils/dragPaths'
+import {
+  listExternalEditors,
+  runExternalEdit,
+  type ExternalEditPresetId
+} from '../services/ExternalEditService'
 import { getReverseSearchEngine, openReverseSearchEngine } from '../utils/reverseSearch'
 import {
   isOpenPathAllowed,
@@ -1346,6 +1352,28 @@ export function registerPhotoIpcHandlers(
       getThumbnailService().clearCustom(id)
       return { ok: true }
     },
+    /** E-22：外部 AI 编辑器是否安装（rembg / Real-ESRGAN / IOPaint） */
+    listExternalEditors: () => listExternalEditors(),
+    /**
+     * E-22：跑一次外部 AI 编辑，产物作为**新素材**入库并打「AI编辑」标签，原图不动。
+     * 只接受固定预设 id，不接受任意命令/路径。
+     */
+    runExternalEdit: async (
+      id: string,
+      preset: string
+    ): Promise<{ ok: boolean; error?: string; photoId?: string; outputPath?: string }> => {
+      if (preset !== 'rembg' && preset !== 'upscale' && preset !== 'erase')
+        return { ok: false, error: '未知的 AI 编辑动作' }
+      try {
+        const result = await runExternalEdit(id, preset as ExternalEditPresetId)
+        const created = photoStore.addPhoto(result.outputPath)
+        photoRepository.addTag(created.id, 'AI编辑')
+        getAssetProcessing()?.enqueue(created.id)
+        return { ok: true, photoId: created.id, outputPath: result.outputPath }
+      } catch (err) {
+        return { ok: false, error: sanitizeIpcMessage(err) }
+      }
+    },
     /**
      * round20：替换文件（保留标签/评分/描述/文件夹等所有元数据）。
      * D-020 起的形状：新字节拷进库（images/YYMM），旧文件**只有落在库内才删**。
@@ -1711,11 +1739,12 @@ export function registerPhotoIpcHandlers(
    */
   ipcMain.removeHandler('photos:startDrag')
   ipcMain.handle('photos:startDrag', (event, filePaths: unknown): boolean => {
-    if (!Array.isArray(filePaths)) return false
-    const paths = filePaths
-      .slice(0, 20)
-      .map((p) => String(p ?? ''))
-      .filter((p) => p && existsSync(p) && !!photoStore.getPhotoByPath(p))
+    const paths = sanitizeDragPaths(
+      filePaths,
+      existsSync,
+      (p) => !!photoStore.getPhotoByPath(p),
+      20
+    )
     if (paths.length === 0) return false
     const first = photoStore.getPhotoByPath(paths[0])
     let icon = nativeImage.createEmpty()

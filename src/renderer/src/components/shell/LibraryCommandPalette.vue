@@ -16,6 +16,7 @@ import { useDuplicateScan } from '@views/photos/composables/useDuplicateScan'
 import { useToast } from '@composables/useToast'
 import { useRunInLibrary } from '@composables/useRunInLibrary'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
+import { describeNlCommand, parseNlCommand, type NlCommand } from '@shared/nlCommand'
 
 const router = useRouter()
 const palette = useLibraryCommandPalette()
@@ -220,10 +221,50 @@ function setLayout(layout: 'grid' | 'waterfall' | 'list' | 'auto'): void {
   )
 }
 
+/** E-19：自然语言只做“一条指令”，搜索走搜索框，写动作走既有确认入口 */
+function runNl(cmd: NlCommand): void {
+  if (cmd.kind === 'search') {
+    goView('all', '全部')
+    window.setTimeout(
+      () => window.dispatchEvent(new CustomEvent('leaf:search-text', { detail: cmd.text })),
+      30
+    )
+    return
+  }
+  if (cmd.kind !== 'action') return
+  goView('all', '全部')
+  const events: Record<string, string> = {
+    rate: 'leaf:batch-rating',
+    favorite: 'leaf:toggle-favorite-selected',
+    tag: 'leaf:batch-tag',
+    move: 'leaf:move-selected',
+    delete: 'leaf:delete-selected',
+    export: 'leaf:export-selected'
+  }
+  if (cmd.action === 'rename') {
+    actions.batchRenameOpen.value = true
+    return
+  }
+  window.setTimeout(() => {
+    window.dispatchEvent(new CustomEvent(events[cmd.action], { detail: cmd.value }))
+  }, 30)
+}
+
 const filtered = computed<Cmd[]>(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return commands.value
-  return commands.value.filter((c) => c.title.toLowerCase().includes(q))
+  const raw = query.value.trim()
+  if (!raw) return commands.value
+  const base = commands.value.filter((c) => c.title.toLowerCase().includes(raw.toLowerCase()))
+  const nl = parseNlCommand(raw)
+  if (nl.kind === 'unknown') return base
+  return [
+    {
+      id: 'nl-command',
+      title: describeNlCommand(nl),
+      hint: '自然语言 · 回车执行',
+      run: () => runNl(nl)
+    },
+    ...base
+  ]
 })
 
 watch(filtered, () => {
