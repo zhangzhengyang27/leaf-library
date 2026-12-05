@@ -35,18 +35,21 @@ describe('I-12 bookmark offscreen hardening policy', () => {
     expect(isAllowedBookmarkNavigation('not a url', 'https://example.com')).toBe(false)
   })
 
-  it('C-05 第三方脚本/请求与常见追踪域被拦，同源资源和 CDN 图片保留', () => {
+  it('C-05 第三方脚本/图片与常见追踪域被拦，同源资源保留', () => {
     expect(isTrackerHost('www.google-analytics.com')).toBe(true)
     expect(isTrackerHost('cdn.example.com')).toBe(false)
     expect(
       shouldBlockCaptureRequest('example.com', 'https://cdn.example.com/photo.jpg', 'image')
-    ).toBe(false)
+    ).toBe(true)
     expect(
       shouldBlockCaptureRequest('example.com', 'https://cdn.example.com/app.js', 'script')
     ).toBe(true)
     expect(shouldBlockCaptureRequest('example.com', 'https://example.com/app.js', 'script')).toBe(
       false
     )
+    expect(
+      shouldBlockCaptureRequest('example.com', 'https://example.com/photo.jpg', 'image')
+    ).toBe(false)
     expect(
       shouldBlockCaptureRequest('example.com', 'https://www.google-analytics.com/collect', 'image')
     ).toBe(true)

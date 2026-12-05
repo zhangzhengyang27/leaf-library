@@ -68,10 +68,10 @@ export function isTrackerHost(hostname: string): boolean {
 /**
  * C-05：抓取会话的请求级隐私策略。
  *
- * - 第三方 script/xhr/websocket/subFrame 一律拦：页面可见内容仍能渲染，
- *   但统计、广告、指纹脚本拿不到执行机会。
+ * - 第三方 script/xhr/websocket/subFrame/image 一律拦：页面可见内容仍能渲染，
+ *   但统计、广告、指纹脚本与跨站像素拿不到执行/加载机会。
  * - 已知追踪域任意资源类型都拦。
- * - 同源脚本保留（否则多数站点首屏渲染不出来）。
+ * - 同源脚本与同源图片保留（否则多数站点首屏渲染不出来）。
  */
 export function shouldBlockCaptureRequest(
   pageHost: string,
@@ -88,7 +88,8 @@ export function shouldBlockCaptureRequest(
       (resourceType === 'script' ||
         resourceType === 'xhr' ||
         resourceType === 'websocket' ||
-        resourceType === 'subFrame')
+        resourceType === 'subFrame' ||
+        resourceType === 'image')
     )
   } catch {
     return true

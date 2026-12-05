@@ -73,6 +73,35 @@
       </UButton>
     </template>
   </UModal>
+
+  <!-- C-05：首次抓取前明确告知“会加载第三方页面并截图”，不静默联网 -->
+  <Teleport to="body">
+    <div
+      v-if="noticeOpen"
+      class="fixed inset-0 z-[1200] grid place-items-center bg-black/45 p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bookmark-notice-title"
+    >
+      <div class="w-[440px] max-w-full rounded-xl border border-line-default bg-surface-1 p-5 shadow-2xl">
+        <h3 id="bookmark-notice-title" class="text-sm font-semibold text-fg-primary">
+          收藏前说明
+        </h3>
+        <p class="mt-2 text-xs leading-relaxed text-fg-secondary">
+          为生成书签封面，Leaf 会用独立无头会话加载该网页并截图。已禁第三方脚本、跨域
+          XHR 与常见广告/追踪域，不会读取或上传你的本地素材；但目标站点仍会看到你的 IP。
+        </p>
+        <label class="mt-3 flex items-center gap-2 text-[11px] text-fg-muted">
+          <input v-model="noticeRemember" type="checkbox" />
+          以后不再提示
+        </label>
+        <div class="mt-4 flex justify-end gap-2">
+          <UButton variant="ghost" size="sm" @click="noticeOpen = false">取消</UButton>
+          <UButton variant="primary" size="sm" @click="continueSave">继续收藏</UButton>
+        </div>
+      </div>
+    </div>
+  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -93,12 +122,24 @@ const saving = ref(false)
 const urlInput = ref<HTMLInputElement | null>(null)
 /** C-05：网页 iframe 不自动加载，用户点“加载网页预览”才向第三方站点发请求 */
 const previewLoaded = ref(false)
+/** C-05：首次抓取前的显式确认；记住后写 localStorage，不再反复打断 */
+const NOTICE_KEY = 'leaf.bookmark-capture-notice'
+const noticeOpen = ref(false)
+const noticeRemember = ref(false)
+const noticeAcknowledged = ref(false)
 
 watch(url, () => {
   previewLoaded.value = false
 })
 
-onMounted(() => urlInput.value?.focus())
+onMounted(() => {
+  urlInput.value?.focus()
+  try {
+    noticeAcknowledged.value = localStorage.getItem(NOTICE_KEY) === '1'
+  } catch {
+    noticeAcknowledged.value = false
+  }
+})
 
 /** §2.A3 / §2.D7 书签内嵌预览：按扩展名判断媒体类型，否则尝试网页嵌入 */
 const previewType = computed<'image' | 'video' | 'page' | 'none'>(() => {
@@ -112,6 +153,29 @@ const previewType = computed<'image' | 'video' | 'page' | 'none'>(() => {
 async function handleSave(): Promise<void> {
   const target = url.value.trim()
   if (!target) return
+  if (!noticeAcknowledged.value) {
+    noticeOpen.value = true
+    return
+  }
+  await doSave(target)
+}
+
+function continueSave(): void {
+  noticeOpen.value = false
+  noticeAcknowledged.value = true
+  if (noticeRemember.value) {
+    try {
+      localStorage.setItem(NOTICE_KEY, '1')
+    } catch {
+      // 隐私模式下 localStorage 不可写；本次会话仍然记住了确认
+    }
+  }
+  const target = url.value.trim()
+  if (target) void doSave(target)
+}
+
+async function doSave(target: string): Promise<void> {
+  if (saving.value) return
   saving.value = true
   try {
     await window.api.photos.addBookmark(target, title.value.trim() || undefined)
