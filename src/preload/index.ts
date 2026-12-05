@@ -102,7 +102,10 @@ const api: API = {
     openDir: () => ipcRenderer.invoke('backup:openDir'),
     exportDb: () => ipcRenderer.invoke('backup:exportDb'),
     importDb: () => ipcRenderer.invoke('backup:importDb'),
-    factoryReset: () => ipcRenderer.invoke('backup:factoryReset')
+    factoryReset: () => ipcRenderer.invoke('backup:factoryReset'),
+    estimateSnapshot: () => ipcRenderer.invoke('backup:estimateSnapshot'),
+    createSnapshot: () => ipcRenderer.invoke('backup:createSnapshot'),
+    restoreSnapshot: () => ipcRenderer.invoke('backup:restoreSnapshot')
   },
   clipboardWatch: {
     getEnabled: () => ipcRenderer.invoke('clipboardWatch:getEnabled'),

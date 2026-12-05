@@ -358,6 +358,22 @@ export interface API {
     exportDb: () => Promise<string | null>
     importDb: () => Promise<{ imported: boolean; filePath: string | null }>
     factoryReset: () => Promise<boolean>
+    estimateSnapshot: () => Promise<{
+      bytes: number
+      files: number
+      dirs: Array<{ name: string; bytes: number; files: number }>
+    }>
+    createSnapshot: () => Promise<{
+      created: boolean
+      dir: string | null
+      bytes?: number
+      files?: number
+    }>
+    restoreSnapshot: () => Promise<{
+      restored: boolean
+      dir: string | null
+      backups?: string[]
+    }>
   }
   /** F8：剪贴板常驻监听自动导入 */
   clipboardWatch: {

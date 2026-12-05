@@ -13,12 +13,152 @@
 
 import { dialog, app, BrowserWindow } from 'electron'
 import { existsSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative, isAbsolute, resolve } from 'node:path'
 import { database } from './database'
 import { log } from '../services/LogService'
 import { decryptBackupFile, isEncryptedBackupFile } from '../services/BackupEncryption'
 import { readBackupManifest, sha256File } from '../services/BackupIntegrity'
 import { gunzipFile } from '../utils/gzipFile'
+import { activeRoot, activeSubdir } from '../modules/libraryRegistry'
+import {
+  buildSnapshot,
+  describeSnapshot,
+  estimateSnapshot,
+  restoreSnapshot,
+  verifySnapshot,
+  type SnapshotSourceDir
+} from '../utils/librarySnapshot'
+
+/** I-04：库快照包含的原文件与派生目录（legacy 库也落在同一库根下） */
+function snapshotSourceDirs(): SnapshotSourceDir[] {
+  const root = activeRoot()
+  return [
+    { name: 'images', path: join(root, 'images') },
+    { name: 'screenshots', path: join(root, 'screenshots') },
+    { name: 'thumbs', path: activeSubdir('thumbs') },
+    { name: 'wallpaper', path: activeSubdir('wallpaper') },
+    { name: 'bookmarks', path: activeSubdir('bookmarks') },
+    { name: 'clips', path: activeSubdir('clips') },
+    { name: 'converted', path: activeSubdir('converted') }
+  ]
+}
+
+/** 估算快照体积（不选目录，设置页可直接展示） */
+export function estimateLibrarySnapshot(): ReturnType<typeof estimateSnapshot> {
+  return estimateSnapshot(database.path(), snapshotSourceDirs())
+}
+
+/** I-04：创建含原文件的库快照。失败会重新打开 DB，避免应用停在无库状态。 */
+export async function createLibrarySnapshot(getMainWindow: () => BrowserWindow | null): Promise<{
+  created: boolean
+  dir: string | null
+  bytes?: number
+  files?: number
+}> {
+  const win = getMainWindow()
+  const picked = await dialog.showOpenDialog(win ?? undefined!, {
+    title: '选择快照保存位置',
+    properties: ['openDirectory', 'createDirectory']
+  })
+  if (picked.canceled || picked.filePaths.length === 0) {
+    return { created: false, dir: null }
+  }
+  const parentDir = picked.filePaths[0]
+  const estimate = estimateSnapshot(database.path(), snapshotSourceDirs())
+  const mb = (estimate.bytes / 1024 / 1024).toFixed(1)
+  const confirm = await dialog.showMessageBox(win ?? undefined!, {
+    type: 'question',
+    title: '创建库快照',
+    message: `将把数据库、原文件与缩略图复制到所选目录（约 ${mb} MB，${estimate.files} 个文件）。`,
+    detail: `目标：${parentDir}\n\n快照期间库会短暂关闭数据库；完成后自动恢复。原文件较多时会占用同等磁盘空间。`,
+    buttons: ['开始创建', '取消'],
+    defaultId: 0,
+    cancelId: 1
+  })
+  if (confirm.response !== 0) return { created: false, dir: null }
+
+  try {
+    database.close()
+    const result = await buildSnapshot({
+      dbPath: database.path(),
+      dirs: snapshotSourceDirs(),
+      parentDir,
+      appVersion: app.getVersion()
+    })
+    log.info('dbBackup', `library snapshot created at ${result.dir}`)
+    return {
+      created: true,
+      dir: result.dir,
+      bytes: result.manifest.totals.bytes,
+      files: result.manifest.totals.files
+    }
+  } catch (error) {
+    database.open()
+    log.error('dbBackup', `snapshot failed: ${(error as Error).message}`, error)
+    throw error
+  }
+}
+
+/**
+ * I-04：从快照恢复。先校验 SHA256，再确认；现有 DB/目录改名 `.pre-restore-*` 保留。
+ * 成功后重启应用。
+ */
+export async function restoreLibrarySnapshot(getMainWindow: () => BrowserWindow | null): Promise<{
+  restored: boolean
+  dir: string | null
+  backups?: string[]
+}> {
+  const win = getMainWindow()
+  const picked = await dialog.showOpenDialog(win ?? undefined!, {
+    title: '选择 Leaf 库快照目录',
+    properties: ['openDirectory']
+  })
+  if (picked.canceled || picked.filePaths.length === 0) {
+    return { restored: false, dir: null }
+  }
+  const snapshotDir = picked.filePaths[0]
+  const destRoot = activeRoot()
+  const dbTarget = database.path()
+
+  // 快照不能在将被替换的目录里，否则恢复时会把源目录改名
+  for (const dir of snapshotSourceDirs()) {
+    const rel = relative(resolve(dir.path), resolve(snapshotDir))
+    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+      throw new Error(`快照目录位于 ${dir.name} 内，请先移动到库外再恢复`)
+    }
+  }
+
+  const manifest = await verifySnapshot(snapshotDir)
+  const confirm = await dialog.showMessageBox(win ?? undefined!, {
+    type: 'warning',
+    title: '从快照恢复整库',
+    message: '将用快照覆盖当前数据库、原文件与缩略图，然后重启应用。',
+    detail: `快照：${describeSnapshot(manifest)}\n\n当前库：${destRoot}\n现有数据库与目录会改名保留为 .pre-restore-<时间戳>，不会直接删除；确认恢复？`,
+    buttons: ['确认恢复', '取消'],
+    defaultId: 1,
+    cancelId: 1
+  })
+  if (confirm.response !== 0) return { restored: false, dir: null }
+
+  try {
+    database.close()
+    const result = await restoreSnapshot({
+      snapshotDir,
+      destRoot,
+      dbTargetPath: dbTarget
+    })
+    log.warn('dbBackup', `restored snapshot ${snapshotDir}, relaunching`)
+    setTimeout(() => {
+      app.relaunch()
+      app.quit()
+    }, 100)
+    return { restored: true, dir: snapshotDir, backups: result.backups }
+  } catch (error) {
+    database.open()
+    log.error('dbBackup', `snapshot restore failed: ${(error as Error).message}`, error)
+    throw error
+  }
+}
 
 /**
  * 把当前 leaf.db 复制到用户选的位置。

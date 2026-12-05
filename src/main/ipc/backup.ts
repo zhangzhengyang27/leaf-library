@@ -6,7 +6,14 @@
 import { ipcMain, shell, type BrowserWindow } from 'electron'
 import { existsSync } from 'fs'
 import { backupSchedulerService } from '../services/BackupSchedulerService'
-import { exportDb, importDb, factoryReset } from '../db/dbBackup'
+import {
+  createLibrarySnapshot,
+  estimateLibrarySnapshot,
+  exportDb,
+  factoryReset,
+  importDb,
+  restoreLibrarySnapshot
+} from '../db/dbBackup'
 
 export function registerBackupIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
   ipcMain.handle('backup:getConfig', () => backupSchedulerService.getConfig())
@@ -30,6 +37,11 @@ export function registerBackupIpcHandlers(getMainWindow: () => BrowserWindow | n
   ipcMain.handle('backup:exportDb', () => exportDb(getMainWindow))
   ipcMain.handle('backup:importDb', () => importDb(getMainWindow))
   ipcMain.handle('backup:factoryReset', () => factoryReset(getMainWindow))
+
+  // I-04：含原文件的库快照（DB + images/thumbs/...）；恢复后重启。
+  ipcMain.handle('backup:estimateSnapshot', () => estimateLibrarySnapshot())
+  ipcMain.handle('backup:createSnapshot', () => createLibrarySnapshot(getMainWindow))
+  ipcMain.handle('backup:restoreSnapshot', () => restoreLibrarySnapshot(getMainWindow))
 
   // 到期检查定时器（启动即挂上；首查延迟 30s 由服务内部控制）
   if (backupSchedulerService.getConfig().enabled) {

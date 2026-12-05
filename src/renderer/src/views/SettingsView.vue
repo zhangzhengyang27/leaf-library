@@ -893,8 +893,51 @@ function onOpenBackupDir(): void {
 }
 
 // I-04：整库导出/导入/恢复出厂（导入和清空由主进程二次确认后重启）
-const dbBusy = ref<'export' | 'import' | 'reset' | null>(null)
+const dbBusy = ref<'export' | 'import' | 'reset' | 'snapshot' | 'restore' | null>(null)
 const dbMsg = ref('')
+const snapshotEstimate = ref<{ bytes: number; files: number } | null>(null)
+
+async function loadSnapshotEstimate(): Promise<void> {
+  try {
+    const e = await window.api.backup.estimateSnapshot()
+    snapshotEstimate.value = { bytes: e.bytes, files: e.files }
+  } catch {
+    snapshotEstimate.value = null
+  }
+}
+
+async function onCreateSnapshot(): Promise<void> {
+  dbBusy.value = 'snapshot'
+  dbMsg.value = ''
+  try {
+    const r = await window.api.backup.createSnapshot()
+    if (!r.created) dbMsg.value = '已取消创建快照'
+    else {
+      const mb = ((r.bytes ?? 0) / 1024 / 1024).toFixed(1)
+      dbMsg.value = `库快照已创建：${r.dir}（${mb} MB，${r.files ?? 0} 个文件）`
+    }
+  } catch (error) {
+    useToast().error('创建库快照失败', { description: (error as Error).message })
+  } finally {
+    dbBusy.value = null
+  }
+}
+
+async function onRestoreSnapshot(): Promise<void> {
+  dbBusy.value = 'restore'
+  dbMsg.value = ''
+  try {
+    const r = await window.api.backup.restoreSnapshot()
+    if (!r.restored) dbMsg.value = '已取消从快照恢复'
+    else {
+      dbMsg.value = `已从 ${r.dir ?? ''} 恢复，应用正在重启…（旧数据保留为 .pre-restore-*）`
+    }
+  } catch (error) {
+    useToast().error('从快照恢复失败', { description: (error as Error).message })
+  } finally {
+    dbBusy.value = null
+  }
+}
 
 async function onExportDb(): Promise<void> {
   dbBusy.value = 'export'
@@ -1677,6 +1720,7 @@ async function loadInitialData(): Promise<void> {
   void loadOcrStatus()
   void loadDocTextStatus()
   void loadBackupConfig()
+  void loadSnapshotEstimate()
   void loadScreenshotSettings()
   void loadCrashSettings()
   try {
@@ -2115,6 +2159,34 @@ onBeforeUnmount(() => {
                 <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                   {{ dbMsg }}
                 </p>
+              </div>
+              <div class="mt-3 border-t border-line-subtle pt-3">
+                <p class="text-[11px] leading-5 text-fg-tertiary">
+                  库快照：连同原文件、缩略图与附属目录一起备份，换机/误删可完整恢复。
+                  <span v-if="snapshotEstimate">
+                    当前约 {{ (snapshotEstimate.bytes / 1024 / 1024).toFixed(1) }} MB /
+                    {{ snapshotEstimate.files }} 个文件。
+                  </span>
+                  恢复前校验 SHA256，现有数据改名 `.pre-restore-*` 保留。
+                </p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <UButton
+                    size="sm"
+                    variant="secondary"
+                    :loading="dbBusy === 'snapshot'"
+                    @click="onCreateSnapshot"
+                  >
+                    创建库快照…
+                  </UButton>
+                  <UButton
+                    size="sm"
+                    variant="secondary"
+                    :loading="dbBusy === 'restore'"
+                    @click="onRestoreSnapshot"
+                  >
+                    从快照恢复…
+                  </UButton>
+                </div>
               </div>
               <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
                 {{ backupMsg }}
