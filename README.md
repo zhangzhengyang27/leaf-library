@@ -103,6 +103,7 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 - 隐私说明：[PRIVACY.md](PRIVACY.md)；使用条款：[TERMS.md](TERMS.md)
 - 安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告，不要开公开 Issue
 - 变更记录：[CHANGELOG.md](CHANGELOG.md)；待办与路线：[docs/BACKLOG.md](docs/BACKLOG.md)
+- 国际化：[docs/国际化.md](docs/国际化.md)
 
 ## 致谢
 

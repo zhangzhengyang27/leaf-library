@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import LibraryCommandPalette from './LibraryCommandPalette.vue'
 import UToastProvider from '../ui/UToastProvider.vue'
 import { useModuleShortcuts } from '../../composables/useModuleShortcuts'
@@ -6,6 +7,7 @@ import { useTheme } from '../../composables/useTheme'
 
 useModuleShortcuts()
 useTheme().initTheme()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -15,7 +17,7 @@ useTheme().initTheme()
       href="#leaf-main"
       class="sr-only z-[1200] rounded-md bg-surface-3 px-3 py-2 text-sm text-fg-primary shadow-md focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:outline-none focus:shadow-ring-focus"
     >
-      跳到主内容
+      {{ t('common.skipToContent') }}
     </a>
     <!-- app-scroll：router scrollBehavior 统一复位/恢复滚动的标记类（BUGS.md B3） -->
     <main id="leaf-main" tabindex="-1" class="app-scroll min-h-0 flex-1 overflow-auto outline-none">

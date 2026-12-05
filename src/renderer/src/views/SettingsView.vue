@@ -2,7 +2,14 @@
 import type { ScreenshotSettings } from '@shared/ipc-contract'
 import type { VectorStatus } from '@shared/vectorTypes'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import {
+  SUPPORTED_LOCALES,
+  currentLocale,
+  setLocale,
+  type LocaleCode
+} from '@renderer/i18n'
 import AppIcon from '@components/AppIcon.vue'
 import UBadge from '@components/ui/UBadge.vue'
 import UButton from '@components/ui/UButton.vue'
@@ -53,6 +60,11 @@ initTheme()
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
+const locale = computed<LocaleCode>({
+  get: () => currentLocale(),
+  set: (v) => setLocale(v)
+})
 const actions = usePhotoActions()
 
 /** 返回素材库主界面 */
@@ -2096,13 +2108,15 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
-                <span class="text-xs text-fg-secondary">语言</span>
+                <span class="text-xs text-fg-secondary">{{ t('settings.language') }}</span>
                 <select
-                  disabled
-                  title="Leaf 当前仅提供简体中文"
+                  v-model="locale"
+                  :title="t('settings.languageHint')"
                   class="h-7 w-32 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary"
                 >
-                  <option>简体中文</option>
+                  <option v-for="l in SUPPORTED_LOCALES" :key="l.code" :value="l.code">
+                    {{ t(l.labelKey) }}
+                  </option>
                 </select>
               </div>
             </section>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { currentLocale } from './i18n'
 import RouteLoading from './components/RouteLoading.vue'
 import AppShell from './components/shell/AppShell.vue'
 import AppIcon from './components/AppIcon.vue'
@@ -36,6 +38,7 @@ type LoadingVariant =
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 
 /**
  * 哪些路由不显示 AppShell（顶栏 + 侧边栏）：
@@ -47,24 +50,26 @@ const HIDE_SHELL_ROUTES = new Set<string>(['screenshotCapture', 'screenRecorderC
 const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')))
 
 // G-04：读屏路由播报（无 router meta 的旧路由用兜底文案）
-const ROUTE_LABELS: Record<string, string> = {
-  photos: '素材库',
-  tags: '标签管理',
-  stats: '素材库统计',
-  settings: '设置',
-  duplicateGroups: '重复图片',
-  screenshotCapture: '截图',
-  screenRecorderClip: '录屏剪辑'
+const ROUTE_LABEL_KEYS: Record<string, string> = {
+  photos: 'routes.photos',
+  tags: 'routes.tags',
+  stats: 'routes.stats',
+  settings: 'routes.settings',
+  duplicateGroups: 'routes.duplicateGroups',
+  screenshotCapture: 'routes.screenshotCapture',
+  screenRecorderClip: 'routes.screenRecorderClip'
 }
 const routeAnnouncement = ref('')
 watch(
-  () => route.fullPath,
+  () => [route.fullPath, currentLocale()] as const,
   () => {
-    const label = ROUTE_LABELS[String(route.name || '')] ?? '已切换页面'
+    const key = ROUTE_LABEL_KEYS[String(route.name || '')]
+    const label = key ? t(key) : t('routes.fallback')
     nextTick(() => {
       routeAnnouncement.value = label
     })
-  }
+  },
+  { immediate: true }
 )
 
 /**
