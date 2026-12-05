@@ -1,6 +1,6 @@
-# MCP 接入指南（Claude / Cursor / 其他客户端）
+# MCP 接入指南（Claude / Cursor / ChatGPT）
 
-更新日期：2026-12-04  
+更新日期：2026-12-05  
 适用版本：1.1.x
 
 Leaf 通过本地 MCP（Model Context Protocol）服务把素材库暴露给 AI 客户端。服务只监听 `127.0.0.1`，随机端口，所有请求都要带本地 token；未解锁的密码锁库会拒绝工具调用。
@@ -63,7 +63,31 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 
 若客户端只支持命令式 stdio，可用一个本地转发脚本把 stdio 转到上面的 HTTP 端点；不要在本机以外暴露端口。
 
-## 4. 可用工具
+## 4. ChatGPT
+
+ChatGPT 的 MCP 接入走“自定义 Connector”，与 Claude/Cursor 的关键差异是：**Connector 运行在云端，不能访问你电脑上的 `127.0.0.1`**。因此需要一条只指向 Leaf MCP 端口的 HTTPS 隧道，且必须保留 token 校验。
+
+1. 先在 Leaf 里启动 MCP 服务，记下端口与 token。
+2. 用 Cloudflare Tunnel（或同等工具）把本机端口临时映射出去：
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:43127
+```
+
+3. 把输出的 `https://<随机子域>.trycloudflare.com/mcp` 填到 ChatGPT：
+   - 设置 → Connectors → 高级/开发者模式 → 新建 Connector；
+   - 名称填 `Leaf`，URL 填隧道地址 + `/mcp`；
+   - 若界面支持自定义请求头，添加 `x-leaf-token: <token>`。
+4. 若客户端只支持 OAuth/无鉴权、不能加自定义头，不要直接把端口暴露公网；在本机加一层反向代理注入 `x-leaf-token`，或改用 Claude Desktop / Cursor 的本地 HTTP 配置。
+5. 让 ChatGPT 列出工具，确认能看到 `leaf_photos_search` 等 11 个工具；先跑只读提示，确认返回的是自己的库。
+
+安全边界：
+
+- 隧道是临时公网入口，**用完立即停止**；不要把 `trycloudflare.com` 地址或 token 发到公开渠道。
+- 不要用 `--no-tls-verify`、不要关 Leaf 的 Origin/Host 校验来“图省事”。
+- ChatGPT 侧看到的仍是本机库的写权限；写操作前先让它列出 id 并人工确认。
+
+## 5. 可用工具
 
 | 工具 | 作用 | 读/写 |
 | --- | --- | --- |
@@ -81,7 +105,7 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 
 当前没有文件夹/智能夹 CRUD、移动/删除、导出、标注工具；这些在路线图。写操作没有 dry-run 与 scoped token，执行前请让 Agent 先列出将影响的素材 id，确认后再调用。
 
-### 4.1 资源与提示
+### 5.1 资源与提示
 
 服务同时实现 MCP resources / prompts，客户端支持时会自动出现：
 
@@ -93,7 +117,7 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 | prompt | `library_overview` | 先读统计与标签，再给 3 条整理建议 |
 | prompt | `find_and_tag` | 按关键词检索、看图后补标签/描述（写入前先确认） |
 
-## 5. 示例提示
+## 6. 示例提示
 
 只读整理：
 
@@ -116,7 +140,7 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 比较主色和构图，给出设计参考，不要上传原图。
 ```
 
-## 6. 权限与安全
+## 7. 权限与安全
 
 - 服务只绑定本机回环地址，并校验 `Origin`/`Host`，防 DNS rebinding。
 - token 等同于本机素材库的写权限；不要贴到公开仓库、截图或聊天记录。
@@ -124,7 +148,7 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 - 密码锁启用且未解锁时，MCP `tools/call` 统一拒绝；`initialize`/`ping`/`tools/list` 仍可用。
 - 最小权限 token（只读/写标签/导入/整理）、过期时间、审计与撤销仍在路线图；在此之前建议只在本机可信客户端里配置。
 
-## 7. 故障排查
+## 8. 故障排查
 
 | 现象 | 排查 |
 | --- | --- |
@@ -133,3 +157,22 @@ Cursor 的 MCP 配置同样支持 HTTP server：
 | 工具列表为空 | 客户端不支持 Streamable HTTP；换支持 HTTP 的版本或用转发脚本 |
 | `leaf_get_image` 报错 | 素材断链/缩略图失败；先在库体检里处理 |
 | 写入没生效 | 检查返回的 `isError`；确认素材 id 属于当前库 |
+
+## 9. 三客户端验证清单
+
+改完配置后按同一套顺序跑一遍，任何一步失败都先回到上一节排查：
+
+| 步骤 | Claude Desktop | Cursor | ChatGPT |
+| --- | --- | --- | --- |
+| 1. 连接 | 重启后 MCP 状态为 connected | Settings → MCP 显示绿色 | Connector 状态为 ready |
+| 2. 列工具 | 11 个 `leaf_*` 工具 | 同左 | 同左 |
+| 3. 只读检索 | `leaf_photos_search` 返回本库素材 | 同左 | 同左 |
+| 4. 取详情 | `leaf_photo_detail` 字段完整 | 同左 | 同左 |
+| 5. 缩略图 | `leaf_get_image` 返回图片 | 同左 | 同左 |
+| 6. 写后读 | `leaf_add_tags` 后详情能看到新标签 | 同左 | 同左 |
+| 7. 错误鉴权 | 改错 token 返回 401/403 | 同左 | 同左 |
+| 8. 锁定库 | 锁屏后 `tools/call` 被拒 | 同左 | 同左 |
+
+记录方式：每条客户端留一张“工具列表 + 一次检索结果”的截图；ChatGPT 另存隧道域名与关闭时间，避免误留公网入口。
+
+> 说明：Claude Desktop / Cursor 走本机 HTTP；ChatGPT 走临时 HTTPS 隧道。三者的工具能力相同，差异只在连接方式与鉴权头是否可配。
