@@ -532,6 +532,17 @@ export interface API {
     /** E-21：仅本地处理开关（开启后远程 AI 全部停用） */
     localOnly: () => Promise<boolean>
     setLocalOnly: (enabled: boolean) => Promise<{ ok: true }>
+    /** E-04：探测 Ollama / LM Studio / llama.cpp 的 /v1 兼容端点 */
+    probeLocalModels: () => Promise<
+      Array<{
+        id: 'ollama' | 'lmstudio' | 'llamacpp'
+        name: string
+        endpoint: string
+        available: boolean
+        models: string[]
+        error?: string
+      }>
+    >
     setVisionConfig: (cfg: {
       model: string
       endpoint: string

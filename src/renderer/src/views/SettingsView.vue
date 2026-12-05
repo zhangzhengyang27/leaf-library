@@ -1019,6 +1019,18 @@ const priceIn = ref(0)
 const priceOut = ref(0)
 const aiBudget = ref(0)
 const aiLocalOnly = ref(false)
+const localModels = ref<
+  Array<{
+    id: string
+    name: string
+    endpoint: string
+    available: boolean
+    models: string[]
+    error?: string
+  }>
+>([])
+const probingLocalModels = ref(false)
+const probedLocalModels = ref(false)
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1136,6 +1148,24 @@ async function onToggleLocalOnly(): Promise<void> {
     useToast().success(
       aiLocalOnly.value ? '已开启仅本地处理，远程 AI 调用停用' : '已允许远程 AI 调用'
     )
+  }
+}
+
+async function onProbeLocalModels(): Promise<void> {
+  probingLocalModels.value = true
+  try {
+    localModels.value = await window.api.ai.probeLocalModels()
+    probedLocalModels.value = true
+    const available = localModels.value.filter((p) => p.available)
+    if (available.length) {
+      useToast().success(`检测到 ${available.length} 个本地服务`)
+    } else {
+      useToast().info('未检测到本地模型服务', {
+        description: '启动 Ollama / LM Studio / llama.cpp 后再试'
+      })
+    }
+  } finally {
+    probingLocalModels.value = false
   }
 }
 
@@ -2938,6 +2968,43 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
                 <USwitch v-model="aiLocalOnly" @update:model-value="onToggleLocalOnly" />
+              </div>
+              <div class="mt-3 rounded-md bg-surface-0 px-3 py-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] font-medium text-fg-primary">本地模型检测</div>
+                    <div class="text-[10px] text-fg-tertiary">
+                      探测 Ollama / LM Studio / llama.cpp；命中后可把 endpoint 填入视觉配置
+                    </div>
+                  </div>
+                  <UButton size="sm" :loading="probingLocalModels" @click="onProbeLocalModels">
+                    检测
+                  </UButton>
+                </div>
+                <div v-if="localModels.some((p) => p.available)" class="mt-2 space-y-1">
+                  <div
+                    v-for="p in localModels.filter((x) => x.available)"
+                    :key="p.id"
+                    class="flex items-center justify-between gap-2 rounded bg-surface-1 px-2 py-1 text-[10px]"
+                  >
+                    <span class="text-fg-secondary">
+                      {{ p.name }} · {{ p.models.length ? p.models.slice(0, 3).join('、') : '无模型' }}
+                    </span>
+                    <button
+                      type="button"
+                      class="shrink-0 text-brand-600 hover:underline"
+                      @click="visionEndpointInput = p.endpoint"
+                    >
+                      填入视觉 endpoint
+                    </button>
+                  </div>
+                </div>
+                <div
+                  v-else-if="probedLocalModels && !probingLocalModels"
+                  class="mt-2 text-[10px] text-fg-tertiary"
+                >
+                  未检测到本地服务；启动后再点“检测”。
+                </div>
               </div>
               <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
                 数据去向：文本与视觉请求只发往你在本页配置的 endpoint；向量索引在本地 CLIP 模型完成，不上传图片。

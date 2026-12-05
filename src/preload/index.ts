@@ -246,6 +246,7 @@ const api: API = {
     setBudget: (value) => ipcRenderer.invoke('ai:setBudget', value),
     localOnly: () => ipcRenderer.invoke('ai:localOnly'),
     setLocalOnly: (enabled) => ipcRenderer.invoke('ai:setLocalOnly', enabled),
+    probeLocalModels: () => ipcRenderer.invoke('ai:probeLocalModels'),
     testVision: () => ipcRenderer.invoke('ai:testVision'),
     getDescriptionPolicy: () => ipcRenderer.invoke('ai:getDescriptionPolicy'),
     setDescriptionPolicy: (policy) => ipcRenderer.invoke('ai:setDescriptionPolicy', policy),
