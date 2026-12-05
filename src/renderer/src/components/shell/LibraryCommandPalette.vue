@@ -121,6 +121,42 @@ const commands = computed<Cmd[]>(() => {
       run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 5 }))
     },
     {
+      id: 'rate-selected-4',
+      title: '评分：选中素材 4 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 4 }))
+    },
+    {
+      id: 'rate-selected-3',
+      title: '评分：选中素材 3 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 3 }))
+    },
+    {
+      id: 'rate-selected-2',
+      title: '评分：选中素材 2 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 2 }))
+    },
+    {
+      id: 'rate-selected-1',
+      title: '评分：选中素材 1 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 1 }))
+    },
+    {
+      id: 'favorite-selected',
+      title: '收藏：切换选中素材',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:toggle-favorite-selected'))
+    },
+    {
+      id: 'tag-selected',
+      title: '标签：给选中素材添加…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-tag'))
+    },
+    {
       id: 'rate-selected-clear',
       title: '评分：清除选中评分',
       hint: '需先选中',

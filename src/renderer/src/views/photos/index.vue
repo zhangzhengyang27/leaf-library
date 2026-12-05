@@ -1592,6 +1592,35 @@ function rateSelectedFromCommand(e: Event): void {
   void actions.handleBatchUpdate([...selectedIds.value], { rating: rating > 0 ? rating : 0 })
 }
 
+/** G-01：命令面板批量收藏——全选已收藏则取消，否则统一收藏 */
+function toggleFavoriteSelectedFromCommand(): void {
+  const ids = [...selectedIds.value]
+  if (ids.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  const target = !data.byIds(ids).every((p) => p.isFavorite)
+  void actions.handleBatchUpdate(ids, { isFavorite: target })
+}
+
+/** G-01：命令面板批量加标签 */
+function addTagSelectedFromCommand(): void {
+  const ids = [...selectedIds.value]
+  if (ids.length === 0) {
+    toast.info('先在网格里选中素材')
+    return
+  }
+  requestPrompt({
+    title: `给 ${ids.length} 项添加标签`,
+    label: '标签名称',
+    initialValue: '',
+    confirmLabel: '添加',
+    onSubmit: async (tag) => {
+      await actions.addTagToMany(ids, tag)
+    }
+  })
+}
+
 function moveSelectedFromCommand(): void {
   if (selectedIds.value.length === 0) {
     toast.info('先在网格里选中素材')
@@ -1611,12 +1640,16 @@ function deleteSelectedFromCommand(): void {
 onMounted(() => {
   window.addEventListener('leaf:export-selected', exportSelectedFromCommand)
   window.addEventListener('leaf:batch-rating', rateSelectedFromCommand)
+  window.addEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
+  window.addEventListener('leaf:batch-tag', addTagSelectedFromCommand)
   window.addEventListener('leaf:move-selected', moveSelectedFromCommand)
   window.addEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
 onUnmounted(() => {
   window.removeEventListener('leaf:export-selected', exportSelectedFromCommand)
   window.removeEventListener('leaf:batch-rating', rateSelectedFromCommand)
+  window.removeEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
+  window.removeEventListener('leaf:batch-tag', addTagSelectedFromCommand)
   window.removeEventListener('leaf:move-selected', moveSelectedFromCommand)
   window.removeEventListener('leaf:delete-selected', deleteSelectedFromCommand)
 })
