@@ -154,8 +154,8 @@ test('标注全链：框选落库（坐标系判别）→ 回显 → 徽标 → 
       async (p) => await window.api.photos.importPaths([p]),
       FIXTURE_PNG
     )
-    expect(rows, JSON.stringify(rows)).toHaveLength(1)
-    const photoId = rows[0].id
+    expect(rows.photos, JSON.stringify(rows)).toHaveLength(1)
+    const photoId = rows.photos[0].id
     expect(photoId).toMatch(/^[0-9a-f-]{36}$/i)
 
     // IPC 直导不触发渲染层池子刷新（拖拽路径才会）→ reload 让网格从库里读

@@ -101,8 +101,8 @@ test('assess 判定与真实屏幕一致，策略菜单可开出', async () => {
   console.log('probe: imported =', JSON.stringify(imported?.added ?? imported))
 
   // D-020：入库即拷贝，素材指的是库内副本（以前断言 filePath === 原路径）
-  const pRow = imported.find((x) => x.fileName === 'portrait.png')
-  const wRow = imported.find((x) => x.fileName === 'wide.png')
+  const pRow = imported.photos.find((x) => x.fileName === 'portrait.png')
+  const wRow = imported.photos.find((x) => x.fileName === 'wide.png')
   expect(pRow.filePath).not.toBe(portrait)
   expect(pRow.sourcePath).toBe(portrait)
 

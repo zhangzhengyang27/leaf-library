@@ -77,7 +77,10 @@ test('插件中心：导入 → 启停持久 → 卸载', async () => {
   await win.waitForSelector('#app', { timeout: 15000 })
 
   // 导入（经桥，绕文件选择器；文件选择器链路由 Task 7 的 pickAndImport 承担）
-  const imported = await win.evaluate(async (p) => window.api.plugins.importPlugin(p), zip)
+  const imported = await win.evaluate(
+    async (p) => window.api.plugins.importPlugin(p, undefined, true),
+    zip
+  )
   expect(imported.ok).toBe(true)
   // 新 userData 会弹首启向导；先标记完成再 reload，避免向导盖住标题栏
   await win.evaluate(() => window.api.preferences.setOnboardingCompleted())

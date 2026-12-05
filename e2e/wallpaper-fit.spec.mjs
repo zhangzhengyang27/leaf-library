@@ -109,7 +109,7 @@ test('assess 判定与真实屏幕一致，策略菜单可开出', async () => {
 
   // D-020：入库即拷贝，素材指的是库内那份副本（这条以前断言 filePath === 原路径）
   // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无法写 TS 返回类型
-  const rowOf = (name) => imported.find((x) => x.fileName === name)
+  const rowOf = (name) => imported.photos.find((x) => x.fileName === name)
   const pRow = rowOf('portrait.png')
   expect(pRow.filePath, '素材指向库内副本').not.toBe(portrait)
   expect(pRow.filePath.startsWith(assetDir), '副本不在素材临时目录里').toBe(false)

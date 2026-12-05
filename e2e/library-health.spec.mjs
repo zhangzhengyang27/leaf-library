@@ -96,7 +96,7 @@ test('数据库完整性检查与整理可用（H-10）', async () => {
 test('库名菜单可打开体检弹窗并渲染总览', async () => {
   const win = await getMainWindow()
   await win.waitForLoadState('domcontentloaded')
-  await win.locator('[aria-label="切换资源库"]').first().click()
+  await win.locator('[aria-label^="切换资源库"]').first().click()
   await win.getByText('库体检与存储分析…').click()
   await expect(win.getByText('库体检与存储分析', { exact: true })).toBeVisible()
   await expect(win.getByText('素材总数')).toBeVisible()

@@ -237,7 +237,7 @@ export function registerPhotoIpcHandlers(
     },
     // 阶段 5.1：格式预览插件读取文本内容
     // （代码审查 P0-7 收紧：仅限已入库素材路径 + 剔除敏感扩展名 + 512KB 上限）
-    readTextFile: async (filePath: string) => {
+    readTextFile: async (filePath: string, maxBytes?: number) => {
       // 路径必须是已入库素材，防读取项目 .env / 配置 / 其它资源库文件
       if (!photoStore.getPhotoByPath(filePath)) {
         return { ok: false as const, error: 'not an asset' }
@@ -285,7 +285,13 @@ export function registerPhotoIpcHandlers(
         const st = statSync(filePath)
         // F4：上限 512KB → 1MB（txt/md 预览；超限仍拒绝，防整本日志读入内存）
         if (st.size > 1024 * 1024) return { ok: false as const, error: 'file too large' }
-        return { ok: true as const, content: readFileSync(filePath, 'utf-8') }
+        const content = readFileSync(filePath, 'utf-8')
+        // 卡片只要首屏片段：8192 字节左右，避免整份正文跨 IPC 再进 DOM。
+        // 按字符截断而不是按字节切 Buffer，避免把 UTF-8 多字节字符劈成替换符。
+        if (typeof maxBytes === 'number' && Number.isFinite(maxBytes) && maxBytes > 0) {
+          return { ok: true as const, content: content.slice(0, Math.min(maxBytes, 1024 * 1024)) }
+        }
+        return { ok: true as const, content }
       } catch (err) {
         return { ok: false as const, error: sanitizeIpcMessage(err) }
       }

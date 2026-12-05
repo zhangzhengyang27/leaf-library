@@ -175,7 +175,7 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
       original
     )
     // addPhotos 只回「本次新建的行」，重复导入应该是空返回（渲染层据此提示 0 个）
-    expect(again.length).toBe(0)
+    expect(again.photos.length).toBe(0)
     const stillOne = await page.evaluate(() => window.api.photos.getAll())
     expect(stillOne.length, '库里还是那一条').toBe(1)
     expect(stillOne[0].id).toBe(photo.id)
@@ -191,10 +191,11 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
       async (p) => await window.api.photos.importPaths([p]),
       twin
     )
-    expect(twinImported.length).toBe(1)
-    expect(basename(twinImported[0].filePath), 'uniqueFilePath 的重名形状是「名 2.ext」').toBe(
-      '原始素材 2.txt'
-    )
+    expect(twinImported.photos.length).toBe(1)
+    expect(
+      basename(twinImported.photos[0].filePath),
+      'uniqueFilePath 的重名形状是「名 2.ext」'
+    ).toBe('原始素材 2.txt')
     expect(readFileSync(photo.filePath, 'utf8'), '第一份副本不能被覆盖').toBe(originalBody)
     expect(readFileSync(twin, 'utf8'), '两份原件都还在原处').toBe('同名但内容不同的另一份\n')
 

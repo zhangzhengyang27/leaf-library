@@ -90,10 +90,10 @@ test('断链素材：扫描总数 → 移入回收站 → 清空回收站不牵�
       async (pair) => await window.api.photos.importPaths(pair),
       [alive, lost]
     )
-    expect(rows).toHaveLength(2)
+    expect(rows.photos).toHaveLength(2)
     // D-020：导入即拷进库，所以删原文件不影响；要模拟断链得删**库内那份副本**
-    const copyOfLost = rows.find((r) => r.fileName === '丢了.txt').filePath
-    const copyOfAlive = rows.find((r) => r.fileName === '还在.txt').filePath
+    const copyOfLost = rows.photos.find((r) => r.fileName === '丢了.txt').filePath
+    const copyOfAlive = rows.photos.find((r) => r.fileName === '还在.txt').filePath
     rmSync(copyOfLost, { force: true })
 
     // ── 1. 扫描：remaining 是当前断链总数 ──

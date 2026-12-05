@@ -117,7 +117,7 @@ PRAGMA temp_store = MEMORY;      -- 临时表/索引放内存
 | 21  | `music_tracks`             | 数千                   | Music      | 001                                    |
 | 22  | ~~`music_playlists`~~      | —                      | Music      | 001 引入，013 删除                     |
 | 23  | ~~`music_playlist_items`~~ | —                      | Music      | 001 引入，013 删除                     |
-| 24  | `log_entries`              | 自动截断               | Log        | 001                                    |
+| 24  | `log_entries`              | 自动截断               | Log        | 036（历史文档误记为 001）              |
 | 25  | `snip_snippet_contents`    | 1:1 with snip_snippets | Snippet    | 004（拆分 body / meta）                |
 | 26  | `lib_files`                | 数千                   | Library    | 003                                    |
 | 27  | `usage_modules`            | 数十                   | Usage      | 007                                    |
@@ -390,6 +390,7 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 033  | `033_vector_encoding.ts`          | 向量编码标记 `photo_vectors.encoding`（f32/f16，H-05）                                               |
 | 034  | `034_ocr_confidence.ts`          | OCR 置信度 `ocr_confidence`（0–100，D-12；旧行 NULL）                                                 |
 | 035  | `035_video_shots.ts`             | 视频镜头/关键帧 `photo_video_shots`（D-15）                                                           |
+| 036  | `036_log_entries.ts`             | 日志落库表 `log_entries` + ts 索引（I-13 补齐）                                                       |
 
 > 字段细节以每个 migration 文件为准；本文档 §5 模块说明反映**最新累计**状态。
 > 2026-09-25 对齐前本文档停在 v11/017，且 014–017 三行还是母项目时代的旧条目——已按实际文件重写。

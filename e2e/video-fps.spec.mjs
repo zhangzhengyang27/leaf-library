@@ -126,6 +126,10 @@ async function launchModern() {
       await window.api.preferences.setOnboardingCompleted()
     }
   })
+  if (await page.locator('[aria-labelledby="onboarding-title"]').count()) {
+    await page.getByRole('button', { name: '跳过引导' }).click()
+    await page.locator('[aria-labelledby="onboarding-title"]').waitFor({ state: 'detached' })
+  }
   return page
 }
 
