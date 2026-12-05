@@ -506,6 +506,21 @@
           >
             🔗 {{ photo.sourceUrl }}
           </button>
+          <!-- C-04：离线阅读（收藏时抓的 DOM，脚本由 CSP 禁掉） -->
+          <button
+            class="rounded bg-white/10 px-3 py-1 text-xs text-white/80 hover:bg-white/20"
+            :class="bookmarkOfflineOpen ? 'bg-brand-500/70' : ''"
+            @click="bookmarkOfflineOpen = !bookmarkOfflineOpen"
+          >
+            {{ bookmarkOfflineOpen ? '收起离线阅读' : '离线阅读' }}
+          </button>
+          <iframe
+            v-if="bookmarkOfflineOpen"
+            :src="`bookmark://${photo.id}`"
+            class="h-[52vh] w-full rounded-lg border border-white/15 bg-white"
+            sandbox=""
+            title="书签离线阅读"
+          />
           <p v-if="photo.description" class="max-w-2xl text-sm text-gray-300">
             {{ photo.description }}
           </p>
@@ -688,7 +703,10 @@
               retry-label="重新加载 PDF"
             />
           </div>
-          <div v-if="pdfPageCount > 0 && !pdfError" class="flex flex-wrap items-center gap-2 text-white">
+          <div
+            v-if="pdfPageCount > 0 && !pdfError"
+            class="flex flex-wrap items-center gap-2 text-white"
+          >
             <input
               v-model="pdfQuery"
               type="search"
@@ -737,8 +755,7 @@
           >
             <pre
               class="select-text whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-white/80"
-              >{{ pdfPageText || '当前页没有可提取文本' }}</pre
-            >
+              >{{ pdfPageText || '当前页没有可提取文本' }}</pre>
           </div>
           <div v-if="pdfPageCount > 0 && !pdfError" class="flex items-center gap-4 text-white">
             <button
@@ -2345,6 +2362,13 @@ watch(
 
 // —— 六期：书签 ——
 const isBookmark = computed(() => props.photo?.kind === 'bookmark')
+const bookmarkOfflineOpen = ref(false)
+watch(
+  () => props.photo?.id,
+  () => {
+    bookmarkOfflineOpen.value = false
+  }
+)
 const bookmarkTitle = computed(() =>
   (props.photo?.fileName ?? '').replace(/\.png$/i, '').replace(/^\d+_/, '')
 )

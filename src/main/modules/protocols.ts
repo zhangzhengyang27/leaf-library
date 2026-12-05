@@ -9,6 +9,7 @@ import { photoRepository } from '../db/repos/PhotoRepository'
 import { getThumbnailService, type ThumbSize } from '../services/ThumbnailService'
 import { getPdfjsDistRoot, PDFJS_RESOURCE_KINDS } from '../utils/pdfjsResources'
 import { isLibraryLocked } from '../services/PhotosLockService'
+import { activeSubdir } from './libraryRegistry'
 
 import { decodeProtocolPath, resolveAssetPath } from '../utils/assetPath'
 
@@ -20,6 +21,8 @@ protocol.registerSchemesAsPrivileged([
   // video 此前只靠 <video src> 加载（不需要 scheme 特权）；与 connect-src 同口径注册后
   // 才可 fetch——AudioPlayer 的 blob 兜底正走这条，缺 CORS 时自定义协议 fetch 会失败
   { scheme: 'video', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
+  // C-04：书签离线 HTML（bookmark://<photoId>），只读、无脚本
+  { scheme: 'bookmark', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   // pdfres 辅助资源（CJK cmap/标准字体/wasm 解码器）：渲染端 pdfjs 走 fetch 加载，
   // 本地路径会被拦，注册成 privileged 协议后 cMapUrl 直接用 pdfres://<kind>/
   { scheme: 'pdfres', privileges: { supportFetchAPI: true } }
@@ -256,6 +259,29 @@ export function registerProtocols(): void {
       return withCors(await net.fetch(pathToFileURL(cached).toString()))
     } catch (err) {
       console.error(`Error in thumb protocol handler: ${request.url}`, err)
+      return new Response('Internal Error', { status: 500 })
+    }
+  })
+
+  // 注册 bookmark://：C-04 离线阅读，bookmark://<photoId> 读 bookmarks/archive/<id>.html
+  protocol.handle('bookmark', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
+    try {
+      const id = decodeProtocolPath(new URL(request.url).hostname || '')
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return new Response('Bad Request', { status: 400 })
+      const file = join(activeSubdir('bookmarks'), 'archive', `${id}.html`)
+      if (!existsSync(file)) return new Response('Not Found', { status: 404 })
+      const html = await fsp.readFile(file, 'utf8')
+      return new Response(html, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          // 离线档只允许排版与远程图片，脚本/表单/外链导航全部禁掉
+          'Content-Security-Policy':
+            "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline' https:; font-src data: https:; base-uri 'none'; form-action 'none'"
+        }
+      })
+    } catch (err) {
+      console.error(`Error in bookmark protocol handler: ${request.url}`, err)
       return new Response('Internal Error', { status: 500 })
     }
   })

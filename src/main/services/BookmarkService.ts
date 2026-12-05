@@ -75,7 +75,10 @@ export async function fetchPageMeta(
         pickMeta(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
       // C-03：社媒页常见作者字段，按优先级取一个
       const author =
-        pickMeta(html, /<meta[^>]+property=["']og:article:author["'][^>]+content=["']([^"']+)["']/i) ??
+        pickMeta(
+          html,
+          /<meta[^>]+property=["']og:article:author["'][^>]+content=["']([^"']+)["']/i
+        ) ??
         pickMeta(html, /<meta[^>]+name=["']twitter:creator["'][^>]+content=["']([^"']+)["']/i) ??
         pickMeta(html, /<meta[^>]+name=["']author["'][^>]+content=["']([^"']+)["']/i)
       return { title, description, author }
@@ -122,8 +125,10 @@ function hardenCaptureSession(): void {
   })
 }
 
-/** offscreen 窗口截图；失败返回 null */
-export async function capturePageScreenshot(url: string): Promise<Buffer | null> {
+/** offscreen 窗口截图 + 离线 HTML；失败返回 null */
+export async function capturePageScreenshot(
+  url: string
+): Promise<{ png: Buffer; html: string | null } | null> {
   // 代码审查 P0-4：拒绝内网/回环目标，防 SSRF（offscreen 渲染可比 fetch 更危险）
   await assertPublicUrl(url)
   if (!app.isReady()) return null
@@ -154,7 +159,20 @@ export async function capturePageScreenshot(url: string): Promise<Buffer | null>
     await new Promise((r) => setTimeout(r, 1_200)) // 等待首帧渲染完成
     const image = await win.webContents.capturePage()
     if (image.isEmpty()) return null
-    return image.toPNG()
+    // C-04：抓一份 DOM HTML 做离线阅读；脚本由 bookmark:// 响应的 CSP 统一禁掉
+    let html: string | null = null
+    try {
+      const raw = (await win.webContents.executeJavaScript(
+        'document.documentElement ? document.documentElement.outerHTML : ""',
+        true
+      )) as unknown
+      if (typeof raw === 'string' && raw.length > 0 && raw.length <= 8 * 1024 * 1024) {
+        html = raw
+      }
+    } catch {
+      /* 页面禁止脚本执行时只存截图 */
+    }
+    return { png: image.toPNG(), html }
   } catch {
     return null
   } finally {
@@ -201,7 +219,7 @@ export async function addBookmark(url: string, title?: string): Promise<Photo> {
   mkdirSync(dir, { recursive: true })
   const filePath = join(dir, `${Date.now()}_${randomUUID().slice(0, 8)}_${finalTitle}.png`)
   const shot = await capturePageScreenshot(normalized)
-  const buffer = shot ?? (await placeholderPng())
+  const buffer = shot?.png ?? (await placeholderPng())
   writeFileSync(filePath, buffer)
 
   const photo = photoRepository.addPhoto(filePath, {
@@ -214,6 +232,16 @@ export async function addBookmark(url: string, title?: string): Promise<Photo> {
       .filter(Boolean)
       .join('\n')
   })
+  // C-04：离线 HTML 按 photoId 命名，bookmark://<id> 直接按约定路径取
+  if (shot?.html) {
+    try {
+      const archiveDir = join(dir, 'archive')
+      mkdirSync(archiveDir, { recursive: true })
+      writeFileSync(join(archiveDir, `${photo.id}.html`), shot.html, 'utf8')
+    } catch {
+      /* 离线档写失败不影响截图收藏 */
+    }
+  }
   // C-03：社媒链接自动打来源标签，之后可按 Instagram/X/小红书筛
   const platform = socialPlatformOf(normalized)
   if (platform) {
