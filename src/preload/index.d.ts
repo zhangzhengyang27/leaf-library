@@ -17,6 +17,20 @@ export type { AiTagPolicy }
 /** E-12：AI 生成描述写入策略 */
 export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
 
+/** I-10：MCP scoped token（不含明文/哈希） */
+export type McpScopeName = 'read' | 'write' | 'import' | 'organize'
+
+export interface ScopedTokenSummary {
+  id: string
+  name: string
+  scopes: McpScopeName[]
+  createdAt: number
+  expiresAt: number | null
+  lastUsedAt: number | null
+  revokedAt: number | null
+  expired: boolean
+}
+
 export interface Tag {
   id: string
   name: string
@@ -874,6 +888,15 @@ export interface API {
       /** I-11：鉴权失败/封禁与成功来源（内存，重启清空） */
       getAudit: () => Promise<ClipAudit>
       regenerateToken: () => Promise<{ port: number | null; token: string | null }>
+      /** I-10：scoped token 列表（不含明文/哈希） */
+      listTokens: () => Promise<ScopedTokenSummary[]>
+      /** I-10：创建 scoped token；明文只在返回值中出现一次 */
+      createToken: (input: {
+        name: string
+        scopes: McpScopeName[]
+        expiresInDays?: number | null
+      }) => Promise<{ token: string; record: ScopedTokenSummary }>
+      revokeToken: (id: string) => Promise<boolean>
     }
     onProcessing: (
       callback: (progress: {

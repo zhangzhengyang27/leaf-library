@@ -132,6 +132,62 @@ describe('McpHandler', () => {
     ])
   })
 
+  it('I-10：只读 token 的 tools/list 只暴露只读工具，写调用被拒并记审计', async () => {
+    const readCtx: McpContext = {
+      ...ctx,
+      principal: { tokenId: 't-read', name: '只读', scopes: ['read'] }
+    }
+    const listRes = await handleMcpJsonRpc(rpc(20, 'tools/list'), readCtx)
+    const names = (listRes.body!.result as { tools: Array<{ name: string }> }).tools.map(
+      (t) => t.name
+    )
+    expect(names).toContain('leaf_photos_search')
+    expect(names).not.toContain('leaf_add_tags')
+    expect(names).not.toContain('leaf_import_paths')
+
+    const callRes = await handleMcpJsonRpc(
+      rpc(21, 'tools/call', {
+        name: 'leaf_add_tags',
+        arguments: { ids: ['x'], tags: ['t'] }
+      }),
+      readCtx
+    )
+    const result = callRes.body!.result as { isError: boolean; content: Array<{ text: string }> }
+    expect(result.isError).toBe(true)
+    expect(result.content[0].text).toContain('PERMISSION_DENIED')
+    expect(auditEvents.at(-1)).toMatchObject({
+      tool: 'leaf_add_tags',
+      ok: false,
+      tokenId: 't-read',
+      resultSummary: 'PERMISSION_DENIED: requires write'
+    })
+  })
+
+  it('I-10：导入/整理 token 只看得到对应写工具，admin 不受限', async () => {
+    const importCtx: McpContext = {
+      ...ctx,
+      principal: { tokenId: 't-import', name: '导入', scopes: ['read', 'import'] }
+    }
+    const importNames = (
+      (await handleMcpJsonRpc(rpc(22, 'tools/list'), importCtx)).body!.result as {
+        tools: Array<{ name: string }>
+      }
+    ).tools.map((t) => t.name)
+    expect(importNames).toContain('leaf_import_paths')
+    expect(importNames).not.toContain('leaf_create_folder')
+    expect(importNames).not.toContain('leaf_add_tags')
+
+    const adminNames = (
+      (
+        await handleMcpJsonRpc(rpc(23, 'tools/list'), {
+          ...ctx,
+          principal: { tokenId: 'master', name: '主 Token', scopes: ['admin'] }
+        })
+      ).body!.result as { tools: Array<{ name: string }> }
+    ).tools.map((t) => t.name)
+    expect(adminNames).toHaveLength(20)
+  })
+
   it('tools/call search：keyword + kind 过滤', async () => {
     const [imgId, videoId] = seed().split(',')
     const res = await handleMcpJsonRpc(

@@ -34,6 +34,34 @@ const IMAGE_MIME_BY_EXT: Record<string, string> = {
   tiff: 'image/tiff'
 }
 
+function hasScope(principal: McpPrincipal | undefined, scope: McpScope): boolean {
+  // 未注入 principal = 旧调用方（单测/本地进程内调用），按主 token 全权处理
+  if (!principal) return true
+  return principal.scopes.includes('admin') || principal.scopes.includes(scope)
+}
+
+/** I-10：工具 → 最小 scope。写标签/评分/描述/书签属于 write，导入与归组单列。 */
+const WRITE_TOOL_NAMES = new Set([
+  'leaf_add_tags',
+  'leaf_remove_tags',
+  'leaf_set_rating',
+  'leaf_update_description',
+  'leaf_add_bookmark'
+])
+const ORGANIZE_TOOL_NAMES = new Set([
+  'leaf_create_folder',
+  'leaf_move_to_folder',
+  'leaf_delete_photos',
+  'leaf_undo'
+])
+
+function requiredScopeFor(toolName: string): McpScope {
+  if (toolName === 'leaf_import_paths') return 'import'
+  if (ORGANIZE_TOOL_NAMES.has(toolName)) return 'organize'
+  if (WRITE_TOOL_NAMES.has(toolName)) return 'write'
+  return 'read'
+}
+
 /**
  * McpHandler — Model Context Protocol 接入点（六期基建 + 阶段 5.2 可写扩展）。
  *
@@ -56,6 +84,15 @@ export interface McpRpcResult {
   body: Record<string, unknown> | null
 }
 
+/** I-10：MCP 最小权限范围；admin 为主 token 保留（全部权限） */
+export type McpScope = 'read' | 'write' | 'import' | 'organize' | 'admin'
+
+export interface McpPrincipal {
+  tokenId: string
+  name: string
+  scopes: McpScope[]
+}
+
 /** E-17：一次工具调用的审计事件（只记摘要，不落描述/路径正文） */
 export interface McpAuditEvent {
   at: number
@@ -65,6 +102,9 @@ export interface McpAuditEvent {
   durationMs: number
   argsSummary: Record<string, unknown>
   resultSummary?: string
+  /** I-10：调用方 token（主 token 记为 master） */
+  tokenId?: string
+  tokenName?: string
 }
 
 /** E-16：MCP 只依赖仓储的窄接口，便于脱离 Electron 单测 */
@@ -131,6 +171,11 @@ export interface McpContext {
    * 避免 MCP 绕过 UI 锁读取素材；initialize/ping/tools/list 仍可用。
    */
   isLocked?: () => boolean
+  /**
+   * I-10：本次请求的 token 身份与 scope。缺省视为主 token（兼容旧测试/旧插件），
+   * 但真实 HTTP 入口始终由 ClipServer 注入。
+   */
+  principal?: McpPrincipal
 }
 
 interface ToolDef {
@@ -140,6 +185,8 @@ interface ToolDef {
   /** E-17：写工具在 tools/list 带 readOnlyHint=false，并约定支持 dryRun */
   write?: boolean
   destructive?: boolean
+  /** I-10：调用该工具至少需要的 scope（缺省 read） */
+  scope?: McpScope
   run: (args: Record<string, unknown>, ctx: McpContext) => unknown | Promise<unknown>
   /**
    * true = run 的返回值本身就是 MCP content 数组（get_image 的 image content
@@ -1011,7 +1058,8 @@ export async function handleMcpJsonRpc(
     }
     case 'tools/list':
       return ok({
-        tools: TOOLS.map((t) => ({
+        // I-10：按 token scope 隐藏无权工具，客户端不会“看得见调不动”
+        tools: TOOLS.filter((t) => hasScope(ctx.principal, requiredScopeFor(t.name))).map((t) => ({
           name: t.name,
           description: t.description,
           inputSchema: t.inputSchema,
@@ -1028,6 +1076,29 @@ export async function handleMcpJsonRpc(
       const name = String(params.name ?? '')
       const tool = TOOLS.find((t) => t.name === name)
       if (!tool) return err(-32602, `Unknown tool: ${name}`)
+      const requiredScope = requiredScopeFor(name)
+      if (!hasScope(ctx.principal, requiredScope)) {
+        ctx.audit?.({
+          at: Date.now(),
+          tool: name,
+          ok: false,
+          dryRun: isDryRun((params.arguments ?? {}) as Record<string, unknown>),
+          durationMs: 0,
+          argsSummary: summarizeToolArgs((params.arguments ?? {}) as Record<string, unknown>),
+          resultSummary: `PERMISSION_DENIED: requires ${requiredScope}`,
+          tokenId: ctx.principal?.tokenId,
+          tokenName: ctx.principal?.name
+        })
+        return ok({
+          isError: true,
+          content: [
+            {
+              type: 'text',
+              text: `PERMISSION_DENIED: 当前 Token 缺少 ${requiredScope} 权限，无法调用 ${name}`
+            }
+          ]
+        })
+      }
       if (ctx.isLocked?.()) {
         return {
           status: 403,
@@ -1054,7 +1125,9 @@ export async function handleMcpJsonRpc(
           dryRun,
           durationMs: Date.now() - startedAt,
           argsSummary: summarizeToolArgs(args),
-          resultSummary: tool.returnsContent ? '[image content]' : auditResultSummary(result)
+          resultSummary: tool.returnsContent ? '[image content]' : auditResultSummary(result),
+          tokenId: ctx.principal?.tokenId,
+          tokenName: ctx.principal?.name
         })
         return ok({ content })
       } catch (e) {
@@ -1065,7 +1138,9 @@ export async function handleMcpJsonRpc(
           dryRun: isDryRun((params.arguments ?? {}) as Record<string, unknown>),
           durationMs: 0,
           argsSummary: summarizeToolArgs((params.arguments ?? {}) as Record<string, unknown>),
-          resultSummary: (e as Error).message.slice(0, 300)
+          resultSummary: (e as Error).message.slice(0, 300),
+          tokenId: ctx.principal?.tokenId,
+          tokenName: ctx.principal?.name
         })
         return ok({
           isError: true,

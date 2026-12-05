@@ -391,7 +391,10 @@ const api: API = {
     clipServer: {
       getConfig: () => ipcRenderer.invoke('clipServer:getConfig'),
       getAudit: () => ipcRenderer.invoke('clipServer:getAudit'),
-      regenerateToken: () => ipcRenderer.invoke('clipServer:regenerateToken')
+      regenerateToken: () => ipcRenderer.invoke('clipServer:regenerateToken'),
+      listTokens: () => ipcRenderer.invoke('clipServer:listTokens'),
+      createToken: (input) => ipcRenderer.invoke('clipServer:createToken', input),
+      revokeToken: (id) => ipcRenderer.invoke('clipServer:revokeToken', id)
     },
     onProcessing: (callback): (() => void) => {
       const listener = (_event, progress): void => callback(progress)

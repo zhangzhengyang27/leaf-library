@@ -1280,6 +1280,76 @@ const clipRegenerating = ref(false)
 const clipAudit = ref<ClipAudit>({ events: [], clients: [] })
 const clipRecentEvents = computed(() => clipAudit.value.events.slice(0, 5))
 
+// I-10：scoped token（最小权限 / 过期 / 撤销）
+type ClipScope = 'read' | 'write' | 'import' | 'organize'
+interface ClipTokenView {
+  id: string
+  name: string
+  scopes: ClipScope[]
+  createdAt: number
+  expiresAt: number | null
+  lastUsedAt: number | null
+  revokedAt: number | null
+  expired: boolean
+}
+const clipTokens = ref<ClipTokenView[]>([])
+const clipTokenName = ref('')
+const clipTokenScopes = ref<ClipScope[]>(['read'])
+const clipTokenDays = ref<number | null>(30)
+const clipCreating = ref(false)
+const clipNewToken = ref<string | null>(null)
+const clipScopeOptions: Array<{ id: ClipScope; label: string; description: string }> = [
+  { id: 'read', label: '读取', description: '搜索、看图、统计、文件夹/标签清单' },
+  { id: 'write', label: '写元数据', description: '加/删标签、评分、描述、书签' },
+  { id: 'import', label: '导入', description: '按路径导入、网页剪藏' },
+  { id: 'organize', label: '整理', description: '建夹、移动、删除进回收站、撤销' }
+]
+
+function toggleClipScope(scope: ClipScope): void {
+  if (scope === 'read') return
+  clipTokenScopes.value = clipTokenScopes.value.includes(scope)
+    ? clipTokenScopes.value.filter((s) => s !== scope)
+    : [...clipTokenScopes.value, scope]
+}
+
+async function loadClipTokens(): Promise<void> {
+  try {
+    clipTokens.value = await window.api.photos.clipServer.listTokens()
+  } catch {
+    /* ignore */
+  }
+}
+
+async function onCreateClipToken(): Promise<void> {
+  clipCreating.value = true
+  try {
+    const created = await window.api.photos.clipServer.createToken({
+      name: clipTokenName.value,
+      scopes: clipTokenScopes.value,
+      expiresInDays: clipTokenDays.value
+    })
+    clipNewToken.value = created.token
+    clipTokenName.value = ''
+    clipTokenScopes.value = ['read']
+    await loadClipTokens()
+    useToast().success('Token 已创建', { description: '明文只显示这一次，请立即复制' })
+  } catch (e) {
+    useToast().error('创建失败', { description: (e as Error).message })
+  } finally {
+    clipCreating.value = false
+  }
+}
+
+async function onRevokeClipToken(id: string): Promise<void> {
+  try {
+    await window.api.photos.clipServer.revokeToken(id)
+    await loadClipTokens()
+    useToast().success('Token 已撤销')
+  } catch (e) {
+    useToast().error('撤销失败', { description: (e as Error).message })
+  }
+}
+
 const clipTokenMasked = computed(() => {
   if (!clipToken.value) return '—'
   if (clipShowToken.value) return clipToken.value
@@ -1299,6 +1369,7 @@ async function loadClipConfig(): Promise<void> {
     clipPort.value = cfg.port
     clipToken.value = cfg.token
     clipAudit.value = await window.api.photos.clipServer.getAudit()
+    await loadClipTokens()
   } catch {
     /* ignore */
   }
@@ -3212,6 +3283,114 @@ onBeforeUnmount(() => {
               <p class="mt-2 text-[11px] text-fg-tertiary">
                 服务端口：{{ clipPort ?? '—' }} · Token 是访问凭据，重新生成后需在扩展中同步更新
               </p>
+
+              <!-- I-10：MCP 最小权限 Token -->
+              <div class="mt-3 rounded-md border border-line-subtle bg-surface-0 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-[11px] font-medium text-fg-primary">MCP 最小权限 Token</h4>
+                  <span class="text-[10px] text-fg-tertiary">主 Token 拥有全部权限</span>
+                </div>
+                <p class="mt-1 text-[10px] leading-4 text-fg-tertiary">
+                  给不同 Agent
+                  发放只读/写标签/导入/整理权限，可设过期时间并随时撤销；明文只在创建时显示一次。
+                </p>
+
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                  <input
+                    v-model="clipTokenName"
+                    type="text"
+                    maxlength="40"
+                    placeholder="Token 名称（如 Claude 只读）"
+                    class="h-8 min-w-40 flex-1 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary outline-none focus:border-brand-400"
+                  />
+                  <div class="flex items-center gap-1 text-[11px] text-fg-secondary">
+                    <span>有效期</span>
+                    <select
+                      v-model.number="clipTokenDays"
+                      class="h-8 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary"
+                    >
+                      <option :value="7">7 天</option>
+                      <option :value="30">30 天</option>
+                      <option :value="90">90 天</option>
+                      <option :value="null">永久</option>
+                    </select>
+                  </div>
+                  <UButton
+                    size="sm"
+                    variant="secondary"
+                    :loading="clipCreating"
+                    @click="onCreateClipToken"
+                  >
+                    创建
+                  </UButton>
+                </div>
+
+                <div class="mt-2 flex flex-wrap gap-3">
+                  <label
+                    v-for="scope in clipScopeOptions"
+                    :key="scope.id"
+                    class="flex items-center gap-1.5 text-[11px]"
+                    :class="scope.id === 'read' ? 'text-fg-tertiary' : 'text-fg-secondary'"
+                  >
+                    <input
+                      type="checkbox"
+                      :checked="clipTokenScopes.includes(scope.id)"
+                      :disabled="scope.id === 'read'"
+                      @change="toggleClipScope(scope.id)"
+                    />
+                    <span>{{ scope.label }}</span>
+                  </label>
+                </div>
+
+                <div
+                  v-if="clipNewToken"
+                  class="mt-2 rounded border border-green-500/30 bg-green-500/5 p-2"
+                >
+                  <p class="text-[10px] text-green-600">新 Token（只显示这一次）：</p>
+                  <div class="mt-1 flex items-center gap-2">
+                    <code class="min-w-0 flex-1 truncate text-[11px] text-fg-primary">{{
+                      clipNewToken
+                    }}</code>
+                    <button
+                      type="button"
+                      class="rounded px-2 py-1 text-[10px] text-brand-600 hover:bg-surface-hover"
+                      @click="copyClipField(clipNewToken ?? '', 'Token')"
+                    >
+                      复制
+                    </button>
+                  </div>
+                </div>
+
+                <ul v-if="clipTokens.length > 0" class="mt-2 space-y-1">
+                  <li
+                    v-for="t in clipTokens"
+                    :key="t.id"
+                    class="flex items-center justify-between gap-2 rounded border border-line-subtle px-2 py-1 text-[11px]"
+                  >
+                    <div class="min-w-0">
+                      <span class="font-medium text-fg-primary">{{ t.name }}</span>
+                      <span class="ml-1 text-fg-tertiary">
+                        {{ t.scopes.join(' / ') }} ·
+                        {{
+                          t.expiresAt
+                            ? new Date(t.expiresAt).toLocaleDateString() + ' 到期'
+                            : '永久'
+                        }}
+                        <template v-if="t.revokedAt"> · 已撤销</template>
+                        <template v-else-if="t.expired"> · 已过期</template>
+                      </span>
+                    </div>
+                    <button
+                      v-if="!t.revokedAt"
+                      type="button"
+                      class="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-red-500 hover:bg-red-500/10"
+                      @click="onRevokeClipToken(t.id)"
+                    >
+                      撤销
+                    </button>
+                  </li>
+                </ul>
+              </div>
 
               <!-- I-11：鉴权失败与来源（内存审计，重启清空） -->
               <div class="mt-3 rounded-md border border-line-subtle bg-surface-0 p-3">
