@@ -173,6 +173,7 @@ const api: API = {
   // System info (userData path, legacy archive dir)
   system: {
     info: () => ipcRenderer.invoke('system:info'),
+    getPerfStats: () => ipcRenderer.invoke('system:getPerfStats'),
     getExtensionDir: () => ipcRenderer.invoke('system:getExtensionDir'),
     openPath: (p) => ipcRenderer.invoke('system:openPath', p),
     openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),

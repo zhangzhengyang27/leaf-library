@@ -1514,6 +1514,38 @@ function copyClipField(value: string, label: string): void {
 const appVersion = ref('—')
 const systemInfo = ref<SystemInfo | null>(null)
 
+// H-11：本地性能面板（点刷新才采样，不常驻轮询）
+interface PerfStatsView {
+  generatedAt: number
+  rssBytes: number
+  heapUsedBytes: number
+  heapTotalBytes: number
+  externalBytes: number
+  cpuPercent: number
+  dbBytes: number
+  walBytes: number
+  photoCount: number
+}
+const perfStats = ref<PerfStatsView | null>(null)
+const perfLoading = ref(false)
+
+function formatBytes(n: number): string {
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`
+  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`
+  return `${(n / 1024).toFixed(0)} KB`
+}
+
+async function loadPerfStats(): Promise<void> {
+  perfLoading.value = true
+  try {
+    perfStats.value = await window.api.system.getPerfStats()
+  } catch (e) {
+    useToast().error('读取性能数据失败', { description: (e as Error).message })
+  } finally {
+    perfLoading.value = false
+  }
+}
+
 const onOpenDataDir = (): void => {
   if (systemInfo.value?.userDataPath) {
     void window.api.system.openPath(systemInfo.value.userDataPath)
@@ -1692,6 +1724,7 @@ onMounted(() => {
   void loadTagPolicy()
   void loadUpdateChannel()
   void loadGlobalShortcuts()
+  void loadPerfStats()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
   unsubscribe = window.api.update.onEvent((e: UpdateEvent) => {
@@ -3733,6 +3766,39 @@ onBeforeUnmount(() => {
                 </div>
                 <UButton size="sm" variant="secondary" @click="onOpenDataDir">打开目录</UButton>
               </div>
+            </section>
+
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <div class="mb-3 flex items-center justify-between">
+                <h3 class="text-xs font-medium text-fg-primary">性能</h3>
+                <UButton size="sm" variant="ghost" :loading="perfLoading" @click="loadPerfStats">
+                  刷新
+                </UButton>
+              </div>
+              <div v-if="perfStats" class="grid grid-cols-2 gap-2 text-[11px] text-fg-secondary">
+                <div class="rounded-md bg-surface-1 px-3 py-2">
+                  <span class="block text-fg-tertiary">主进程内存</span>
+                  {{ formatBytes(perfStats.rssBytes) }}（堆 {{ formatBytes(perfStats.heapUsedBytes) }}）
+                </div>
+                <div class="rounded-md bg-surface-1 px-3 py-2">
+                  <span class="block text-fg-tertiary">CPU（进程均值）</span>
+                  {{ perfStats.cpuPercent.toFixed(1) }}%
+                </div>
+                <div class="rounded-md bg-surface-1 px-3 py-2">
+                  <span class="block text-fg-tertiary">数据库</span>
+                  {{ formatBytes(perfStats.dbBytes) }}
+                  <span v-if="perfStats.walBytes > 0">+ WAL {{ formatBytes(perfStats.walBytes) }}</span>
+                </div>
+                <div class="rounded-md bg-surface-1 px-3 py-2">
+                  <span class="block text-fg-tertiary">素材数</span>
+                  {{ perfStats.photoCount.toLocaleString() }}
+                </div>
+              </div>
+              <p v-else class="text-[11px] text-fg-tertiary">点「刷新」采样当前进程与库体积。</p>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                10 万条搜索基准在 CI 的 bench job 跑（p95 / 插入吞吐 / 堆增量超阈值即红）；
+                这里只反映当前会话，不写入磁盘。
+              </p>
             </section>
 
             <p class="pb-1 text-center text-[11px] text-fg-muted">

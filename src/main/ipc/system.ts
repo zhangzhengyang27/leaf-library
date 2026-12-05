@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { log } from '../services/LogService'
 import { database } from '../db/database'
 import { isOpenPathAllowed } from '../utils/pathPolicy'
+import { collectPerfStats } from '../services/PerfStatsService'
 
 export interface SystemInfo {
   userDataPath: string
@@ -58,6 +59,9 @@ function showSharePanel(paths: string[]): boolean {
 
 export function registerSystemInfoIpcHandlers(): void {
   ipcMain.handle('system:info', (): SystemInfo => readSystemInfo())
+
+  // H-11：本地性能面板（内存/CPU/库体积/素材数），点刷新才采样。
+  ipcMain.handle('system:getPerfStats', () => collectPerfStats(database.handle, database.path()))
 
   // F7：剪藏扩展目录（引导安装/访达定位用）；打包产物未含时返回 null。
   // 打包后 extension/chrome 经 extraResources 落在 resources/extension，

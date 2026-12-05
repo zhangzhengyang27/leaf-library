@@ -468,6 +468,18 @@ export interface API {
   }
   system: {
     info: () => Promise<SystemInfo>
+    /** H-11：本地性能面板（主进程内存/CPU/库体积/素材数） */
+    getPerfStats: () => Promise<{
+      generatedAt: number
+      rssBytes: number
+      heapUsedBytes: number
+      heapTotalBytes: number
+      externalBytes: number
+      cpuPercent: number
+      dbBytes: number
+      walBytes: number
+      photoCount: number
+    }>
     /** F7：剪藏扩展目录（不存在返回 null） */
     getExtensionDir: () => Promise<string | null>
     openPath: (p: string) => Promise<boolean>

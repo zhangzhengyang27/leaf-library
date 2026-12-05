@@ -1,5 +1,6 @@
 /**
  * D-17：搜索性能基准（默认跳过；CI 的 bench job 会跑 10 万条）。
+ * H-11：同一合成库顺带测网格分页（getPhotosPage）的 p95。
  *
  * 覆盖：1k / 1万 / 5万 / 10万 合成库；固定查询集；记录 p50/p95、插入吞吐、
  * 索引体积与 2 字中文 FTS 计数耗时。阈值按 10 万条设上限，防止回归悄悄变慢。
@@ -97,5 +98,22 @@ suite(`D-17 搜索性能基准（${N.toLocaleString()} 条）`, () => {
     const p95 = pct(samples, 0.95)
     console.info(`[D-17] 2 字「城市」计数 p95=${p95.toFixed(2)}ms`)
     expect(p95).toBeLessThan(200)
+  }, 60_000)
+
+  it('H-11 网格分页 p95 < 300ms', () => {
+    const samples: number[] = []
+    for (let i = 0; i < 20; i += 1) {
+      const t0 = performance.now()
+      photos.getPhotosPage({
+        where: 'deleted_at IS NULL',
+        sort: 'imported_at',
+        desc: true,
+        limit: 200
+      })
+      samples.push(performance.now() - t0)
+    }
+    const p95 = pct(samples, 0.95)
+    console.info(`[H-11] getPhotosPage(200) p95=${p95.toFixed(2)}ms`)
+    expect(p95).toBeLessThan(300)
   }, 60_000)
 })
