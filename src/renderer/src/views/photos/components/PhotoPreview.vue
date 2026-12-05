@@ -645,6 +645,58 @@
               retry-label="重新加载 PDF"
             />
           </div>
+          <div v-if="pdfPageCount > 0 && !pdfError" class="flex flex-wrap items-center gap-2 text-white">
+            <input
+              v-model="pdfQuery"
+              type="search"
+              placeholder="搜索 PDF 文本…"
+              class="h-7 w-48 rounded border border-white/15 bg-white/10 px-2 text-xs text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
+              @keyup.enter="searchPdf"
+            />
+            <button
+              class="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+              @click="searchPdf"
+            >
+              搜索
+            </button>
+            <template v-if="pdfMatches.length > 0">
+              <button
+                class="rounded bg-white/10 px-1.5 py-1 text-xs hover:bg-white/20"
+                title="上一处"
+                @click="gotoPdfMatch(-1)"
+              >
+                ↑
+              </button>
+              <span class="text-[11px] tabular-nums text-white/70">
+                {{ pdfMatchIndex + 1 }} / {{ pdfMatches.length }}
+              </span>
+              <button
+                class="rounded bg-white/10 px-1.5 py-1 text-xs hover:bg-white/20"
+                title="下一处"
+                @click="gotoPdfMatch(1)"
+              >
+                ↓
+              </button>
+            </template>
+            <span v-else-if="pdfSearched && pdfQuery.trim()" class="text-[11px] text-white/50">
+              无匹配
+            </span>
+            <button
+              class="ml-auto rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
+              @click="pdfShowText = !pdfShowText"
+            >
+              {{ pdfShowText ? '隐藏文本' : '显示文本' }}
+            </button>
+          </div>
+          <div
+            v-if="pdfShowText && !pdfError"
+            class="max-h-32 w-full overflow-auto rounded-lg bg-black/40 p-2 text-left"
+          >
+            <pre
+              class="select-text whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-white/80"
+              >{{ pdfPageText || '当前页没有可提取文本' }}</pre
+            >
+          </div>
           <div v-if="pdfPageCount > 0 && !pdfError" class="flex items-center gap-4 text-white">
             <button
               class="rounded bg-white/10 px-3 py-1 text-xs transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1974,6 +2026,75 @@ const pdfPassword = ref('')
 const pdfPasswordError = ref('')
 let pdfPasswordUpdate: ((password: string) => void) | null = null
 
+// F-10：PDF 文本搜索 + 可选中文本（pdfjs getTextContent，不依赖额外 text layer）
+const pdfQuery = ref('')
+const pdfPageText = ref('')
+const pdfShowText = ref(false)
+const pdfSearched = ref(false)
+const pdfMatches = ref<Array<{ page: number; snippet: string }>>([])
+const pdfMatchIndex = ref(0)
+let pdfSearchToken = 0
+
+async function pdfTextOfPage(pageNumber: number): Promise<string> {
+  if (!pdfDoc) return ''
+  const page = await pdfDoc.getPage(pageNumber)
+  const content = await page.getTextContent()
+  return (content.items as Array<{ str?: string }>)
+    .map((item) => item.str ?? '')
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+async function searchPdf(): Promise<void> {
+  const q = pdfQuery.value.trim()
+  const token = ++pdfSearchToken
+  pdfSearched.value = true
+  pdfMatches.value = []
+  pdfMatchIndex.value = 0
+  if (!q || !pdfDoc) return
+  const needle = q.toLowerCase()
+  const maxPages = Math.min(pdfPageCount.value, 500)
+  const matches: Array<{ page: number; snippet: string }> = []
+  for (let p = 1; p <= maxPages; p++) {
+    if (token !== pdfSearchToken || props.photo?.id == null) return
+    let text = ''
+    try {
+      text = await pdfTextOfPage(p)
+    } catch {
+      // 文档被关闭/切换时停止，不把 pdfjs 的销毁异常抛到 UI
+      if (token !== pdfSearchToken) return
+      continue
+    }
+    let from = 0
+    while (matches.length < 200) {
+      const hit = text.toLowerCase().indexOf(needle, from)
+      if (hit < 0) break
+      const start = Math.max(0, hit - 24)
+      matches.push({ page: p, snippet: text.slice(start, start + q.length + 48) })
+      from = hit + Math.max(1, q.length)
+    }
+    if (matches.length >= 200) break
+  }
+  if (token !== pdfSearchToken) return
+  pdfMatches.value = matches
+  if (matches.length > 0) {
+    pdfPage.value = matches[0].page
+    await renderPdfPage()
+  }
+}
+
+function gotoPdfMatch(delta: -1 | 1): void {
+  if (pdfMatches.value.length === 0) return
+  const count = pdfMatches.value.length
+  pdfMatchIndex.value = (pdfMatchIndex.value + delta + count) % count
+  const target = pdfMatches.value[pdfMatchIndex.value]
+  if (target && target.page !== pdfPage.value) {
+    pdfPage.value = target.page
+    void renderPdfPage()
+  }
+}
+
 function submitPdfPassword(): void {
   if (!pdfPasswordUpdate || !pdfPassword.value) return
   pdfPasswordError.value = ''
@@ -1992,10 +2113,11 @@ function renderPdfPage(): Promise<void> {
   const run = pdfRenderChain.then(async () => {
     const canvas = pdfCanvas.value
     if (!canvas || !pdfDoc) return
+    const pageNumber = pdfPage.value
     pdfLoading.value = true
     pdfError.value = ''
     try {
-      const page = await pdfDoc.getPage(pdfPage.value)
+      const page = await pdfDoc.getPage(pageNumber)
       const base = page.getViewport({ scale: 1 })
       const scale = Math.min(1600 / Math.max(base.width, base.height), 2)
       const viewport = page.getViewport({ scale })
@@ -2004,10 +2126,17 @@ function renderPdfPage(): Promise<void> {
       const ctx = canvas.getContext('2d')
       if (!ctx) return
       await page.render({ canvas, canvasContext: ctx, viewport }).promise
+      if (pdfPage.value !== pageNumber) return
+      const content = await page.getTextContent()
+      pdfPageText.value = (content.items as Array<{ str?: string }>)
+        .map((item) => item.str ?? '')
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
     } catch (err) {
       pdfError.value = `页面渲染失败：${(err as Error).message}`
     } finally {
-      pdfLoading.value = false
+      if (pdfPage.value === pageNumber) pdfLoading.value = false
     }
   })
   pdfRenderChain = run.catch(() => {})
@@ -2023,6 +2152,12 @@ function gotoPdfPage(delta: -1 | 1): void {
 
 async function openPdf(): Promise<void> {
   await closePdf()
+  pdfSearchToken++
+  pdfQuery.value = ''
+  pdfPageText.value = ''
+  pdfSearched.value = false
+  pdfMatches.value = []
+  pdfMatchIndex.value = 0
   const p = props.photo
   if (!p) return
   pdfLoading.value = true
@@ -2086,6 +2221,13 @@ async function closePdf(): Promise<void> {
   pdfPassword.value = ''
   pdfPasswordError.value = ''
   pdfPasswordUpdate = null
+  // F-10：搜索/文本状态跟文档生命周期走，切文件不残留旧结果
+  pdfSearchToken++
+  pdfQuery.value = ''
+  pdfPageText.value = ''
+  pdfSearched.value = false
+  pdfMatches.value = []
+  pdfMatchIndex.value = 0
 }
 
 // 切照片 / 卸载时释放 PDF 文档
