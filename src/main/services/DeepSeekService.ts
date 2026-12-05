@@ -712,6 +712,8 @@ export interface BatchMetaResult {
   failed: number
   /** 本次实际消耗的 token（按 API 回的 usage 累加；未回则 0） */
   tokens: ChatUsage
+  /** E-08：本次失败、可原样重试的素材 id */
+  failedIds: string[]
   /** 计划处理条数（入参截断到 BATCH_LIMIT 之后） */
   requested: number
   /** E-08：用户取消；已完成的部分保留 */
@@ -798,13 +800,14 @@ export function setAiTagPolicy(raw: unknown): { ok: boolean; error?: string } {
   prefRepository.set(AI_TAG_POLICY_KEY, JSON.stringify(policy))
   return { ok: true }
 }
-/** 单次批量上限：每条都是一次付费调用，宁可让人分批发也不要手滑跑穿库 */
-const BATCH_LIMIT = 200
+/** 单次批量上限：每条都是一次付费调用，确认框会展示上限；1,000 条覆盖一次大型导入 */
+const BATCH_LIMIT = 1000
 
 const ZERO_RESULT = (): BatchMetaResult => ({
   done: 0,
   skipped: 0,
   failed: 0,
+  failedIds: [],
   tokens: { prompt: 0, completion: 0 },
   requested: 0,
   cancelled: false
@@ -845,6 +848,7 @@ async function runBatchLoop(
   let done = 0
   let skipped = 0
   let failed = 0
+  const failedIds: string[] = []
   const tokens: ChatUsage = { prompt: 0, completion: 0 }
   notify?.({ done: 0, total: targets.length, phase: 'running' })
   for (const id of targets) {
@@ -858,7 +862,10 @@ async function runBatchLoop(
     tokens.completion += r.tokens?.completion ?? 0
     if (!r.ok) {
       if (isExpectedSkip(r.error ?? '')) skipped += 1
-      else failed += 1
+      else {
+        failed += 1
+        failedIds.push(id)
+      }
     } else {
       const p = photoRepository.getPhotoById(id)
       // E-12：描述按用户策略写入；默认只在为空时填，绝不覆盖手写备注。
@@ -875,6 +882,7 @@ async function runBatchLoop(
     done,
     skipped,
     failed,
+    failedIds,
     tokens,
     requested: targets.length,
     cancelled: batchState.cancelled

@@ -14,6 +14,8 @@ import { useOperationLog } from './useOperationLog'
 
 const progress = ref<{ done: number; total: number } | null>(null)
 let running = false
+/** 与主进程 BATCH_LIMIT 同步：确认框与实际处理上限必须说同一个数 */
+const AI_BATCH_LIMIT = 1000
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
@@ -73,16 +75,16 @@ function build() {
   async function run(ids: string[]): Promise<void> {
     if (running || ids.length === 0) return
     const policyHint = await descriptionPolicyHint()
-    const estimate = await costHint('text', Math.min(ids.length, 200))
+    const estimate = await costHint('text', Math.min(ids.length, AI_BATCH_LIMIT))
     requestConfirm(
       'AI 批量摘要与标签',
-      `将对 ${ids.length} 个素材逐个调用 DeepSeek（每条一次请求，最多 200 条）。` +
+      `将对 ${ids.length} 个素材逐个调用 DeepSeek（每条一次请求，最多 ${AI_BATCH_LIMIT} 条）。` +
         `\n\n${estimate}；只有带正文或 OCR 文字的素材会被处理；${policyHint}；` +
         '标签按同名复用、重复跑不会长重复行。',
       '开始',
       async () => {
         running = true
-        progress.value = { done: 0, total: Math.min(ids.length, 200) }
+        progress.value = { done: 0, total: Math.min(ids.length, AI_BATCH_LIMIT) }
         try {
           const r = await window.api.ai.batchMeta(ids)
           await data.loadPhotos()
@@ -100,10 +102,15 @@ function build() {
           })
           // token 数按 API 回的 usage 累加：这是唯一能就地看见成本的地方
           const used = r.tokens.prompt + r.tokens.completion
+          const failedIds = r.failedIds ?? []
           toast.success(parts.join(' · '), {
             description:
               used > 0
                 ? `消耗 ${used.toLocaleString()} tokens（输入 ${r.tokens.prompt.toLocaleString()} / 输出 ${r.tokens.completion.toLocaleString()}）`
+                : undefined,
+            action:
+              failedIds.length > 0
+                ? { label: `重试失败 ${failedIds.length} 条`, onClick: () => void run(failedIds) }
                 : undefined
           })
         } catch (error) {
@@ -123,8 +130,8 @@ function build() {
    */
   async function runVision(visionIds: string[], textIds: string[]): Promise<void> {
     if (running || (visionIds.length === 0 && textIds.length === 0)) return
-    const visionCount = Math.min(visionIds.length, 200)
-    const textCount = Math.min(textIds.length, 200)
+    const visionCount = Math.min(visionIds.length, AI_BATCH_LIMIT)
+    const textCount = Math.min(textIds.length, AI_BATCH_LIMIT)
     const routes: string[] = []
     if (visionCount) routes.push(`${visionCount} 张图片走视觉模型`)
     if (textCount) routes.push(`${textCount} 个素材走文本模型`)
@@ -135,7 +142,7 @@ function build() {
     const estimate = [visionEstimate, textEstimate].filter(Boolean).join('；')
     requestConfirm(
       'AI 摘要与标签',
-      `将对 ${scope}（每条一次请求，最多 200 条）。` +
+      `将对 ${scope}（每条一次请求，最多 ${AI_BATCH_LIMIT} 条）。` +
         `\n\n${estimate ? `${estimate}。` : ''}看图打标只把库内缩略图（≤768px）发给模型，原图不出库；` +
         `${policyHint}；标签按同名复用、重复跑不会长重复行。`,
       '开始',

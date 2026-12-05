@@ -604,6 +604,7 @@ export interface API {
       done: number
       skipped: number
       failed: number
+      failedIds: string[]
       tokens: { prompt: number; completion: number }
       requested: number
       cancelled: boolean
@@ -612,6 +613,7 @@ export interface API {
       done: number
       skipped: number
       failed: number
+      failedIds: string[]
       tokens: { prompt: number; completion: number }
       requested: number
       cancelled: boolean
