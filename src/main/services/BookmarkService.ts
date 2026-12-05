@@ -6,6 +6,7 @@ import { photoRepository, type Photo } from '../db/repos/PhotoRepository'
 import { getAssetProcessingRef } from './assetProcessingRef'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { assertPublicUrl } from '../utils/netSafety'
+import { normalizeBookmarkUrls } from '@shared/bookmarkBatch'
 import {
   BOOKMARK_CAPTURE_PARTITION,
   bookmarkCaptureWebPreferences,
@@ -207,4 +208,77 @@ export async function addBookmark(url: string, title?: string): Promise<Photo> {
   })
   getAssetProcessingRef()?.enqueue(photo.id)
   return photo
+}
+
+/** C-02：批量收藏结果（逐条，失败项带原因，便于只重试失败项） */
+export interface BookmarkBatchItem {
+  url: string
+  ok: boolean
+  photoId?: string
+  error?: string
+}
+
+/** C-02：去重 + 只留 http(s)，最多 50 条；空行/注释行忽略 */
+export { normalizeBookmarkUrls }
+
+/**
+ * C-02：批量收藏。并发 2（每个书签要开一个隐藏 BrowserWindow 截图，再高会抢内存），
+ * 逐条失败重试一次；取消只阻止后续条目启动，已在飞的截图会跑完。
+ */
+export async function addBookmarksBatch(
+  raw: string,
+  onProgress?: (p: {
+    done: number
+    total: number
+    current?: string
+    item?: BookmarkBatchItem
+  }) => void,
+  shouldCancel?: () => boolean
+): Promise<{ items: BookmarkBatchItem[]; cancelled: boolean }> {
+  const urls = normalizeBookmarkUrls(raw)
+  const items: BookmarkBatchItem[] = []
+  let done = 0
+  let cursor = 0
+  let cancelled = false
+
+  const worker = async (): Promise<void> => {
+    while (true) {
+      if (shouldCancel?.()) {
+        cancelled = true
+        return
+      }
+      const idx = cursor
+      cursor += 1
+      const url = urls[idx]
+      if (!url) return
+      onProgress?.({ done, total: urls.length, current: url })
+      let item: BookmarkBatchItem
+      try {
+        const photo = await addBookmark(url)
+        item = { url, ok: true, photoId: photo.id }
+      } catch (first) {
+        try {
+          const photo = await addBookmark(url)
+          item = { url, ok: true, photoId: photo.id }
+        } catch (second) {
+          item = {
+            url,
+            ok: false,
+            error: String((second as Error).message || (first as Error).message || '收藏失败')
+          }
+        }
+      }
+      items.push(item)
+      done += 1
+      onProgress?.({ done, total: urls.length, item })
+    }
+  }
+
+  await Promise.all([worker(), worker()])
+  // 并发完成顺序不定，按输入顺序返回
+  const byUrl = new Map(items.map((it) => [it.url, it]))
+  return {
+    items: urls.map((u) => byUrl.get(u) ?? { url: u, ok: false, error: '未执行' }),
+    cancelled
+  }
 }

@@ -33,6 +33,7 @@ import { buildSmartAlbumWhere, type CompiledWhere } from '../db/smartAlbumRules'
 import type { PageSortCol } from '../db/repos/PhotoRepository'
 import fontkit from 'fontkit'
 import { addBookmark as addBookmarkService } from '../services/BookmarkService'
+import { addBookmarksBatch } from '../services/BookmarkService'
 import {
   folderHasPassword as folderHasPasswordSvc,
   removeFolderPassword as removeFolderPasswordSvc,
@@ -1656,6 +1657,24 @@ export function registerPhotoIpcHandlers(
         return { ok: false as const, error: sanitizeIpcMessage(err) }
       }
     }
+  })
+
+  // C-02：批量收藏（独立通道：需要逐条进度与取消，不走 registerPhotoHandlers 的一元映射）
+  let bookmarkBatchCancelled = false
+  ipcMain.handle('photos:addBookmarksBatch', async (event, raw: unknown) => {
+    bookmarkBatchCancelled = false
+    const text = String(raw ?? '')
+    return addBookmarksBatch(
+      text,
+      (p) => {
+        if (!event.sender.isDestroyed()) event.sender.send('photos:bookmarkBatchProgress', p)
+      },
+      () => bookmarkBatchCancelled
+    )
+  })
+  ipcMain.handle('photos:cancelBookmarkBatch', () => {
+    bookmarkBatchCancelled = true
+    return true
   })
 
   /**

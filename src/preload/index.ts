@@ -412,6 +412,14 @@ const api: API = {
     saveVideoFrame: (id) => ipcRenderer.invoke('photos:saveVideoFrame', id),
     // —— 六期：书签 / 反地理编码 / 密码锁 ——
     addBookmark: (url, title) => ipcRenderer.invoke('photos:addBookmark', url, title),
+    // C-02：批量收藏（进度事件 + 取消）；文本每行一个 URL
+    addBookmarksBatch: (raw) => ipcRenderer.invoke('photos:addBookmarksBatch', raw),
+    cancelBookmarkBatch: () => ipcRenderer.invoke('photos:cancelBookmarkBatch'),
+    onBookmarkBatchProgress: (cb): (() => void) => {
+      const listener = (_e, p): void => cb(p)
+      ipcRenderer.on('photos:bookmarkBatchProgress', listener)
+      return () => ipcRenderer.removeListener('photos:bookmarkBatchProgress', listener)
+    },
     showInFolder: (filePath) => ipcRenderer.invoke('photos:showInFolder', filePath),
     reverseGeocode: (lat, lon) => ipcRenderer.invoke('photos:reverseGeocode', lat, lon),
     lockIsEnabled: () => ipcRenderer.invoke('photos:lockIsEnabled'),

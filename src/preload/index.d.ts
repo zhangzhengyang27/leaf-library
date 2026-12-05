@@ -37,6 +37,14 @@ export interface VideoShot {
   thumbDataUrl?: string
 }
 
+/** C-02：批量收藏单条结果 */
+export interface BookmarkBatchItem {
+  url: string
+  ok: boolean
+  photoId?: string
+  error?: string
+}
+
 export interface AiTextProviderConfig {
   provider: AiTextProviderId
   label: string
@@ -1029,6 +1037,15 @@ export interface API {
       ids: string[]
     ) => Promise<{ updated: number; missing: number; failed: number }>
     addBookmark: (url: string, title?: string) => Promise<Photo>
+    /** C-02：批量收藏，逐条返回；进度走 onBookmarkBatchProgress */
+    addBookmarksBatch: (raw: string) => Promise<{
+      items: BookmarkBatchItem[]
+      cancelled: boolean
+    }>
+    cancelBookmarkBatch: () => Promise<boolean>
+    onBookmarkBatchProgress: (
+      cb: (p: { done: number; total: number; current?: string; item?: BookmarkBatchItem }) => void
+    ) => () => void
     showInFolder: (filePath: string) => Promise<void>
     reverseGeocode: (
       lat: number,
