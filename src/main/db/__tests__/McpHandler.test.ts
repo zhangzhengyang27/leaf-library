@@ -5,7 +5,15 @@ import { join } from 'node:path'
 import type Database from 'better-sqlite3'
 import { createTestDb, closeTestDb } from './testDb'
 import { PhotoRepository } from '../repos/PhotoRepository'
-import { handleMcpJsonRpc, type McpContext } from '../../services/McpHandler'
+import { PhotoFolderRepository } from '../repos/PhotoFolderRepository'
+import { SmartAlbumRepository } from '../repos/SmartAlbumRepository'
+import { PhotoAnnotationRepository } from '../repos/PhotoAnnotationRepository'
+import {
+  handleMcpJsonRpc,
+  type McpContext,
+  type McpAuditEvent,
+  type McpUndoEntry
+} from '../../services/McpHandler'
 
 /**
  * MCP 接入点单测（纯 JSON-RPC 分发，不依赖 HTTP/Electron）。
@@ -24,15 +32,25 @@ function rpc(
 describe('McpHandler', () => {
   let db: Database.Database
   let repo: PhotoRepository
+  let folders: PhotoFolderRepository
+  let smartAlbums: SmartAlbumRepository
+  let annotations: PhotoAnnotationRepository
   let ctx: McpContext
   let resolveImage: Mock<[photoId: string, size: 'thumb' | 'original'], Promise<string | null>>
   const enqueued: string[] = []
   const addBookmark = vi.fn()
+  const auditEvents: McpAuditEvent[] = []
+  const undoStack: McpUndoEntry[] = []
 
   beforeEach(() => {
     db = createTestDb()
     repo = new PhotoRepository(db)
+    folders = new PhotoFolderRepository(db)
+    smartAlbums = new SmartAlbumRepository(db)
+    annotations = new PhotoAnnotationRepository(db)
     enqueued.length = 0
+    auditEvents.length = 0
+    undoStack.length = 0
     addBookmark.mockReset()
     addBookmark.mockImplementation(async (url: string, _title?: string) =>
       repo.addPhoto(`/tmp/bookmark-${Date.now()}.png`, {
@@ -44,7 +62,23 @@ describe('McpHandler', () => {
     resolveImage = vi.fn(
       async (_photoId: string, _size: 'thumb' | 'original'): Promise<string | null> => null
     )
-    ctx = { photos: repo, addBookmark, enqueue: (id) => enqueued.push(id), resolveImage }
+    ctx = {
+      photos: repo,
+      addBookmark,
+      enqueue: (id) => enqueued.push(id),
+      resolveImage,
+      folders,
+      smartAlbums,
+      annotations,
+      audit: (event) => auditEvents.push(event),
+      recordUndo: (entry) => {
+        const id = `undo-${undoStack.length + 1}`
+        undoStack.unshift({ ...entry, id, at: Date.now() })
+        return id
+      },
+      undoLast: () => undoStack.shift(),
+      listUndo: () => undoStack.slice()
+    }
   })
 
   afterEach(() => {
@@ -71,7 +105,7 @@ describe('McpHandler', () => {
     expect(res.body).toBeNull()
   })
 
-  it('tools/list 列出 11 个工具（5 只读 + 6 可写）', async () => {
+  it('tools/list 列出 20 个工具（10 只读 + 10 可写）', async () => {
     const res = await handleMcpJsonRpc(rpc(2, 'tools/list'), ctx)
     const tools = (res.body!.result as { tools: Array<{ name: string }> }).tools
     expect(tools.map((t) => t.name)).toEqual([
@@ -85,7 +119,16 @@ describe('McpHandler', () => {
       'leaf_update_description',
       'leaf_add_tags',
       'leaf_import_paths',
-      'leaf_add_bookmark'
+      'leaf_add_bookmark',
+      'leaf_list_folders',
+      'leaf_create_folder',
+      'leaf_move_to_folder',
+      'leaf_list_smart_albums',
+      'leaf_list_annotations',
+      'leaf_delete_photos',
+      'leaf_undo',
+      'leaf_list_undo',
+      'leaf_export_manifest'
     ])
   })
 
@@ -378,6 +421,131 @@ describe('McpHandler', () => {
     expect(data.sourceUrl).toBe('https://example.com/leaf')
     expect(addBookmark).toHaveBeenCalledWith('https://example.com/leaf', 'Leaf 官网')
     expect(repo.getPhotoById(data.id)?.kind).toBe('bookmark')
+  })
+
+  it('E-16：文件夹创建/归组/列举与标注读取', async () => {
+    const [imgId] = seed().split(',')
+    const created = await handleMcpJsonRpc(
+      rpc(40, 'tools/call', {
+        name: 'leaf_create_folder',
+        arguments: { name: '客户交付' }
+      }),
+      ctx
+    )
+    const folder = JSON.parse(
+      (created.body!.result as { content: Array<{ text: string }> }).content[0].text
+    ) as { id: string; name: string }
+    expect(folder.name).toBe('客户交付')
+
+    const moved = await handleMcpJsonRpc(
+      rpc(41, 'tools/call', {
+        name: 'leaf_move_to_folder',
+        arguments: { ids: [imgId], folderId: folder.id }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((moved.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ moved: 1, folderId: folder.id })
+    expect(repo.getPhotoById(imgId)?.folderId).toBe(folder.id)
+
+    const listed = await handleMcpJsonRpc(rpc(42, 'tools/call', { name: 'leaf_list_folders' }), ctx)
+    const foldersData = JSON.parse(
+      (listed.body!.result as { content: Array<{ text: string }> }).content[0].text
+    ) as { total: number; items: Array<{ id: string; path: string; photoCount: number }> }
+    expect(foldersData.items.find((f) => f.id === folder.id)?.path).toBe('客户交付')
+    expect(foldersData.items.find((f) => f.id === folder.id)?.photoCount).toBe(1)
+
+    annotations.create(imgId, { body: '客户要求留白' })
+    const anno = await handleMcpJsonRpc(
+      rpc(43, 'tools/call', { name: 'leaf_list_annotations', arguments: { id: imgId } }),
+      ctx
+    )
+    const annoData = JSON.parse(
+      (anno.body!.result as { content: Array<{ text: string }> }).content[0].text
+    ) as { total: number; items: Array<{ body: string }> }
+    expect(annoData.total).toBe(1)
+    expect(annoData.items[0].body).toBe('客户要求留白')
+  })
+
+  it('E-16/E-17：删除 dryRun 不移库、导出 CSV、写调用留审计', async () => {
+    const [imgId, videoId] = seed().split(',')
+    repo.addTag(imgId, '交付')
+
+    const dry = await handleMcpJsonRpc(
+      rpc(50, 'tools/call', {
+        name: 'leaf_delete_photos',
+        arguments: { ids: [imgId], dryRun: true }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((dry.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ dryRun: true, wouldDelete: 1 })
+    expect(repo.getPhotoById(imgId)).toBeTruthy()
+
+    const exported = await handleMcpJsonRpc(
+      rpc(51, 'tools/call', {
+        name: 'leaf_export_manifest',
+        arguments: { ids: [imgId] }
+      }),
+      ctx
+    )
+    const csv = (
+      JSON.parse(
+        (exported.body!.result as { content: Array<{ text: string }> }).content[0].text
+      ) as { csv: string }
+    ).csv
+    expect(csv).toContain('fileName')
+    expect(csv).toContain('交付')
+
+    // 审计：dryRun 与成功调用都留痕，参数只记摘要
+    expect(auditEvents.some((e) => e.tool === 'leaf_delete_photos' && e.dryRun)).toBe(true)
+    expect(auditEvents.some((e) => e.tool === 'leaf_export_manifest' && e.ok)).toBe(true)
+    expect(JSON.stringify(auditEvents)).not.toContain('交付')
+    expect(repo.getPhotoById(videoId)).toBeTruthy()
+  })
+
+  it('E-17：归组与移入回收站可撤销', async () => {
+    const [imgId] = seed().split(',')
+    const folder = folders.create('临时归组')
+    const moved = await handleMcpJsonRpc(
+      rpc(60, 'tools/call', {
+        name: 'leaf_move_to_folder',
+        arguments: { ids: [imgId], folderId: folder.id }
+      }),
+      ctx
+    )
+    expect(
+      JSON.parse((moved.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ moved: 1, undoId: 'undo-1' })
+    expect(repo.getPhotoById(imgId)?.folderId).toBe(folder.id)
+
+    const undone = await handleMcpJsonRpc(
+      rpc(61, 'tools/call', { name: 'leaf_undo', arguments: {} }),
+      ctx
+    )
+    expect(
+      JSON.parse((undone.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ undone: true, restored: 1 })
+    expect(repo.getPhotoById(imgId)?.folderId ?? null).toBeNull()
+
+    await handleMcpJsonRpc(
+      rpc(62, 'tools/call', {
+        name: 'leaf_delete_photos',
+        arguments: { ids: [imgId] }
+      }),
+      ctx
+    )
+    expect(repo.getPhotoById(imgId)).toBeUndefined()
+    const restored = await handleMcpJsonRpc(
+      rpc(63, 'tools/call', { name: 'leaf_undo', arguments: {} }),
+      ctx
+    )
+    expect(
+      JSON.parse((restored.body!.result as { content: Array<{ text: string }> }).content[0].text)
+    ).toMatchObject({ undone: true, restored: 1 })
+    expect(repo.getPhotoById(imgId)).toBeTruthy()
   })
 
   it('未知工具 → -32602；未知方法 → -32601', async () => {

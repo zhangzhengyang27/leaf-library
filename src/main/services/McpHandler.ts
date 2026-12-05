@@ -56,11 +56,69 @@ export interface McpRpcResult {
   body: Record<string, unknown> | null
 }
 
+/** E-17：一次工具调用的审计事件（只记摘要，不落描述/路径正文） */
+export interface McpAuditEvent {
+  at: number
+  tool: string
+  ok: boolean
+  dryRun: boolean
+  durationMs: number
+  argsSummary: Record<string, unknown>
+  resultSummary?: string
+}
+
+/** E-16：MCP 只依赖仓储的窄接口，便于脱离 Electron 单测 */
+interface McpFolder {
+  id: string
+  name: string
+  parentId: string | null
+  photoCount: number
+}
+
+interface McpSmartAlbum {
+  id: string
+  name: string
+  parentId: string | null
+  rules: unknown
+}
+
+interface McpAnnotation {
+  id: string
+  body: string
+  rect?: unknown
+  atMs?: number
+  createdAt: number
+  updatedAt: number
+}
+
+/** E-17：可撤销操作（当前覆盖归组与移入回收站） */
+export interface McpUndoEntry {
+  id: string
+  at: number
+  tool: string
+  label: string
+  data: unknown
+}
+
 /** 可写工具依赖注入（ClipServer 组装；测试可注入 mock） */
 export interface McpContext {
   photos: PhotoRepository
   addBookmark: (url: string, title?: string) => Promise<Photo>
   enqueue: (photoId: string) => void
+  /** E-16：文件夹/智能夹/标注只读与归组能力（缺省时对应工具返回明确不可用） */
+  folders?: {
+    list: () => McpFolder[]
+    create: (name: string, parentId?: string | null) => McpFolder
+    assignPhotos: (folderId: string | null, photoIds: string[]) => number
+  }
+  smartAlbums?: { list: () => McpSmartAlbum[] }
+  annotations?: { listByPhotoId: (photoId: string) => McpAnnotation[] }
+  /** E-17：工具调用审计（ClipServer 落 JSONL；失败不影响调用） */
+  audit?: (event: McpAuditEvent) => void
+  /** E-17：写操作前登记撤销点；返回可展示的 undoId */
+  recordUndo?: (entry: Omit<McpUndoEntry, 'id' | 'at'>) => string
+  undoLast?: () => McpUndoEntry | undefined
+  listUndo?: () => McpUndoEntry[]
   /**
    * 按 id 解析图片文件的磁盘路径（get_image 专用；ClipServer 注入真实实现）。
    * - 'thumb'：缩略图缓存（未命中现场生成，照 thumb:// 协议「按需生成保证永不缺图」语义）
@@ -79,6 +137,9 @@ interface ToolDef {
   name: string
   description: string
   inputSchema: Record<string, unknown>
+  /** E-17：写工具在 tools/list 带 readOnlyHint=false，并约定支持 dryRun */
+  write?: boolean
+  destructive?: boolean
   run: (args: Record<string, unknown>, ctx: McpContext) => unknown | Promise<unknown>
   /**
    * true = run 的返回值本身就是 MCP content 数组（get_image 的 image content
@@ -98,11 +159,99 @@ function photoSummary(p: Photo): Record<string, unknown> {
     durationMs: p.durationMs ?? null,
     rating: p.rating,
     isFavorite: p.isFavorite,
+    folderId: p.folderId ?? null,
     tags: p.tags,
     description: p.description ?? null,
     sourceUrl: p.sourceUrl ?? null,
     takenAt: p.takenAt ?? null,
     importedAt: p.importedAt
+  }
+}
+
+function stringIds(value: unknown, max = 500): string[] {
+  const list = Array.isArray(value)
+    ? value
+        .map(String)
+        .map((id) => id.trim())
+        .filter(Boolean)
+    : []
+  return list.slice(0, max)
+}
+
+function isDryRun(args: Record<string, unknown>): boolean {
+  return args.dryRun === true
+}
+
+/** E-17：审计只记形状与数量，描述/路径/标签正文不进日志 */
+function summarizeToolArgs(args: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(args)) {
+    if (Array.isArray(value)) {
+      out[key] = {
+        count: value.length,
+        sample: value.slice(0, 10).map((v) => String(v).slice(0, 80))
+      }
+    } else if (typeof value === 'string') {
+      out[key] = value.length > 120 ? `${value.slice(0, 120)}…(${value.length} chars)` : value
+    } else if (value === null || typeof value === 'number' || typeof value === 'boolean') {
+      out[key] = value
+    } else {
+      out[key] = typeof value
+    }
+  }
+  return out
+}
+
+function folderPathOf(folders: McpFolder[], id: string | null): string {
+  if (!id) return ''
+  const byId = new Map(folders.map((f) => [f.id, f]))
+  const names: string[] = []
+  const seen = new Set<string>()
+  let cur = id
+  while (cur && !seen.has(cur)) {
+    seen.add(cur)
+    const f = byId.get(cur)
+    if (!f) break
+    names.unshift(f.name)
+    cur = f.parentId ?? ''
+  }
+  return names.join('/')
+}
+
+function csvCell(value: unknown): string {
+  const s = value == null ? '' : String(value)
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function auditResultSummary(value: unknown): string {
+  try {
+    if (Array.isArray(value)) return `[${value.length} items]`
+    if (value && typeof value === 'object') {
+      // 只留计数/状态类字段，避免把文件名、标签、描述或 CSV 正文写进审计
+      const allowed = [
+        'count',
+        'total',
+        'added',
+        'removed',
+        'applied',
+        'moved',
+        'deleted',
+        'affected',
+        'wouldImport',
+        'wouldDelete',
+        'dryRun',
+        'error'
+      ]
+      const picked: Record<string, unknown> = {}
+      for (const key of allowed) {
+        const v = (value as Record<string, unknown>)[key]
+        if (v !== undefined) picked[key] = v
+      }
+      return JSON.stringify(picked)
+    }
+    return String(value).slice(0, 120)
+  } catch {
+    return '[unserializable]'
   }
 }
 
@@ -251,70 +400,95 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'leaf_remove_tags',
+    write: true,
+    destructive: true,
     description: '从一个或多个素材移除标签（标签名不区分大小写）。返回实际移除的条目数。',
     inputSchema: {
       type: 'object',
       properties: {
         ids: { type: 'array', items: { type: 'string' }, description: '素材 id 列表' },
-        tags: { type: 'array', items: { type: 'string' }, description: '要移除的标签名列表' }
+        tags: { type: 'array', items: { type: 'string' }, description: '要移除的标签名列表' },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
       },
       required: ['ids', 'tags']
     },
     run: (args, ctx) => {
-      const ids = Array.isArray(args.ids) ? args.ids.map(String) : []
+      const ids = stringIds(args.ids)
       const tags = Array.isArray(args.tags)
         ? args.tags
             .map(String)
             .map((t) => t.trim())
             .filter(Boolean)
         : []
+      const dryRun = isDryRun(args)
       let removed = 0
       for (const id of ids) {
         const before = ctx.photos.getPhotoById(id)
         if (!before) continue
         const beforeCount = before.tags.length
+        if (dryRun) {
+          removed += before.tags.filter((t) =>
+            tags.some((x) => x.toLowerCase() === t.toLowerCase())
+          ).length
+          continue
+        }
         let current = before
         for (const tag of tags) current = ctx.photos.removeTag(id, tag) ?? current
         removed += Math.max(0, beforeCount - current.tags.length)
       }
-      return { removed, ids: ids.length, tags: tags.length }
+      return { removed, ids: ids.length, tags: tags.length, dryRun }
     }
   },
   {
     name: 'leaf_set_rating',
+    write: true,
     description: '设置一个或多个素材的评分（0-5，0 为清除评分）。返回命中素材数。',
     inputSchema: {
       type: 'object',
       properties: {
         ids: { type: 'array', items: { type: 'string' }, description: '素材 id 列表' },
-        rating: { type: 'number', description: '0-5 的整数' }
+        rating: { type: 'number', description: '0-5 的整数' },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
       },
       required: ['ids', 'rating']
     },
     run: (args, ctx) => {
-      const ids = Array.isArray(args.ids) ? args.ids.map(String) : []
+      const ids = stringIds(args.ids)
       const raw = Number(args.rating)
       if (!Number.isFinite(raw)) throw new Error('rating must be a number 0-5')
       const rating = Math.max(0, Math.min(5, Math.round(raw)))
+      const dryRun = isDryRun(args)
       let applied = 0
-      for (const id of ids) if (ctx.photos.setRating(id, rating)) applied += 1
-      return { applied, rating }
+      for (const id of ids) {
+        const before = ctx.photos.getPhotoById(id)
+        if (!before) continue
+        if (before.rating !== rating) applied += 1
+        if (!dryRun) ctx.photos.setRating(id, rating)
+      }
+      return { applied, rating, dryRun }
     }
   },
   {
     name: 'leaf_update_description',
+    write: true,
     description: '更新单个素材的描述（纯文本；传空串清除）。返回更新后的摘要。',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string', description: '素材 id' },
-        description: { type: 'string', description: '新描述，最长 5000 字' }
+        description: { type: 'string', description: '新描述，最长 5000 字' },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
       },
       required: ['id', 'description']
     },
     run: (args, ctx) => {
       const id = String(args.id ?? '')
       const description = String(args.description ?? '').slice(0, 5000)
+      const before = ctx.photos.getPhotoById(id)
+      if (!before) throw new Error(`not found: ${id}`)
+      if (isDryRun(args)) {
+        return { dryRun: true, id, changed: before.description !== description }
+      }
       const updated = ctx.photos.setDescription(id, description)
       if (!updated) throw new Error(`not found: ${id}`)
       return photoSummary(updated)
@@ -323,6 +497,7 @@ const TOOLS: ToolDef[] = [
   // —— 阶段 5.2 可写工具 ——
   {
     name: 'leaf_add_tags',
+    write: true,
     description: '给一个或多个素材添加标签（同名标签自动复用）。返回实际添加的条目数。',
     inputSchema: {
       type: 'object',
@@ -336,29 +511,36 @@ const TOOLS: ToolDef[] = [
           type: 'array',
           items: { type: 'string' },
           description: '要添加的标签名列表'
-        }
+        },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
       },
       required: ['ids', 'tags']
     },
     run: (args, ctx) => {
-      const ids = Array.isArray(args.ids) ? args.ids.map(String) : []
+      const ids = stringIds(args.ids)
       const tags = Array.isArray(args.tags)
         ? args.tags
             .map(String)
             .map((t) => t.trim())
             .filter(Boolean)
         : []
+      const dryRun = isDryRun(args)
       let applied = 0
       for (const id of ids) {
+        const before = ctx.photos.getPhotoById(id)
+        if (!before) continue
         for (const tag of tags) {
-          if (ctx.photos.addTag(id, tag)) applied += 1
+          if (before.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) continue
+          applied += 1
+          if (!dryRun) ctx.photos.addTag(id, tag)
         }
       }
-      return { applied, ids: ids.length, tags: tags.length }
+      return { applied, ids: ids.length, tags: tags.length, dryRun }
     }
   },
   {
     name: 'leaf_import_paths',
+    write: true,
     description: '导入本地文件路径到素材库（按路径去重，缩略图/EXIF 后台处理）。返回新入库素材。',
     inputSchema: {
       type: 'object',
@@ -367,7 +549,8 @@ const TOOLS: ToolDef[] = [
           type: 'array',
           items: { type: 'string' },
           description: '要导入的本地文件绝对路径列表'
-        }
+        },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
       },
       required: ['paths']
     },
@@ -381,6 +564,15 @@ const TOOLS: ToolDef[] = [
         : []
       // 代码审查 P1：仅接受「绝对路径 + 存在」的路径，拒绝相对路径/不存在项
       const paths = raw.filter((p) => isAbsolute(p) && existsSync(p) && statSync(p).isFile())
+      if (isDryRun(args)) {
+        return {
+          added: 0,
+          wouldImport: paths.length,
+          skipped: raw.length - paths.length,
+          dryRun: true,
+          items: []
+        }
+      }
       const added = ctx.photos.addPhotos(paths)
       for (const p of added) ctx.enqueue(p.id)
       return {
@@ -392,20 +584,253 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'leaf_add_bookmark',
+    write: true,
     description: '添加书签素材（抓取页面标题 + 截图存档，异步生成缩略图）。',
     inputSchema: {
       type: 'object',
       properties: {
         url: { type: 'string', description: '书签 URL（http/https）' },
-        title: { type: 'string', description: '可选标题，缺省抓取页面 og:title' }
+        title: { type: 'string', description: '可选标题，缺省抓取页面 og:title' },
+        dryRun: { type: 'boolean', description: '仅预演，不抓取不入库' }
       },
       required: ['url']
     },
     run: async (args, ctx) => {
       const url = String(args.url ?? '')
       const title = typeof args.title === 'string' ? args.title : undefined
+      if (isDryRun(args)) return { dryRun: true, wouldAdd: { url, title: title ?? null } }
       const p = await ctx.addBookmark(url, title)
       return { id: p.id, fileName: p.fileName, sourceUrl: p.sourceUrl ?? null }
+    }
+  },
+  // —— E-16：文件夹 / 智能夹 / 标注 / 批量归组与导出 ——
+  {
+    name: 'leaf_list_folders',
+    description: '列出素材库文件夹（id、名称、父级、素材数、层级路径），用于归组前选择目标。',
+    inputSchema: { type: 'object', properties: {} },
+    run: (_args, ctx) => {
+      if (!ctx.folders) throw new Error('folders unavailable in this build')
+      const folders = ctx.folders.list()
+      return {
+        total: folders.length,
+        items: folders.map((f) => ({
+          id: f.id,
+          name: f.name,
+          parentId: f.parentId,
+          photoCount: f.photoCount,
+          path: folderPathOf(folders, f.id)
+        }))
+      }
+    }
+  },
+  {
+    name: 'leaf_create_folder',
+    write: true,
+    description: '创建文件夹（可指定父文件夹）。dryRun=true 只校验名称/父级，不写库。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '文件夹名称，最长 200 字' },
+        parentId: { type: 'string', description: '可选父文件夹 id；缺省为根级' },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
+      },
+      required: ['name']
+    },
+    run: (args, ctx) => {
+      if (!ctx.folders) throw new Error('folders unavailable in this build')
+      const name = String(args.name ?? '')
+        .trim()
+        .slice(0, 200)
+      if (!name) throw new Error('name is required')
+      const parentId = args.parentId == null || args.parentId === '' ? null : String(args.parentId)
+      if (parentId && !ctx.folders.list().some((f) => f.id === parentId)) {
+        throw new Error(`parent folder not found: ${parentId}`)
+      }
+      if (isDryRun(args)) return { dryRun: true, wouldCreate: { name, parentId } }
+      return ctx.folders.create(name, parentId)
+    }
+  },
+  {
+    name: 'leaf_move_to_folder',
+    write: true,
+    description:
+      '把一个或多个素材归入文件夹（folderId 传 null/空串 = 移出到未分组）。返回实际变更条数。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: '素材 id 列表' },
+        folderId: { type: 'string', description: '目标文件夹 id；null 或空串 = 未分组' },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
+      },
+      required: ['ids', 'folderId']
+    },
+    run: (args, ctx) => {
+      if (!ctx.folders) throw new Error('folders unavailable in this build')
+      const ids = stringIds(args.ids)
+      const folderId = args.folderId == null || args.folderId === '' ? null : String(args.folderId)
+      if (folderId && !ctx.folders.list().some((f) => f.id === folderId)) {
+        throw new Error(`folder not found: ${folderId}`)
+      }
+      const photos = ctx.photos.getPhotosByIds(ids)
+      const affected = photos.filter((p) => (p.folderId ?? null) !== folderId).length
+      if (isDryRun(args)) {
+        return { dryRun: true, affected, ids: ids.length, folderId }
+      }
+      const before = photos.map((p) => ({ id: p.id, from: p.folderId ?? null }))
+      const moved = ctx.folders.assignPhotos(
+        folderId,
+        photos.map((p) => p.id)
+      )
+      const undoId = ctx.recordUndo?.({
+        tool: 'leaf_move_to_folder',
+        label: `移动 ${moved} 个素材到文件夹`,
+        data: { moves: before }
+      })
+      return { moved, ids: ids.length, folderId, dryRun: false, undoId: undoId ?? null }
+    }
+  },
+  {
+    name: 'leaf_list_smart_albums',
+    description: '列出智能收藏夹（id、名称、父级与规则 JSON）。规则可用于检索前了解库内自动分组。',
+    inputSchema: { type: 'object', properties: {} },
+    run: (_args, ctx) => {
+      if (!ctx.smartAlbums) throw new Error('smart albums unavailable in this build')
+      const albums = ctx.smartAlbums.list()
+      return {
+        total: albums.length,
+        items: albums.map((a) => ({
+          id: a.id,
+          name: a.name,
+          parentId: a.parentId,
+          rules: a.rules
+        }))
+      }
+    }
+  },
+  {
+    name: 'leaf_list_annotations',
+    description: '读取单个素材的全部标注（批注正文、区域框、时间点与时间戳）。',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: '素材 id' } },
+      required: ['id']
+    },
+    run: (args, ctx) => {
+      if (!ctx.annotations) throw new Error('annotations unavailable in this build')
+      const id = String(args.id ?? '')
+      if (!ctx.photos.getPhotoById(id)) throw new Error(`not found: ${id}`)
+      const items = ctx.annotations.listByPhotoId(id)
+      return { total: items.length, items }
+    }
+  },
+  {
+    name: 'leaf_delete_photos',
+    write: true,
+    destructive: true,
+    description:
+      '把一个或多个素材移入回收站（软删除，可恢复；不是永久删除）。dryRun=true 只返回将影响的条数。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: '素材 id 列表' },
+        dryRun: { type: 'boolean', description: '仅预演，不写库' }
+      },
+      required: ['ids']
+    },
+    run: (args, ctx) => {
+      const ids = stringIds(args.ids)
+      const existing = ctx.photos.getPhotosByIds(ids)
+      if (isDryRun(args)) return { dryRun: true, wouldDelete: existing.length, ids: ids.length }
+      const deleted = ctx.photos.deletePhotos(existing.map((p) => p.id))
+      const undoId = ctx.recordUndo?.({
+        tool: 'leaf_delete_photos',
+        label: `移入回收站 ${deleted} 个素材`,
+        data: { ids: existing.map((p) => p.id) }
+      })
+      return { deleted, ids: ids.length, dryRun: false, undoId: undoId ?? null }
+    }
+  },
+  {
+    name: 'leaf_undo',
+    write: true,
+    destructive: true,
+    description: '撤销最近一次可撤销的 MCP 写操作（当前覆盖归组与移入回收站）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        undoId: { type: 'string', description: '可选：指定撤销点 id；缺省撤销最近一次' }
+      }
+    },
+    run: (args, ctx) => {
+      const wanted = typeof args.undoId === 'string' ? args.undoId : ''
+      const entry = ctx.undoLast?.()
+      if (!entry) return { undone: false, reason: 'no undoable operation' }
+      if (wanted && wanted !== entry.id) {
+        throw new Error(`latest undo id is ${entry.id}; requested ${wanted}`)
+      }
+      if (entry.tool === 'leaf_move_to_folder') {
+        const moves =
+          (entry.data as { moves?: Array<{ id: string; from: string | null }> }).moves ?? []
+        if (!ctx.folders) throw new Error('folders unavailable in this build')
+        let restored = 0
+        for (const m of moves) {
+          restored += ctx.folders.assignPhotos(m.from, [m.id])
+        }
+        return { undone: true, tool: entry.tool, restored }
+      }
+      if (entry.tool === 'leaf_delete_photos') {
+        const ids = (entry.data as { ids?: string[] }).ids ?? []
+        const restored = ctx.photos.restorePhotos(ids)
+        return { undone: true, tool: entry.tool, restored }
+      }
+      return { undone: false, reason: `unsupported undo tool: ${entry.tool}` }
+    }
+  },
+  {
+    name: 'leaf_list_undo',
+    description: '列出最近可撤销的 MCP 写操作（最多 20 条，需在应用重启前使用）。',
+    inputSchema: { type: 'object', properties: {} },
+    run: (_args, ctx) => ({ items: ctx.listUndo?.() ?? [] })
+  },
+  {
+    name: 'leaf_export_manifest',
+    description:
+      '导出选中素材（缺省为库内前 N 条）的 CSV 清单（文件名/文件夹/标签/评分/描述/来源），便于交付或外部处理。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: '可选素材 id 列表' },
+        limit: { type: 'number', description: '未传 ids 时的条数上限，默认 200，最大 1000' }
+      }
+    },
+    run: (args, ctx) => {
+      const ids = stringIds(args.ids, 1000)
+      const limit = Math.min(Math.max(Number(args.limit) || 200, 1), 1000)
+      const photos =
+        ids.length > 0 ? ctx.photos.getPhotosByIds(ids) : ctx.photos.getPhotos().slice(0, limit)
+      const folders = ctx.folders?.list() ?? []
+      const header = [
+        'id',
+        'fileName',
+        'kind',
+        'folder',
+        'tags',
+        'rating',
+        'description',
+        'sourceUrl'
+      ]
+      const rows = photos.map((p) => [
+        p.id,
+        p.fileName,
+        p.kind,
+        p.folderId ? folderPathOf(folders, p.folderId) : '',
+        p.tags.join(';'),
+        p.rating,
+        p.description ?? '',
+        p.sourceUrl ?? ''
+      ])
+      const csv = [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')
+      return { count: photos.length, format: 'csv', csv, items: rows.length }
     }
   }
 ]
@@ -589,7 +1014,13 @@ export async function handleMcpJsonRpc(
         tools: TOOLS.map((t) => ({
           name: t.name,
           description: t.description,
-          inputSchema: t.inputSchema
+          inputSchema: t.inputSchema,
+          // E-17：客户端可据此在调用前提示写/破坏性操作
+          annotations: {
+            readOnlyHint: !t.write,
+            destructiveHint: t.destructive === true,
+            idempotentHint: !t.destructive
+          }
         }))
       })
     case 'tools/call': {
@@ -608,13 +1039,34 @@ export async function handleMcpJsonRpc(
         }
       }
       try {
-        const result = await tool.run((params.arguments ?? {}) as Record<string, unknown>, ctx)
+        const args = (params.arguments ?? {}) as Record<string, unknown>
+        const startedAt = Date.now()
+        const dryRun = isDryRun(args)
+        const result = await tool.run(args, ctx)
         // get_image 等工具的返回值已是 MCP content 数组（image content 不能包成 text）
         const content = tool.returnsContent
           ? (result as unknown[])
           : [{ type: 'text', text: JSON.stringify(result, null, 2) }]
+        ctx.audit?.({
+          at: startedAt,
+          tool: name,
+          ok: true,
+          dryRun,
+          durationMs: Date.now() - startedAt,
+          argsSummary: summarizeToolArgs(args),
+          resultSummary: tool.returnsContent ? '[image content]' : auditResultSummary(result)
+        })
         return ok({ content })
       } catch (e) {
+        ctx.audit?.({
+          at: Date.now(),
+          tool: name,
+          ok: false,
+          dryRun: isDryRun((params.arguments ?? {}) as Record<string, unknown>),
+          durationMs: 0,
+          argsSummary: summarizeToolArgs((params.arguments ?? {}) as Record<string, unknown>),
+          resultSummary: (e as Error).message.slice(0, 300)
+        })
         return ok({
           isError: true,
           content: [{ type: 'text', text: (e as Error).message }]

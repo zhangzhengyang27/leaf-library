@@ -17,13 +17,28 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'http'
 import { randomBytes, randomUUID, timingSafeEqual } from 'crypto'
 import { join } from 'path'
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  appendFileSync,
+  renameSync,
+  statSync
+} from 'fs'
 import { app, safeStorage } from 'electron'
 import { getAssetProcessingRef } from './assetProcessingRef'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { photoFolderRepository } from '../db/repos/PhotoFolderRepository'
+import { smartAlbumRepository } from '../db/repos/SmartAlbumRepository'
+import { photoAnnotationRepository } from '../db/repos/PhotoAnnotationRepository'
 import { addBookmark as addBookmarkService } from './BookmarkService'
-import { handleMcpJsonRpc, type McpContext } from './McpHandler'
+import {
+  handleMcpJsonRpc,
+  type McpContext,
+  type McpAuditEvent,
+  type McpUndoEntry
+} from './McpHandler'
 import { getThumbnailService } from './ThumbnailService'
 import { isLibraryLocked } from './PhotosLockService'
 import { activeSubdir } from '../modules/libraryRegistry'
@@ -92,6 +107,8 @@ export class ClipServer {
   /** I-11：最近鉴权失败/封禁与成功来源（内存环形，最多 100/50 条） */
   private authEvents: ClipAuthEvent[] = []
   private clientSources = new Map<string, ClipClientSource>()
+  /** E-17：MCP 写操作撤销栈（内存，重启即失效；最多 20 条） */
+  private mcpUndoStack: McpUndoEntry[] = []
 
   /** 端口 + token（插件配置用）。服务未启动时为 null。 */
   getConfig(): ClipServerConfig | null {
@@ -227,6 +244,35 @@ export class ClipServer {
     } catch {
       /* 审计失败不影响鉴权 */
     }
+  }
+
+  /** E-17：MCP 写调用落 JSONL；超过 5MB 轮转一份，审计失败绝不阻断工具 */
+  private auditMcp(event: McpAuditEvent): void {
+    try {
+      const file = join(app.getPath('userData'), 'mcp-audit.jsonl')
+      try {
+        if (existsSync(file) && statSync(file).size > 5 * 1024 * 1024) {
+          renameSync(file, `${file}.1`)
+        }
+      } catch {
+        /* 轮转失败就继续追加 */
+      }
+      appendFileSync(file, `${JSON.stringify(event)}\n`, 'utf-8')
+    } catch {
+      /* 审计失败不影响 MCP 调用 */
+    }
+  }
+
+  /** E-17：登记撤销点；内存栈只在本次运行内有效，重启后需从审计日志人工恢复 */
+  private recordMcpUndo(entry: Omit<McpUndoEntry, 'id' | 'at'>): string {
+    const id = randomUUID()
+    this.mcpUndoStack.unshift({ ...entry, id, at: Date.now() })
+    if (this.mcpUndoStack.length > 20) this.mcpUndoStack.length = 20
+    return id
+  }
+
+  private undoLastMcp(): McpUndoEntry | undefined {
+    return this.mcpUndoStack.shift()
   }
 
   private recordClient(req: IncomingMessage): void {
@@ -450,6 +496,13 @@ export class ClipServer {
           photos: photoRepository,
           addBookmark: addBookmarkService,
           enqueue: (id) => getAssetProcessingRef()?.enqueue(id),
+          folders: photoFolderRepository,
+          smartAlbums: smartAlbumRepository,
+          annotations: photoAnnotationRepository,
+          audit: (event) => this.auditMcp(event),
+          recordUndo: (entry) => this.recordMcpUndo(entry),
+          undoLast: () => this.undoLastMcp(),
+          listUndo: () => this.mcpUndoStack.slice(),
           isLocked: isLibraryLocked,
           // get_image（AI 看图工作流 M1）：照 thumb:// 协议同语义解析图片路径——
           // 缩略图缓存未命中现场生成；original 直取库里登记的 file_path
