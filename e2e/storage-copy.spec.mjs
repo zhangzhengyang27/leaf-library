@@ -115,10 +115,9 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
     const page = await launch()
 
     // ── 1. 导入即复制：库内 images/<YYMM>/<uuid8>_原名，source_path 记下出处 ──
-    const [photo] = await page.evaluate(
-      async (p) => await window.api.photos.importPaths([p]),
-      original
-    )
+    const photo = (
+      await page.evaluate(async (p) => await window.api.photos.importPaths([p]), original)
+    ).photos[0]
     expect(photo.filePath, '副本落在库内').toContain(join(libraryDir, 'images'))
     expect(basename(photo.filePath), '副本保留原名（前缀乱码会直接出现在卡片标题上）').toBe(
       '原始素材.txt'

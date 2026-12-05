@@ -83,10 +83,9 @@ test.beforeAll(async () => {
   const docx = join(work, 'sample.docx')
   copyFileSync(DOCX_FIXTURE, docx)
   // evaluate 的第二个实参就是页面函数的唯一入参，不能再包一层数组
-  const [imported] = await page.evaluate(
-    async (p) => await window.api.photos.importPaths([p]),
-    docx
-  )
+  const imported = (
+    await page.evaluate(async (p) => await window.api.photos.importPaths([p]), docx)
+  ).photos[0]
   if (!imported) throw new Error('importPaths 未返回导入结果')
   importedId = imported.id
 
@@ -219,7 +218,9 @@ test('G3：color_close 在生产构建的主进程里注册成功（单测走的
     .png()
     .toFile(png)
 
-  const [imported] = await page.evaluate(async (p) => await window.api.photos.importPaths([p]), png)
+  const imported = (
+    await page.evaluate(async (p) => await window.api.photos.importPaths([p]), png)
+  ).photos[0]
   expect(imported).toBeTruthy()
 
   // 主色由后台分析管线回填，轮询等它出现

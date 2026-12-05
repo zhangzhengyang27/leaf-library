@@ -198,6 +198,6 @@ jobs:
       - name: electron-vite build
         run: pnpm exec electron-vite build
 
-      - name: E2E core (10 specs)
+      - name: E2E core (12 specs)
         run: xvfb-run -a pnpm test:e2e:core
 
