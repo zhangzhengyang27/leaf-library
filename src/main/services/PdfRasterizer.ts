@@ -27,6 +27,17 @@ export async function renderPdfFirstPage(
   outPngPath: string,
   maxEdge = 2048
 ): Promise<{ width: number; height: number }> {
+  const { buffer, width, height } = await renderPdfPagePngBuffer(pdfPath, 1, maxEdge)
+  await writeFile(outPngPath, buffer)
+  return { width, height }
+}
+
+/** 渲染指定页（1 起）为 PNG buffer，供文档正文 OCR 复用 */
+export async function renderPdfPagePngBuffer(
+  pdfPath: string,
+  pageNumber = 1,
+  maxEdge = 2048
+): Promise<{ buffer: Buffer; width: number; height: number; pageCount: number }> {
   const data = new Uint8Array(await readFile(pdfPath))
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   // v6 起销毁接口在 loadingTask 上（doc.destroy 已移除）
@@ -48,7 +59,7 @@ export async function renderPdfFirstPage(
   })
   const doc = await loadingTask.promise
   try {
-    const page = await doc.getPage(1)
+    const page = await doc.getPage(Math.max(1, Math.min(pageNumber, doc.numPages)))
     const base = page.getViewport({ scale: 1 })
     const scale = Math.min(maxEdge / Math.max(base.width, base.height), 2)
     const viewport = page.getViewport({ scale })
@@ -60,8 +71,12 @@ export async function renderPdfFirstPage(
       canvasContext: context as unknown as CanvasRenderingContext2D,
       viewport
     }).promise
-    await writeFile(outPngPath, canvas.toBuffer('image/png'))
-    return { width: Math.ceil(viewport.width), height: Math.ceil(viewport.height) }
+    return {
+      buffer: canvas.toBuffer('image/png'),
+      width: Math.ceil(viewport.width),
+      height: Math.ceil(viewport.height),
+      pageCount: doc.numPages
+    }
   } finally {
     await loadingTask.destroy().catch(() => {})
   }

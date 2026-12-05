@@ -12,9 +12,13 @@
  * TEXT 组直读 utf8。明确不支持 legacy .doc/.xls/.ppt（officeparser 无 OLE2 解析）。
  */
 import { readFile, stat } from 'fs/promises'
+import { join } from 'path'
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
 import { photoRepository, type PhotoRepository } from '../db/repos/PhotoRepository'
+import { ocrService } from './OcrService'
+import { renderPdfPagePngBuffer } from './PdfRasterizer'
+import { getPdfjsDistRoot } from '../utils/pdfjsResources'
 
 /** DocTextService 用到的那一小片仓库面（便于单测注入真库） */
 type DocTextRepo = Pick<
@@ -48,6 +52,9 @@ const MAX_CODE_SOURCE_BYTES = 64 * 1024
  * 20k 字符已覆盖绝大多数文档的"可搜索主体"，超出部分截断。
  */
 const MAX_TEXT_CHARS = 20_000
+
+/** 网页类要剥标签：否则 <script>/<style> 的源码会被当正文索引，搜 function/color 命中一堆网页 */
+const MARKUP_EXTENSIONS = ['html', 'htm']
 
 /**
  * 视为「瞬时故障、下次该重试」的错误码：留 NULL 不认账。
@@ -149,8 +156,13 @@ export class DocTextService {
           return
         }
       }
-      const text = await extractTextOf(photo.filePath)
-      this.photos.updateDocText(photoId, text.slice(0, MAX_TEXT_CHARS).trim())
+      const result = await extractTextDetailed(photo.filePath)
+      if (result.encrypted) {
+        this.photos.updateDocText(photoId, '')
+        this.photos.setAnalysisStage(photoId, 'doc', 'failed', '文档已加密，未索引')
+        return
+      }
+      this.photos.updateDocText(photoId, result.text.slice(0, MAX_TEXT_CHARS).trim())
       this.photos.setAnalysisStage(photoId, 'doc', 'done')
     } catch (err) {
       const code = (err as { code?: string }).code ?? ''
@@ -168,32 +180,144 @@ export class DocTextService {
   }
 }
 
-/**
- * 按扩展名取正文：纯文本直读，officeparser 组懒加载（首次用到才进解析器代码）。
- * 单独导出，不依赖 electron/pref，便于单测与「按文件夹重建索引」复用。
- */
-/** 网页类要剥标签：否则 <script>/<style> 的源码会被当正文索引，搜 function/color 命中一堆网页 */
-const MARKUP_EXTENSIONS = ['html', 'htm']
+/** 文档正文抽取结果：encrypted 只用于阶段状态，不落 doc_text */
+export interface DocTextResult {
+  text: string
+  encrypted?: boolean
+  /** 判定为扫描件（文本层几乎为空），可能已用 OCR 补过 */
+  scanned?: boolean
+  pages?: number
+  /** 解析器非致命告警（加密/表格超限等），进日志不进正文 */
+  warnings?: string[]
+}
 
-export async function extractTextOf(filePath: string): Promise<string> {
+/** PDF 正文最多取前 100 页；扫描件 OCR 最多 5 页，避免大图集把导入拖死 */
+const MAX_PDF_PAGES = 100
+const MAX_PDF_OCR_PAGES = 5
+const PDF_TEXT_MIN_PER_PAGE = 8
+
+/** 按扩展名取正文：PDF 自己走 pdfjs（能判加密/扫描件/页数），其余走 officeparser。 */
+export async function extractTextDetailed(filePath: string): Promise<DocTextResult> {
   const ext = extensionOf(filePath)
-  // 纯文本直读：TEXT 组 + 代码组（isTextFile 是这两者的单源，别在这儿再抄一份列表）
-  if (isTextFile(filePath)) {
-    const raw = await readFile(filePath, 'utf8')
-    if (!MARKUP_EXTENSIONS.includes(ext)) return normalize(raw)
-    const { default: sanitizeHtml } = await import('sanitize-html')
-    // allowedTags: [] 走的是真 HTML 解析器（tree-parser），正则删标签会漏掉
-    // 未闭合标签与属性里的尖括号；非标签文本拼成纯文本
-    const text = sanitizeHtml(raw, { allowedTags: [], allowedAttributes: {} })
-    return normalize(decodeBasicEntities(text))
+  if (ext === 'pdf') return extractPdfText(filePath)
+  if (isTextFile(filePath)) return { text: await extractPlainText(filePath) }
+  if (!OFFICE_DOC_EXTENSIONS.includes(ext)) return { text: '' }
+  return extractOfficeText(filePath)
+}
+
+async function extractPlainText(filePath: string): Promise<string> {
+  const ext = extensionOf(filePath)
+  const raw = await readFile(filePath, 'utf8')
+  if (!MARKUP_EXTENSIONS.includes(ext)) return normalize(raw)
+  const { default: sanitizeHtml } = await import('sanitize-html')
+  // allowedTags: [] 走的是真 HTML 解析器（tree-parser），正则删标签会漏掉
+  // 未闭合标签与属性里的尖括号；非标签文本拼成纯文本
+  const text = sanitizeHtml(raw, { allowedTags: [], allowedAttributes: {} })
+  return normalize(decodeBasicEntities(text))
+}
+
+async function extractPdfText(filePath: string): Promise<DocTextResult> {
+  const data = new Uint8Array(await readFile(filePath))
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const resRoot = getPdfjsDistRoot()
+  const loadingTask = pdfjs.getDocument({
+    data,
+    useSystemFonts: true,
+    ...(resRoot
+      ? {
+          cMapUrl: `${join(resRoot, 'cmaps')}/`,
+          standardFontDataUrl: `${join(resRoot, 'standard_fonts')}/`,
+          wasmUrl: `${join(resRoot, 'wasm')}/`,
+          iccUrl: `${join(resRoot, 'iccs')}/`
+        }
+      : {})
+  })
+  let doc: Awaited<typeof loadingTask.promise>
+  try {
+    doc = await loadingTask.promise
+  } catch (err) {
+    // pdfjs 的加密文档在 getDocument 阶段就 reject；不把它当“读取失败”反复重试
+    if ((err as { name?: string }).name === 'PasswordException') {
+      return { text: '', encrypted: true }
+    }
+    throw err
   }
-  if (!OFFICE_DOC_EXTENSIONS.includes(ext)) return ''
+  try {
+    const pageCount = doc.numPages
+    const pages = Math.min(pageCount, MAX_PDF_PAGES)
+    const parts: string[] = []
+    for (let i = 1; i <= pages; i++) {
+      const page = await doc.getPage(i)
+      const content = await page.getTextContent()
+      const line = content.items
+        .map((it) => ('str' in it ? String(it.str) : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (line) parts.push(line)
+    }
+    let text = normalize(parts.join('\n\n'))
+    let scanned = text.length < Math.max(20, pages * PDF_TEXT_MIN_PER_PAGE)
+    let ocrEnabled = false
+    try {
+      ocrEnabled = ocrService.isEnabled()
+    } catch {
+      // 单测/未初始化数据库时没有 pref；按关闭处理，正文抽取本身不受影响
+    }
+    if (scanned && ocrEnabled) {
+      const ocrParts: string[] = []
+      const ocrPages = Math.min(pageCount, MAX_PDF_OCR_PAGES)
+      for (let i = 1; i <= ocrPages; i++) {
+        try {
+          const rendered = await renderPdfPagePngBuffer(filePath, i, 2000)
+          const result = await ocrService.recognizeImageBuffer(rendered.buffer)
+          if (result.text.trim()) ocrParts.push(result.text.trim())
+        } catch (err) {
+          console.warn(`[DocText] 扫描 PDF OCR 失败 page=${i}:`, (err as Error).message)
+        }
+      }
+      if (ocrParts.length) {
+        text = normalize(ocrParts.join('\n\n'))
+        scanned = false
+      }
+    }
+    return { text, scanned, pages: pageCount }
+  } finally {
+    await loadingTask.destroy().catch(() => {})
+  }
+}
+
+async function extractOfficeText(filePath: string): Promise<DocTextResult> {
   const { parseOffice } = await import('officeparser')
-  const ast = await parseOffice(filePath)
-  // v8 的生成器返回 { value, messages }（不是裸字符串）；兼容 string 形态以防版本回摆
-  const out = (await ast.to('text')) as unknown
-  const value = typeof out === 'string' ? out : ((out as { value?: unknown })?.value ?? '')
-  return normalize(String(value))
+  const warnings: string[] = []
+  try {
+    const ast = await parseOffice(filePath, {
+      password: '',
+      onWarning: (issue) => {
+        if (issue?.code) warnings.push(String(issue.code))
+      }
+    })
+    // 表格按行列排版输出（TextGenerator 的 preserveLayout）；加密文档抛结构化错误码
+    const out = (await ast.to('text', { textConfig: { preserveLayout: true } })) as unknown
+    const value = typeof out === 'string' ? out : ((out as { value?: unknown })?.value ?? '')
+    const result: DocTextResult = { text: normalize(String(value)) }
+    if (warnings.length) result.warnings = [...new Set(warnings)].slice(0, 20)
+    return result
+  } catch (err) {
+    const code = (err as { officeIssue?: { code?: string } }).officeIssue?.code
+    if (code === 'PASSWORD_REQUIRED' || code === 'PASSWORD_INCORRECT') {
+      return { text: '', encrypted: true }
+    }
+    throw err
+  }
+}
+
+/**
+ * 按扩展名取正文的兼容入口（测试/旧调用方）。
+ * 新代码需要加密/扫描件标记时用 extractTextDetailed。
+ */
+export async function extractTextOf(filePath: string): Promise<string> {
+  return (await extractTextDetailed(filePath)).text
 }
 
 /** sanitize-html 不把文本节点里的实体解回来，留 &amp; 会让"搜 & 搜不到" */

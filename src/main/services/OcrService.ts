@@ -200,6 +200,11 @@ export class OcrService {
     }
   }
 
+  /** D-13：扫描 PDF 逐页 OCR 复用同一个 worker；只入内存，不落 photo_ocr 队列 */
+  async recognizeImageBuffer(buf: Buffer): Promise<OcrResult> {
+    return this.recognizeBuffer(buf)
+  }
+
   /** D-12：低置信且几乎没字时试 90/180/270，取最高置信度；结果是纯函数语义，可单测 */
   static bestOf(results: OcrResult[]): OcrResult {
     let best: OcrResult = { text: '', confidence: -1 }
