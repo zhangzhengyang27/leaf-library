@@ -6,6 +6,7 @@
 import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import { v4 as uuidv4 } from 'uuid'
+import { clampToWorkArea } from '../utils/pinBounds'
 
 interface PinPayload {
   dataUrl: string
@@ -41,11 +42,27 @@ export function createPinWindow(payload: PinPayload): string {
     }
   })
   win.setMenu(null)
-  win.setAlwaysOnTop(true, 'floating')
-  // C-12：macOS 全屏应用上方也能看到贴图；Windows 由 floating 层处理
+  win.setMinimumSize(60, 60)
+  win.setAlwaysOnTop(true, process.platform === 'darwin' ? 'floating' : 'screen-saver')
+  // C-12：macOS 全屏应用上方也能看到贴图；Windows 由 topmost 层处理
   if (process.platform === 'darwin') {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
   }
+  // C-12：跨屏拖动时按落点显示器工作区夹紧，避免整窗被拖到屏幕外找不回来
+  win.on('will-move', (event, newBounds) => {
+    const display = screen.getDisplayMatching(newBounds)
+    const clamped = clampToWorkArea(
+      newBounds.x,
+      newBounds.y,
+      newBounds.width,
+      newBounds.height,
+      display.workArea
+    )
+    if (clamped.x !== newBounds.x || clamped.y !== newBounds.y) {
+      event.preventDefault()
+      win.setBounds({ ...newBounds, ...clamped })
+    }
+  })
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (devUrl) {
     void win.loadURL(`${devUrl}/capture.html#pin?pid=${id}`)
