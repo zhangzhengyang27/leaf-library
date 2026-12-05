@@ -34,6 +34,8 @@ const props = defineProps<{
   count?: number
   dropTarget?: boolean
   dragOver?: boolean
+  /** G-10：拖拽落点语义，move=库内移动，copy=外部文件导入 */
+  dragOverKind?: 'move' | 'copy' | null
   /** R5 文件夹封面缩略图（存在时替代图标） */
   coverUrl?: string
   /** G7：该行有子级（渲染折叠箭头） */
@@ -185,6 +187,17 @@ const vEditFocus = {
         class="shrink-0"
       />
       <span class="min-w-0 flex-1 truncate text-[13px] leading-none">{{ item.title }}</span>
+      <span
+        v-if="dragOver && dragOverKind"
+        class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none"
+        :class="
+          dragOverKind === 'copy'
+            ? 'bg-emerald-500/15 text-emerald-500'
+            : 'bg-brand-500/15 text-brand-500'
+        "
+      >
+        {{ dragOverKind === 'copy' ? '复制到' : '移动到' }}
+      </span>
       <span
         v-if="(count ?? item.count) !== undefined && (count ?? item.count)! > 0"
         class="shrink-0 text-[12px] tabular-nums"

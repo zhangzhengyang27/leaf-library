@@ -1365,12 +1365,40 @@ function openTrashMenu(e: MouseEvent): void {
 // ── 拖拽落点（文件夹）──
 
 const dragOverKey = ref<string | null>(null)
+const dragOverKind = ref<'move' | 'copy' | null>(null)
 
 function hasPhotoPayload(e: DragEvent): boolean {
   return e.dataTransfer?.types.includes('application/x-leaf-photos') === true
 }
-function onDrop(item: TreeItem, e: DragEvent): void {
+
+/** G-10：落点提示——库内拖动显示“移动到”，外部文件显示“复制到”，并同步系统光标 */
+function onRowDragOver(item: TreeItem, e: DragEvent): void {
+  dragOverKey.value = item.key
+  if (hasPhotoPayload(e)) {
+    dragOverKind.value = 'move'
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  } else if (e.dataTransfer?.types.includes('Files')) {
+    dragOverKind.value = 'copy'
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+  } else {
+    dragOverKind.value = null
+  }
+}
+
+function clearDragOver(): void {
   dragOverKey.value = null
+  dragOverKind.value = null
+}
+
+/** G-10：拖拽中按 Esc 取消高亮（不吞事件，避免影响其他 Esc 行为） */
+function onDragEscape(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && dragOverKey.value) clearDragOver()
+}
+onMounted(() => window.addEventListener('keydown', onDragEscape, true))
+onUnmounted(() => window.removeEventListener('keydown', onDragEscape, true))
+
+function onDrop(item: TreeItem, e: DragEvent): void {
+  clearDragOver()
   if (!hasPhotoPayload(e)) {
     // 外部（Finder）拖入：落到哪一行就导入哪个文件夹（Eagle uploadFolderToSidebar(path, parent)）。
     // 必须 stopPropagation：否则 window 级 drop 会再导一遍，而且落点是「当前视图」不是这一行
@@ -1557,14 +1585,15 @@ function onDrop(item: TreeItem, e: DragEvent): void {
             :depth="node.depth"
             :drop-target="true"
             :drag-over="dragOverKey === node.item.key"
+            :drag-over-kind="dragOverKey === node.item.key ? dragOverKind : null"
             :editing="renamingFolderId === node.item.key.slice(7)"
             @open="openItem(node.item)"
             @toggle-expand="toggleFolderExpand(node.item.key.slice(7))"
             @contextmenu="openFolderMenu(node.item, $event)"
             @edit-commit="commitFolderRename(node.item.key.slice(7), $event)"
             @edit-cancel="cancelFolderRename"
-            @drag-over="dragOverKey = node.item.key"
-            @drag-leave="dragOverKey === node.item.key && (dragOverKey = null)"
+            @drag-over="onRowDragOver(node.item, $event)"
+            @drag-leave="dragOverKey === node.item.key && clearDragOver()"
             @drop="onDrop(node.item, $event)"
           />
         </template>
