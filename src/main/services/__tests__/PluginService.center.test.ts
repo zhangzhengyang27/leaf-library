@@ -303,4 +303,3 @@ describe('PluginService · .leafplugin 导入', () => {
     expect(existsSync(join(root, 'nice', 'manifest.json'))).toBe(true) // 未被覆盖
   })
 })
-

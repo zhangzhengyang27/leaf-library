@@ -2960,7 +2960,9 @@ onBeforeUnmount(() => {
                   {{ m.model }} · {{ m.calls }} 次 · ¥{{ m.estimatedCost.toFixed(4) }}
                 </span>
               </div>
-              <div class="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-0 px-3 py-2">
+              <div
+                class="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-0 px-3 py-2"
+              >
                 <div>
                   <div class="text-[11px] font-medium text-fg-primary">仅本地处理</div>
                   <div class="text-[10px] text-fg-tertiary">
@@ -2988,7 +2990,8 @@ onBeforeUnmount(() => {
                     class="flex items-center justify-between gap-2 rounded bg-surface-1 px-2 py-1 text-[10px]"
                   >
                     <span class="text-fg-secondary">
-                      {{ p.name }} · {{ p.models.length ? p.models.slice(0, 3).join('、') : '无模型' }}
+                      {{ p.name }} ·
+                      {{ p.models.length ? p.models.slice(0, 3).join('、') : '无模型' }}
                     </span>
                     <button
                       type="button"
@@ -3007,7 +3010,8 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
-                数据去向：文本与视觉请求只发往你在本页配置的 endpoint；向量索引在本地 CLIP 模型完成，不上传图片。
+                数据去向：文本与视觉请求只发往你在本页配置的 endpoint；向量索引在本地 CLIP
+                模型完成，不上传图片。
               </p>
               <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
                 <span>预算上限 ¥</span>
@@ -3307,8 +3311,8 @@ onBeforeUnmount(() => {
         <p>
           内存中最近 <b class="text-fg-primary">{{ logPreview.total }}</b> 条：错误
           {{ logPreview.error }} · 警告 {{ logPreview.warn }} · 信息 {{ logPreview.info }}。
-          导出时会自动把 home/userData 路径、URL token、Authorization/Bearer 替换为
-          ~ / &lt;userData&gt; / &lt;redacted&gt;。
+          导出时会自动把 home/userData 路径、URL token、Authorization/Bearer 替换为 ~ /
+          &lt;userData&gt; / &lt;redacted&gt;。
         </p>
         <label class="flex items-center gap-2 rounded-md border border-line-subtle px-3 py-2">
           <input v-model="logOnlyErrors" type="checkbox" />

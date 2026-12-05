@@ -578,4 +578,3 @@ function jumpToTagFilter(tag: TagSummary): void {
   pointer-events: none;
 }
 </style>
-

@@ -218,9 +218,8 @@ test('G3：color_close 在生产构建的主进程里注册成功（单测走的
     .png()
     .toFile(png)
 
-  const imported = (
-    await page.evaluate(async (p) => await window.api.photos.importPaths([p]), png)
-  ).photos[0]
+  const imported = (await page.evaluate(async (p) => await window.api.photos.importPaths([p]), png))
+    .photos[0]
   expect(imported).toBeTruthy()
 
   // 主色由后台分析管线回填，轮询等它出现

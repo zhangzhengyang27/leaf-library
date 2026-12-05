@@ -67,12 +67,7 @@ async function probe(
 export async function probeLocalModels(): Promise<LocalModelProvider[]> {
   return Promise.all([
     probe('ollama', 'Ollama', 'http://127.0.0.1:11434/v1', 'http://127.0.0.1:11434/api/tags'),
-    probe(
-      'lmstudio',
-      'LM Studio',
-      'http://127.0.0.1:1234/v1',
-      'http://127.0.0.1:1234/v1/models'
-    ),
+    probe('lmstudio', 'LM Studio', 'http://127.0.0.1:1234/v1', 'http://127.0.0.1:1234/v1/models'),
     probe('llamacpp', 'llama.cpp', 'http://127.0.0.1:8080/v1', 'http://127.0.0.1:8080/v1/models')
   ])
 }

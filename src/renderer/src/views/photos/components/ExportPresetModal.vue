@@ -64,7 +64,8 @@
           （文件名、尺寸、标签、评分、备注、拍摄时间），客户拿到即可对账。
         </template>
         <template v-else-if="preset === 'gallery'">
-          生成静态 <code>index.html</code> 画廊：图片用相对路径、无脚本，整个目录压缩后即可发给客户；
+          生成静态
+          <code>index.html</code> 画廊：图片用相对路径、无脚本，整个目录压缩后即可发给客户；
           密码/过期/评论需要服务端，不在这一版。
         </template>
         <template v-else-if="preset === 'web'">

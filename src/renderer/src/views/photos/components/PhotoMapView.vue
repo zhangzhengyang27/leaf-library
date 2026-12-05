@@ -253,4 +253,3 @@ onUnmounted(() => {
   transform: scale(1.1);
 }
 </style>
-

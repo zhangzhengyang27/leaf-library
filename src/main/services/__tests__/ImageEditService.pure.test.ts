@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../db/repos', () => ({ photoRepository: { getPhotoById: () => null, update: vi.fn() } }))
+vi.mock('../../db/repos', () => ({
+  photoRepository: { getPhotoById: () => null, update: vi.fn() }
+}))
 vi.mock('../ThumbnailService', () => ({ getThumbnailService: () => ({ invalidate: vi.fn() }) }))
 vi.mock('../../stores', () => ({ photoStore: { get: () => undefined } }))
 vi.mock('../assetProcessingRef', () => ({ getAssetProcessingRef: () => null }))

@@ -38,12 +38,12 @@ describe('I-12 bookmark offscreen hardening policy', () => {
   it('C-05 第三方脚本/请求与常见追踪域被拦，同源资源和 CDN 图片保留', () => {
     expect(isTrackerHost('www.google-analytics.com')).toBe(true)
     expect(isTrackerHost('cdn.example.com')).toBe(false)
-    expect(shouldBlockCaptureRequest('example.com', 'https://cdn.example.com/photo.jpg', 'image')).toBe(
-      false
-    )
-    expect(shouldBlockCaptureRequest('example.com', 'https://cdn.example.com/app.js', 'script')).toBe(
-      true
-    )
+    expect(
+      shouldBlockCaptureRequest('example.com', 'https://cdn.example.com/photo.jpg', 'image')
+    ).toBe(false)
+    expect(
+      shouldBlockCaptureRequest('example.com', 'https://cdn.example.com/app.js', 'script')
+    ).toBe(true)
     expect(shouldBlockCaptureRequest('example.com', 'https://example.com/app.js', 'script')).toBe(
       false
     )
