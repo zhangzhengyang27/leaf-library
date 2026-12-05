@@ -102,6 +102,34 @@ jobs:
       # 包装 + 重新设计，暂不集成到 CI 主流程。
       # 本地命令：pnpm build && pnpm test:e2e:smoke
 
+  bench:
+    name: Search Bench (100k)
+    runs-on: ubuntu-latest
+    needs: [lint]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      # D-17：10 万条合成库，固定查询集；p95 / 插入吞吐 / 堆增量任一项超阈值即红。
+      - name: Search scale benchmark
+        env:
+          SEARCH_BENCH: '1'
+          SEARCH_BENCH_N: '100000'
+        run: pnpm exec vitest run src/main/db/__tests__/searchScale.bench.test.ts
+
   build:
     name: Build (Linux)
     runs-on: ubuntu-latest
