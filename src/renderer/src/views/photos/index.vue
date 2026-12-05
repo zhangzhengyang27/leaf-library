@@ -101,6 +101,7 @@
               :selected-set="selectedSet"
               :is-selection-mode="isSelectionMode"
               :loading="loading"
+              :error="loadError"
               :mode="filters.isTrashView.value ? 'trash' : 'normal'"
               :empty-search="filters.isSearchMode.value"
               :has-more="hasMoreForView"
@@ -120,6 +121,7 @@
               @rename-commit="onRenameCommit"
               @rename-cancel="renamingId = null"
               @load-more="onLoadMore"
+              @retry="data.loadPhotos"
               @clear-search="clearSearchAndFilters"
             />
             <PhotoGrid
@@ -129,6 +131,7 @@
               :selected-set="selectedSet"
               :is-selection-mode="isSelectionMode"
               :loading="loading"
+              :error="loadError"
               :layout="effectiveLayout"
               :thumb-size="filters.tab.value.thumbSize"
               :display="filters.viewDisplay.value"
@@ -139,6 +142,7 @@
               :renaming-id="renamingId"
               :folders="folderCards"
               :selected-folder-ids="selectedFolderIds"
+              @retry="data.loadPhotos"
               @load-more="onLoadMore"
               @rename-commit="onRenameCommit"
               @rename-cancel="renamingId = null"
@@ -358,7 +362,7 @@ const keyboard = usePhotoKeyboard()
 const { pendingConfirm } = useDialogs()
 
 // ── 模板需要的解构（保持模板与旧版相近）──
-const { loading, allPhotos, dictionaryTags } = data
+const { loading, loadError, allPhotos, dictionaryTags } = data
 const { previewPhoto } = preview
 const {
   locked,

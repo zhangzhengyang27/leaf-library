@@ -1,20 +1,27 @@
 <template>
   <div class="map-view relative h-full w-full">
     <div ref="mapEl" class="absolute inset-0" />
-    <!-- 无 GPS 数据 -->
+    <!-- 无 GPS 数据：G-09 统一空态 -->
     <div
       v-if="!loading && gpsCount === 0"
-      class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface-0 text-fg-muted"
+      class="absolute inset-0 z-10 flex items-center justify-center bg-surface-0"
     >
-      <div class="text-5xl mb-3">🗺️</div>
-      <div class="text-lg mb-1">没有带 GPS 信息的图片</div>
-      <div class="text-sm">手机拍摄的照片通常带定位；截图和网络图片一般没有</div>
+      <EmptyState
+        compact
+        emoji="🗺️"
+        title="没有带 GPS 信息的图片"
+        description="手机拍摄的照片通常带定位；截图和网络图片一般没有"
+      />
     </div>
     <div
       v-if="loading"
-      class="absolute inset-0 z-10 flex items-center justify-center bg-surface-0 text-fg-muted"
+      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-surface-0 text-fg-muted"
     >
-      正在加载地图…
+      <span
+        class="size-6 animate-spin rounded-full border-2 border-line-strong border-t-brand-500 motion-reduce:animate-none"
+        aria-hidden="true"
+      />
+      <span class="text-sm">正在加载地图…</span>
     </div>
   </div>
 </template>
@@ -24,6 +31,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Map as MLMap, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
 import Supercluster from 'supercluster'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import EmptyState from '@components/ui/EmptyState.vue'
 import type { Photo } from '../../../types/photo'
 
 const props = defineProps<{

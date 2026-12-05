@@ -10,6 +10,9 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
 import UBadge from '@components/ui/UBadge.vue'
+import EmptyState from '@components/ui/EmptyState.vue'
+import ErrorState from '@components/ui/ErrorState.vue'
+import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
 import { KIND_LABELS } from '@shared/assetTypes'
 
 interface StatsDetail {
@@ -36,7 +39,9 @@ const stats = ref<StatsDetail | null>(null)
 const loading = ref(true)
 const error = ref('')
 
-onMounted(async () => {
+async function loadStats(): Promise<void> {
+  loading.value = true
+  error.value = ''
   try {
     stats.value = await window.api.photos.getStats()
   } catch (err) {
@@ -44,7 +49,9 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadStats)
 
 function fmtBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -102,14 +109,23 @@ const maxRating = computed(() =>
       <UBadge variant="brand">统计</UBadge>
     </div>
 
-    <!-- 加载 / 空态 -->
-    <div v-if="loading" class="py-20 text-center text-sm text-fg-muted">正在统计…</div>
-    <div v-else-if="error" class="py-20 text-center text-sm text-danger">
-      统计加载失败：{{ error }}
-    </div>
-    <div v-else-if="!stats || stats.total === 0" class="py-20 text-center text-sm text-fg-muted">
-      图库还是空的，导入一些素材后这里会有更多统计。
-    </div>
+    <!-- 加载 / 失败 / 空态：G-09 统一骨架、重试与 EmptyState -->
+    <LoadingSkeleton v-if="loading" variant="stats" />
+    <ErrorState
+      v-else-if="error"
+      title="统计加载失败"
+      :description="error"
+      retry-label="重新统计"
+      @retry="loadStats"
+    />
+    <EmptyState
+      v-else-if="!stats || stats.total === 0"
+      emoji="📊"
+      title="图库还是空的"
+      description="导入一些素材后，这里会显示类型、格式、大小、导入趋势与评分分布。"
+      primary-label="去导入素材"
+      @primary="goBack"
+    />
 
     <template v-else>
       <!-- 概览卡 -->

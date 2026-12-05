@@ -14,30 +14,20 @@
       </button>
     </div>
 
-    <!-- 加载状态 -->
-    <div v-if="loading" class="flex justify-center items-center py-20">
-      <div class="text-gray-500">正在扫描相似图片...</div>
-    </div>
+    <!-- 加载状态：G-09 统一骨架 -->
+    <LoadingSkeleton v-if="loading" variant="list" :count="6" />
 
-    <!-- 空状态 -->
-    <div
+    <!-- 空状态：G-09 统一 EmptyState -->
+    <EmptyState
       v-else-if="groups.length === 0"
-      class="flex flex-col justify-center items-center py-20 text-gray-500"
-    >
-      <div class="text-6xl mb-4">✨</div>
-      <div class="text-xl mb-2">
-        {{ ignoredCount > 0 ? `已忽略 ${ignoredCount} 组` : '没有发现相似/重复图片' }}
-      </div>
-      <div v-if="ignoredCount > 0" class="text-sm mb-3">忽略规则会跨扫描保留</div>
-      <div v-else class="text-sm">感知哈希距离 ≤ {{ threshold }} 的图片会被归为一组</div>
-      <button
-        v-if="ignoredCount > 0"
-        class="mt-3 rounded-md border border-line-subtle bg-surface-1 px-3 py-1.5 text-xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
-        @click="$emit('restore-ignored')"
-      >
-        恢复忽略并重新扫描
-      </button>
-    </div>
+      :emoji="ignoredCount > 0 ? '♻️' : '✨'"
+      :title="ignoredCount > 0 ? `已忽略 ${ignoredCount} 组` : '没有发现相似/重复图片'"
+      :description="
+        ignoredCount > 0 ? '忽略规则会跨扫描保留' : `感知哈希距离 ≤ ${threshold} 的图片会被归为一组`
+      "
+      :secondary-label="ignoredCount > 0 ? '恢复忽略并重新扫描' : ''"
+      @secondary="$emit('restore-ignored')"
+    />
 
     <!-- 分组列表 -->
     <div v-else class="space-y-4">
@@ -75,13 +65,13 @@
       <div
         v-for="(group, gi) in groups"
         :key="gi"
-        class="rounded-xl border border-gray-200 bg-white overflow-hidden"
+        class="rounded-xl border border-line-subtle bg-surface-1 overflow-hidden"
       >
-        <div class="flex items-center gap-3 px-4 py-2.5 bg-gray-50 border-b border-gray-200">
-          <span class="text-sm font-semibold text-gray-700">
+        <div class="flex items-center gap-3 px-4 py-2.5 bg-surface-2 border-b border-line-subtle">
+          <span class="text-sm font-semibold text-fg-primary">
             第 {{ gi + 1 }} 组 · {{ group.photos.length }} 张相似
           </span>
-          <span class="text-xs text-gray-400">推荐保留分辨率/大小最大的一张</span>
+          <span class="text-xs text-fg-muted">推荐保留分辨率/大小最大的一张</span>
           <div class="flex-1" />
           <button
             class="px-3 py-1.5 rounded-md border border-line-subtle text-fg-secondary text-xs font-medium hover:border-brand-400 hover:text-brand-600 transition-colors"
@@ -100,7 +90,7 @@
         <div class="flex gap-3 p-4 overflow-x-auto">
           <div v-for="photo in group.photos" :key="photo.id" class="relative shrink-0 w-36">
             <div
-              class="aspect-square rounded-lg overflow-hidden bg-gray-200 cursor-pointer"
+              class="aspect-square rounded-lg overflow-hidden bg-surface-2 cursor-pointer"
               @click="$emit('preview-photo', photo)"
             >
               <img
@@ -117,10 +107,10 @@
             >
               保留
             </div>
-            <p class="mt-1 text-xs text-gray-600 truncate" :title="photo.fileName">
+            <p class="mt-1 text-xs text-fg-secondary truncate" :title="photo.fileName">
               {{ photo.fileName }}
             </p>
-            <p class="text-[10px] text-gray-400">{{ formatSize(photo.fileSize) }}</p>
+            <p class="text-[10px] text-fg-muted">{{ formatSize(photo.fileSize) }}</p>
             <button
               v-if="photo.id !== group.keepId"
               class="mt-1 w-full rounded border border-line-subtle px-1 py-0.5 text-[10px] text-fg-muted transition-colors hover:border-brand-400 hover:text-brand-600"
@@ -137,6 +127,8 @@
 
 <script setup lang="ts">
 import type { Photo } from '../../../types/photo'
+import EmptyState from '@components/ui/EmptyState.vue'
+import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
 
 export interface DuplicateGroup {
   photos: Photo[]

@@ -17,8 +17,16 @@
       }"
       aria-hidden="true"
     />
-    <!-- 加载状态 -->
-    <div v-if="loading" class="flex items-center justify-center py-20 text-fg-muted">加载中...</div>
+    <!-- 加载状态：G-09 统一骨架，避免空白/文本跳变 -->
+    <LoadingSkeleton v-if="loading" variant="grid" :count="12" />
+
+    <!-- G-09：失败态 -->
+    <ErrorState
+      v-else-if="error"
+      title="素材加载失败"
+      :description="error"
+      @retry="emit('retry')"
+    />
 
     <!-- 空状态（二十四轮对齐 Eagle：插画 + 拖放引导 + 双按钮；回收站保留原样；
          文件夹视图有子文件夹卡片时不算空——卡片本身就是内容） -->
@@ -479,6 +487,8 @@ import PhotoGridOverlay from './PhotoGridOverlay.vue'
 import PhotoGridTile from './PhotoGridTile.vue'
 import CardMeta from './CardMeta.vue'
 import FolderCard from './FolderCard.vue'
+import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
+import ErrorState from '@components/ui/ErrorState.vue'
 import { useMarquee } from '../composables/useMarquee'
 import { usePhotoClipboard } from '../composables/usePhotoClipboard'
 import {
@@ -496,6 +506,8 @@ const props = withDefaults(
     selectedSet: Set<string>
     isSelectionMode: boolean
     loading: boolean
+    /** G-09：主视图加载失败原因；非空时渲染统一失败态 */
+    error?: string
     /** normal = 图库；trash = 回收站（点击/选择禁用，悬停出现恢复按钮） */
     mode?: 'normal' | 'trash'
     /** A-04：搜索零结果时给“换关键词”而不是“拖文件进来” */
@@ -520,6 +532,7 @@ const props = withDefaults(
   {
     mode: 'normal',
     emptySearch: false,
+    error: '',
     layout: 'waterfall',
     navActiveId: null,
     thumbSize: 'md',
@@ -1350,6 +1363,8 @@ onUnmounted(() => {
 })
 
 const emit = defineEmits<{
+  /** G-09：失败态重试 */
+  retry: []
   /** 分页化阶段 1：已渲染完所有已加载项且数据源还有下一页 */
   'load-more': []
   'select-photo': [photoId: string, selected: boolean]

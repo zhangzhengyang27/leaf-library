@@ -44,6 +44,8 @@ if (
 }
 
 const loading = ref(false)
+/** G-09：主视图加载失败的原因；由网格/列表统一渲染失败态并提供重试。 */
+const loadError = ref('')
 const sections = ref<PhotoSection[]>([])
 const allPhotos = ref<Photo[]>([])
 const smartAlbums = ref<SmartAlbum[]>([])
@@ -158,6 +160,7 @@ const loadMainPage = async (reset: boolean): Promise<void> => {
   }
   if (!reset && !mainHasMore.value) return
   mainPageInFlight = true
+  if (reset) loadError.value = ''
   try {
     let doReset = reset
     for (;;) {
@@ -188,6 +191,7 @@ const loadMainPage = async (reset: boolean): Promise<void> => {
     }
   } catch (error) {
     console.error('加载图片失败:', error)
+    loadError.value = (error as Error).message
     toast.error('加载图片失败', { description: (error as Error).message })
   } finally {
     mainPageInFlight = false
@@ -200,6 +204,7 @@ const loadMoreMain = (): void => {
 const loadPhotos = async (): Promise<void> => {
   try {
     loading.value = true
+    loadError.value = ''
     // 分页化阶段 2：门控放行 → 主视图窗口取数（流序/分组/组内排序与全量路径一致，
     // 见上方门控注释）；筛选激活时门控为假，走原有全量路径
     if (mainPageGate?.()) {
@@ -227,6 +232,7 @@ const loadPhotos = async (): Promise<void> => {
     void refreshAnnotationCounts(allPhotos.value.map((p) => p.id))
   } catch (error) {
     console.error('加载图片失败:', error)
+    loadError.value = (error as Error).message
     toast.error('加载图片失败', { description: (error as Error).message })
   } finally {
     loading.value = false
@@ -718,6 +724,7 @@ const refreshAnnotationCounts = async (ids: readonly string[]): Promise<void> =>
 
 export function usePhotoData(): {
   loading: typeof loading
+  loadError: typeof loadError
   sections: typeof sections
   allPhotos: typeof allPhotos
   smartAlbums: typeof smartAlbums
@@ -775,6 +782,7 @@ export function usePhotoData(): {
 } {
   return {
     loading,
+    loadError,
     sections,
     allPhotos,
     smartAlbums,

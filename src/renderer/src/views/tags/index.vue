@@ -102,9 +102,7 @@
             @pointerdown="marquee.onPointerDown"
             @contextmenu="onBlankMenu"
           >
-            <div v-if="m.loading.value" class="py-16 text-center text-sm text-fg-muted">
-              加载中…
-            </div>
+            <LoadingSkeleton v-if="m.loading.value" variant="list" :count="8" />
 
             <!-- 空态（Eagle 三变体：全空 / 分类完成 / 搜索无结果）。
                  群组焦点视图例外：Eagle 空群组仍显示「群组名 (0) ＋ 描述」（用户截图
@@ -177,6 +175,7 @@ import TitleBar from '@components/shell/TitleBar.vue'
 import AppIcon from '@components/AppIcon.vue'
 import UButton from '@components/ui/UButton.vue'
 import EmptyState from '@components/ui/EmptyState.vue'
+import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
 import UContextMenu from '@components/ui/UContextMenu.vue'
 import LibraryPanel from '@views/photos/components/LibraryPanel.vue'
 import { useMarquee } from '@views/photos/composables/useMarquee'
