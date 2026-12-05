@@ -15,6 +15,7 @@ import { Map as MLMap, Marker } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Photo } from '../../../types/photo'
 import { KIND_LABELS, isEditableImageFile } from '@shared/assetTypes'
+import { ANALYSIS_STAGE_LABELS, ANALYSIS_STAGES, type AnalysisStage } from '@shared/analysis'
 import { buildItemLink } from '@shared/deepLink'
 import type { PhotoAnnotation } from '@shared/annotations'
 import { usePhotoData } from '../composables/usePhotoData'
@@ -47,6 +48,8 @@ const emit = defineEmits<{
   'add-to-folder': []
   /** F11 收尾：重新定位完成后父级刷新全库 */
   relinked: []
+  /** E-10：重试/忽略分析阶段后父级刷新状态 */
+  'analysis-changed': []
 }>()
 
 const data = usePhotoData()
@@ -56,6 +59,67 @@ const palette = useLibraryCommandPalette()
 
 const photos = computed<Photo[]>(() => props.photos)
 const single = computed<Photo | null>(() => (photos.value.length === 1 ? photos.value[0] : null))
+
+/** E-10：只展示已经跑过、或明确失败/忽略的阶段，避免空面板噪声 */
+const ANALYSIS_STATE_LABELS = {
+  pending: '等待',
+  running: '处理中',
+  done: '完成',
+  failed: '失败',
+  ignored: '已忽略'
+} as const
+
+const analysisRows = computed(() => {
+  const status = single.value?.analysis
+  if (!status) return []
+  return ANALYSIS_STAGES.filter((stage) => status[stage]).map((stage) => ({
+    stage,
+    label: ANALYSIS_STAGE_LABELS[stage],
+    ...status[stage]!
+  }))
+})
+
+const analysisBusy = ref<Record<string, boolean>>({})
+
+function analysisStateClass(state: string): string {
+  if (state === 'failed') return 'text-danger'
+  if (state === 'ignored') return 'text-fg-muted'
+  if (state === 'running') return 'text-fg-brand'
+  if (state === 'done') return 'text-fg-secondary'
+  return 'text-fg-tertiary'
+}
+
+async function retryAnalysis(stage: AnalysisStage): Promise<void> {
+  const id = single.value?.id
+  if (!id || analysisBusy.value[stage]) return
+  analysisBusy.value = { ...analysisBusy.value, [stage]: true }
+  try {
+    const r = await window.api.photos.retryAnalysis(id, stage)
+    if (r.ok) toast.success(`已重新排队：${ANALYSIS_STAGE_LABELS[stage]}`)
+    else toast.error('重试失败', { description: r.error ?? '未知错误' })
+    emit('analysis-changed')
+  } catch (error) {
+    toast.error('重试失败', { description: (error as Error).message })
+  } finally {
+    analysisBusy.value = { ...analysisBusy.value, [stage]: false }
+  }
+}
+
+async function ignoreAnalysis(stage: AnalysisStage): Promise<void> {
+  const id = single.value?.id
+  if (!id || analysisBusy.value[stage]) return
+  analysisBusy.value = { ...analysisBusy.value, [stage]: true }
+  try {
+    const r = await window.api.photos.ignoreAnalysis(id, stage)
+    if (r.ok) toast.success(`已忽略：${ANALYSIS_STAGE_LABELS[stage]}`)
+    else toast.error('忽略失败', { description: r.error ?? '未知错误' })
+    emit('analysis-changed')
+  } catch (error) {
+    toast.error('忽略失败', { description: (error as Error).message })
+  } finally {
+    analysisBusy.value = { ...analysisBusy.value, [stage]: false }
+  }
+}
 
 /** R3：所属文件夹链（根→叶；Leaf 模型为单文件夹归属） */
 const folderChain = computed(() => {
@@ -1273,6 +1337,61 @@ function pickWallpaper(event: MouseEvent): void {
           >
             {{ single.docText }}
           </p>
+        </div>
+
+        <!-- E-10：分析流水线状态（失败可重试/忽略，不必整库重跑） -->
+        <div v-if="analysisRows.length" class="mt-3 border-t border-line-default pt-3">
+          <button
+            type="button"
+            class="mb-1 flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
+            @click="toggleInspectorSection('analysis')"
+          >
+            <span class="text-[10px]">{{ inspectorCollapsed.analysis ? '▸' : '▾' }}</span>
+            <span>分析状态</span>
+          </button>
+          <div v-show="!inspectorCollapsed.analysis" class="flex flex-col gap-1.5">
+            <div
+              v-for="row in analysisRows"
+              :key="row.stage"
+              class="rounded-sm border border-line-default px-2 py-1.5"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] text-fg-secondary">{{ row.label }}</span>
+                <span class="text-[11px]" :class="analysisStateClass(row.state)">
+                  {{ ANALYSIS_STATE_LABELS[row.state] }}
+                </span>
+              </div>
+              <p
+                v-if="row.error"
+                class="mt-0.5 break-words text-[10px] leading-4 text-danger"
+                :title="row.error"
+              >
+                {{ row.error }}
+              </p>
+              <div
+                v-if="row.state === 'failed' || row.state === 'ignored'"
+                class="mt-1 flex items-center gap-2"
+              >
+                <button
+                  type="button"
+                  class="text-[11px] text-fg-brand hover:underline disabled:opacity-50"
+                  :disabled="analysisBusy[row.stage]"
+                  @click="retryAnalysis(row.stage)"
+                >
+                  重试
+                </button>
+                <button
+                  v-if="row.state === 'failed'"
+                  type="button"
+                  class="text-[11px] text-fg-tertiary hover:text-fg-secondary disabled:opacity-50"
+                  :disabled="analysisBusy[row.stage]"
+                  @click="ignoreAnalysis(row.stage)"
+                >
+                  忽略
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 阶段 5.1：检查器插件区块（沙箱 iframe） -->

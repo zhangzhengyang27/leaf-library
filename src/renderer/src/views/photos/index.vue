@@ -171,6 +171,7 @@
       @open-folder="openFolderFromInspector"
       @add-to-folder="actions.openFolderModal()"
       @relinked="loadAll"
+      @analysis-changed="loadAll"
     />
     <FolderInspector
       v-else-if="inspectorFolder && !previewPhoto"

@@ -31,6 +31,13 @@ import { clusterDuplicates, findSimilar, type PhashItem } from '../photoSimilari
 import { kindOfExt, DOC_TEXT_QUERY_EXTENSIONS, type AssetKind } from '@shared/assetTypes'
 import { evaluateRenameTokens, sanitizeFileNameBase } from '@shared/filename'
 import type { SearchHit } from '@shared/searchTypes'
+import {
+  parseAnalysisStatus,
+  type AnalysisStage,
+  type AnalysisStageStatus,
+  type AnalysisState,
+  type AnalysisStatusMap
+} from '@shared/analysis'
 
 export interface Photo {
   id: string
@@ -81,6 +88,8 @@ export interface Photo {
   missingAt?: number // F11：断链标记（扫描时置位，重定位/恢复后清除）
   ocrText?: string // F12：图片内文字（tesseract，搜索/检查器用）
   docText?: string // 迁移 018：文档正文（officeparser，搜索/检查器用）
+  /** E-10：分析流水线各阶段状态（迁移 030；JSON 列） */
+  analysis?: AnalysisStatusMap
   /** D-07：仅搜索页内存态，不落库；卡片显示命中字段/片段 */
   searchHits?: SearchHit[]
 }
@@ -156,6 +165,7 @@ interface PhotoRow {
   missing_at?: number | null
   ocr_text?: string | null
   doc_text?: string | null
+  analysis_status?: string | null
 }
 
 const PHOTO_SELECT = `
@@ -303,6 +313,8 @@ export class PhotoRepository {
       p.missingAt = row.missing_at
     if (row.ocr_text) p.ocrText = row.ocr_text
     if (row.doc_text) p.docText = row.doc_text
+    const analysis = parseAnalysisStatus(row.analysis_status)
+    if (Object.keys(analysis).length > 0) p.analysis = analysis
     return p
   }
 
@@ -1286,6 +1298,79 @@ export class PhotoRepository {
     return r.n
   }
 
+  /**
+   * E-10：写单个分析阶段状态。JSON 列整体重写，阶段数固定为 5，成本可忽略；
+   * error 只在 failed 时保留，避免成功后残留旧错误误导用户。
+   */
+  setAnalysisStage(
+    id: string,
+    stage: AnalysisStage,
+    state: AnalysisState,
+    error?: string | null
+  ): Photo | undefined {
+    const row = this.db.prepare(`SELECT analysis_status FROM photo_photos WHERE id = ?`).get(id) as
+      { analysis_status?: string | null } | undefined
+    if (!row) return undefined
+    const map = parseAnalysisStatus(row.analysis_status)
+    const status: AnalysisStageStatus = {
+      state,
+      at: now(),
+      ...(state === 'failed' && error ? { error: String(error).slice(0, 500) } : {})
+    }
+    map[stage] = status
+    this.db
+      .prepare(`UPDATE photo_photos SET analysis_status = ?, updated_at = ? WHERE id = ?`)
+      .run(JSON.stringify(map), now(), id)
+    return this.getPhotoById(id)
+  }
+
+  /** E-10：库体检用——列出所有含 failed 阶段的素材（扁平到阶段级） */
+  listAnalysisFailed(limit = 200): Array<{
+    photoId: string
+    fileName: string
+    filePath: string
+    stage: AnalysisStage
+    error: string
+    at: number
+  }> {
+    const rows = this.db
+      .prepare(
+        `SELECT id, file_name, file_path, analysis_status FROM photo_photos
+          WHERE deleted_at IS NULL AND analysis_status LIKE '%"state":"failed"%'
+          LIMIT ?`
+      )
+      .all(limit) as Array<{
+      id: string
+      file_name: string
+      file_path: string
+      analysis_status: string | null
+    }>
+    const out: Array<{
+      photoId: string
+      fileName: string
+      filePath: string
+      stage: AnalysisStage
+      error: string
+      at: number
+    }> = []
+    for (const row of rows) {
+      const map = parseAnalysisStatus(row.analysis_status)
+      for (const stage of Object.keys(map) as AnalysisStage[]) {
+        const s = map[stage]
+        if (s?.state !== 'failed') continue
+        out.push({
+          photoId: row.id,
+          fileName: row.file_name,
+          filePath: row.file_path,
+          stage,
+          error: s.error ?? '未知错误',
+          at: s.at
+        })
+      }
+    }
+    return out
+  }
+
   /** 保存文档正文抽取结果（null=清除回待抽取；''=抽过但无正文/不可恢复的失败） */
   updateDocText(id: string, text: string | null): Photo | undefined {
     this.db
@@ -1928,6 +2013,13 @@ export class PhotoRepository {
     this.db
       .prepare(`UPDATE photo_photos SET thumb_status = ?, thumb_error = ? WHERE id = ?`)
       .run(status, status === 2 ? (error ?? null) : null, id)
+    // E-10：thumb_status 是既有热路径字段，分析面板从它派生同一份状态，避免两套真相
+    this.setAnalysisStage(
+      id,
+      'thumb',
+      status === 1 ? 'done' : status === 2 ? 'failed' : 'pending',
+      status === 2 ? (error ?? '缩略图生成失败') : undefined
+    )
   }
 
   /**

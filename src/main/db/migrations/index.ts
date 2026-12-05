@@ -39,6 +39,7 @@ import { m026_smart_album_parent } from './026_smart_album_parent'
 import { m027_drop_manual_albums } from './027_drop_manual_albums'
 import { m028_tag_starred_sort } from './028_tag_starred_sort'
 import { m029_thumb_error } from './029_thumb_error'
+import { m030_analysis_status } from './030_analysis_status'
 
 export const migrations: Migration[] = [
   m001_library_init,
@@ -68,5 +69,6 @@ export const migrations: Migration[] = [
   m026_smart_album_parent,
   m027_drop_manual_albums,
   m028_tag_starred_sort,
-  m029_thumb_error
+  m029_thumb_error,
+  m030_analysis_status
 ]

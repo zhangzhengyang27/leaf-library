@@ -17,7 +17,10 @@ import type { PrefRepository } from '../db/repos/PrefRepository'
 import { photoRepository, type PhotoRepository } from '../db/repos/PhotoRepository'
 
 /** DocTextService 用到的那一小片仓库面（便于单测注入真库） */
-type DocTextRepo = Pick<PhotoRepository, 'getPhotoById' | 'updateDocText' | 'listDocTextPending'>
+type DocTextRepo = Pick<
+  PhotoRepository,
+  'getPhotoById' | 'updateDocText' | 'listDocTextPending' | 'setAnalysisStage'
+>
 import {
   CODE_EXTENSIONS,
   extensionOf,
@@ -126,12 +129,14 @@ export class DocTextService {
   private async extract(photoId: string): Promise<void> {
     const photo = this.photos.getPhotoById(photoId)
     if (!photo) return
+    this.photos.setAnalysisStage(photoId, 'doc', 'running')
     try {
       const { size } = await stat(photo.filePath)
       if (size > MAX_SOURCE_BYTES) {
         // 落 ''（认账）而不是留 NULL：否则每轮批量回填都重新撞同一个大文件
         console.warn(`[DocText] 跳过超大文件 (${size}B): ${photo.filePath}`)
         this.photos.updateDocText(photoId, '')
+        this.photos.setAnalysisStage(photoId, 'doc', 'done')
         return
       }
       // 代码类的两道窄闸：待抽取清单只能按扩展名粗筛（SQL 里没有名字模式），
@@ -140,20 +145,25 @@ export class DocTextService {
       if (CODE_EXTENSIONS.includes(extensionOf(photo.fileName))) {
         if (!isIndexableCodeFile(photo.fileName) || size > MAX_CODE_SOURCE_BYTES) {
           this.photos.updateDocText(photoId, '')
+          this.photos.setAnalysisStage(photoId, 'doc', 'done')
           return
         }
       }
       const text = await extractTextOf(photo.filePath)
       this.photos.updateDocText(photoId, text.slice(0, MAX_TEXT_CHARS).trim())
+      this.photos.setAnalysisStage(photoId, 'doc', 'done')
     } catch (err) {
       const code = (err as { code?: string }).code ?? ''
+      const message = (err instanceof Error ? err.message : String(err)).slice(0, 500)
       if (TRANSIENT_CODES.has(code)) {
         // 读不到文件 ≠ 文档没正文：留 NULL，挂载回来/授权给了自然重试
         console.warn(`[DocText] 瞬时失败，保留待重试 (${code}):`, photoId)
+        this.photos.setAnalysisStage(photoId, 'doc', 'failed', message)
         return
       }
       console.warn('[DocText] extract failed:', photoId, err)
       this.photos.updateDocText(photoId, '')
+      this.photos.setAnalysisStage(photoId, 'doc', 'failed', message)
     }
   }
 }

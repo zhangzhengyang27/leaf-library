@@ -470,11 +470,14 @@ export async function suggestVisionMeta(photoId: string): Promise<SuggestMeta> {
   if (!isVisionConfigured())
     return { ok: false, error: '未配置视觉模型（设置 › AI 助手 › 视觉打标）' }
   const v = readVisionConfig()
+  photoRepository.setAnalysisStage(photoId, 'vision', 'running')
   let imageUrl: string
   try {
     imageUrl = await visionImageOf(photoId)
   } catch (err) {
-    return { ok: false, error: `取缩略图失败：${(err as Error).message}` }
+    const message = `取缩略图失败：${(err as Error).message}`
+    photoRepository.setAnalysisStage(photoId, 'vision', 'failed', message)
+    return { ok: false, error: message }
   }
   const result = await postChat(
     resolveVisionEndpoint(v.endpoint),
@@ -501,11 +504,17 @@ export async function suggestVisionMeta(photoId: string): Promise<SuggestMeta> {
     ],
     '视觉端点'
   )
-  if (!result.ok) return { ok: false, error: result.error }
+  if (!result.ok) {
+    photoRepository.setAnalysisStage(photoId, 'vision', 'failed', result.error)
+    return { ok: false, error: result.error }
+  }
   const parsed = parseSuggest(result.text)
   if (!parsed) {
-    return { ok: false, error: `模型返回的不是约定结构：${result.text.slice(0, 80)}` }
+    const error = `模型返回的不是约定结构：${result.text.slice(0, 80)}`
+    photoRepository.setAnalysisStage(photoId, 'vision', 'failed', error)
+    return { ok: false, error }
   }
+  photoRepository.setAnalysisStage(photoId, 'vision', 'done')
   return { ok: true, ...parsed, tokens: result.usage }
 }
 
@@ -515,9 +524,12 @@ export async function suggestVisionMeta(photoId: string): Promise<SuggestMeta> {
  * 写入规则与手动批量一致：描述按 E-12 策略，标签去重后追加。
  */
 export async function autoTagPhotoOnImport(
-  photoId: string
+  photoId: string,
+  opts: { force?: boolean } = {}
 ): Promise<SuggestMeta & { skipped?: boolean }> {
-  if (!getAutoVisionOnImport()) return { ok: false, skipped: true, error: '未开启入库自动打标' }
+  if (!opts.force && !getAutoVisionOnImport()) {
+    return { ok: false, skipped: true, error: '未开启入库自动打标' }
+  }
   if (!isVisionConfigured()) {
     return { ok: false, skipped: true, error: '未配置视觉模型' }
   }

@@ -68,7 +68,8 @@ const repos = vi.hoisted(() => ({
   photoRepository: {
     getPhotoById: vi.fn(),
     setDescription: vi.fn(),
-    addTagToPhotos: vi.fn()
+    addTagToPhotos: vi.fn(),
+    setAnalysisStage: vi.fn()
   },
   tagRepository: { all: vi.fn(() => []) }
 }))
@@ -197,6 +198,7 @@ beforeEach(() => {
   repos.photoRepository.getPhotoById.mockReset()
   repos.photoRepository.setDescription.mockReset()
   repos.photoRepository.addTagToPhotos.mockReset()
+  repos.photoRepository.setAnalysisStage.mockReset()
   thumbs.getCachedPath.mockReset()
   thumbs.generate.mockReset()
   thumbs.getCachedPath.mockReturnValue(smallJpgPath)

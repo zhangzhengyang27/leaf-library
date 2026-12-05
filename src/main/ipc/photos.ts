@@ -43,6 +43,8 @@ import {
 import { photoFolderRepository } from '../db/repos'
 import { reverseGeocode as reverseGeocodeService } from '../services/GeoCoder'
 import { ocrService } from '../services/OcrService'
+import { retryAnalysisStage, ignoreAnalysisStage } from '../services/AnalysisService'
+import type { AnalysisStage } from '@shared/analysis'
 import {
   buildMetadataRows,
   parseMetadata,
@@ -874,6 +876,10 @@ export function registerPhotoIpcHandlers(
       }
     },
     runDocText: () => ({ queued: docTextService.runPending() }),
+
+    // —— E-10：单素材分析阶段重试/忽略 ——
+    retryAnalysis: (id: string, stage: AnalysisStage) => retryAnalysisStage(id, stage),
+    ignoreAnalysis: (id: string, stage: AnalysisStage) => ignoreAnalysisStage(id, stage),
 
     // —— 手动文件夹分组（五期） ——
     listPhotoFolders: () => photoStore.listFoldersSafe(),

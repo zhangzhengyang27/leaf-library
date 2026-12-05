@@ -91,6 +91,7 @@ export class OcrService {
   private async recognize(photoId: string): Promise<void> {
     const photo = photoRepository.getPhotoById(photoId)
     if (!photo) return
+    photoRepository.setAnalysisStage(photoId, 'ocr', 'running')
     let workerReady = false
     try {
       const sharp = (await import('sharp')).default
@@ -104,8 +105,11 @@ export class OcrService {
       workerReady = true
       const { data } = await this.worker!.recognize(buf)
       photoRepository.updateOcrText(photoId, (data.text ?? '').trim())
+      photoRepository.setAnalysisStage(photoId, 'ocr', 'done')
     } catch (err) {
       console.warn('[Ocr] recognize failed:', photoId, err)
+      const message = (err instanceof Error ? err.message : String(err)).slice(0, 500)
+      photoRepository.setAnalysisStage(photoId, 'ocr', 'failed', message)
       // 区分错误类别（审查 P2-26）：worker 创建/语言包下载失败是瞬时错误（离线首次启用），
       // 保留 ocr_text IS NULL 让下次重试；仅识别执行失败才落 '' 防止反复重试
       if (workerReady) {

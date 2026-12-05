@@ -6,6 +6,7 @@
  * （主进程存的是 SQLite row，前端展示层是对象）。
  */
 import type { SearchHit } from '@shared/searchTypes'
+import type { AnalysisStatusMap } from '@shared/analysis'
 
 export interface Photo {
   id: string
@@ -66,6 +67,8 @@ export interface Photo {
   bpm?: number
   /** D-07：搜索页命中字段/片段（主进程内存态，不落库） */
   searchHits?: SearchHit[]
+  /** E-10：分析流水线各阶段状态（缩略图/OCR/文档/向量/视觉） */
+  analysis?: AnalysisStatusMap
 }
 
 export interface PhotoSection {

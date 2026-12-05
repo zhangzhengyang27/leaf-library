@@ -126,10 +126,19 @@ export interface API {
           | 'duplicates'
           | 'vectorPending'
           | 'orphanThumbs'
+          | 'analysisFailed'
         label: string
         count: number
         hint: string
         action?: 'rescanMissing' | 'openDuplicates'
+      }>
+      analysisFailures: Array<{
+        photoId: string
+        fileName: string
+        filePath: string
+        stage: string
+        error: string
+        at: number
       }>
       storage: {
         byKind: Array<{ label: string; count: number; bytes: number }>
@@ -752,6 +761,15 @@ export interface API {
       pendingTotal: number
     }>
     runDocText: () => Promise<{ queued: number }>
+    /** E-10：单素材分析阶段重试/忽略 */
+    retryAnalysis: (
+      id: string,
+      stage: 'thumb' | 'ocr' | 'doc' | 'vector' | 'vision'
+    ) => Promise<{ ok: boolean; error?: string }>
+    ignoreAnalysis: (
+      id: string,
+      stage: 'thumb' | 'ocr' | 'doc' | 'vector' | 'vision'
+    ) => Promise<{ ok: boolean; error?: string }>
     /** F18：ZIP 内容浏览 */
     listZipEntries: (id: string) => Promise<{
       ok: boolean

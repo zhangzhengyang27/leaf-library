@@ -360,6 +360,8 @@ const api: API = {
     docTextStatus: () => ipcRenderer.invoke('photos:docTextStatus'),
     setDocTextEnabled: (on) => ipcRenderer.invoke('photos:setDocTextEnabled', on),
     runDocText: () => ipcRenderer.invoke('photos:runDocText'),
+    retryAnalysis: (id, stage) => ipcRenderer.invoke('photos:retryAnalysis', id, stage),
+    ignoreAnalysis: (id, stage) => ipcRenderer.invoke('photos:ignoreAnalysis', id, stage),
     // F18：ZIP 内容浏览
     listZipEntries: (id) => ipcRenderer.invoke('photos:listZipEntries', id),
     extractZipEntry: (id, entryName) => ipcRenderer.invoke('photos:extractZipEntry', id, entryName),

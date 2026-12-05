@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useToast } from '@composables/useToast'
+import { ANALYSIS_STAGE_LABELS, type AnalysisStage } from '@shared/analysis'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; openDuplicates: [] }>()
@@ -302,6 +303,36 @@ async function copyPath(path: string): Promise<void> {
                         : '重新扫描'
                   }}
                 </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- E-10：分析失败明细（最多 50 条；逐项在检查器里重试/忽略） -->
+          <section v-if="report.analysisFailures?.length">
+            <div class="mb-2 flex items-center justify-between">
+              <h3 class="text-sm font-medium text-fg-primary">分析失败明细</h3>
+              <span class="text-[11px] text-fg-muted">
+                共 {{ report.analysisFailures.length }} 条（最多显示 50）
+              </span>
+            </div>
+            <div class="space-y-1.5">
+              <div
+                v-for="item in report.analysisFailures"
+                :key="`${item.photoId}-${item.stage}`"
+                class="rounded-lg border border-line-subtle px-3 py-2"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="truncate text-xs text-fg-primary">{{ item.fileName }}</span>
+                  <span class="shrink-0 text-[11px] text-danger">
+                    {{ ANALYSIS_STAGE_LABELS[item.stage as AnalysisStage] ?? item.stage }}
+                  </span>
+                </div>
+                <p class="mt-0.5 line-clamp-2 break-words text-[11px] leading-4 text-fg-muted">
+                  {{ item.error || '未记录原因' }}
+                </p>
+                <p class="mt-0.5 truncate text-[10px] text-fg-tertiary" :title="item.filePath">
+                  {{ item.filePath }}
+                </p>
               </div>
             </div>
           </section>

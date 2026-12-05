@@ -37,6 +37,10 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
       .strict()
   ]),
 
+  // E-10：分析阶段重试/忽略（阶段枚举与 shared/analysis 对齐）
+  retryAnalysis: z.tuple([id, z.enum(['thumb', 'ocr', 'doc', 'vector', 'vision'])]),
+  ignoreAnalysis: z.tuple([id, z.enum(['thumb', 'ocr', 'doc', 'vector', 'vision'])]),
+
   // 删除 / 回收站（不可逆或批量破坏）
   delete: z.tuple([id]),
   deleteMultiple: z.tuple([ids]),

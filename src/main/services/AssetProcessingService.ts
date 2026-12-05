@@ -552,10 +552,23 @@ export class AssetProcessingService {
       // 只在模型已就绪时做（没下载就静默跳过，不催用户下载）。
       try {
         if (clipEmbeddings.isReady()) {
-          await clipEmbeddings.indexOne(photoId, photo.filePath)
+          photos.setAnalysisStage(photoId, 'vector', 'running')
+          const indexed = await clipEmbeddings.indexOne(photoId, photo.filePath)
+          photos.setAnalysisStage(
+            photoId,
+            'vector',
+            indexed ? 'done' : 'failed',
+            indexed ? undefined : '向量模型未产出有效结果'
+          )
         }
       } catch (err) {
         console.warn(`[AssetProcessing] vector index skipped: ${photoId}`, err)
+        photos.setAnalysisStage(
+          photoId,
+          'vector',
+          'failed',
+          err instanceof Error ? err.message : String(err)
+        )
       }
     } catch (err) {
       console.error(`[AssetProcessing] process failed: ${photoId}`, err)

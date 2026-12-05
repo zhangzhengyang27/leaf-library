@@ -16,9 +16,17 @@ import { getActiveLibrary, activeRoot } from '../modules/libraryRegistry'
 import { getThumbnailService } from '../services/ThumbnailService'
 import { backupSchedulerService } from '../services/BackupSchedulerService'
 import { databaseHealthService } from '../services/DatabaseHealthService'
+import { photoRepository } from '../db/repos'
 
 export interface HealthIssue {
-  key: 'missing' | 'thumbFailed' | 'thumbPending' | 'duplicates' | 'vectorPending' | 'orphanThumbs'
+  key:
+    | 'missing'
+    | 'thumbFailed'
+    | 'thumbPending'
+    | 'duplicates'
+    | 'vectorPending'
+    | 'orphanThumbs'
+    | 'analysisFailed'
   label: string
   count: number
   hint: string
@@ -52,6 +60,15 @@ export interface LibraryHealthReport {
     backupBytes: number
   }
   issues: HealthIssue[]
+  /** E-10：分析失败明细（最多 50 条，供体检面板直接定位） */
+  analysisFailures: Array<{
+    photoId: string
+    fileName: string
+    filePath: string
+    stage: string
+    error: string
+    at: number
+  }>
   storage: {
     byKind: StorageBucket[]
     byExt: StorageBucket[]
@@ -233,6 +250,18 @@ export function registerLibraryHealthIpcHandlers(): void {
     const backupCfg = backupSchedulerService.getConfig()
     const backupDirStats = dirBytes(backupCfg.dir)
 
+    const analysisFailed = num(
+      (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM photo_photos
+              WHERE deleted_at IS NULL AND analysis_status LIKE '%"state":"failed"%'`
+          )
+          .get() as { n: number }
+      ).n
+    )
+    const analysisFailures = photoRepository.listAnalysisFailed(50)
+
     const issueList: HealthIssue[] = [
       {
         key: 'missing',
@@ -271,6 +300,12 @@ export function registerLibraryHealthIpcHandlers(): void {
         label: '孤儿缩略图',
         count: thumbStats.orphanDirs,
         hint: '素材记录已删除但缓存目录还在；只占空间，不影响使用'
+      },
+      {
+        key: 'analysisFailed',
+        label: '分析失败',
+        count: analysisFailed,
+        hint: 'OCR/文档正文/向量/视觉打标失败；在素材检查器里可逐项重试或忽略'
       }
     ]
     const issues = issueList.filter((i) => i.count > 0)
@@ -289,6 +324,7 @@ export function registerLibraryHealthIpcHandlers(): void {
         backupBytes: backupDirStats.bytes
       },
       issues,
+      analysisFailures,
       storage: {
         byKind,
         byExt,
