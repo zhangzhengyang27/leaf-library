@@ -1,14 +1,15 @@
 // @vitest-environment node
 /** I-10：scoped token 创建、哈希存储、过期/撤销与鉴权身份。 */
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { mkdirSync } from 'node:fs'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mkdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { IncomingMessage } from 'node:http'
 
-const testDir = join(process.cwd(), '.tmp-clip-token-test')
+const testDir = join(tmpdir(), `leaf-clip-token-${process.pid}`)
 
 vi.mock('electron', () => ({
-  app: { getPath: () => `${process.cwd()}/.tmp-clip-token-test`, isReady: () => true },
+  app: { getPath: () => join(tmpdir(), `leaf-clip-token-${process.pid}`), isReady: () => true },
   safeStorage: {
     isEncryptionAvailable: () => false,
     encryptString: (s: string) => Buffer.from(s),
@@ -32,6 +33,10 @@ describe('I-10 ClipServer scoped token', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  afterAll(() => {
+    rmSync(testDir, { recursive: true, force: true })
   })
 
   function serverWithMaster(): ClipServer {
