@@ -142,8 +142,8 @@ test('子文件夹卡片：显示/双击进入/拍平开关联动', async () => 
       async (paths) => {
         const ids = []
         for (const p of paths) {
-          const rows = await window.api.photos.importPaths([p])
-          ids.push(rows[0].id)
+          const result = await window.api.photos.importPaths([p])
+          ids.push(result.photos[0].id)
         }
         return ids
       },
