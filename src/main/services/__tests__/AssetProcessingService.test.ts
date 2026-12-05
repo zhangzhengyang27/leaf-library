@@ -3,7 +3,20 @@ import { AssetProcessingService } from '../AssetProcessingService'
 import type { PhotoRepository } from '../../db/repos/PhotoRepository'
 import type { ThumbnailService } from '../ThumbnailService'
 
-vi.mock('electron', () => ({ app: { getPath: () => '/tmp' } }))
+const { power } = vi.hoisted(() => {
+  const listeners: Record<string, () => void> = {}
+  return {
+    power: {
+      listeners,
+      isOnBatteryPower: () => true,
+      on: (event: string, cb: () => void) => {
+        listeners[event] = cb
+      }
+    }
+  }
+})
+
+vi.mock('electron', () => ({ app: { getPath: () => '/tmp' }, powerMonitor: power }))
 
 describe('H-12 后台处理队列暂停', () => {
   function svc(): AssetProcessingService {
@@ -25,5 +38,15 @@ describe('H-12 后台处理队列暂停', () => {
     s.resume()
     expect(s.isPaused()).toBe(false)
     expect(s.getQueueStats().paused).toBe(false)
+  })
+
+  it('电池供电降为单并发，接回电源恢复', () => {
+    const s = svc()
+    s.bindPowerSource()
+    expect(s.isPowerConstrained()).toBe(true)
+    power.listeners['on-ac']?.()
+    expect(s.isPowerConstrained()).toBe(false)
+    power.listeners['on-battery']?.()
+    expect(s.isPowerConstrained()).toBe(true)
   })
 })

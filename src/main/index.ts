@@ -218,6 +218,7 @@ if (!gotTheLock) {
       }
     })
     setAssetProcessingRef(assetProcessing)
+    assetProcessing.bindPowerSource()
 
     // 浏览器剪藏服务与未完成处理任务在窗口创建后再启动（H-08：不抢首屏）
 

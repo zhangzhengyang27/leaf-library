@@ -18,6 +18,7 @@ import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { join } from 'path'
 import { tmpdir } from 'os'
+import { powerMonitor } from 'electron'
 import exifr from 'exifr'
 import PQueue from 'p-queue'
 import sharp from 'sharp'
@@ -164,6 +165,9 @@ export class AssetProcessingService {
   private totalCount = 0
   /** H-12：用户暂停后不再从队列取新任务；已在跑的单张会完成 */
   private paused = false
+  /** H-12：电池供电时降到单并发，避免一边掉电一边跑满 CPU */
+  private powerConstrained = false
+  private powerBound = false
 
   constructor(
     private readonly deps: {
@@ -214,6 +218,31 @@ export class AssetProcessingService {
       pending: this.queue.size + this.visionQueue.size,
       running: this.queue.pending + this.visionQueue.pending
     }
+  }
+
+  /**
+   * H-12：绑定电源状态。电池供电时主队列降到 1 并发；接回电源恢复 2。
+   * 只在主进程 ready 后调用一次；重复调用幂等。
+   */
+  bindPowerSource(): void {
+    if (this.powerBound) return
+    this.powerBound = true
+    const apply = (onBattery: boolean): void => {
+      this.powerConstrained = onBattery
+      this.queue.concurrency = onBattery ? 1 : 2
+    }
+    try {
+      apply(powerMonitor.isOnBatteryPower())
+      powerMonitor.on('on-battery', () => apply(true))
+      powerMonitor.on('on-ac', () => apply(false))
+    } catch {
+      // 无电源信息（部分 Linux/CI）：保持默认并发
+      this.powerBound = false
+    }
+  }
+
+  isPowerConstrained(): boolean {
+    return this.powerConstrained
   }
 
   /** 入队一张图（幂等） */
