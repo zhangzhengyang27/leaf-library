@@ -201,3 +201,36 @@ jobs:
       - name: E2E core (12 specs)
         run: xvfb-run -a pnpm test:e2e:core
 
+  # J-04：Windows / macOS 真机核心套件。GitHub 托管 runner 有图形会话，
+  # 直接跑 core（12 spec），不依赖 xvfb。
+  e2e-platform-smoke:
+    name: E2E Core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: [lint, test]
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      - name: electron-vite build
+        run: pnpm exec electron-vite build
+
+      - name: E2E core
+        run: pnpm test:e2e:core
+
