@@ -150,7 +150,30 @@ export async function promptInstall(): Promise<void> {
   const { response } = win
     ? await dialog.showMessageBox(win, options)
     : await dialog.showMessageBox(options)
-  if (response === 0) autoUpdater.quitAndInstall()
+  if (response !== 0) return
+
+  // K-06：安装前先落一份库备份，坏版本/迁移失败时能回退数据。
+  // 备份失败不静默跳过：让用户明确选择“仍安装”还是“先处理备份”。
+  // 动态 import：更新通道单测不需要拉起数据库/备份模块。
+  const { backupSchedulerService } = await import('./BackupSchedulerService')
+  const backup = await backupSchedulerService.runNow().catch((e: Error) => ({
+    ok: false,
+    error: e.message
+  }))
+  if (!backup.ok) {
+    const warn = {
+      type: 'warning' as const,
+      title: '安装前备份失败',
+      message: '没有完成安装前的数据库备份',
+      detail: `${backup.error ?? '未知错误'}\n\n仍要退出并安装吗？安装后旧版本数据可能无法直接回退。`,
+      buttons: ['仍安装', '取消'],
+      defaultId: 1,
+      cancelId: 1
+    }
+    const r = win ? await dialog.showMessageBox(win, warn) : await dialog.showMessageBox(warn)
+    if (r.response !== 0) return
+  }
+  autoUpdater.quitAndInstall()
 }
 
 let installPromptArmed = false
