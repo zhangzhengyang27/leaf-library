@@ -1,10 +1,11 @@
 import { isAbsolute } from 'node:path'
 import { existsSync } from 'node:fs'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, screen } from 'electron'
 import { registerHandlers } from './utils'
 import { screenshotService } from '../services/ScreenshotService'
 import { reapplyScreenshotShortcut } from '../modules/screenshotShortcuts'
 import { isScanDirAllowed } from '../utils/pathPolicy'
+import { clampToWorkArea } from '../utils/pinBounds'
 import type { ScreenshotSaveRequest, ScreenshotSettings } from '@shared/ipc-contract'
 
 export function registerScreenshotIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
@@ -48,7 +49,15 @@ export function registerScreenshotIpcHandlers(getMainWindow: () => BrowserWindow
       for (const win of BrowserWindow.getAllWindows()) {
         if (win.webContents === event.sender) {
           const [x, y] = win.getPosition()
-          win.setPosition(x + p.dx, y + p.dy)
+          const [w, h] = win.getSize()
+          const target = { x: x + p.dx, y: y + p.dy }
+          // C-12：贴图只允许在当前显示器工作区内移动，避免拖到负坐标/屏幕外找不回来
+          const wa = screen.getDisplayNearestPoint({
+            x: Math.round(target.x + w / 2),
+            y: Math.round(target.y + h / 2)
+          }).workArea
+          const next = clampToWorkArea(target.x, target.y, w, h, wa)
+          win.setPosition(next.x, next.y)
           break
         }
       }

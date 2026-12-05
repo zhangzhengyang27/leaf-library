@@ -3,7 +3,7 @@
  * 截图交互已整体交给 electron-screenshots（见 services/ScreenshotService），
  * 本模块只保留 Leaf 自己的贴图小窗：payload(dataURL) 存内存 Map，pin 页取回。
  */
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, screen } from 'electron'
 import { join } from 'node:path'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -20,9 +20,15 @@ export function createPinWindow(payload: PinPayload): string {
   const id = uuidv4()
   const width = Math.max(60, Math.min(payload.width, 1200))
   const height = Math.max(60, Math.min(payload.height, 900))
+  // C-12：贴图先出现在鼠标所在显示器中央，而不是默认主屏左上角
+  const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+  const x = Math.round(wa.x + (wa.width - width) / 2)
+  const y = Math.round(wa.y + (wa.height - height) / 2)
   const win = new BrowserWindow({
     width,
     height,
+    x,
+    y,
     show: false,
     frame: false,
     skipTaskbar: true,
@@ -36,6 +42,10 @@ export function createPinWindow(payload: PinPayload): string {
   })
   win.setMenu(null)
   win.setAlwaysOnTop(true, 'floating')
+  // C-12：macOS 全屏应用上方也能看到贴图；Windows 由 floating 层处理
+  if (process.platform === 'darwin') {
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  }
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (devUrl) {
     void win.loadURL(`${devUrl}/capture.html#pin?pid=${id}`)
