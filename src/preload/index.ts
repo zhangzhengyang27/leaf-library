@@ -166,6 +166,19 @@ const api: API = {
     getFavoriteModules: () => ipcRenderer.invoke('preferences:getFavoriteModules'),
     setFavoriteModules: (ids) => ipcRenderer.invoke('preferences:setFavoriteModules', ids)
   },
+  // G-02：应用内快捷键配置（菜单动作 + 模块直达）
+  shortcuts: {
+    getConfig: () => ipcRenderer.invoke('shortcuts:getConfig'),
+    setConfig: (map) => ipcRenderer.invoke('shortcuts:setConfig', map),
+    resetConfig: () => ipcRenderer.invoke('shortcuts:resetConfig'),
+    exportConfig: () => ipcRenderer.invoke('shortcuts:exportConfig'),
+    importConfig: () => ipcRenderer.invoke('shortcuts:importConfig'),
+    onChanged: (cb): (() => void) => {
+      const listener = (): void => cb()
+      ipcRenderer.on('shortcuts:changed', listener)
+      return () => ipcRenderer.removeListener('shortcuts:changed', listener)
+    }
+  },
   // 使用统计（最近使用 + 收藏）
   update: {
     check: () => ipcRenderer.invoke('update:check'),

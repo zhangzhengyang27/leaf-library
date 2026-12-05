@@ -26,6 +26,7 @@ export { registerAnnotationIpcHandlers } from './annotations'
 export { registerPluginsIpcHandlers } from './plugins'
 export { registerScreenshotIpcHandlers } from './screenshots'
 export { registerDeepSeekIpcHandlers } from './deepseek'
+export { registerShortcutIpcHandlers } from './shortcuts'
 
 // 导出工具函数
 export { registerHandlers, registerPrefixedHandlers } from './utils'

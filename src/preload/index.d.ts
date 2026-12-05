@@ -10,6 +10,7 @@ import type {
 } from '@shared/wallpaper'
 import type { ImportDuplicatePolicy, ImportFailure, ImportReport } from '@shared/importTypes'
 import type { AiTagPolicy } from '@shared/aiTags'
+import type { ShortcutDef } from '@shared/shortcut'
 
 export type { ImportDuplicatePolicy, ImportFailure, ImportReport }
 export type { AiTagPolicy }
@@ -19,6 +20,14 @@ export type DescriptionPolicy = 'empty-only' | 'overwrite' | 'append' | 'keep'
 
 /** E-02：文本任务 provider registry */
 export type AiTextProviderId = 'deepseek' | 'openai' | 'ollama' | 'lmstudio'
+
+/** G-02：快捷键保存/导入结果 */
+export interface ShortcutValidationResult {
+  ok: boolean
+  values: Record<string, string>
+  conflicts: Array<{ key: string; ids: string[] }>
+  error?: string
+}
 
 export interface AiTextProviderConfig {
   provider: AiTextProviderId
@@ -517,6 +526,15 @@ export interface API {
     resetOnboarding: () => Promise<void>
     getFavoriteModules: () => Promise<string[]>
     setFavoriteModules: (ids: string[]) => Promise<void>
+  }
+  /** G-02：应用内快捷键配置 */
+  shortcuts: {
+    getConfig: () => Promise<{ defs: ShortcutDef[]; values: Record<string, string> }>
+    setConfig: (map: Record<string, string>) => Promise<ShortcutValidationResult>
+    resetConfig: () => Promise<{ defs: ShortcutDef[]; values: Record<string, string> }>
+    exportConfig: () => Promise<{ ok: boolean; canceled?: boolean; path?: string }>
+    importConfig: () => Promise<ShortcutValidationResult & { canceled?: boolean }>
+    onChanged: (cb: () => void) => () => void
   }
   update: {
     check: () => Promise<UpdateStatus>

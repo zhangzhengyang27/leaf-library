@@ -370,6 +370,77 @@ async function onSaveGlobalShortcuts(): Promise<void> {
     globalShortcutBusy.value = false
   }
 }
+
+// ── G-02：应用内快捷键改键（原生菜单动作 + 模块直达，共 38 项）──
+interface ShortcutDefRow {
+  id: string
+  label: string
+  group: string
+  defaultAccelerator: string
+}
+const appShortcutDefs = ref<ShortcutDefRow[]>([])
+const appShortcutValues = ref<Record<string, string>>({})
+const appShortcutConflicts = ref<Array<{ key: string; ids: string[] }>>([])
+const appShortcutError = ref('')
+const appShortcutBusy = ref(false)
+
+async function loadAppShortcuts(): Promise<void> {
+  try {
+    const cfg = await window.api.shortcuts.getConfig()
+    appShortcutDefs.value = cfg.defs
+    appShortcutValues.value = cfg.values
+  } catch (e) {
+    appShortcutError.value = (e as Error).message
+  }
+}
+
+async function onSaveAppShortcuts(): Promise<void> {
+  appShortcutBusy.value = true
+  appShortcutError.value = ''
+  try {
+    const r = await window.api.shortcuts.setConfig(appShortcutValues.value)
+    appShortcutConflicts.value = r.conflicts ?? []
+    if (r.ok) {
+      appShortcutValues.value = r.values
+      useToast().success('快捷键已保存，菜单立即生效')
+    } else {
+      appShortcutError.value = r.error ?? '存在冲突或无法识别的按键'
+      useToast().warning('快捷键未保存，请按提示修改')
+    }
+  } catch (e) {
+    appShortcutError.value = (e as Error).message
+  } finally {
+    appShortcutBusy.value = false
+  }
+}
+
+async function onResetAppShortcuts(): Promise<void> {
+  const r = await window.api.shortcuts.resetConfig()
+  appShortcutDefs.value = r.defs
+  appShortcutValues.value = r.values
+  appShortcutConflicts.value = []
+  appShortcutError.value = ''
+  useToast().success('已恢复默认快捷键')
+}
+
+async function onExportAppShortcuts(): Promise<void> {
+  const r = await window.api.shortcuts.exportConfig()
+  if (r.ok) useToast().success('快捷键配置已导出')
+}
+
+async function onImportAppShortcuts(): Promise<void> {
+  const r = await window.api.shortcuts.importConfig()
+  if (r.canceled) return
+  if (r.ok) {
+    await loadAppShortcuts()
+    appShortcutConflicts.value = []
+    appShortcutError.value = ''
+    useToast().success('快捷键配置已导入')
+  } else {
+    appShortcutConflicts.value = r.conflicts ?? []
+    appShortcutError.value = r.error ?? '导入失败：存在冲突'
+  }
+}
 const filteredShortcutGroups = computed(() => {
   const q = shortcutQuery.value.trim().toLowerCase()
   if (!q) return shortcutGroups
@@ -1927,6 +1998,7 @@ onMounted(() => {
   void loadTagPolicy()
   void loadUpdateChannel()
   void loadGlobalShortcuts()
+  void loadAppShortcuts()
   void loadPerfStats()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
@@ -2707,6 +2779,60 @@ onBeforeUnmount(() => {
               <p class="mt-2 text-[10px] text-fg-muted">
                 只记录三个时间点，不上传、不关联素材内容；用于验证新用户是否走完导入 → 搜索 → AI。
               </p>
+            </section>
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <div class="mb-2 flex items-center justify-between">
+                <h3 class="text-xs font-medium text-fg-primary">应用内快捷键（可改键）</h3>
+                <span class="text-[10px] text-fg-muted">{{ appShortcutDefs.length }} 项</span>
+              </div>
+              <p class="mb-3 text-[11px] text-fg-tertiary">
+                菜单动作与模块直达都可改；留空表示不绑定。保存后原生菜单立即重建，无需重启。格式如
+                <code class="rounded bg-surface-0 px-1">CmdOrCtrl+Shift+O</code>。
+              </p>
+              <div class="max-h-80 space-y-1 overflow-y-auto pr-1">
+                <div
+                  v-for="d in appShortcutDefs"
+                  :key="d.id"
+                  class="flex items-center gap-2 rounded-md bg-surface-0 px-2 py-1"
+                >
+                  <span class="w-36 shrink-0 truncate text-[11px] text-fg-secondary">
+                    {{ d.label }}
+                  </span>
+                  <input
+                    v-model="appShortcutValues[d.id]"
+                    type="text"
+                    class="h-7 flex-1 rounded-md border border-line-default bg-surface-1 px-2 font-mono text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                    :placeholder="d.defaultAccelerator || '未绑定'"
+                  />
+                  <button
+                    class="shrink-0 text-[10px] text-fg-muted hover:text-fg-primary"
+                    title="恢复该项默认值"
+                    @click="appShortcutValues[d.id] = d.defaultAccelerator"
+                  >
+                    默认
+                  </button>
+                </div>
+              </div>
+              <p v-if="appShortcutError" class="mt-2 text-[10px] text-danger-600">
+                {{ appShortcutError }}
+              </p>
+              <p v-if="appShortcutConflicts.length" class="mt-1 text-[10px] text-danger-600">
+                冲突：{{
+                  appShortcutConflicts
+                    .map((c) =>
+                      c.ids.map((id) => appShortcutDefs.find((d) => d.id === id)?.label).join(' / ')
+                    )
+                    .join('；')
+                }}
+              </p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <UButton size="sm" :loading="appShortcutBusy" @click="onSaveAppShortcuts">
+                  保存并生效
+                </UButton>
+                <UButton size="sm" variant="ghost" @click="onResetAppShortcuts">恢复默认</UButton>
+                <UButton size="sm" variant="ghost" @click="onExportAppShortcuts">导出</UButton>
+                <UButton size="sm" variant="ghost" @click="onImportAppShortcuts">导入</UButton>
+              </div>
             </section>
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <h3 class="mb-2 text-xs font-medium text-fg-primary">全局快捷键</h3>

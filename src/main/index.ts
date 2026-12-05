@@ -27,7 +27,8 @@ import {
   registerMediaIpcHandlers,
   registerAnnotationIpcHandlers,
   registerPluginsIpcHandlers,
-  registerScreenshotIpcHandlers
+  registerScreenshotIpcHandlers,
+  registerShortcutIpcHandlers
 } from './ipc'
 // 主进程模块
 import {
@@ -53,6 +54,7 @@ import { assetPath } from './utils/assetPath'
 import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
 import { openDatabaseWithRecovery } from './db/startupRecovery'
 import { log, installGlobalLogHandlers, installConsoleBridge } from './services/LogService'
+import { initShortcutConfig } from './modules/shortcutConfig'
 import { markStartup, startupSummary } from './services/StartupMetrics'
 import { databaseHealthService } from './services/DatabaseHealthService'
 // 素材库处理管线（缩略图/EXIF/哈希/主色）
@@ -178,6 +180,8 @@ if (!gotTheLock) {
     setDatabasePath(dbPathOf(getActiveLibrary()))
 
     // D-012 原生菜单（资源库子菜单依赖注册表就绪）
+    // G-02：先读 shortcuts.json 再建菜单，菜单加速键以配置为准
+    initShortcutConfig(join(app.getPath('userData'), 'shortcuts.json'))
     installAppMenu()
 
     // 初始化 SQLite 数据库（最早：service 层后面要拿 handle）
@@ -231,6 +235,7 @@ if (!gotTheLock) {
 
     // 注册所有 IPC 处理器（模块化）
     registerNotificationIpcHandlers()
+    registerShortcutIpcHandlers()
     registerTagIpcHandlers(tagStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(
