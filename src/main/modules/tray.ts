@@ -2,7 +2,10 @@
  * Leaf · 托盘（D-013 阶段 3，对齐 Eagle「在系统选单上显示图示」）
  *
  * - 左键/右键：都打开菜单（2026-09-28 定稿：原「一点即截」误触率高，截图走菜单项）
- * - 菜单：显示主窗口 / 截图 / 退出
+ * - 菜单：显示主窗口 / 搜索 / 快速导入 / 截图 / 退出
+ *
+ * G-14：搜索与导入复用渲染层既有命令（app:openCommandPalette / app:menu-action），
+ * 托盘只负责唤起窗口并转发，不重复实现业务。
  */
 import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron'
 import { assetPath } from '../utils/assetPath'
@@ -11,14 +14,29 @@ import { screenshotService } from '../services/ScreenshotService'
 
 let tray: Tray | null = null
 
-function showMainWindow(): void {
-  const win = BrowserWindow.getAllWindows().find((w) => !w.getParentWindow())
-  const target = win ?? BrowserWindow.getAllWindows()[0]
+function mainWindow(): BrowserWindow | null {
+  return (
+    BrowserWindow.getAllWindows().find((w) => !w.getParentWindow()) ??
+    BrowserWindow.getAllWindows()[0] ??
+    null
+  )
+}
+
+function showMainWindow(): BrowserWindow | null {
+  const target = mainWindow()
   if (target) {
     if (target.isMinimized()) target.restore()
     target.show()
     target.focus()
   }
+  return target
+}
+
+/** G-14：托盘动作要等窗口显示后再发，避免隐藏/最小化时事件被渲染层丢掉 */
+function sendAfterShow(channel: string, payload?: unknown): void {
+  const win = showMainWindow()
+  if (!win || win.isDestroyed()) return
+  win.webContents.send(channel, payload)
 }
 
 export function createTray(): void {
@@ -38,6 +56,14 @@ export function createTray(): void {
       {
         label: '显示主窗口',
         click: () => showMainWindow()
+      },
+      {
+        label: '搜索素材…',
+        click: () => sendAfterShow('app:openCommandPalette')
+      },
+      {
+        label: '快速导入文件…',
+        click: () => sendAfterShow('app:menu-action', { action: 'import-files' })
       },
       {
         label: '截图',
