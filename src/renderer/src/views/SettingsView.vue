@@ -2262,6 +2262,29 @@ onBeforeUnmount(() => {
             </section>
 
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <div class="flex items-center justify-between gap-3">
+                <h3 class="text-xs font-medium text-fg-primary">数据库加密状态</h3>
+                <span
+                  class="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-600"
+                  >当前：未加密</span
+                >
+              </div>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                素材库数据库、缩略图缓存与原文件都是明文，依赖系统账户与磁盘权限保护；
+                「密码锁」只拦截界面和本地接口读取，<strong class="text-fg-secondary"
+                  >不等于磁盘加密</strong
+                >。
+              </p>
+              <p class="mt-1 text-[11px] leading-5 text-fg-tertiary">
+                建议开启系统全盘加密（BitLocker / FileVault），敏感库放在加密卷；备份已支持
+                AES-256-GCM 与 SHA256 校验。SQLCipher/加密容器的取舍见
+                <code class="rounded bg-surface-1 px-1 py-0.5 text-[10px]"
+                  >docs/数据库加密评估-2026-12.md</code
+                >。
+              </p>
+            </section>
+
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
                 <h3 class="text-xs font-medium text-fg-primary">本地搜索质量记录</h3>
                 <USwitch

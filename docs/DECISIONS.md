@@ -662,3 +662,16 @@ eagle / build-snapshot / _compiled / _错位 / tsbuildinfo 路径零命中。
 MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏相册组/FilterBar 相册
 操作/TitleBar 面包屑/设置侧栏可见性行/命令面板/视图路由 `album:` 前缀/Album 类型）、
 相关单测。MCP 客户端引用 `leaf_create_album` 的编排需改用标签或文件夹维度。
+
+## Decision-028 · 数据库按「非加密库」交付，优先全盘加密与加密备份
+
+**日期**：2026-12-05
+
+**决策**：当前版本不为 `leaf.db`/缩略图缓存引入 SQLCipher 或应用层字段加密；设置页
+明确展示「数据库未加密」，建议用户启用 BitLocker/FileVault 与加密备份。中期若需要
+「设备丢失不可直接读」，优先评估**加密容器/加密卷**，SQLCipher 需先完成密钥恢复、
+迁移回滚与 5 万库性能基线。
+
+**理由**：见 `docs/数据库加密评估-2026-12.md`。密码锁（I-01）只锁 UI/协议读取，不能
+被表述为磁盘加密；SQLCipher 会更换原生模块并重验 FTS、迁移、备份全链路，收益与风险
+暂不匹配。
