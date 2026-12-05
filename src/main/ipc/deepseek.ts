@@ -21,7 +21,7 @@ import {
   testConnection,
   testVisionConnection
 } from '../services/DeepSeekService'
-import { probeLocalModels } from '../services/LocalModelService'
+import { probeLocalModels, pullOllamaModel } from '../services/LocalModelService'
 import {
   clearAiUsage,
   getAiBudget,
@@ -80,6 +80,8 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
     'ai:localOnly': () => getAiLocalOnly(),
     'ai:setLocalOnly': (_e, enabled: unknown) => setAiLocalOnly(enabled === true),
     'ai:probeLocalModels': () => probeLocalModels(),
+    'ai:pullLocalModel': (_e, model: unknown) =>
+      pullOllamaModel(typeof model === 'string' ? model : undefined),
 
     'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
 

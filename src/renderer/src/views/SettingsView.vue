@@ -1054,6 +1054,7 @@ const localModels = ref<
 >([])
 const probingLocalModels = ref(false)
 const probedLocalModels = ref(false)
+const pullingLocalModel = ref(false)
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1189,6 +1190,31 @@ async function onProbeLocalModels(): Promise<void> {
     }
   } finally {
     probingLocalModels.value = false
+  }
+}
+
+/**
+ * E-04：Ollama 推荐模型一键拉取。下载体积通常 1–2GB，先确认；
+ * 请求期间按钮 loading，完成后重探测刷新模型列表。
+ */
+async function onPullLocalModel(): Promise<void> {
+  if (
+    !window.confirm(
+      '将从 Ollama 拉取 qwen2.5:3b（约 2GB，取决于网络）。下载期间可继续使用应用，完成后会自动刷新列表。继续？'
+    )
+  )
+    return
+  pullingLocalModel.value = true
+  try {
+    const r = await window.api.ai.pullLocalModel()
+    if (r.ok) {
+      useToast().success(`模型已就绪：${r.model}`)
+      await onProbeLocalModels()
+    } else {
+      useToast().error('拉取模型失败', { description: r.error })
+    }
+  } finally {
+    pullingLocalModel.value = false
   }
 }
 
@@ -3125,13 +3151,24 @@ onBeforeUnmount(() => {
                       {{ p.name }} ·
                       {{ p.models.length ? p.models.slice(0, 3).join('、') : '无模型' }}
                     </span>
-                    <button
-                      type="button"
-                      class="shrink-0 text-brand-600 hover:underline"
-                      @click="visionEndpointInput = p.endpoint"
-                    >
-                      填入视觉 endpoint
-                    </button>
+                    <span class="flex shrink-0 items-center gap-2">
+                      <button
+                        v-if="p.id === 'ollama'"
+                        type="button"
+                        class="text-brand-600 hover:underline disabled:opacity-50"
+                        :disabled="pullingLocalModel"
+                        @click="onPullLocalModel"
+                      >
+                        {{ pullingLocalModel ? '拉取中…' : '拉取推荐模型' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="text-brand-600 hover:underline"
+                        @click="visionEndpointInput = p.endpoint"
+                      >
+                        填入视觉 endpoint
+                      </button>
+                    </span>
                   </div>
                 </div>
                 <div

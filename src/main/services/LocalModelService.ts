@@ -71,3 +71,53 @@ export async function probeLocalModels(): Promise<LocalModelProvider[]> {
     probe('llamacpp', 'llama.cpp', 'http://127.0.0.1:8080/v1', 'http://127.0.0.1:8080/v1/models')
   ])
 }
+
+export const RECOMMENDED_OLLAMA_MODEL = 'qwen2.5:3b'
+
+export interface PullModelResult {
+  ok: boolean
+  model: string
+  status?: string
+  error?: string
+}
+
+/**
+ * E-04：一键拉取 Ollama 推荐模型。
+ *
+ * 只允许合法模型名（斜杠/冒号/点/连字符），不接受的输入直接拒绝，避免把任意
+ * 字符串拼进 URL。`stream:false` 会等下载完成再返回；超时给 15 分钟（3B 模型在
+ * 慢网下也可能超过 10 分钟），期间 UI 显示 loading。
+ */
+export async function pullOllamaModel(
+  model: string = RECOMMENDED_OLLAMA_MODEL
+): Promise<PullModelResult> {
+  const name = model.trim()
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,120}$/.test(name)) {
+    return { ok: false, model: name, error: '模型名不合法' }
+  }
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 15 * 60 * 1000)
+  try {
+    const res = await fetch('http://127.0.0.1:11434/api/pull', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, stream: false }),
+      signal: ctrl.signal
+    })
+    if (!res.ok) {
+      const text = await res.text().catch(() => '')
+      return { ok: false, model: name, error: `HTTP ${res.status}${text ? `：${text.slice(0, 200)}` : ''}` }
+    }
+    const body = (await res.json().catch(() => ({}))) as { status?: string }
+    return { ok: true, model: name, status: body.status ?? 'success' }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return {
+      ok: false,
+      model: name,
+      error: ctrl.signal.aborted ? '拉取超时（15 分钟）' : msg
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+}

@@ -159,6 +159,8 @@ function build() {
           let prompt = 0
           let completion = 0
           let cancelled = false
+          const failedVision: string[] = []
+          const failedText: string[] = []
           for (const [fn, ids] of [
             [window.api.ai.batchVision, visionIds],
             [window.api.ai.batchMeta, textIds]
@@ -168,6 +170,8 @@ function build() {
             done += r.done
             skipped += r.skipped
             failed += r.failed
+            if (fn === window.api.ai.batchVision) failedVision.push(...(r.failedIds ?? []))
+            else failedText.push(...(r.failedIds ?? []))
             prompt += r.tokens.prompt
             completion += r.tokens.completion
             if (r.cancelled) {
@@ -192,6 +196,13 @@ function build() {
             description:
               used > 0
                 ? `消耗 ${used.toLocaleString()} tokens（输入 ${prompt.toLocaleString()} / 输出 ${completion.toLocaleString()}）`
+                : undefined,
+            action:
+              failedVision.length + failedText.length > 0
+                ? {
+                    label: `重试失败 ${failedVision.length + failedText.length} 条`,
+                    onClick: () => void runVision(failedVision, failedText)
+                  }
                 : undefined
           })
         } catch (error) {
