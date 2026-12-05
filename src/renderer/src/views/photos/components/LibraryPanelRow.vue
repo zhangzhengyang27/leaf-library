@@ -34,8 +34,8 @@ const props = defineProps<{
   count?: number
   dropTarget?: boolean
   dragOver?: boolean
-  /** G-10：拖拽落点语义，move=库内移动，copy=外部文件导入 */
-  dragOverKind?: 'move' | 'copy' | null
+  /** G-10：拖拽落点语义，move=库内移动，copy=外部文件导入，forbidden=不接受的数据 */
+  dragOverKind?: 'move' | 'copy' | 'forbidden' | null
   /** R5 文件夹封面缩略图（存在时替代图标） */
   coverUrl?: string
   /** G7：该行有子级（渲染折叠箭头） */
@@ -193,10 +193,12 @@ const vEditFocus = {
         :class="
           dragOverKind === 'copy'
             ? 'bg-emerald-500/15 text-emerald-500'
-            : 'bg-brand-500/15 text-brand-500'
+            : dragOverKind === 'forbidden'
+              ? 'bg-red-500/15 text-red-500'
+              : 'bg-brand-500/15 text-brand-500'
         "
       >
-        {{ dragOverKind === 'copy' ? '复制到' : '移动到' }}
+        {{ dragOverKind === 'copy' ? '复制到' : dragOverKind === 'forbidden' ? '不可放置' : '移动到' }}
       </span>
       <span
         v-if="(count ?? item.count) !== undefined && (count ?? item.count)! > 0"

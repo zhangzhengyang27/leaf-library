@@ -125,6 +125,14 @@ export interface SmartAlbumRules {
   folderIds?: string[]
   /** 仅看缩略图生成失败（B-20：thumb_status = 2，含损坏/解码失败） */
   thumbFailed?: boolean
+  /** A-05：仅看待生成缩略图（thumb_status = 0，后台队列尚未处理） */
+  thumbPending?: boolean
+  /** A-05：仅看断链素材（missing_at 非空，由库体检/断链扫描标记） */
+  missing?: boolean
+  /** A-05：仅看尚未建立向量索引的素材（photo_vectors 无记录） */
+  vectorMissing?: boolean
+  /** A-05：仅看分析阶段有失败项的素材（analysis_status 内任一 stage=failed） */
+  analysisFailed?: boolean
   /** 文件名/描述关键词 */
   keyword?: string
   // ── 分页化阶段 3：右键/快筛维度下推补齐（与渲染层 matchAll 语义逐项对齐） ──

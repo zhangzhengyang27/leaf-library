@@ -1168,6 +1168,16 @@ async function switchToLibrary(id: string, name: string): Promise<void> {
 function openDuplicatesFromHealth(): void {
   window.dispatchEvent(new CustomEvent('leaf:open-duplicates'))
 }
+/** A-05：体检问题项一键定位到临时智能夹；预置规则不落库 */
+function openSmartAlbumFromHealth(view: {
+  missing?: boolean
+  thumbFailed?: boolean
+  thumbPending?: boolean
+  vectorMissing?: boolean
+  analysisFailed?: boolean
+}): void {
+  actions.openSmartAlbumModal(null, view)
+}
 function cancelMerge(): void {
   void window.api.libraries.cancelMerge()
 }
@@ -1365,7 +1375,41 @@ function openTrashMenu(e: MouseEvent): void {
 // ── 拖拽落点（文件夹）──
 
 const dragOverKey = ref<string | null>(null)
-const dragOverKind = ref<'move' | 'copy' | null>(null)
+const dragOverKind = ref<'move' | 'copy' | 'forbidden' | null>(null)
+/** G-10：拖到侧栏上下边缘时自动滚动，避免长文件夹树必须松手再滚 */
+const treeScroll = ref<HTMLElement | null>(null)
+let autoScrollTimer = 0
+let autoScrollDir = 0
+
+function stopAutoScroll(): void {
+  if (autoScrollTimer) window.clearInterval(autoScrollTimer)
+  autoScrollTimer = 0
+  autoScrollDir = 0
+}
+
+function updateAutoScroll(e: DragEvent): void {
+  const el = treeScroll.value
+  if (!el) {
+    stopAutoScroll()
+    return
+  }
+  const rect = el.getBoundingClientRect()
+  const edge = Math.min(56, Math.max(28, rect.height * 0.12))
+  autoScrollDir = e.clientY < rect.top + edge ? -1 : e.clientY > rect.bottom - edge ? 1 : 0
+  if (!autoScrollDir) {
+    stopAutoScroll()
+    return
+  }
+  if (autoScrollTimer) return
+  autoScrollTimer = window.setInterval(() => {
+    const node = treeScroll.value
+    if (!node || !autoScrollDir) {
+      stopAutoScroll()
+      return
+    }
+    node.scrollTop += autoScrollDir * 10
+  }, 16)
+}
 
 function hasPhotoPayload(e: DragEvent): boolean {
   return e.dataTransfer?.types.includes('application/x-leaf-photos') === true
@@ -1374,6 +1418,7 @@ function hasPhotoPayload(e: DragEvent): boolean {
 /** G-10：落点提示——库内拖动显示“移动到”，外部文件显示“复制到”，并同步系统光标 */
 function onRowDragOver(item: TreeItem, e: DragEvent): void {
   dragOverKey.value = item.key
+  updateAutoScroll(e)
   if (hasPhotoPayload(e)) {
     dragOverKind.value = 'move'
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
@@ -1381,24 +1426,44 @@ function onRowDragOver(item: TreeItem, e: DragEvent): void {
     dragOverKind.value = 'copy'
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
   } else {
-    dragOverKind.value = null
+    // G-10：URL/文本等非素材载荷明确显示“不可放置”，并让系统光标显示禁止
+    dragOverKind.value = 'forbidden'
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
   }
 }
 
 function clearDragOver(): void {
   dragOverKey.value = null
   dragOverKind.value = null
+  stopAutoScroll()
 }
 
 /** G-10：拖拽中按 Esc 取消高亮（不吞事件，避免影响其他 Esc 行为） */
 function onDragEscape(e: KeyboardEvent): void {
   if (e.key === 'Escape' && dragOverKey.value) clearDragOver()
 }
-onMounted(() => window.addEventListener('keydown', onDragEscape, true))
-onUnmounted(() => window.removeEventListener('keydown', onDragEscape, true))
+function onDragFinished(): void {
+  clearDragOver()
+}
+onMounted(() => {
+  window.addEventListener('keydown', onDragEscape, true)
+  window.addEventListener('dragend', onDragFinished)
+  window.addEventListener('drop', onDragFinished)
+})
+onUnmounted(() => {
+  window.removeEventListener('keydown', onDragEscape, true)
+  window.removeEventListener('dragend', onDragFinished)
+  window.removeEventListener('drop', onDragFinished)
+  stopAutoScroll()
+})
 
 function onDrop(item: TreeItem, e: DragEvent): void {
   clearDragOver()
+  if (!hasPhotoPayload(e) && !e.dataTransfer?.types.includes('Files')) {
+    // G-10：URL/文本等不支持的载荷拦下，避免浏览器把当前页导航走
+    e.preventDefault()
+    return
+  }
   if (!hasPhotoPayload(e)) {
     // 外部（Finder）拖入：落到哪一行就导入哪个文件夹（Eagle uploadFolderToSidebar(path, parent)）。
     // 必须 stopPropagation：否则 window 级 drop 会再导一遍，而且落点是「当前视图」不是这一行
@@ -1428,7 +1493,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
   <aside
     class="relative flex h-full w-[var(--shell-library-panel-w)] shrink-0 flex-col overflow-hidden border-r border-line-subtle bg-[rgba(44,47,50,0.03)] dark:bg-[rgba(248,249,251,0.03)]"
   >
-    <div class="flex-1 overflow-y-auto px-2 pb-3 pt-2">
+    <div ref="treeScroll" class="flex-1 overflow-y-auto px-2 pb-3 pt-2">
       <!-- 库名行（Eagle：整行点击弹出资源库菜单；回「全部」走「全部」项） -->
       <div
         class="mb-2 flex h-10 items-center rounded-md px-1 transition-colors duration-fast hover:bg-surface-hover"
@@ -1655,6 +1720,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
       :open="healthOpen"
       @close="healthOpen = false"
       @open-duplicates="openDuplicatesFromHealth"
+      @open-smart-album="openSmartAlbumFromHealth"
     />
 
     <OperationHistoryModal :open="historyOpen" @close="historyOpen = false" />
@@ -1707,7 +1773,11 @@ function onDrop(item: TreeItem, e: DragEvent): void {
       v-if="dragOverKey && dragOverKind"
       class="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-md border border-line-default bg-surface-3/95 px-2 py-1.5 text-center text-[11px] text-fg-secondary shadow-sm backdrop-blur"
     >
-      松开鼠标{{ dragOverKind === 'copy' ? '复制' : '移动到' }}文件夹 · 按 Esc 取消
+      {{
+        dragOverKind === 'forbidden'
+          ? '此处不接受该类型，松开不会执行'
+          : `松开鼠标${dragOverKind === 'copy' ? '复制' : '移动到'}文件夹 · 按 Esc 取消`
+      }}
     </div>
   </aside>
 </template>

@@ -146,7 +146,15 @@ export interface API {
         label: string
         count: number
         hint: string
-        action?: 'rescanMissing' | 'openDuplicates'
+        action?: 'rescanMissing' | 'openDuplicates' | 'pruneOrphans'
+        /** A-05：一键定位到只读临时智能夹 */
+        view?: {
+          missing?: boolean
+          thumbFailed?: boolean
+          thumbPending?: boolean
+          vectorMissing?: boolean
+          analysisFailed?: boolean
+        }
       }>
       analysisFailures: Array<{
         photoId: string

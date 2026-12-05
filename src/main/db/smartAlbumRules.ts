@@ -443,6 +443,15 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
 
   // B-20：损坏/缩略图生成失败（thumb_status=2，失败原因在 thumb_error）
   if (rules.thumbFailed) conds.push('thumb_status = 2')
+  if (rules.thumbPending) conds.push('thumb_status = 0')
+  // A-05：库体检问题项可直接下推成临时智能夹。三者都只读，不改任何标记。
+  if (rules.missing) conds.push('missing_at IS NOT NULL')
+  if (rules.vectorMissing) {
+    conds.push(
+      `NOT EXISTS (SELECT 1 FROM photo_vectors pv WHERE pv.photo_id = photo_photos.id)`
+    )
+  }
+  if (rules.analysisFailed) conds.push(`analysis_status LIKE '%"state":"failed"%'`)
 
   // 全局搜索词 / 高级语法 AST（二者可独立存在，不可互相 gating）：
   //   a) 高级语法 AST → 递归 SQL（haystack = scope 列拼接；与客户端 evalNode 同构）

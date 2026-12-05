@@ -6,7 +6,19 @@ import { useToast } from '@composables/useToast'
 import { ANALYSIS_STAGE_LABELS, type AnalysisStage } from '@shared/analysis'
 
 const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ close: []; openDuplicates: [] }>()
+const emit = defineEmits<{
+  close: []
+  openDuplicates: []
+  openSmartAlbum: [
+    view: {
+      missing?: boolean
+      thumbFailed?: boolean
+      thumbPending?: boolean
+      vectorMissing?: boolean
+      analysisFailed?: boolean
+    }
+  ]
+}>()
 
 type Report = Awaited<ReturnType<typeof window.api.libraryHealth.getReport>>
 
@@ -100,10 +112,16 @@ watch(
   { immediate: true }
 )
 
-async function runAction(action: 'rescanMissing' | 'openDuplicates'): Promise<void> {
+async function runAction(
+  action: 'rescanMissing' | 'openDuplicates' | 'pruneOrphans'
+): Promise<void> {
   if (action === 'openDuplicates') {
     emit('openDuplicates')
     emit('close')
+    return
+  }
+  if (action === 'pruneOrphans') {
+    await runPruneCache()
     return
   }
   busyAction.value = action
@@ -116,6 +134,21 @@ async function runAction(action: 'rescanMissing' | 'openDuplicates'): Promise<vo
   } finally {
     busyAction.value = ''
   }
+}
+
+/** A-05：把问题项下推成只读临时智能夹，不保存、不改库 */
+function openIssueView(issue: {
+  view?: {
+    missing?: boolean
+    thumbFailed?: boolean
+    thumbPending?: boolean
+    vectorMissing?: boolean
+    analysisFailed?: boolean
+  }
+}): void {
+  if (!issue.view) return
+  emit('openSmartAlbum', issue.view)
+  emit('close')
 }
 
 async function runDbCheck(): Promise<void> {
@@ -367,21 +400,36 @@ async function ignoreFailure(item: {
                   </div>
                   <div class="mt-0.5 text-[11px] leading-5 text-fg-muted">{{ issue.hint }}</div>
                 </div>
-                <button
-                  v-if="issue.action"
-                  type="button"
-                  class="shrink-0 rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
-                  :disabled="busyAction === issue.action"
-                  @click="runAction(issue.action)"
-                >
-                  {{
-                    busyAction === issue.action
-                      ? '处理中…'
-                      : issue.action === 'openDuplicates'
+                <div class="flex shrink-0 items-center gap-1.5">
+                  <button
+                    v-if="issue.view"
+                    type="button"
+                    class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
+                    title="打开预置条件的智能夹编辑器，可先看匹配数量再决定是否保存"
+                    @click="openIssueView(issue)"
+                  >
+                    筛选
+                  </button>
+                  <button
+                    v-if="issue.action"
+                    type="button"
+                    class="shrink-0 rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                    :disabled="busyAction === issue.action || (issue.action === 'pruneOrphans' && cacheBusy)"
+                    @click="runAction(issue.action)"
+                  >
+                    {{
+                      issue.action === 'openDuplicates'
                         ? '打开查重'
-                        : '重新扫描'
-                  }}
-                </button>
+                        : issue.action === 'pruneOrphans'
+                          ? cacheBusy
+                            ? '清理中…'
+                            : '清理'
+                          : busyAction === issue.action
+                            ? '处理中…'
+                            : '重新扫描'
+                    }}
+                  </button>
+                </div>
               </div>
             </div>
           </section>

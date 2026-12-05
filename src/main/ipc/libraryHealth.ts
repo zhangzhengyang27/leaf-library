@@ -18,6 +18,12 @@ import { backupSchedulerService } from '../services/BackupSchedulerService'
 import { databaseHealthService } from '../services/DatabaseHealthService'
 import { thumbnailCacheService } from '../services/ThumbnailCacheService'
 import { photoRepository } from '../db/repos'
+import type { SmartAlbumRules } from '@shared/smartAlbumRules'
+
+type HealthIssueView = Pick<
+  SmartAlbumRules,
+  'missing' | 'thumbFailed' | 'thumbPending' | 'vectorMissing' | 'analysisFailed'
+>
 
 export interface HealthIssue {
   key:
@@ -32,7 +38,9 @@ export interface HealthIssue {
   count: number
   hint: string
   /** 可一键处理的动作；没有入口的项只展示 */
-  action?: 'rescanMissing' | 'openDuplicates'
+  action?: 'rescanMissing' | 'openDuplicates' | 'pruneOrphans'
+  /** A-05：一键定位到只读临时智能夹（不落库，不生成永久收藏夹） */
+  view?: HealthIssueView
 }
 
 export interface StorageBucket {
@@ -269,19 +277,22 @@ export function registerLibraryHealthIpcHandlers(): void {
         label: '断链素材',
         count: missing,
         hint: '原文件已不在原路径；可右键重新定位，或对文件夹批量重定位',
-        action: 'rescanMissing' as const
+        action: 'rescanMissing' as const,
+        view: { missing: true }
       },
       {
         key: 'thumbFailed',
         label: '缩略图失败',
         count: thumbFailed,
-        hint: '损坏/无法解码的文件；智能夹勾“仅看缩略图失败”可筛出并处理'
+        hint: '损坏/无法解码的文件；可定位到临时筛选后处理',
+        view: { thumbFailed: true }
       },
       {
         key: 'thumbPending',
         label: '待生成缩略图',
         count: thumbPending,
-        hint: '后台队列还没处理到；大库首次导入后会逐步消化'
+        hint: '后台队列还没处理到；大库首次导入后会逐步消化',
+        view: { thumbPending: true }
       },
       {
         key: 'duplicates',
@@ -294,19 +305,22 @@ export function registerLibraryHealthIpcHandlers(): void {
         key: 'vectorPending',
         label: '未建向量',
         count: vectorPending,
-        hint: '不影响基础搜索；启用语义搜索/以图找图前建议先建索引'
+        hint: '不影响基础搜索；启用语义搜索/以图找图前建议先建索引',
+        view: { vectorMissing: true }
       },
       {
         key: 'orphanThumbs',
         label: '孤儿缩略图',
         count: thumbStats.orphanDirs,
-        hint: '素材记录已删除但缓存目录还在；只占空间，不影响使用'
+        hint: '素材记录已删除但缓存目录还在；只占空间，不影响使用',
+        action: 'pruneOrphans' as const
       },
       {
         key: 'analysisFailed',
         label: '分析失败',
         count: analysisFailed,
-        hint: 'OCR/文档正文/向量/视觉打标失败；在素材检查器里可逐项重试或忽略'
+        hint: 'OCR/文档正文/向量/视觉打标失败；可定位后逐项重试或忽略',
+        view: { analysisFailed: true }
       }
     ]
     const issues = issueList.filter((i) => i.count > 0)

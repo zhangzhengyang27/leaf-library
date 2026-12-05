@@ -282,6 +282,25 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(run({ thumbFailed: true, keyword: 'IMG_002' })).toEqual([])
   })
 
+  // ── A-05：库体检问题项下推成临时智能夹 ──
+
+  it('missing / vectorMissing / analysisFailed 各自命中对应素材', () => {
+    db.prepare(`UPDATE photo_photos SET missing_at = ? WHERE id = ?`).run(Date.now(), ids.img2)
+    db.prepare(
+      `INSERT INTO photo_vectors (photo_id, model, dim, vec, created_at) VALUES (?, 'test', 2, ?, ?)`
+    ).run(ids.img1, Buffer.from(new Float32Array([1, 2]).buffer), Date.now())
+    db.prepare(`UPDATE photo_photos SET analysis_status = ? WHERE id = ?`).run(
+      JSON.stringify({ ocr: { state: 'failed', error: '识别失败' } }),
+      ids.shot
+    )
+
+    expect(run({ missing: true })).toEqual(hitSet('img2'))
+    expect(run({ vectorMissing: true })).toEqual(
+      hitSet('img2', 'shot', 'leaf', 'pct', 'leafDecoy', 'banner')
+    )
+    expect(run({ analysisFailed: true })).toEqual(hitSet('shot'))
+  })
+
   // ── 占位符 / 绑定参数不变量 ──
 
   it('新键全组合下占位符数恒等于绑定参数数', () => {
@@ -296,6 +315,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
         durationMsBetween: [7, 8]
       },
       { importedWithinDays: 7, takenWithinDays: 3, modifiedWithinDays: 1 },
+      { missing: true, vectorMissing: true, analysisFailed: true, thumbFailed: true },
       {
         match: 'any',
         groups: [
