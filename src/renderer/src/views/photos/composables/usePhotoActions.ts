@@ -834,6 +834,7 @@ function build() {
       preset: 'original' | 'web' | 'delivery' | 'gallery'
       layout: 'flat' | 'folder'
       nameMode: 'original' | 'sequence' | 'prefix-folder'
+      share?: { password?: string; expiresAt?: number; watermark?: string }
     }
   ): Promise<void> {
     data.loading.value = true

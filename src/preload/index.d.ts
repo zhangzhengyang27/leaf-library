@@ -954,6 +954,8 @@ export interface API {
         preset?: 'original' | 'web' | 'delivery' | 'gallery'
         layout?: 'flat' | 'folder'
         nameMode?: 'original' | 'sequence' | 'prefix-folder'
+        /** 分享画廊的页面级限制（密码/过期/水印），不是文件加密 */
+        share?: { password?: string; expiresAt?: number; watermark?: string }
       }
     ) => Promise<{
       ok: boolean

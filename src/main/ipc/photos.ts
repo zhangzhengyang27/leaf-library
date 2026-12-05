@@ -470,6 +470,8 @@ export function registerPhotoIpcHandlers(
         preset?: 'original' | 'web' | 'delivery' | 'gallery'
         layout?: 'flat' | 'folder'
         nameMode?: 'original' | 'sequence' | 'prefix-folder'
+        /** M-08：分享画廊的页面级限制（密码/过期/水印），不是文件加密 */
+        share?: { password?: string; expiresAt?: number; watermark?: string }
       }
     ): Promise<{
       ok: boolean
@@ -623,10 +625,20 @@ export function registerPhotoIpcHandlers(
       // M-08：静态画廊，index.html + 相对路径图片，整个目录可直接分享
       if (preset === 'gallery' && galleryItems.length > 0) {
         const indexPath = join(dir, 'index.html')
+        const share = opts?.share
+        const password = typeof share?.password === 'string' ? share.password.slice(0, 128) : ''
+        const watermark = typeof share?.watermark === 'string' ? share.watermark.slice(0, 80) : ''
+        const expiresAt =
+          typeof share?.expiresAt === 'number' && Number.isFinite(share.expiresAt)
+            ? share.expiresAt
+            : undefined
         writeFileSync(
           indexPath,
           buildShareGalleryHtml(galleryItems, {
-            title: `Leaf 分享 · ${galleryItems.length} 项`
+            title: `Leaf 分享 · ${galleryItems.length} 项`,
+            password,
+            expiresAt,
+            watermark
           }),
           'utf8'
         )
