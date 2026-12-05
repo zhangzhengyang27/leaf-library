@@ -200,6 +200,7 @@ const api: API = {
   system: {
     info: () => ipcRenderer.invoke('system:info'),
     getPerfStats: () => ipcRenderer.invoke('system:getPerfStats'),
+    ffmpegInfo: () => ipcRenderer.invoke('system:ffmpegInfo'),
     getExtensionDir: () => ipcRenderer.invoke('system:getExtensionDir'),
     openPath: (p) => ipcRenderer.invoke('system:openPath', p),
     openExternal: (url) => ipcRenderer.invoke('system:openExternal', url),
@@ -558,7 +559,11 @@ const api: API = {
   },
   // P1：音频波形 + BPM（波形 400 B/条不随列表下发，打开预览时按 id 单独取一次）
   audio: {
-    waveform: (photoId) => ipcRenderer.invoke('audio:waveform', String(photoId ?? ''))
+    waveform: (photoId) => ipcRenderer.invoke('audio:waveform', String(photoId ?? '')),
+    // D-14：本地 Whisper 转写（不可用时 transcriber.available=false）
+    transcriber: () => ipcRenderer.invoke('audio:transcriber'),
+    transcript: (photoId) => ipcRenderer.invoke('audio:transcript', String(photoId ?? '')),
+    transcribe: (photoId) => ipcRenderer.invoke('audio:transcribe', String(photoId ?? ''))
   },
   // P1：视频同目录字幕（只传 id，路径由主进程从库里取）
   video: {

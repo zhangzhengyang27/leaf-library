@@ -246,6 +246,55 @@ async function toggle(): Promise<void> {
   failed.value = true
 }
 
+// ── D-14：本地 Whisper 转写（未装则只提示，不联网） ──
+type Transcript = {
+  cues: Array<{ startMs: number; endMs: number; text: string }>
+  text: string
+  createdAt: number
+}
+const transcript = ref<Transcript | null>(null)
+const transcriptOpen = ref(false)
+const transcribing = ref(false)
+const transcriptError = ref('')
+
+async function loadTranscript(): Promise<void> {
+  transcript.value = await window.api.audio.transcript(props.photoId)
+  transcriptError.value = ''
+}
+
+async function toggleTranscript(): Promise<void> {
+  transcriptOpen.value = !transcriptOpen.value
+  if (transcriptOpen.value && !transcript.value) await loadTranscript()
+}
+
+async function runTranscribe(): Promise<void> {
+  if (transcribing.value) return
+  transcribing.value = true
+  transcriptError.value = ''
+  try {
+    const info = await window.api.audio.transcriber()
+    if (!info.available) {
+      transcriptError.value = info.hint
+      return
+    }
+    transcript.value = await window.api.audio.transcribe(props.photoId)
+    transcriptOpen.value = true
+  } catch (err) {
+    transcriptError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    transcribing.value = false
+  }
+}
+
+function seekCue(startMs: number): void {
+  const audio = audioRef.value
+  const dur = totalSec.value
+  if (!audio || !(dur > 0)) return
+  currentSec.value = Math.min(startMs / 1000, dur)
+  audio.currentTime = currentSec.value
+  void audio.play().catch(() => {})
+}
+
 function seekRatio(clientX: number): number {
   const canvas = canvasRef.value
   if (!canvas) return 0
@@ -365,7 +414,13 @@ onBeforeUnmount(() => {
 
 watch(
   () => props.photoId,
-  () => void loadFacts().then(draw),
+  () => {
+    transcript.value = null
+    transcriptOpen.value = false
+    transcriptError.value = ''
+    void loadFacts().then(draw)
+    void loadTranscript()
+  },
   { immediate: true }
 )
 // 换素材就回到流式那条路：上一条留下的 blob 要放掉，重试状态也要清
@@ -440,6 +495,14 @@ defineExpose({
       >
         {{ spectrumOn ? '关频谱' : '频谱' }}
       </button>
+      <button
+        type="button"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-gray-300 hover:bg-white/20"
+        :title="transcriptOpen ? '收起转写' : '本地 Whisper 转写（D-14）'"
+        @click="toggleTranscript"
+      >
+        {{ transcriptOpen ? '收转写' : '转写' }}
+      </button>
       <span v-if="failed" class="flex min-w-0 items-center gap-2 text-[11px] text-amber-300">
         应用内播放失败
         <button
@@ -451,6 +514,37 @@ defineExpose({
           用系统播放器打开
         </button>
       </span>
+    </div>
+    <div
+      v-if="transcriptOpen"
+      class="max-h-56 w-full overflow-auto rounded-lg bg-black/30 p-2 text-left text-xs"
+      data-transcript-panel
+    >
+      <div v-if="transcript" class="flex flex-col gap-1">
+        <button
+          v-for="(cue, i) in transcript.cues"
+          :key="i"
+          type="button"
+          class="flex gap-2 rounded px-1 py-0.5 text-left hover:bg-white/10"
+          @click="seekCue(cue.startMs)"
+        >
+          <span class="shrink-0 tabular-nums text-gray-400">{{ fmt(cue.startMs / 1000) }}</span>
+          <span class="min-w-0 text-gray-200">{{ cue.text }}</span>
+        </button>
+        <p v-if="transcript.cues.length === 0" class="text-gray-400">没有识别到语音</p>
+      </div>
+      <div v-else class="flex flex-col gap-2">
+        <p class="text-gray-400">本机未生成转写。安装本地 Whisper 后点下面按钮，音频不会上传。</p>
+        <button
+          type="button"
+          class="self-start rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/20 disabled:opacity-40"
+          :disabled="transcribing"
+          @click="runTranscribe"
+        >
+          {{ transcribing ? '转写中…' : '开始转写' }}
+        </button>
+      </div>
+      <p v-if="transcriptError" class="mt-1 text-amber-300">{{ transcriptError }}</p>
     </div>
     <!-- 隐藏原生控件这件事比想象中刁钻：**必须留着 controls**，元素才会真的被加载。
          Chromium 对 `audio:not([controls])` 给的是 display:none，而且连行内 display:block

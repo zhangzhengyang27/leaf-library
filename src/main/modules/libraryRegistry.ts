@@ -156,7 +156,7 @@ export function dbPathOf(entry: LibraryEntry): string {
 
 /** 各附属目录（thumbs/wallpaper/bookmarks/clips/converted）；legacy 布局保持 userData 平铺 */
 export function activeSubdir(
-  name: 'thumbs' | 'wallpaper' | 'bookmarks' | 'clips' | 'converted'
+  name: 'thumbs' | 'wallpaper' | 'bookmarks' | 'clips' | 'converted' | 'transcripts'
 ): string {
   const lib = getActiveLibrary()
   return lib.legacy ? join(app.getPath('userData'), name) : join(lib.path, name)

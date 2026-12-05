@@ -37,6 +37,13 @@ export interface VideoShot {
   thumbDataUrl?: string
 }
 
+/** D-14：音频转写结果（cues 用于时间码跳转，text 已写入 ocr_text 供搜索） */
+export interface TranscriptResult {
+  cues: Array<{ startMs: number; endMs: number; text: string }>
+  text: string
+  createdAt: number
+}
+
 /** C-02：批量收藏单条结果 */
 export interface BookmarkBatchItem {
   url: string
@@ -579,6 +586,15 @@ export interface API {
       dbBytes: number
       walBytes: number
       photoCount: number
+    }>
+    /** F-08：FFmpeg 版本 + AV1 解码/编码 + HDR 色调映射能力 */
+    ffmpegInfo: () => Promise<{
+      path: string
+      version: string | null
+      av1Decode: boolean
+      av1Encode: boolean
+      hdrTonemap: boolean
+      error?: string
     }>
     /** F7：剪藏扩展目录（不存在返回 null） */
     getExtensionDir: () => Promise<string | null>
@@ -1367,14 +1383,15 @@ export interface API {
       durationMs: number
       bpm: number | null
     } | null>
-  }
-  // P1：音频波形 + BPM（400 B 一条，不随列表下发，打开预览时按 id 单独取）
-  audio: {
-    waveform: (photoId: string) => Promise<{
-      peaks: number[] | null
-      durationMs: number
-      bpm: number | null
-    } | null>
+    /** D-14：本地 Whisper 是否可用；不可用时 UI 给安装提示，不上传音频 */
+    transcriber: () => Promise<{
+      available: boolean
+      bin: string | null
+      model: string
+      hint: string
+    }>
+    transcript: (photoId: string) => Promise<TranscriptResult | null>
+    transcribe: (photoId: string) => Promise<TranscriptResult>
   }
   // P1：视频同目录字幕（主进程只认 photoId，路径由它自己从库里取）
   video: {

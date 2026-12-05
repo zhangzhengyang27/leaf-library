@@ -16,6 +16,7 @@ import { log } from '../services/LogService'
 import { database } from '../db/database'
 import { isOpenPathAllowed } from '../utils/pathPolicy'
 import { collectPerfStats } from '../services/PerfStatsService'
+import { detectFfmpegCapabilities } from '../utils/ffmpeg'
 
 export interface SystemInfo {
   userDataPath: string
@@ -62,6 +63,9 @@ export function registerSystemInfoIpcHandlers(): void {
 
   // H-11：本地性能面板（内存/CPU/库体积/素材数），点刷新才采样。
   ipcMain.handle('system:getPerfStats', () => collectPerfStats(database.handle, database.path()))
+
+  // F-08：FFmpeg 版本与 AV1/HDR 能力（设置页展示，失败不抛）
+  ipcMain.handle('system:ffmpegInfo', () => detectFfmpegCapabilities())
 
   // F7：剪藏扩展目录（引导安装/访达定位用）；打包产物未含时返回 null。
   // 打包后 extension/chrome 经 extraResources 落在 resources/extension，

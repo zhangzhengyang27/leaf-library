@@ -1820,6 +1820,24 @@ interface PerfStatsView {
 const perfStats = ref<PerfStatsView | null>(null)
 const perfLoading = ref(false)
 
+// F-08：FFmpeg 能力（首次进设置页探测一次，可手动重探）
+interface FfmpegInfoView {
+  path: string
+  version: string | null
+  av1Decode: boolean
+  av1Encode: boolean
+  hdrTonemap: boolean
+  error?: string
+}
+const ffmpegInfo = ref<FfmpegInfoView | null>(null)
+async function loadFfmpegInfo(): Promise<void> {
+  try {
+    ffmpegInfo.value = await window.api.system.ffmpegInfo()
+  } catch {
+    ffmpegInfo.value = null
+  }
+}
+
 function formatBytes(n: number): string {
   if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`
   if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`
@@ -2017,6 +2035,7 @@ onMounted(() => {
   void loadGlobalShortcuts()
   void loadAppShortcuts()
   void loadPerfStats()
+  void loadFfmpegInfo()
   // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
   // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
   unsubscribe = window.api.update.onEvent((e: UpdateEvent) => {
@@ -4389,6 +4408,25 @@ onBeforeUnmount(() => {
                 10 万条搜索基准在 CI 的 bench job 跑（p95 / 插入吞吐 / 堆增量超阈值即红）；
                 这里只反映当前会话，不写入磁盘。
               </p>
+              <div
+                class="mt-3 rounded-md border border-line-subtle bg-surface-1 px-3 py-2 text-[11px] text-fg-secondary"
+              >
+                <div class="mb-1 flex items-center justify-between">
+                  <span class="text-fg-tertiary">视频引擎（FFmpeg）</span>
+                  <UButton size="sm" variant="ghost" @click="loadFfmpegInfo">重新探测</UButton>
+                </div>
+                <p v-if="ffmpegInfo">
+                  {{ ffmpegInfo.version ? `v${ffmpegInfo.version}` : '未识别版本' }} · AV1 解码{{
+                    ffmpegInfo.av1Decode ? '可用' : '不可用'
+                  }}
+                  · HDR 色调映射{{ ffmpegInfo.hdrTonemap ? '可用' : '不可用' }}
+                  <span class="block truncate text-fg-muted" :title="ffmpegInfo.path">{{
+                    ffmpegInfo.path
+                  }}</span>
+                  <span v-if="ffmpegInfo.error" class="text-amber-600">{{ ffmpegInfo.error }}</span>
+                </p>
+                <p v-else class="text-fg-muted">探测中…</p>
+              </div>
             </section>
 
             <p class="pb-1 text-center text-[11px] text-fg-muted">

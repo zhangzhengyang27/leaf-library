@@ -9,6 +9,12 @@ import { ipcMain } from 'electron'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { isAnnotationIdLike } from '@shared/annotations'
 import { findSubtitleTracksAny } from '../services/SubtitleService'
+import {
+  detectTranscriber,
+  readTranscript,
+  transcribePhoto,
+  type TranscriptResult
+} from '../services/AudioTranscribeService'
 
 export interface SubtitleTrackDto {
   label: string
@@ -64,4 +70,13 @@ export function audioFactsForPhoto(photoId: unknown): AudioFactsDto | null {
 export function registerMediaIpcHandlers(): void {
   ipcMain.handle('video:subtitles', (_e, photoId: unknown) => subtitlesForPhoto(photoId))
   ipcMain.handle('audio:waveform', (_e, photoId: unknown) => audioFactsForPhoto(photoId))
+  // D-14：可选本地 Whisper；只收 photoId，路径由主进程从库里取
+  ipcMain.handle('audio:transcriber', () => detectTranscriber())
+  ipcMain.handle('audio:transcript', (_e, photoId: unknown): TranscriptResult | null =>
+    typeof photoId === 'string' ? readTranscript(photoId) : null
+  )
+  ipcMain.handle('audio:transcribe', async (_e, photoId: unknown): Promise<TranscriptResult> => {
+    if (!isAnnotationIdLike(photoId)) throw new Error('无效的素材 id')
+    return transcribePhoto(photoId)
+  })
 }
