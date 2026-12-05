@@ -354,6 +354,7 @@ const api: API = {
     lockClear: (password) => ipcRenderer.invoke('photos:lockClear', password),
     lockLock: () => ipcRenderer.invoke('photos:lockLock'),
     fontInfo: (filePath) => ipcRenderer.invoke('photos:fontInfo', filePath),
+    installedFontFamilies: () => ipcRenderer.invoke('photos:installedFontFamilies'),
     fontGlyphs: (filePath, codePoints) =>
       ipcRenderer.invoke('photos:fontGlyphs', filePath, codePoints),
     // F12：OCR 文字识别

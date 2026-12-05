@@ -312,9 +312,27 @@
           v-else-if="isFontAsset"
           class="w-full h-full overflow-y-auto bg-white/5 rounded-xl p-8 text-white"
         >
-          <p class="mb-4 text-sm text-gray-300">
-            {{ fontRealName ?? photo.fileName }}
-          </p>
+          <div class="mb-4 flex flex-wrap items-center gap-2">
+            <p class="text-sm text-gray-300">{{ fontRealName ?? photo.fileName }}</p>
+            <span
+              v-if="fontInstalled === true"
+              class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300"
+              >已安装</span
+            >
+            <span
+              v-else-if="fontInstalled === false"
+              class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300"
+              >未安装</span
+            >
+            <button
+              v-if="fontInstalled === false"
+              type="button"
+              class="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-gray-300 hover:bg-white/10"
+              @click.stop="installFont"
+            >
+              安装字体
+            </button>
+          </div>
           <!-- F-06：自定义样本、字号、字重；预设覆盖中/英/日/韩/符号 -->
           <div class="mb-5 flex flex-wrap items-center gap-2 text-[11px]">
             <input
@@ -2096,6 +2114,8 @@ async function scanMissingGlyphs(): Promise<void> {
 
 const fontSampleStyle = ref<Record<string, string>>({})
 const fontRealName = ref<string | null>(null)
+/** F-05：null=检测中/无法判断，true/false=与系统字体库比对结果 */
+const fontInstalled = ref<boolean | null>(null)
 // F-06：样张自定义；字号/字重只影响主样张，字形表保持 15px 网格
 const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const
 const FONT_SAMPLE_PRESETS = [
@@ -2141,18 +2161,30 @@ watch(
     if (!isFont || !props.photo) {
       fontSampleStyle.value = {}
       fontRealName.value = null
+      fontInstalled.value = null
       return
     }
-    // 真实字体名（fontkit）
-    void window.api.photos
-      .fontInfo(props.photo.filePath)
-      .then((info) => {
+    // 真实字体名（fontkit）+ 系统安装态（F-05，主进程扫描结果缓存）
+    fontInstalled.value = null
+    const fontPhotoId = props.photo.id
+    const fontPath = props.photo.filePath
+    void (async () => {
+      try {
+        const info = await window.api.photos.fontInfo(fontPath)
+        if (props.photo?.id !== fontPhotoId) return
         fontRealName.value =
           info?.subfamilyName && !/^regular$/i.test(info.subfamilyName)
             ? `${info.familyName} ${info.subfamilyName}`
             : (info?.familyName ?? null)
-      })
-      .catch(() => {})
+        if (!info?.familyName) return
+        const families = await window.api.photos.installedFontFamilies()
+        if (props.photo?.id !== fontPhotoId) return
+        const target = info.familyName.trim().toLowerCase()
+        fontInstalled.value = families.some((f) => f.trim().toLowerCase() === target)
+      } catch {
+        if (props.photo?.id === fontPhotoId) fontInstalled.value = null
+      }
+    })()
     const url = `rawfile://${encodeMediaPath(props.photo.filePath)}`
     const family = `leaf-font-${props.photo.id}`
     try {
@@ -2174,6 +2206,12 @@ watch(
   },
   { immediate: true }
 )
+
+/** F-05：未安装时打开字体文件，交给系统字体查看器/安装器 */
+async function installFont(): Promise<void> {
+  if (!props.photo) return
+  await window.api.system.openPath(props.photo.filePath)
+}
 
 /** 主按钮：按屏自动适配并设置；▾：展开策略菜单（菜单顶部说明会裁掉多少） */
 const handleSetWallpaper = (): void => {

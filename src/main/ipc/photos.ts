@@ -26,6 +26,7 @@ import { photoRepository } from '../db/repos'
 import type { AssetProcessingService } from '../services/AssetProcessingService'
 import { getThumbnailService } from '../services/ThumbnailService'
 import { writeXmpSidecar } from '../services/xmpSidecar'
+import { listInstalledFontFamilies } from '../services/systemFonts'
 import { buildSmartAlbumWhere, type CompiledWhere } from '../db/smartAlbumRules'
 import type { PageSortCol } from '../db/repos/PhotoRepository'
 import fontkit from 'fontkit'
@@ -1572,6 +1573,8 @@ export function registerPhotoIpcHandlers(
     },
 
     // —— 字体元数据（fontkit 读 name 表）——
+    /** F-05：系统已安装字体族；首次调用扫常见字体目录，之后缓存 10 分钟 */
+    installedFontFamilies: () => listInstalledFontFamilies(),
     fontInfo: (
       filePath: string
     ): { familyName: string; subfamilyName: string; fullName: string } | null => {

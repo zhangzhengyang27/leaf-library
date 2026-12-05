@@ -739,6 +739,8 @@ export interface API {
     fontInfo: (
       filePath: string
     ) => Promise<{ familyName: string; subfamilyName: string; fullName: string } | null>
+    /** F-05：系统已安装字体族（缓存，首次可能稍慢） */
+    installedFontFamilies: () => Promise<string[]>
     fontGlyphs: (
       filePath: string,
       codePoints: number[]
