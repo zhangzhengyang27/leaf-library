@@ -6,7 +6,7 @@
  * 按显示面积降序返回。不做任何 DOM 注入/悬浮层（保持页面零打扰）。
  */
 
-(function () {
+;(function () {
   if (window.__leafClipperReady) return
   window.__leafClipperReady = true
 
@@ -33,6 +33,19 @@
     return candidates[0].url
   }
 
+  function imageType(raw) {
+    const data = /^data:image\/([a-z0-9.+-]+)/i.exec(raw)
+    if (data) return data[1].toLowerCase().replace('jpeg', 'jpg')
+    try {
+      const ext = new URL(raw, location.href).pathname.split('.').pop() || ''
+      return /^(jpg|jpeg|png|gif|webp|avif|svg|bmp)$/i.test(ext)
+        ? ext.toLowerCase().replace('jpeg', 'jpg')
+        : 'other'
+    } catch {
+      return 'other'
+    }
+  }
+
   function collect() {
     const found = new Map()
 
@@ -42,7 +55,9 @@
       if (!/^(https?:|data:image\/)/i.test(url)) return
       const area = (w || 0) * (h || 0)
       const prev = found.get(url)
-      if (!prev || prev.area < area) found.set(url, { url, area })
+      if (!prev || prev.area < area) {
+        found.set(url, { url, area, w: w || 0, h: h || 0, type: imageType(url) })
+      }
     }
 
     for (const img of document.images) {
@@ -74,7 +89,13 @@
     const list = [...found.values()]
       .sort((a, b) => b.area - a.area)
       .slice(0, 200)
-      .map((it) => ({ url: it.url, title: document.title.slice(0, 80) }))
+      .map((it) => ({
+        url: it.url,
+        title: document.title.slice(0, 80),
+        w: it.w,
+        h: it.h,
+        type: it.type
+      }))
     return list
   }
 

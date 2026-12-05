@@ -6,7 +6,10 @@
       body {
         width: 340px;
         margin: 0;
-        font: 12px/1.5 -apple-system, 'PingFang SC', sans-serif;
+        font:
+          12px/1.5 -apple-system,
+          'PingFang SC',
+          sans-serif;
         color: #1f2937;
       }
       header {
@@ -53,6 +56,24 @@
         border-radius: 6px;
         padding: 4px 6px;
         font-size: 12px;
+      }
+      .filter-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .filter-row select {
+        flex: 1;
+        min-width: 0;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        padding: 4px 6px;
+        font-size: 12px;
+      }
+      progress {
+        width: 100%;
+        height: 4px;
+        margin-bottom: 4px;
       }
       .actions {
         display: flex;
@@ -140,15 +161,33 @@
         <label for="folder">收藏到</label>
         <select id="folder"></select>
       </div>
+      <div id="filterRow" class="filter-row" style="display: none">
+        <select id="domainFilter" aria-label="按站点筛选">
+          <option value="">全部站点</option>
+        </select>
+        <select id="sizeFilter" aria-label="按尺寸筛选">
+          <option value="0">全部尺寸</option>
+          <option value="200">短边 ≥ 200</option>
+          <option value="500">短边 ≥ 500</option>
+          <option value="1000">短边 ≥ 1000</option>
+        </select>
+        <select id="formatFilter" aria-label="按格式筛选">
+          <option value="">全部格式</option>
+        </select>
+      </div>
       <div id="grid" class="grid" style="display: none"></div>
     </main>
     <div class="actions">
       <span id="count" class="count"></span>
       <span class="spacer" style="flex: 1"></span>
       <button id="toggle" type="button">反选</button>
+      <button id="cancel" type="button" style="display: none">取消</button>
       <button id="save" class="primary" type="button" disabled>收藏选中</button>
     </div>
-    <footer id="status"></footer>
+    <footer id="status">
+      <progress id="progress" max="1" value="0" style="display: none"></progress>
+      <span id="statusText"></span>
+    </footer>
     <script src="popup.js"></script>
   </body>
 </html>

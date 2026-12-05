@@ -8,6 +8,8 @@
  */
 
 const DEFAULT_CONFIG = { baseUrl: 'http://127.0.0.1:0', token: '' }
+/** C-01：每次批量保存一个 token，取消时递增让旧 worker 退出 */
+let batchToken = 0
 
 async function getConfig() {
   const cfg = await chrome.storage.local.get(['baseUrl', 'token'])
@@ -35,7 +37,80 @@ async function saveOne(item, cfg) {
     headers: { 'Content-Type': 'application/json', 'x-leaf-token': cfg.token },
     body: JSON.stringify(body)
   })
-  return resp.json()
+  const data = await resp.json().catch(() => ({ ok: false, error: `HTTP ${resp.status}` }))
+  return { ...data, httpStatus: resp.status }
+}
+
+/** C-03：网络错误 / 429 / 5xx 才重试；4xx 参数错误重试也不会成功 */
+function isRetryable(res) {
+  return (
+    !res ||
+    res.httpStatus === undefined ||
+    res.httpStatus === 429 ||
+    (res.httpStatus >= 500 && res.httpStatus <= 599)
+  )
+}
+
+async function saveWithRetry(item, cfg, maxAttempts = 3) {
+  let last = null
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      last = await saveOne(item, cfg)
+      if (last && last.ok) return last
+      if (!isRetryable(last)) return last
+    } catch (err) {
+      last = { ok: false, error: String(err) }
+    }
+    if (attempt < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, 250 * attempt))
+    }
+  }
+  return last || { ok: false, error: 'unknown error' }
+}
+
+/**
+ * C-01/C-03：最多 4 路并发保存，每张最多 3 次尝试；
+ * 成功/失败都回报进度，失败项带原始 item 供 popup 只重试失败。
+ */
+async function saveBatch(items, cfg, folder) {
+  const token = ++batchToken
+  let saved = 0
+  let done = 0
+  const failed = []
+  let cursor = 0
+
+  async function worker() {
+    while (true) {
+      if (token !== batchToken) return
+      const i = cursor++
+      if (i >= items.length) return
+      const item = { ...items[i], folder }
+      const res = await saveWithRetry(item, cfg)
+      if (res && res.ok) saved += 1
+      else failed.push({ ...item, error: (res && res.error) || 'unknown error' })
+      done += 1
+      try {
+        chrome.runtime.sendMessage({
+          type: 'leaf:saveProgress',
+          done,
+          total: items.length,
+          saved,
+          failed: failed.length
+        })
+      } catch {
+        // popup 已关闭：进度丢失可容忍，后台继续
+      }
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(4, items.length) }, () => worker())
+  await Promise.all(workers)
+  return {
+    saved,
+    failed,
+    canceled: token !== batchToken,
+    remaining: token !== batchToken ? items.slice(cursor) : []
+  }
 }
 
 /** F7.1：右键菜单反馈徽标（无需 notifications 权限） */
@@ -127,6 +202,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true
   }
 
+  if (msg && msg.type === 'leaf:cancelSave') {
+    batchToken++
+    sendResponse({ ok: true })
+    return undefined
+  }
+
   if (msg && msg.type === 'leaf:save') {
     // 形状校验：items 必须是数组，异常也要 sendResponse（否则 popup 永久等待）
     const items = Array.isArray(msg.items) ? msg.items : null
@@ -145,19 +226,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         sendResponse({ ok: false, error: 'not-configured', saved: 0, total: items.length })
         return
       }
-      let saved = 0
-      let lastError = ''
-      for (const item of items) {
-        try {
-          // F7.1：popup 选定的目标文件夹随每张图片下发
-          const res = await saveOne({ ...item, folder: msg.folder || '' }, cfg)
-          if (res && res.ok) saved += 1
-          else lastError = (res && res.error) || 'unknown error'
-        } catch (err) {
-          lastError = String(err)
-        }
+      try {
+        const { saved, failed, canceled, remaining } = await saveBatch(items, cfg, msg.folder || '')
+        sendResponse({
+          ok: saved > 0,
+          saved,
+          total: items.length,
+          failed,
+          canceled,
+          remaining,
+          error: failed.length > 0 ? failed[0].error || '部分失败' : ''
+        })
+      } catch (err) {
+        sendResponse({
+          ok: false,
+          saved: 0,
+          total: items.length,
+          failed: items.map((it) => ({ ...it, error: String(err) })),
+          error: String(err)
+        })
       }
-      sendResponse({ ok: saved > 0, saved, total: items.length, error: lastError })
     })()
     return true
   }
