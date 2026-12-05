@@ -357,6 +357,13 @@ export interface API {
       expectedSha256?: string,
       allowUntrusted?: boolean
     ) => Promise<{ ok: boolean; id?: string; error?: string }>
+    /** M-07：host API 调用审计（含被拒绝的调用） */
+    audit: (
+      pluginId: string,
+      method: string,
+      allowed: boolean,
+      detail?: string
+    ) => Promise<{ ok: boolean; error?: string }>
   }
   /** 阶段 4.4 监控文件夹自动导入 */
   watchedFolders: {

@@ -8,11 +8,13 @@
  *   扫描、manifest 解析与文件读取；运行环境全在渲染层 iframe。
  */
 import {
+  appendFileSync,
   cpSync,
   readdirSync,
   readFileSync,
   existsSync,
   lstatSync,
+  renameSync,
   rmSync,
   statSync,
   realpathSync
@@ -457,6 +459,41 @@ export class PluginService {
       return { ok: false, error: (err as Error).message }
     } finally {
       rmSync(tempDir, { recursive: true, force: true })
+    }
+  }
+
+  /**
+   * M-07：插件 host API 审计。每次调用（含被拒绝的）写一行 JSONL，
+   * 落 userData/plugin-audit.log；超过 2MB 轮转为 .1（只留一代，防无限增长）。
+   * 日志不阻塞调用方：写失败只返回错误，不抛给插件。
+   */
+  audit(
+    pluginId: string,
+    method: string,
+    allowed: boolean,
+    detail = ''
+  ): { ok: boolean; error?: string } {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pluginId)) return { ok: false, error: 'id 非法' }
+    if (!/^[A-Za-z0-9._-]{1,80}$/.test(method)) return { ok: false, error: 'method 非法' }
+    const dir = this.userDataPath ?? app.getPath('userData')
+    const logPath = join(dir, 'plugin-audit.log')
+    const line =
+      JSON.stringify({
+        at: new Date().toISOString(),
+        plugin: pluginId,
+        method,
+        allowed: allowed === true,
+        detail: String(detail).slice(0, 500)
+      }) + '\n'
+    try {
+      mkdirSync(dir, { recursive: true })
+      if (existsSync(logPath) && statSync(logPath).size > 2 * 1024 * 1024) {
+        renameSync(logPath, `${logPath}.1`)
+      }
+      appendFileSync(logPath, line, 'utf-8')
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
     }
   }
 

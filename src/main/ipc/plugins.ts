@@ -60,4 +60,15 @@ export function registerPluginsIpcHandlers(getMainWindow: () => BrowserWindow | 
   ipcMain.handle('plugins:inspectPlugin', (_e, zipPath: string) =>
     pluginService.inspectPlugin(String(zipPath ?? ''))
   )
+  // M-07：host API 审计（含被拒绝的调用）
+  ipcMain.handle(
+    'plugins:audit',
+    (_e, pluginId: string, method: string, allowed: boolean, detail?: string) =>
+      pluginService.audit(
+        String(pluginId ?? ''),
+        String(method ?? ''),
+        allowed === true,
+        typeof detail === 'string' ? detail : ''
+      )
+  )
 }

@@ -27,7 +27,10 @@ export function describePluginPermissions(permissions: string[]): string {
   if (!permissions.length) return '不读取素材内容（仅文件名/类型/缩略图）'
   const labels: Record<string, string> = {
     'read:selection': '读取选中素材信息（标签/备注/相机/GPS）',
-    'read:file': '读取格式预览的文件正文'
+    'read:file': '读取格式预览的文件正文',
+    'read:library': '通过 leaf.api 读取标签/文件夹/库统计',
+    'write:tags': '通过 leaf.api 修改当前素材的标签',
+    network: '允许向 https: 网络发起请求'
   }
   return permissions.map((p) => labels[p] ?? p).join('；')
 }
