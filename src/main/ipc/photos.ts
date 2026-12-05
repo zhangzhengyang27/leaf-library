@@ -1123,6 +1123,8 @@ export function registerPhotoIpcHandlers(
       const count = await photoStore.convertPhotos(ids, opts)
       return { count }
     },
+    // M-03：从同名 XMP 回读评分/描述/关键词（只增标签，不删）
+    applyXmpSidecars: async (ids: string[]) => photoStore.applyXmpSidecars(ids),
 
     // —— D-012 二轮 R2/R5 ——
     /** 复制文本到系统剪贴板（复制文件路径/标题/标签共用） */

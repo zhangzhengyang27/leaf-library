@@ -1,8 +1,14 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { tmpdir } from 'os'
-import { buildXmpSidecar, writeXmpSidecar, xmpSidecarPath } from '../xmpSidecar'
+import {
+  buildXmpSidecar,
+  parseXmpSidecar,
+  readXmpSidecar,
+  writeXmpSidecar,
+  xmpSidecarPath
+} from '../xmpSidecar'
 
 const temps: string[] = []
 
@@ -54,5 +60,30 @@ describe('xmpSidecar', () => {
     const text = readFileSync(sidecar, 'utf-8')
     expect(text).toContain('<rdf:li>中文</rdf:li>')
     expect(text).toContain('<xmp:Rating>3</xmp:Rating>')
+  })
+
+  it('parseXmpSidecar 回读评分/描述/关键词并反转义', () => {
+    const xml = buildXmpSidecar({
+      fileName: 'a.jpg',
+      rating: 4,
+      tags: ['leaf', 'a<b'],
+      description: 'quote " and apostrophe \'',
+      takenAt: Date.UTC(2026, 0, 2, 3, 4, 5)
+    })
+    const data = parseXmpSidecar(xml)
+    expect(data.rating).toBe(4)
+    expect(data.tags).toEqual(['leaf', 'a<b'])
+    expect(data.description).toBe('quote " and apostrophe \'')
+    expect(data.takenAt).toBe(Date.UTC(2026, 0, 2, 3, 4, 5))
+  })
+
+  it('readXmpSidecar：缺失返回 null，坏 XML 不抛错', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'leaf-xmp-'))
+    temps.push(dir)
+    const media = join(dir, 'photo.jpg')
+    expect(readXmpSidecar(media)).toBeNull()
+
+    writeFileSync(join(dir, 'photo.xmp'), '<x:xmpmeta><broken', 'utf-8')
+    expect(readXmpSidecar(media)).toEqual({ tags: [] })
   })
 })

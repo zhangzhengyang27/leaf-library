@@ -613,7 +613,7 @@
           <!-- F-13：A/B 对比层。并排看构图差异，叠加看位移/配色，透明度可调 -->
           <div
             v-if="compareOn && comparePhoto"
-            class="absolute inset-0 z-30 flex flex-col bg-[#0b0b0c]"
+            class="absolute inset-0 z-30 flex flex-col bg-black"
             @click.stop
           >
             <div
@@ -1068,6 +1068,8 @@ const emit = defineEmits<{
   'find-similar': [photoId: string]
   renamed: [photoId: string]
   delete: [photoId: string]
+  /** 元数据被主进程回写后，让父层重拉当前池 */
+  refresh: []
 }>()
 
 const newTag = ref('')
@@ -2182,6 +2184,7 @@ function openMoreMenu(event: MouseEvent): void {
   }
   items.push(
     { key: 'rename', label: '重命名…' },
+    { key: 'xmp-read', label: '从 XMP 回读元数据' },
     { key: 'reveal', label: '在文件夹中显示' },
     { key: 'open', label: '用默认应用打开' },
     { key: 'copy-path', label: '复制文件路径' },
@@ -2204,7 +2207,19 @@ async function onMorePick(key: string, at: { x: number; y: number }): Promise<vo
   else if (key === 'wallpaper') handleSetWallpaper()
   else if (key === 'wallpaper-mode') openWallpaperMenu(at.x, at.y)
   else if (key === 'rename') promptRename(p, p.fileName, '重命名')
-  else if (key === 'reveal') actions.revealInFolder([p])
+  else if (key === 'xmp-read') {
+    const r = await window.api.photos.applyXmpSidecars([p.id])
+    if (r.updated > 0) {
+      useToast().success('已从 XMP 回读元数据', {
+        description: '评分、描述与关键词已合并；标签只增不删'
+      })
+      emit('refresh')
+    } else if (r.missing > 0) {
+      useToast().info('未找到同名 XMP', { description: '请确认原图旁有同名 .xmp 文件' })
+    } else {
+      useToast().error('XMP 回读失败', { description: '文件不可读或字段为空' })
+    }
+  } else if (key === 'reveal') actions.revealInFolder([p])
   else if (key === 'open') openWithSystemApp()
   else if (key === 'copy-path') {
     await window.api.photos.copyText(p.filePath)

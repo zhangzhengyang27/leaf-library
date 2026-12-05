@@ -332,6 +332,8 @@ const api: API = {
     convertPhotosToWebP: (ids) => ipcRenderer.invoke('photos:convertPhotosToWebP', ids),
     // F3：批量格式转换（漏暴露会导致调用即 not a function，审查 P1-5）
     convertPhotos: (ids, opts) => ipcRenderer.invoke('photos:convertPhotos', ids, opts),
+    // M-03：从同名 XMP 回读元数据
+    applyXmpSidecars: (ids) => ipcRenderer.invoke('photos:applyXmpSidecars', ids),
     // 右键「刷新缩略图 / 重新分析颜色」
     reanalyzeAssets: (ids, opts) => ipcRenderer.invoke('photos:reanalyzeAssets', ids, opts),
     // 右键「重新抓取封面」（视频/GIF）

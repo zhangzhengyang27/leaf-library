@@ -200,6 +200,7 @@
       @remove-tag="actions.handleRemoveTag"
       @find-similar="onPreviewFindSimilar"
       @renamed="data.loadPhotos"
+      @refresh="data.loadPhotos"
       @delete="onPreviewDelete"
     />
 

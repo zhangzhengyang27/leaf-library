@@ -721,7 +721,10 @@ export interface API {
         nameMode?: 'timestamp' | 'suffix'
       }
     ) => Promise<{ count: number }>
-    // —— 六期：书签 / 反地理编码 / 密码锁 ——
+    /** M-03：从同名 XMP 回读评分/描述/关键词；missing=没有 sidecar */
+    applyXmpSidecars: (
+      ids: string[]
+    ) => Promise<{ updated: number; missing: number; failed: number }>
     addBookmark: (url: string, title?: string) => Promise<Photo>
     showInFolder: (filePath: string) => Promise<void>
     reverseGeocode: (

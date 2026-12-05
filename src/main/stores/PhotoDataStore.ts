@@ -38,6 +38,7 @@ import { uniqueFilePath } from '../utils/screenshotFile'
 import { planLibraryMoveRepair } from '../utils/libraryMoveRepair'
 import { isBundlePath, isSensitiveImportPath } from '../utils/pathPolicy'
 import { applySemanticQuery, stripSemanticSnapshot } from '../services/semanticRules'
+import { readXmpSidecar } from '../services/xmpSidecar'
 
 export type { Photo, SmartAlbum, SmartAlbumRules, PhotoFolder }
 
@@ -1137,6 +1138,44 @@ export class PhotoDataStore {
       }
     }
     return count
+  }
+
+  /**
+   * M-03：从同名 XMP sidecar 回读评分/描述/关键词。
+   * 只覆盖 sidecar 中出现的字段；标签只增不减，避免误删用户在 Leaf 里新增的标签。
+   */
+  async applyXmpSidecars(ids: string[]): Promise<{
+    updated: number
+    missing: number
+    failed: number
+  }> {
+    let updated = 0
+    let missing = 0
+    let failed = 0
+    for (const id of ids) {
+      try {
+        const photo = photoRepository.getPhotoById(id)
+        if (!photo) {
+          failed += 1
+          continue
+        }
+        const data = readXmpSidecar(photo.filePath)
+        if (!data) {
+          missing += 1
+          continue
+        }
+        const patch: { rating?: number; description?: string } = {}
+        if (data.rating !== undefined) patch.rating = data.rating
+        if (data.description !== undefined) patch.description = data.description
+        if (Object.keys(patch).length > 0) photoRepository.updatePhotos([id], patch)
+        for (const tag of data.tags) photoRepository.addTagToPhotos([id], tag)
+        updated += 1
+      } catch (err) {
+        console.error('[PhotoDataStore] apply xmp failed:', id, err)
+        failed += 1
+      }
+    }
+    return { updated, missing, failed }
   }
 
   /**
