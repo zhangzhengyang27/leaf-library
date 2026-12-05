@@ -35,6 +35,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:coverage:core": "node scripts/check-core-coverage.mjs",
     "test:e2e": "playwright test",
     "test:e2e:smoke": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs e2e/onboarding.spec.mjs",
     "test:e2e:core": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs e2e/onboarding.spec.mjs e2e/import-chain.spec.mjs e2e/folder-cards.spec.mjs e2e/saved-filters.spec.mjs e2e/annotations.spec.mjs e2e/deep-link.spec.mjs e2e/image-edit.spec.mjs e2e/plugin-center.spec.mjs e2e/segment.spec.mjs e2e/library-merge.spec.mjs",

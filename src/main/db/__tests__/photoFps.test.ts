@@ -12,6 +12,7 @@ import type DatabaseType from 'better-sqlite3'
 import { createTestDb, closeTestDb } from './testDb'
 import { migrations } from '../migrations'
 import { PhotoRepository } from '../repos/PhotoRepository'
+import { registerSqlFunctions } from '../registerFunctions'
 
 let db: DatabaseType.Database
 let photos: PhotoRepository
@@ -114,6 +115,7 @@ describe('迁移 022（存量库升级）', () => {
   it('v21 没有 fps 列；升级后有列，且老行是 NULL 而不是 0', () => {
     expect(m22).toBeTruthy()
     const legacy = new Database(':memory:')
+    registerSqlFunctions(legacy)
     legacy.exec(`CREATE TABLE meta (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`)
     for (const m of upTo21) {
       legacy.transaction(() => {

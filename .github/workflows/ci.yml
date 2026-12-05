@@ -102,6 +102,34 @@ jobs:
       # 包装 + 重新设计，暂不集成到 CI 主流程。
       # 本地命令：pnpm build && pnpm test:e2e:smoke
 
+  coverage:
+    name: Core Coverage (70%)
+    runs-on: ubuntu-latest
+    needs: [lint]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      # J-01：db/services/utils 合并 ≥70%；低于门槛即红。
+      - name: Unit coverage
+        run: pnpm test:coverage
+
+      - name: Core coverage gate
+        run: pnpm test:coverage:core
+
   bench:
     name: Search Bench (100k)
     runs-on: ubuntu-latest

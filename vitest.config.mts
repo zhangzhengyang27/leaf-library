@@ -48,13 +48,13 @@ export default defineConfig({
         'src/**/*.bundle.ts',
         'src/renderer/src/env.d.ts'
       ],
-      // J-02：2026-12 基线（lines 57.95 / branches 72.81 / functions 48.26）。
+      // J-02：2026-12 基线（lines 59.34 / branches 73.93 / functions 51.53）。
       // 阈值取整并略低于基线，先保证「不下降」；shared 是跨进程契约，单独抬高。
       thresholds: {
-        lines: 57,
-        branches: 72,
-        functions: 46,
-        statements: 57,
+        lines: 59,
+        branches: 73,
+        functions: 51,
+        statements: 59,
         'src/shared/**': {
           lines: 90,
           branches: 85,
