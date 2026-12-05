@@ -141,7 +141,8 @@ function smartTreeItem(a: SmartAlbum): TreeItem {
     key: `smart:${a.id}`,
     view: `smart:${a.id}`,
     title: a.name,
-    icon: 'ic_smart-folder'
+    icon: 'ic_smart-folder',
+    count: data.smartAlbumCounts.value[a.id]
   }
 }
 

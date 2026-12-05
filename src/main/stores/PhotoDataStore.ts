@@ -99,6 +99,12 @@ export class PhotoDataStore {
   /** 提示条承诺 10 秒；主进程多留 2 秒，兜住渲染层排队/IPC 延迟 */
   private static readonly FOLDER_DELETE_UNDO_TTL_MS = 12_000
   private static readonly FOLDER_DELETE_UNDO_MAX = 10
+  /** B-08：智能夹计数缓存（按库、规则版本、写入代数、TTL 失效） */
+  private readonly smartAlbumCountCache = new Map<
+    string,
+    { value: number; version: number; expiresAt: number }
+  >()
+  private static readonly SMART_COUNT_TTL_MS = 15_000
 
   getPhotos(): Photo[] {
     return photoRepository.getPhotos()
@@ -900,6 +906,53 @@ export class PhotoDataStore {
     if (!album) return []
     const ancestorWheres = await this.ancestorWheresFor(album.parentId, album.id)
     return photoRepository.queryByRules(await applySemanticQuery(album.rules), ancestorWheres)
+  }
+
+  /**
+   * B-08：侧栏智能夹计数。异步 COUNT(*)，按「库 + 规则版本 + 祖先链 + 写入代数」
+   * 缓存 15 秒；任何写操作会让 `total_changes` 增长，下一轮自然重算。
+   * 批量入口一次调用只取一次 dataVersion，避免逐夹查版本。
+   */
+  async countSmartAlbums(ids: string[]): Promise<Record<string, number>> {
+    const version = photoRepository.dataVersion()
+    const nowTs = Date.now()
+    const out: Record<string, number> = {}
+    for (const id of ids) {
+      const album = smartAlbumRepository.getById(id)
+      if (!album) {
+        out[id] = 0
+        continue
+      }
+      const chain = smartAlbumRepository.getAncestorChain(album.parentId, album.id)
+      const cacheKey = [
+        activeRoot(),
+        id,
+        album.updatedAt,
+        chain.map((a) => `${a.id}:${a.updatedAt}`).join(','),
+        version
+      ].join('|')
+      const hit = this.smartAlbumCountCache.get(cacheKey)
+      if (hit && hit.expiresAt > nowTs) {
+        out[id] = hit.value
+        continue
+      }
+      const ancestorWheres = await this.ancestorWheresFor(album.parentId, album.id)
+      const rules = await applySemanticQuery(album.rules)
+      const value = photoRepository.countByRules(rules, ancestorWheres)
+      this.smartAlbumCountCache.set(cacheKey, {
+        value,
+        version,
+        expiresAt: nowTs + PhotoDataStore.SMART_COUNT_TTL_MS
+      })
+      out[id] = value
+    }
+    // 防手滑传超大列表把进程内存撑住：只保留最近 500 条的缓存
+    if (this.smartAlbumCountCache.size > 500) {
+      const keys = [...this.smartAlbumCountCache.keys()]
+      for (const k of keys.slice(0, this.smartAlbumCountCache.size - 500))
+        this.smartAlbumCountCache.delete(k)
+    }
+    return out
   }
 
   // —— 文件夹分组（五期） ——

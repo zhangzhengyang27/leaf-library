@@ -795,6 +795,7 @@ export function registerPhotoIpcHandlers(
 
     // —— 智能收藏夹 ——
     listSmartAlbums: () => photoStore.listSmartAlbums(),
+    smartAlbumCounts: (ids: string[]) => photoStore.countSmartAlbums(ids),
     createSmartAlbum: (name: string, rules: SmartAlbumRules, parentId?: string | null) =>
       photoStore.createSmartAlbum(name, rules, parentId),
     updateSmartAlbum: (

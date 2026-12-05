@@ -2061,6 +2061,31 @@ export class PhotoRepository {
     return photos
   }
 
+  /** B-08：连接级写入代数。任何 INSERT/UPDATE/DELETE 都会让 total_changes 增长，
+   *  智能夹计数缓存据此失效，不需要在每个写路径手工清缓存。 */
+  dataVersion(): number {
+    const row = this.db.prepare('SELECT total_changes() AS v').get() as { v: number }
+    return row.v
+  }
+
+  /**
+   * B-08：智能夹计数。只走 COUNT(*) 不取行；色相桶仍需 JS 过滤（极少见），
+   * 此时退回 queryByRules 再取长度，避免两套色相判定漂移。
+   */
+  countByRules(rules: SmartAlbumRules, ancestorWheres: CompiledWhere[] = []): number {    if (rules.colorHue) return this.queryByRules(rules, ancestorWheres).length
+    const { whereSql, params } = buildSmartAlbumWhere(rules)
+    const allParams = [...params, ...ancestorWheres.flatMap((w) => w.params)]
+    const conds = [
+      'deleted_at IS NULL',
+      `(${whereSql})`,
+      ...ancestorWheres.map((w) => `(${w.whereSql})`)
+    ]
+    const row = this.db
+      .prepare(`SELECT COUNT(*) AS c FROM photo_photos WHERE ${conds.join(' AND ')}`)
+      .get(...allParams) as { c: number }
+    return row.c
+  }
+
   // —— 以图搜图 / 相似查重（二期） ——
 
   /** 全库已算好 phash 的图片（相似度计算的输入） */

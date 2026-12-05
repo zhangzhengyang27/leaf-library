@@ -723,6 +723,8 @@ export interface API {
     /** B-13：按保留期清理回收站，days<=0 = 关闭 */
     purgeOldTrash: (days: number) => Promise<string[]>
     listSmartAlbums: () => Promise<SmartAlbum[]>
+    /** B-08：异步计数（主进程 COUNT(*) + 15s 缓存，任何写入自动失效） */
+    smartAlbumCounts: (ids: string[]) => Promise<Record<string, number>>
     /** M4 嵌套智能夹：create/update 带 parent（null = 根级）；moveSmartAlbum 供侧栏右键移动 */
     createSmartAlbum: (
       name: string,

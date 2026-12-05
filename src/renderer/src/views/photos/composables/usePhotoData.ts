@@ -49,6 +49,8 @@ const loadError = ref('')
 const sections = ref<PhotoSection[]>([])
 const allPhotos = ref<Photo[]>([])
 const smartAlbums = ref<SmartAlbum[]>([])
+/** B-08：智能夹计数（异步、主进程缓存；不在打开侧栏时逐个全表 COUNT） */
+const smartAlbumCounts = ref<Record<string, number>>({})
 const folders = ref<PhotoFolder[]>([])
 const dictionaryTags = ref<TagSummary[]>([])
 const recycleBinPhotos = ref<Photo[]>([])
@@ -271,9 +273,24 @@ const childFolders = computed<PhotoFolder[]>(() => {
 const loadSmartAlbums = async (): Promise<void> => {
   try {
     smartAlbums.value = await window.api.photos.listSmartAlbums()
+    void refreshSmartAlbumCounts()
     await loadDictionaryTags()
   } catch (error) {
     console.error('加载智能文件夹失败:', error)
+  }
+}
+
+/** B-08：独立异步计数，失败不影响智能夹列表本身 */
+const refreshSmartAlbumCounts = async (): Promise<void> => {
+  const ids = smartAlbums.value.map((a) => a.id)
+  if (ids.length === 0) {
+    smartAlbumCounts.value = {}
+    return
+  }
+  try {
+    smartAlbumCounts.value = await window.api.photos.smartAlbumCounts(ids)
+  } catch (error) {
+    console.error('加载智能文件夹计数失败:', error)
   }
 }
 
@@ -728,6 +745,8 @@ export function usePhotoData(): {
   sections: typeof sections
   allPhotos: typeof allPhotos
   smartAlbums: typeof smartAlbums
+  smartAlbumCounts: typeof smartAlbumCounts
+  refreshSmartAlbumCounts: typeof refreshSmartAlbumCounts
   folders: typeof folders
   childFolders: typeof childFolders
   dictionaryTags: typeof dictionaryTags
@@ -786,6 +805,8 @@ export function usePhotoData(): {
     sections,
     allPhotos,
     smartAlbums,
+    smartAlbumCounts,
+    refreshSmartAlbumCounts,
     folders,
     childFolders,
     dictionaryTags,
