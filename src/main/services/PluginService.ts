@@ -17,7 +17,7 @@ import {
   statSync,
   realpathSync
 } from 'fs'
-import { createHash } from 'node:crypto'
+import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
 import { dirname, join, resolve, sep } from 'path'
 import { createWriteStream, mkdirSync } from 'fs'
 import { app } from 'electron'
@@ -30,6 +30,61 @@ import type { PrefRepository } from '../db/repos/PrefRepository'
 const PLUGIN_ROOT = 'plugins'
 const EXTRA_DIR_PREF = 'plugins:extraDir'
 const ENABLED_PREF_PREFIX = 'plugins:enabled:'
+const PUBLISHER_PREF_PREFIX = 'plugins:publisher:'
+const SIGNATURE_SUFFIX = '.sig'
+
+/**
+ * I-09：签名是插件包旁的分离文件 `<x>.leafplugin.sig`（JSON）：
+ * `{ publisher, publicKey, signature, sha256? }`
+ * - signature = Ed25519(sha256(zip 字节) 的十六进制字符串)
+ * - publicKey = PEM；首次安装记录 publisher→fingerprint（TOFU），后续换钥即拒绝
+ * - 未签名包仍可装，但必须由调用方显式传 allowUntrusted（UI 二次确认）
+ */
+interface PluginSignatureInfo {
+  status: 'verified' | 'unsigned' | 'invalid'
+  publisher?: string
+  fingerprint?: string
+  /** 该 publisher 的指纹是否与首次安装时一致 */
+  publisherKnown?: boolean
+  error?: string
+}
+
+function fingerprintOf(publicKeyPem: string): string {
+  return createHash('sha256').update(publicKeyPem).digest('hex').slice(0, 32)
+}
+
+function readSignatureInfo(zipPath: string, sha256: string): PluginSignatureInfo {
+  const sigPath = `${zipPath}${SIGNATURE_SUFFIX}`
+  if (!existsSync(sigPath)) return { status: 'unsigned' }
+  try {
+    const raw = JSON.parse(readFileSync(sigPath, 'utf-8')) as {
+      publisher?: unknown
+      publicKey?: unknown
+      signature?: unknown
+      sha256?: unknown
+    }
+    const publisher = typeof raw.publisher === 'string' ? raw.publisher.trim() : ''
+    const publicKeyPem = typeof raw.publicKey === 'string' ? raw.publicKey : ''
+    const signature = typeof raw.signature === 'string' ? raw.signature : ''
+    if (typeof raw.sha256 === 'string' && raw.sha256 !== sha256) {
+      return { status: 'invalid', error: '签名内哈希与包哈希不一致（包已被改动）' }
+    }
+    if (!publisher || !publicKeyPem || !signature) {
+      return { status: 'invalid', error: 'plugin.sig 缺少 publisher/publicKey/signature' }
+    }
+    const key = createPublicKey(publicKeyPem)
+    const ok = verifySignature(
+      null,
+      Buffer.from(sha256, 'utf-8'),
+      key,
+      Buffer.from(signature, 'base64')
+    )
+    if (!ok) return { status: 'invalid', error: '签名校验失败（包内容或签名被篡改）' }
+    return { status: 'verified', publisher, fingerprint: fingerprintOf(publicKeyPem) }
+  } catch (err) {
+    return { status: 'invalid', error: `签名文件无法解析：${(err as Error).message}` }
+  }
+}
 
 function parseManifest(dir: string): PluginManifest | null {
   try {
@@ -209,8 +264,16 @@ export class PluginService {
    * 落 userData/plugins/<id>/。zip slip（entry 逃逸目标目录）整包拒绝。
    * 同 id 已装 P1 拒绝（版本覆盖升级属 P3，spec §2.5）。
    */
-  async importPlugin(zipPath: string): Promise<{ ok: boolean; id?: string; error?: string }> {
+  async importPlugin(
+    zipPath: string,
+    expectedSha256?: string,
+    allowUntrusted = false
+  ): Promise<{ ok: boolean; id?: string; error?: string }> {
     if (!existsSync(zipPath)) return { ok: false, error: '插件包不存在' }
+    const sha256 = createHash('sha256').update(readFileSync(zipPath)).digest('hex')
+    if (expectedSha256 && expectedSha256 !== sha256) {
+      return { ok: false, error: '插件包在确认后发生变化（SHA256 不一致），已拒绝安装' }
+    }
     const tempDir = join(this.root, `.import-${Date.now()}-${Math.random().toString(36).slice(2)}`)
     try {
       mkdirSync(tempDir, { recursive: true })
@@ -225,6 +288,26 @@ export class PluginService {
         return { ok: false, error: `入口文件路径非法: ${m.entry}` }
       if (!existsSync(join(tempDir, m.entry)))
         return { ok: false, error: `入口文件缺失: ${m.entry}` }
+
+      const sig = readSignatureInfo(zipPath, sha256)
+      if (sig.status === 'invalid') return { ok: false, error: sig.error ?? '插件签名无效' }
+      const knownFingerprint = sig.publisher
+        ? this.prefs.get(PUBLISHER_PREF_PREFIX + sig.publisher)
+        : null
+      const publisherKnown = !!sig.fingerprint && knownFingerprint === sig.fingerprint
+      if (knownFingerprint && sig.fingerprint && knownFingerprint !== sig.fingerprint) {
+        return {
+          ok: false,
+          error: `发布者「${sig.publisher}」密钥已变化，拒绝安装（可能是仿冒包）`
+        }
+      }
+      if (sig.status === 'unsigned' && !allowUntrusted) {
+        return { ok: false, error: '插件未签名，来源未知；需要显式确认后才能安装' }
+      }
+      if (sig.status === 'verified' && !publisherKnown && !allowUntrusted) {
+        return { ok: false, error: '首次使用该发布者签名；需要显式确认后才能安装' }
+      }
+
       mkdirSync(this.root, { recursive: true })
       const target = join(this.root, m.id)
       // C1 双保险：id 校验之后仍断言落点在 root 内（不信任上游单层防线）
@@ -232,6 +315,9 @@ export class PluginService {
         return { ok: false, error: '插件 id 非法（解析后越出插件目录）' }
       if (existsSync(target)) return { ok: false, error: '已安装同 id 插件，请先卸载后再导入' }
       cpSync(tempDir, target, { recursive: true })
+      if (sig.fingerprint && sig.publisher) {
+        this.prefs.set(PUBLISHER_PREF_PREFIX + sig.publisher, sig.fingerprint)
+      }
       return { ok: true, id: m.id }
     } catch (err) {
       return { ok: false, error: (err as Error).message }
@@ -323,6 +409,11 @@ export class PluginService {
       permissions: string[]
       /** I-09：插件包文件哈希，安装确认时展示，便于用户核对来源 */
       sha256: string
+      /** I-09：签名状态与发布者（未签名包仍需用户二次确认） */
+      signature: 'verified' | 'unsigned'
+      publisher?: string
+      fingerprint?: string
+      publisherKnown?: boolean
     }
   }> {
     if (!existsSync(zipPath)) return { ok: false, error: '插件包不存在' }
@@ -341,6 +432,11 @@ export class PluginService {
         return { ok: false, error: `入口文件路径非法: ${m.entry}` }
       if (!existsSync(join(tempDir, m.entry)))
         return { ok: false, error: `入口文件缺失: ${m.entry}` }
+      const sig = readSignatureInfo(zipPath, sha256)
+      if (sig.status === 'invalid') return { ok: false, error: sig.error ?? '插件签名无效' }
+      const knownFingerprint = sig.publisher
+        ? this.prefs.get(PUBLISHER_PREF_PREFIX + sig.publisher)
+        : null
       return {
         ok: true,
         meta: {
@@ -350,7 +446,11 @@ export class PluginService {
           category: m.category,
           description: m.description,
           permissions: m.permissions ?? [],
-          sha256
+          sha256,
+          signature: sig.status === 'verified' ? 'verified' : 'unsigned',
+          publisher: sig.publisher,
+          fingerprint: sig.fingerprint,
+          publisherKnown: !!sig.fingerprint && knownFingerprint === sig.fingerprint
         }
       }
     } catch (err) {

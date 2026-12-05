@@ -36,8 +36,14 @@ export function registerPluginsIpcHandlers(getMainWindow: () => BrowserWindow | 
     pluginService.setEnabled(String(id ?? ''), enabled === true)
   )
   ipcMain.handle('plugins:uninstall', (_e, id: string) => pluginService.uninstall(String(id ?? '')))
-  ipcMain.handle('plugins:importPlugin', (_e, zipPath: string) =>
-    pluginService.importPlugin(String(zipPath ?? ''))
+  ipcMain.handle(
+    'plugins:importPlugin',
+    (_e, zipPath: string, expectedSha256?: string, allowUntrusted?: boolean) =>
+      pluginService.importPlugin(
+        String(zipPath ?? ''),
+        typeof expectedSha256 === 'string' ? expectedSha256 : undefined,
+        allowUntrusted === true
+      )
   )
   ipcMain.handle('plugins:listAll', () => pluginService.listAll())
   // 选 .leafplugin 文件（null = 用户取消；不落盘——导入走两段式）

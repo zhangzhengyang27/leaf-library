@@ -406,14 +406,24 @@ async function pickAndImport(): Promise<void> {
       return
     }
     const meta = inspected.meta
+    const trustLine =
+      meta.signature === 'verified'
+        ? `来源：已签名 · ${meta.publisher}（指纹 ${meta.fingerprint}${meta.publisherKnown ? '，已记录' : '，首次使用'}）`
+        : '来源：未签名（无法验证发布者）'
+    if (meta.signature !== 'verified' || !meta.publisherKnown) {
+      const accepted = window.confirm(
+        `${trustLine}\n\n该插件来源未经过本机信任记录，安装后仅以沙箱 iframe 运行。确认继续？`
+      )
+      if (!accepted) return
+    }
     await new Promise<void>((resolveConfirm, rejectConfirm) => {
       dialogs.requestConfirm(
         '安装插件',
-        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}\nSHA256：${meta.sha256}\n\n请核对哈希与来源一致；未知来源插件不会获得宿主写权限。`,
+        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}\nSHA256：${meta.sha256}\n${trustLine}\n\n安装时会再次核对 SHA256；包内容变化将拒绝。`,
         '安装',
         async () => {
           try {
-            const res = await window.api.plugins.importPlugin(zipPath)
+            const res = await window.api.plugins.importPlugin(zipPath, meta.sha256, true)
             if (!res.ok) {
               toast.error('导入失败', { description: res.error ?? '未知错误' })
               rejectConfirm(new Error(res.error ?? '导入失败'))

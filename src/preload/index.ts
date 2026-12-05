@@ -80,7 +80,13 @@ const api: API = {
     setEnabled: (id, enabled) =>
       ipcRenderer.invoke('plugins:setEnabled', String(id ?? ''), enabled === true),
     uninstall: (id) => ipcRenderer.invoke('plugins:uninstall', String(id ?? '')),
-    importPlugin: (zipPath) => ipcRenderer.invoke('plugins:importPlugin', String(zipPath ?? '')),
+    importPlugin: (zipPath, expectedSha256, allowUntrusted) =>
+      ipcRenderer.invoke(
+        'plugins:importPlugin',
+        String(zipPath ?? ''),
+        expectedSha256,
+        allowUntrusted === true
+      ),
     listAll: () => ipcRenderer.invoke('plugins:listAll'),
     pickPluginZip: () => ipcRenderer.invoke('plugins:pickPluginZip'),
     inspectPlugin: (zipPath) => ipcRenderer.invoke('plugins:inspectPlugin', String(zipPath ?? ''))

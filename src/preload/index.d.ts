@@ -313,7 +313,11 @@ export interface API {
     // 插件中心（D-025）：启停 / 卸载 / 导入 / 全量视图
     setEnabled: (id: string, enabled: boolean) => Promise<{ ok: boolean; error?: string }>
     uninstall: (id: string) => Promise<{ ok: boolean; error?: string }>
-    importPlugin: (zipPath: string) => Promise<{ ok: boolean; id?: string; error?: string }>
+    importPlugin: (
+      zipPath: string,
+      expectedSha256?: string,
+      allowUntrusted?: boolean
+    ) => Promise<{ ok: boolean; id?: string; error?: string }>
     listAll: () => Promise<
       Array<{
         id: string
@@ -341,10 +345,18 @@ export interface API {
         description?: string
         permissions: string[]
         sha256: string
+        signature: 'verified' | 'unsigned'
+        publisher?: string
+        fingerprint?: string
+        publisherKnown?: boolean
       }
     }>
-    /** 两段式第二段：确认后落盘 */
-    importPlugin: (zipPath: string) => Promise<{ ok: boolean; id?: string; error?: string }>
+    /** 两段式第二段：确认后落盘；哈希不一致/签名无效/发布者换钥均拒绝 */
+    importPlugin: (
+      zipPath: string,
+      expectedSha256?: string,
+      allowUntrusted?: boolean
+    ) => Promise<{ ok: boolean; id?: string; error?: string }>
   }
   /** 阶段 4.4 监控文件夹自动导入 */
   watchedFolders: {
