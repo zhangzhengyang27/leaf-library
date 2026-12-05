@@ -11,10 +11,12 @@ vi.mock('../../db/repos/PrefRepository', () => ({
 import {
   clearAiUsage,
   getAiBudget,
+  getAiLocalOnly,
   getAiPricing,
   getAiUsageSummary,
   recordAiUsage,
   setAiBudget,
+  setAiLocalOnly,
   setAiPricing
 } from '../AiUsageService'
 
@@ -83,6 +85,14 @@ describe('E-05 AI 用量账本', () => {
     expect(setAiBudget(0.00036)).toEqual({ ok: true })
     setAiPricing({ inputPerMillion: 2, outputPerMillion: 8 })
     expect(getAiUsageSummary().budgetExceeded).toBe(true)
+  })
+
+  it('仅本地处理开关按库持久化', () => {
+    expect(getAiLocalOnly()).toBe(false)
+    setAiLocalOnly(true)
+    expect(getAiLocalOnly()).toBe(true)
+    setAiLocalOnly(false)
+    expect(getAiLocalOnly()).toBe(false)
   })
 
   it('非法单价被拒且不覆盖旧值', () => {

@@ -24,9 +24,11 @@ import {
 import {
   clearAiUsage,
   getAiBudget,
+  getAiLocalOnly,
   getAiPricing,
   getAiUsageSummary,
   setAiBudget,
+  setAiLocalOnly,
   setAiPricing
 } from '../services/AiUsageService'
 import { registerHandlers } from './utils'
@@ -74,6 +76,8 @@ export function registerDeepSeekIpcHandlers(getMainWindow: () => BrowserWindow |
     'ai:clearUsage': () => clearAiUsage(),
     'ai:budget': () => getAiBudget(),
     'ai:setBudget': (_e, value: unknown) => setAiBudget(typeof value === 'number' ? value : NaN),
+    'ai:localOnly': () => getAiLocalOnly(),
+    'ai:setLocalOnly': (_e, enabled: unknown) => setAiLocalOnly(enabled === true),
 
     'ai:getDescriptionPolicy': () => getDescriptionPolicy(),
 

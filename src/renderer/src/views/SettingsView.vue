@@ -1018,6 +1018,7 @@ const aiUsage = ref<Awaited<ReturnType<typeof window.api.ai.usage>> | null>(null
 const priceIn = ref(0)
 const priceOut = ref(0)
 const aiBudget = ref(0)
+const aiLocalOnly = ref(false)
 const usageBusy = ref(false)
 
 async function loadDescPolicy(): Promise<void> {
@@ -1084,6 +1085,7 @@ async function loadAiConfig(): Promise<void> {
     visionEndpointInput.value = aiCfg.value.vision.endpoint
     visionEnabledInput.value = aiCfg.value.vision.enabled
     autoVisionInput.value = aiCfg.value.autoVisionOnImport
+    aiLocalOnly.value = await window.api.ai.localOnly()
     await loadAiUsage()
   } catch {
     aiCfg.value = null
@@ -1126,6 +1128,15 @@ async function onSaveAiBudget(): Promise<void> {
     useToast().error('保存失败', { description: r.error })
   }
   usageBusy.value = false
+}
+
+async function onToggleLocalOnly(): Promise<void> {
+  const r = await window.api.ai.setLocalOnly(aiLocalOnly.value)
+  if (r.ok) {
+    useToast().success(
+      aiLocalOnly.value ? '已开启仅本地处理，远程 AI 调用停用' : '已允许远程 AI 调用'
+    )
+  }
 }
 
 async function onClearAiUsage(): Promise<void> {
@@ -2918,6 +2929,15 @@ onBeforeUnmount(() => {
                 >
                   {{ m.model }} · {{ m.calls }} 次 · ¥{{ m.estimatedCost.toFixed(4) }}
                 </span>
+              </div>
+              <div class="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-0 px-3 py-2">
+                <div>
+                  <div class="text-[11px] font-medium text-fg-primary">仅本地处理</div>
+                  <div class="text-[10px] text-fg-tertiary">
+                    开启后停用所有远程文本/视觉请求；OCR、向量索引等本机能力不受影响
+                  </div>
+                </div>
+                <USwitch v-model="aiLocalOnly" @update:model-value="onToggleLocalOnly" />
               </div>
               <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
                 数据去向：文本与视觉请求只发往你在本页配置的 endpoint；向量索引在本地 CLIP 模型完成，不上传图片。

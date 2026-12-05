@@ -33,7 +33,7 @@ import { photoRepository } from '../db/repos/PhotoRepository'
 import { tagRepository } from '../db/repos/TagRepository'
 import { prefRepository } from '../db/repos/PrefRepository'
 import { getThumbnailService } from './ThumbnailService'
-import { getAiUsageSummary, recordAiUsage } from './AiUsageService'
+import { getAiLocalOnly, getAiUsageSummary, recordAiUsage } from './AiUsageService'
 import { withImageDecode } from '../utils/decodeSemaphore'
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions'
@@ -301,6 +301,12 @@ async function postChat(
   }
   const key = readStoredKey()
   if (!key) return { ok: false, error: '未配置 DeepSeek API Key' }
+  if (getAiLocalOnly()) {
+    return {
+      ok: false,
+      error: '已开启“仅本地处理”，远程 AI 请求被停用；可在设置页关闭该开关'
+    }
+  }
   const budgetState = getAiUsageSummary(1)
   if (budgetState.budgetExceeded) {
     return {

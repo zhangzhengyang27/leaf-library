@@ -52,6 +52,7 @@ export interface AiUsageSummary {
 const USAGE_KEY = 'ai:usage'
 const PRICING_KEY = 'ai:pricing'
 const BUDGET_KEY = 'ai:budget-cny'
+const LOCAL_ONLY_KEY = 'ai:local-only'
 const MAX_ENTRIES = 1000
 const DEFAULT_PRICING: AiPricing = { inputPerMillion: 0, outputPerMillion: 0 }
 
@@ -153,6 +154,20 @@ export function setAiBudget(value: number): { ok: true } | { ok: false; error: s
     return { ok: false, error: '预算必须是非负数（0 = 不限额）' }
   }
   prefRepository.set(BUDGET_KEY, String(value))
+  return { ok: true }
+}
+
+/** E-21：仅本地处理开关；开启后所有远程文本/视觉请求被拦下 */
+export function getAiLocalOnly(): boolean {
+  try {
+    return prefRepository.get(LOCAL_ONLY_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function setAiLocalOnly(enabled: boolean): { ok: true } {
+  prefRepository.set(LOCAL_ONLY_KEY, enabled ? '1' : '0')
   return { ok: true }
 }
 

@@ -529,6 +529,9 @@ export interface API {
     /** E-05：成本预算（元）；0 = 不限额 */
     budget: () => Promise<number>
     setBudget: (value: number) => Promise<{ ok: true } | { ok: false; error: string }>
+    /** E-21：仅本地处理开关（开启后远程 AI 全部停用） */
+    localOnly: () => Promise<boolean>
+    setLocalOnly: (enabled: boolean) => Promise<{ ok: true }>
     setVisionConfig: (cfg: {
       model: string
       endpoint: string
