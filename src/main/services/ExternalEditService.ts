@@ -8,16 +8,88 @@
  * - 产物写到 `external-edits/`，成功后作为新素材入库并打 `AI编辑` 标签，原图保留；
  * - 工具没装时列表里标 available=false，UI 给安装提示，不假装成功。
  */
-import { execFile, execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import sharp from 'sharp'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { activeSubdir } from '../modules/libraryRegistry'
 
-const execFileAsync = promisify(execFile)
-
+/**
+ * 外部工具用 `spawn` 而不是 `execFile`：Electron 主进程里 `execFile` 的回调会被
+ * 子进程句柄拖住（本机 rembg 实测 60s 不返回），但我们并不需要 stdout。
+ *
+ * 另一个本机现象：rembg 已经写出 PNG，但进程迟迟不退出，`close` 不触发。
+ * 因此以**产物可读且大小稳定**为准，不把“进程自己退出”当唯一成功信号；
+ * 成功/超时后主动 kill，避免残留 python 子进程。
+ */
+function runTool(
+  bin: string,
+  args: string[],
+  timeoutMs: number,
+  outputPath: string
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    console.info('[ExternalEdit] spawn', bin, args.join(' '))
+    const child = spawn(bin, args, { windowsHide: true, stdio: 'ignore' })
+    let settled = false
+    let polling = false
+    let lastSize = -1
+    // eslint-disable-next-line prefer-const
+    let timer: NodeJS.Timeout
+    // eslint-disable-next-line prefer-const
+    let poll: NodeJS.Timeout
+    const finish = (err?: Error): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      clearInterval(poll)
+      if (!err) {
+        try {
+          child.kill()
+        } catch {
+          /* 已退出 */
+        }
+        resolve()
+      } else {
+        try {
+          child.kill()
+        } catch {
+          /* 已退出 */
+        }
+        reject(err)
+      }
+    }
+    timer = setTimeout(
+      () => finish(new Error(`外部工具超时（${Math.round(timeoutMs / 1000)}s）`)),
+      timeoutMs
+    )
+    poll = setInterval(() => {
+      if (settled || polling || !existsSync(outputPath)) return
+      polling = true
+      void (async () => {
+        try {
+          const size = statSync(outputPath).size
+          if (size > 1024 && size === lastSize) {
+            const meta = await sharp(outputPath).metadata()
+            if (meta.width && meta.height) finish()
+          }
+          lastSize = size
+        } catch {
+          /* 文件正在写，下一轮再试 */
+        } finally {
+          polling = false
+        }
+      })()
+    }, 500)
+    child.once('error', (err) => finish(err))
+    child.once('close', (code) => {
+      if (settled) return
+      if (code === 0 && existsSync(outputPath)) finish()
+      else finish(new Error(`外部工具退出码 ${String(code)}`))
+    })
+  })
+}
 export type ExternalEditPresetId = 'rembg' | 'upscale' | 'erase'
 
 export interface ExternalEditPreset {
@@ -123,11 +195,7 @@ export async function runExternalEdit(
     `${photoId}-${presetId}-${Date.now()}.png`
   )
   console.info('[ExternalEdit] run', presetId, bin, photo.filePath, '->', outputPath)
-  await execFileAsync(bin, buildExternalEditArgs(preset, photo.filePath, outputPath), {
-    timeout: timeoutMs,
-    windowsHide: true,
-    maxBuffer: 16 * 1024 * 1024
-  })
+  await runTool(bin, buildExternalEditArgs(preset, photo.filePath, outputPath), timeoutMs, outputPath)
   console.info('[ExternalEdit] done', existsSync(outputPath), outputPath)
   if (!existsSync(outputPath)) throw new Error('外部工具没有产出文件')
   const meta = await sharp(outputPath).metadata()
