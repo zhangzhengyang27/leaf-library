@@ -1527,7 +1527,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
         <button
           type="button"
           class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left focus-visible:shadow-ring-focus focus-visible:outline-none"
-          aria-label="切换资源库"
+          :aria-label="`切换资源库：${activeLibraryName}`"
           @click="openLibraryMenu($event)"
         >
           <span

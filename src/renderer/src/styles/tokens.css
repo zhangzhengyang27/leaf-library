@@ -73,7 +73,7 @@
   --text-primary: #26272b;
   --text-secondary: #323339;
   --text-tertiary: #51545b;
-  --text-muted: #86868b;
+  --text-muted: #626b78;
   --text-inverse: #f5f5f7;
   --text-brand: #0064d2; /* 白底 5.6:1，AA ✓ */
   --text-danger: #d70015; /* Apple accessible red */
@@ -347,7 +347,7 @@ html.dark {
   --text-primary: #ffffff;
   --text-secondary: #dcdcdc;
   --text-tertiary: #a8abb2;
-  --text-muted: #73757c;
+  --text-muted: #9a9da5;
   --text-inverse: #1d1d1f;
   --text-brand: #6fb2ff; /* 深底 8:1，AA ✓ */
   --text-danger: #ff6961; /* Apple dark accessible red */
