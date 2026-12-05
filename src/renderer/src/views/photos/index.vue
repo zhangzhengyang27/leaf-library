@@ -320,6 +320,7 @@ import { useDialogs } from './composables/useDialogs'
 import { usePhotoImport } from './composables/usePhotoImport'
 import { usePhotoClipboard } from './composables/usePhotoClipboard'
 import { usePhotoSelection } from './composables/usePhotoSelection'
+import { recordSearchClick } from '@renderer/utils/searchAnalytics'
 import { useDeepLink } from './composables/useDeepLink'
 import { buildItemLink, type DeepLinkTarget } from '@shared/deepLink'
 import { isTextFile } from '@shared/assetTypes'
@@ -1363,6 +1364,8 @@ function onPreviewDelete(photoId: string): void {
 function onPreviewPhoto(photo: Photo): void {
   preview.openPhoto(photo)
   void data.setLastViewed(photo.id)
+  const query = tabs.active?.searchKeyword ?? ''
+  if (query.trim()) recordSearchClick(query, photo.id)
 }
 
 /** 设置页「操控·双击文件=在默认应用打开」：双击时改用系统默认应用 */
@@ -1377,6 +1380,8 @@ function onOpenPhotoExternal(photo: Photo): void {
 function onPreviewById(id: string): void {
   preview.openById(id)
   void data.setLastViewed(id)
+  const query = tabs.active?.searchKeyword ?? ''
+  if (query.trim()) recordSearchClick(query, id)
 }
 
 /** 网格浮层「添加标签」：仿右键菜单，对单张打开标签 prompt */

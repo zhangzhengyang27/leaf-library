@@ -17,6 +17,7 @@ import type {
 import { useToast } from '@composables/useToast'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { loadTrashRetentionDays } from './trashRetention'
+import { recordSearch } from '@renderer/utils/searchAnalytics'
 
 const toast = useToast()
 
@@ -521,6 +522,8 @@ const loadSearchPage = async (
     searchCursor.value = page.nextCursor
     searchHasMore.value = page.nextCursor !== null
     searchPoolQuery.value = query
+    // D-18：只记首屏，翻页不重复记；同词筛选重载由记录器去重
+    if (reset && query.trim()) recordSearch(query, page.items.length)
     // M3：搜索窗口落地即刷新标注数
     void refreshAnnotationCounts(page.items.map((p) => p.id))
   } catch (error) {

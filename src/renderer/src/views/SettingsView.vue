@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ScreenshotSettings } from '@shared/ipc-contract'
 import type { VectorStatus } from '@shared/vectorTypes'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
 import UBadge from '@components/ui/UBadge.vue'
@@ -23,6 +23,12 @@ import {
   loadTrashRetentionDays,
   saveTrashRetentionDays
 } from './photos/composables/trashRetention'
+import {
+  clearSearchAnalytics,
+  getSearchAnalyticsSummary,
+  isSearchAnalyticsEnabled,
+  setSearchAnalyticsEnabled
+} from '@renderer/utils/searchAnalytics'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { loadDoubleClickAction, type DoubleClickAction } from './photos/constants/appPreferences'
 import type { UpdateStatus, UpdateEvent } from '../types/update'
@@ -106,6 +112,22 @@ const NAV_META: Record<string, { group: string; keywords: string[] }> = {
 
 const requestedTab = typeof route.query.tab === 'string' ? route.query.tab : ''
 const activeTab = ref(NAV.some((n) => n.id === requestedTab) ? requestedTab : 'general')
+// D-18：本地搜索质量记录开关与摘要
+const searchAnalyticsOn = ref(isSearchAnalyticsEnabled())
+const searchAnalyticsStats = ref(getSearchAnalyticsSummary())
+function toggleSearchAnalytics(on: boolean): void {
+  searchAnalyticsOn.value = on
+  setSearchAnalyticsEnabled(on)
+  searchAnalyticsStats.value = getSearchAnalyticsSummary()
+}
+function resetSearchAnalytics(): void {
+  clearSearchAnalytics()
+  searchAnalyticsStats.value = getSearchAnalyticsSummary()
+  useToast().success('搜索质量记录已清空')
+}
+watch(activeTab, (tab) => {
+  if (tab === 'privacy') searchAnalyticsStats.value = getSearchAnalyticsSummary()
+})
 const activeNav = computed(() => NAV.find((n) => n.id === activeTab.value) ?? NAV[0]!)
 
 const navQuery = ref('')
@@ -2237,6 +2259,55 @@ onBeforeUnmount(() => {
                 「Leaf」→「锁定」进行上锁。
                 {{ actions.lockEnabled.value ? '当前已启用——进入素材库需解锁。' : '当前未启用。' }}
               </p>
+            </section>
+
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-medium text-fg-primary">本地搜索质量记录</h3>
+                <USwitch
+                  size="sm"
+                  :model-value="searchAnalyticsOn"
+                  aria-label="记录本地搜索质量"
+                  @update:model-value="toggleSearchAnalytics"
+                />
+              </div>
+              <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+                只在本机记录查询词、结果数、是否点开，以及零结果后有没有改写；不记素材内容、
+                文件路径或账号信息，最多 500 条。用于以后改搜索排序，关闭后立即停止写入。
+              </p>
+              <div class="mt-3 grid grid-cols-4 gap-2 text-center">
+                <div class="rounded-md bg-surface-1 px-2 py-2">
+                  <p class="text-sm font-medium tabular-nums text-fg-primary">
+                    {{ searchAnalyticsStats.total }}
+                  </p>
+                  <p class="text-[10px] text-fg-tertiary">查询</p>
+                </div>
+                <div class="rounded-md bg-surface-1 px-2 py-2">
+                  <p class="text-sm font-medium tabular-nums text-fg-primary">
+                    {{ searchAnalyticsStats.zero }}
+                  </p>
+                  <p class="text-[10px] text-fg-tertiary">零结果</p>
+                </div>
+                <div class="rounded-md bg-surface-1 px-2 py-2">
+                  <p class="text-sm font-medium tabular-nums text-fg-primary">
+                    {{ searchAnalyticsStats.clicked }}
+                  </p>
+                  <p class="text-[10px] text-fg-tertiary">点开</p>
+                </div>
+                <div class="rounded-md bg-surface-1 px-2 py-2">
+                  <p class="text-sm font-medium tabular-nums text-fg-primary">
+                    {{ searchAnalyticsStats.rewrites }}
+                  </p>
+                  <p class="text-[10px] text-fg-tertiary">零结果后改写</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="mt-3 text-[11px] text-fg-tertiary underline-offset-2 hover:text-fg-primary hover:underline"
+                @click="resetSearchAnalytics"
+              >
+                清空本地记录
+              </button>
             </section>
           </template>
 
