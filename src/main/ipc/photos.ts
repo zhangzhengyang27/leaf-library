@@ -1263,6 +1263,16 @@ export function registerPhotoIpcHandlers(
       if (!out) throw new Error('副本入库失败')
       return out
     },
+    /** H-12：后台处理队列状态 + 暂停/继续 + 重跑失败 */
+    getProcessingState: () => getAssetProcessing()?.getQueueStats() ?? null,
+    setProcessingPaused: (paused: boolean) => {
+      const processing = getAssetProcessing()
+      if (!processing) return false
+      if (paused) processing.pause()
+      else processing.resume()
+      return processing.isPaused()
+    },
+    retryFailedProcessing: async () => (await getAssetProcessing()?.retryFailed()) ?? 0,
     /**
      * round20：替换文件（保留标签/评分/描述/文件夹等所有元数据）。
      * D-020 起的形状：新字节拷进库（images/YYMM），旧文件**只有落在库内才删**。

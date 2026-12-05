@@ -865,6 +865,14 @@ export interface API {
       id: string,
       stage: 'thumb' | 'ocr' | 'doc' | 'vector' | 'vision'
     ) => Promise<{ ok: boolean; error?: string }>
+    /** H-12：后台处理队列状态/暂停/重跑失败 */
+    getProcessingState: () => Promise<{
+      paused: boolean
+      pending: number
+      running: number
+    } | null>
+    setProcessingPaused: (paused: boolean) => Promise<boolean>
+    retryFailedProcessing: () => Promise<number>
     /** F18：ZIP 内容浏览 */
     listZipEntries: (id: string) => Promise<{
       ok: boolean

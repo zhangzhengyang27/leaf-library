@@ -383,6 +383,9 @@ const api: API = {
     runDocText: () => ipcRenderer.invoke('photos:runDocText'),
     retryAnalysis: (id, stage) => ipcRenderer.invoke('photos:retryAnalysis', id, stage),
     ignoreAnalysis: (id, stage) => ipcRenderer.invoke('photos:ignoreAnalysis', id, stage),
+    getProcessingState: () => ipcRenderer.invoke('photos:getProcessingState'),
+    setProcessingPaused: (paused) => ipcRenderer.invoke('photos:setProcessingPaused', paused),
+    retryFailedProcessing: () => ipcRenderer.invoke('photos:retryFailedProcessing'),
     // F18：ZIP 内容浏览
     listZipEntries: (id) => ipcRenderer.invoke('photos:listZipEntries', id),
     extractZipEntry: (id, entryName) => ipcRenderer.invoke('photos:extractZipEntry', id, entryName),

@@ -61,6 +61,16 @@ const search = usePhotoSearch()
 const aiBatch = useAiBatch()
 /** E-08：标题栏进度 chip 的暂停/继续/取消；批量结束后自动复位 */
 const aiPaused = ref(false)
+/** H-12：后台素材处理队列暂停状态 */
+const processingPaused = ref(false)
+
+async function toggleProcessingPause(): Promise<void> {
+  try {
+    processingPaused.value = await window.api.photos.setProcessingPaused(!processingPaused.value)
+  } catch (e) {
+    useToast().error('后台处理操作失败', { description: (e as Error).message })
+  }
+}
 
 async function toggleAiPause(): Promise<void> {
   try {
@@ -391,6 +401,14 @@ onMounted(() => {
   window.addEventListener('leaf:dimensions-changed', reloadDims)
   // 就绪态要无条件刷一次：开关关着时也要知道能不能开（面板里的置灰判定靠它）
   void semantic.refreshReady()
+  void window.api.photos
+    .getProcessingState()
+    .then((s) => {
+      processingPaused.value = s?.paused ?? false
+    })
+    .catch(() => {
+      /* 忽略 */
+    })
 })
 onUnmounted(() => window.removeEventListener('leaf:dimensions-changed', reloadDims))
 
@@ -531,7 +549,12 @@ const iconBtn =
         class="LeafTitleBar-nodrag ml-auto mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-[11px] text-brand-600 dark:text-brand-400"
         title="后台正在生成缩略图、解析 EXIF 与感知哈希"
       >
-        <svg class="size-3 animate-spin" viewBox="0 0 24 24" fill="none">
+        <svg
+          class="size-3"
+          :class="processingPaused ? '' : 'animate-spin'"
+          viewBox="0 0 24 24"
+          fill="none"
+        >
           <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25" />
           <path
             d="M21 12a9 9 0 0 0-9-9"
@@ -540,7 +563,18 @@ const iconBtn =
             stroke-linecap="round"
           />
         </svg>
-        {{ data.processing.value.done }}/{{ data.processing.value.total }}
+        <span v-if="processingPaused"
+          >已暂停 {{ data.processing.value.done }}/{{ data.processing.value.total }}</span
+        >
+        <span v-else>{{ data.processing.value.done }}/{{ data.processing.value.total }}</span>
+        <button
+          type="button"
+          class="rounded px-1 text-[10px] hover:bg-brand-500/15"
+          :title="processingPaused ? '继续后台处理' : '暂停后台处理（当前任务会跑完）'"
+          @click.stop="toggleProcessingPause"
+        >
+          {{ processingPaused ? '继续' : '暂停' }}
+        </button>
       </div>
       <!-- AI 批量摘要进度：与处理管线 chip 同形态，跑完即隐 -->
       <div

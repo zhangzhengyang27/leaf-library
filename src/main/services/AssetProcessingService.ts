@@ -162,6 +162,8 @@ export class AssetProcessingService {
   private autoVisionQueued = new Set<string>()
   private doneCount = 0
   private totalCount = 0
+  /** H-12：用户暂停后不再从队列取新任务；已在跑的单张会完成 */
+  private paused = false
 
   constructor(
     private readonly deps: {
@@ -187,13 +189,40 @@ export class AssetProcessingService {
   /** 022：帧率探测失败/文件不可达的视频 id（同上，防回填空转） */
   private readonly fpsBackfillSkipped = new Set<string>()
 
+  /** H-12：暂停主处理队列与自动视觉队列；当前在跑的任务会自然完成 */
+  pause(): void {
+    if (this.paused) return
+    this.paused = true
+    this.queue.pause()
+    this.visionQueue.pause()
+  }
+
+  resume(): void {
+    if (!this.paused) return
+    this.paused = false
+    this.queue.start()
+    this.visionQueue.start()
+  }
+
+  isPaused(): boolean {
+    return this.paused
+  }
+
+  getQueueStats(): { paused: boolean; pending: number; running: number } {
+    return {
+      paused: this.paused,
+      pending: this.queue.size + this.visionQueue.size,
+      running: this.queue.pending + this.visionQueue.pending
+    }
+  }
+
   /** 入队一张图（幂等） */
-  enqueue(photoId: string): void {
+  enqueue(photoId: string, priority = 0): void {
     if (this.queued.has(photoId)) return
     this.queued.add(photoId)
     this.totalCount += 1
     void this.queue
-      .add(() => this.processOne(photoId))
+      .add(() => this.processOne(photoId), { priority })
       .finally(() => {
         this.queued.delete(photoId)
       })
@@ -206,7 +235,8 @@ export class AssetProcessingService {
    */
   async recoverPending(): Promise<number> {
     const pending = this.deps.photos.getProcessingPending()
-    for (const p of pending) this.enqueue(p.id)
+    // 启动补漏低于新导入：用户刚拖进来的素材优先出缩略图
+    for (const p of pending) this.enqueue(p.id, -10)
     return pending.length
   }
 
@@ -217,7 +247,7 @@ export class AssetProcessingService {
       .filter((p) => p.thumbStatus === 2)
     for (const p of failed) {
       this.deps.photos.setThumbStatus(p.id, 0)
-      this.enqueue(p.id)
+      this.enqueue(p.id, -5)
     }
     return failed.length
   }
