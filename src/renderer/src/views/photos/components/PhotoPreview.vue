@@ -542,7 +542,32 @@
               ref="pdfCanvas"
               class="max-h-full max-w-full rounded-lg shadow-2xl"
             />
-            <div v-if="pdfLoading" class="text-sm text-gray-300">正在加载 PDF…</div>
+            <div
+              v-if="pdfNeedPassword"
+              class="w-full max-w-sm rounded-lg bg-black/70 p-4 text-center text-white"
+            >
+              <p class="text-sm font-medium">此 PDF 已加密</p>
+              <p class="mt-1 text-[11px] text-white/60">输入打开密码后继续预览，密码不会保存。</p>
+              <input
+                v-model="pdfPassword"
+                type="password"
+                autocomplete="off"
+                class="mt-3 h-8 w-full rounded-md border border-white/15 bg-white/10 px-2 text-sm text-white focus:border-white/40 focus:outline-none"
+                placeholder="PDF 密码"
+                @keyup.enter="submitPdfPassword"
+              />
+              <p v-if="pdfPasswordError" class="mt-1 text-[11px] text-red-300">
+                {{ pdfPasswordError }}
+              </p>
+              <button
+                class="mt-3 rounded bg-white/15 px-3 py-1 text-xs hover:bg-white/25 disabled:opacity-40"
+                :disabled="!pdfPassword"
+                @click="submitPdfPassword"
+              >
+                解锁预览
+              </button>
+            </div>
+            <div v-else-if="pdfLoading" class="text-sm text-gray-300">正在加载 PDF…</div>
             <PreviewFailureCard
               v-else-if="pdfError"
               title="PDF 打开失败"
@@ -1833,6 +1858,20 @@ const pdfLoading = ref(false)
 const pdfError = ref('')
 const pdfPage = ref(1)
 const pdfPageCount = ref(0)
+// F-10：加密 PDF 在 pdf.js 回调里要密码，不把 PasswordException 直接甩给用户
+const pdfNeedPassword = ref(false)
+const pdfPassword = ref('')
+const pdfPasswordError = ref('')
+let pdfPasswordUpdate: ((password: string) => void) | null = null
+
+function submitPdfPassword(): void {
+  if (!pdfPasswordUpdate || !pdfPassword.value) return
+  pdfPasswordError.value = ''
+  pdfNeedPassword.value = false
+  pdfLoading.value = true
+  pdfPasswordUpdate(pdfPassword.value)
+  pdfPassword.value = ''
+}
 
 /** 渲染当前页到 canvas（按视口等比缩放到长边 ≤ 1600）。
  *  串行化（审查 P3-53）：pdf.js 不允许并发渲染同一 canvas，快速翻页时
@@ -1894,6 +1933,12 @@ async function openPdf(): Promise<void> {
       wasmUrl: 'pdfres://wasm/',
       iccUrl: 'pdfres://iccs/'
     })
+    task.onPassword = (updatePassword, reason) => {
+      pdfPasswordUpdate = updatePassword
+      pdfNeedPassword.value = true
+      pdfLoading.value = false
+      pdfPasswordError.value = reason === 2 ? '密码错误，请重试' : ''
+    }
     pdfLoadingTask = task
     pdfDoc = await task.promise
     pdfPageCount.value = pdfDoc.numPages
@@ -1927,6 +1972,10 @@ async function closePdf(): Promise<void> {
   pdfPageCount.value = 0
   pdfPage.value = 1
   pdfError.value = ''
+  pdfNeedPassword.value = false
+  pdfPassword.value = ''
+  pdfPasswordError.value = ''
+  pdfPasswordUpdate = null
 }
 
 // 切照片 / 卸载时释放 PDF 文档
