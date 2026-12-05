@@ -12,6 +12,8 @@ export function registerClipServerIpcHandlers(): void {
     return { running: false, port: null, token: null }
   })
 
+  ipcMain.handle('clipServer:getAudit', () => getClipServer().getAudit())
+
   ipcMain.handle('clipServer:regenerateToken', () => {
     // 委托服务统一处理：同步内存 token + 按 P0-8 语义加密落盘
     // （旧实现自写明文文件且不更新运行中的服务，新 token 无效）

@@ -375,6 +375,7 @@ const api: API = {
       ipcRenderer.invoke('photos:readTextFile', filePath, maxBytes),
     clipServer: {
       getConfig: () => ipcRenderer.invoke('clipServer:getConfig'),
+      getAudit: () => ipcRenderer.invoke('clipServer:getAudit'),
       regenerateToken: () => ipcRenderer.invoke('clipServer:regenerateToken')
     },
     onProcessing: (callback): (() => void) => {

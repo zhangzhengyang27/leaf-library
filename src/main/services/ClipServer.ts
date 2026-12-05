@@ -28,6 +28,7 @@ import { getThumbnailService } from './ThumbnailService'
 import { isLibraryLocked } from './PhotosLockService'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { assertPublicUrl } from '../utils/netSafety'
+import type { ClipAudit, ClipAuthEvent, ClipClientSource } from '../../shared/types'
 import { IMAGE_EXTENSIONS as SHARED_IMAGE_EXT, RASTER_EXTENSIONS } from '@shared/assetTypes'
 
 /**
@@ -88,6 +89,9 @@ export class ClipServer {
   /** I-11：鉴权失败时间戳（滑动窗口）与封禁截止时间 */
   private authFailures: number[] = []
   private authBlockedUntil = 0
+  /** I-11：最近鉴权失败/封禁与成功来源（内存环形，最多 100/50 条） */
+  private authEvents: ClipAuthEvent[] = []
+  private clientSources = new Map<string, ClipClientSource>()
 
   /** 端口 + token（插件配置用）。服务未启动时为 null。 */
   getConfig(): ClipServerConfig | null {
@@ -205,13 +209,57 @@ export class ClipServer {
     }
     // Host 必须是 127.0.0.1（防 DNS rebinding）
     const host = req.headers.host ?? ''
-    return host.startsWith('127.0.0.1:')
+    if (!host.startsWith('127.0.0.1:')) return false
+    this.recordClient(req)
+    return true
+  }
+
+  private audit(req: IncomingMessage, kind: ClipAuthEvent['kind']): void {
+    try {
+      const path = (req.url ?? '/').split('?')[0] ?? '/'
+      this.authEvents.unshift({
+        at: Date.now(),
+        remote: req.socket.remoteAddress ?? 'unknown',
+        kind,
+        path
+      })
+      if (this.authEvents.length > 100) this.authEvents.length = 100
+    } catch {
+      /* 审计失败不影响鉴权 */
+    }
+  }
+
+  private recordClient(req: IncomingMessage): void {
+    try {
+      const remote = req.socket.remoteAddress ?? 'unknown'
+      const prev = this.clientSources.get(remote)
+      this.clientSources.set(remote, {
+        remote,
+        lastSeen: Date.now(),
+        count: (prev?.count ?? 0) + 1
+      })
+      if (this.clientSources.size > 50) {
+        const oldest = [...this.clientSources.values()].sort((a, b) => a.lastSeen - b.lastSeen)[0]
+        if (oldest) this.clientSources.delete(oldest.remote)
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** I-11：设置页“来源/鉴权失败”面板用；只读内存，不落盘。 */
+  getAudit(): ClipAudit {
+    return {
+      events: this.authEvents.slice(),
+      clients: [...this.clientSources.values()].sort((a, b) => b.lastSeen - a.lastSeen)
+    }
   }
 
   /** I-11：失败计数 + 滑动窗口封禁；封禁期内合法请求也拒绝，避免绕过计数。 */
-  private isAuthBlocked(res: ServerResponse): boolean {
+  private isAuthBlocked(req: IncomingMessage, res: ServerResponse): boolean {
     const now = Date.now()
     if (now < this.authBlockedUntil) {
+      this.audit(req, 'blocked')
       const retryAfter = Math.ceil((this.authBlockedUntil - now) / 1000)
       res.writeHead(429, {
         'Content-Type': 'application/json',
@@ -229,6 +277,7 @@ export class ClipServer {
   /** I-11：记录一次鉴权失败；达到阈值后封禁并留下可检索的审计日志。 */
   private denyAuth(req: IncomingMessage, res: ServerResponse): void {
     const now = Date.now()
+    this.audit(req, 'unauthorized')
     this.authFailures = this.authFailures.filter((t) => now - t < AUTH_WINDOW_MS)
     this.authFailures.push(now)
     const remote = req.socket.remoteAddress ?? 'unknown'
@@ -370,7 +419,7 @@ export class ClipServer {
       }
 
       // I-11：封禁期内连合法 token 也拒绝，先于任何端点解析
-      if (this.isAuthBlocked(res)) return
+      if (this.isAuthBlocked(req, res)) return
 
       if (url.pathname === '/api/v1/ping') {
         // 探活也要求 token：避免恶意网页探测应用存在

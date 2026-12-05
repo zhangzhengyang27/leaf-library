@@ -37,7 +37,7 @@ import type { InstalledPlugin } from '@renderer/types/plugin'
 import { PLUGIN_CATEGORY_LABELS } from '@renderer/types/plugin'
 import type { SystemInfo } from '../types/system'
 import type { TelemetryMode } from '../types/log'
-import type { LogPreview } from '@shared/types'
+import type { LogPreview, ClipAudit } from '@shared/types'
 
 /**
  * 二十八轮：偏好设置一比一复刻 Eagle（窗口卡 840×650：左侧导航 + 右侧卡片 +
@@ -1203,6 +1203,8 @@ const clipPort = ref<number | null>(null)
 const clipToken = ref<string | null>(null)
 const clipShowToken = ref(false)
 const clipRegenerating = ref(false)
+const clipAudit = ref<ClipAudit>({ events: [], clients: [] })
+const clipRecentEvents = computed(() => clipAudit.value.events.slice(0, 5))
 
 const clipTokenMasked = computed(() => {
   if (!clipToken.value) return '—'
@@ -1222,6 +1224,7 @@ async function loadClipConfig(): Promise<void> {
     clipRunning.value = cfg.running
     clipPort.value = cfg.port
     clipToken.value = cfg.token
+    clipAudit.value = await window.api.photos.clipServer.getAudit()
   } catch {
     /* ignore */
   }
@@ -3021,6 +3024,36 @@ onBeforeUnmount(() => {
               <p class="mt-2 text-[11px] text-fg-tertiary">
                 服务端口：{{ clipPort ?? '—' }} · Token 是访问凭据，重新生成后需在扩展中同步更新
               </p>
+
+              <!-- I-11：鉴权失败与来源（内存审计，重启清空） -->
+              <div class="mt-3 rounded-md border border-line-subtle bg-surface-0 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="text-[11px] font-medium text-fg-primary">鉴权与来源</h4>
+                  <span class="text-[10px] text-fg-tertiary">
+                    成功 {{ clipAudit.clients.length }} 个来源 · 失败/封禁
+                    {{ clipAudit.events.length }} 次
+                  </span>
+                </div>
+                <p v-if="clipAudit.clients.length === 0" class="mt-1 text-[11px] text-fg-tertiary">
+                  还没有带正确 Token 的请求。扩展首次连接后会显示在这里。
+                </p>
+                <ul v-else class="mt-1 space-y-0.5 text-[11px] text-fg-secondary">
+                  <li v-for="c in clipAudit.clients.slice(0, 3)" :key="c.remote">
+                    <span class="text-fg-primary">{{ c.remote }}</span>
+                    · {{ c.count }} 次 · 最近 {{ new Date(c.lastSeen).toLocaleTimeString() }}
+                  </li>
+                </ul>
+                <p
+                  v-if="clipRecentEvents.length > 0"
+                  class="mt-2 text-[10px] leading-4 text-fg-tertiary"
+                >
+                  最近失败：
+                  <span v-for="(e, i) in clipRecentEvents" :key="i">
+                    {{ new Date(e.at).toLocaleTimeString() }} {{ e.remote }} {{ e.path
+                    }}{{ i < clipRecentEvents.length - 1 ? '；' : '' }}
+                  </span>
+                </p>
+              </div>
             </section>
           </template>
 

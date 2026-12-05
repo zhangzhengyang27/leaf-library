@@ -1,6 +1,6 @@
 import type { UpdateEvent, UpdateStatus } from '../renderer/src/types/update'
 import type { SmartAlbumRules } from '@shared/smartAlbumRules'
-import type { FolderDeleteImpact, FolderDeleteResult, LogPreview } from '@shared/types'
+import type { ClipAudit, FolderDeleteImpact, FolderDeleteResult, LogPreview } from '@shared/types'
 import type { VectorStatus } from '@shared/vectorTypes'
 import type { AnnotationInput, PhotoAnnotation } from '@shared/annotations'
 import type {
@@ -811,6 +811,8 @@ export interface API {
         port: number | null
         token: string | null
       }>
+      /** I-11：鉴权失败/封禁与成功来源（内存，重启清空） */
+      getAudit: () => Promise<ClipAudit>
       regenerateToken: () => Promise<{ port: number | null; token: string | null }>
     }
     onProcessing: (

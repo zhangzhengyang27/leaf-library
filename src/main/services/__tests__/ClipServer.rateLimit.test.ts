@@ -63,9 +63,13 @@ describe('I-11 ClipServer auth rate limit', () => {
     expect(warn).toHaveBeenCalledTimes(21) // 20 次失败 + 1 次封禁审计
 
     const blocked = fakeRes()
-    expect(server['isAuthBlocked'](blocked as never)).toBe(true)
+    expect(server['isAuthBlocked'](fakeReq, blocked as never)).toBe(true)
     expect(blocked.status).toBe(429)
     expect(Number(blocked.headers['Retry-After'])).toBeGreaterThan(0)
     expect(blocked.body).toContain('TOO_MANY_AUTH_FAILURES')
+    // I-11：审计里保留 20 次 unauthorized + 1 次 blocked
+    const audit = server.getAudit()
+    expect(audit.events).toHaveLength(21)
+    expect(audit.events.filter((e) => e.kind === 'blocked')).toHaveLength(1)
   })
 })

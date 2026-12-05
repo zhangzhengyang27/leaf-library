@@ -32,6 +32,25 @@ export interface LogPreview {
   sample: LogEntry[]
 }
 
+/** I-11：剪藏/MCP 鉴权审计（只存内存，重启清空） */
+export interface ClipAuthEvent {
+  at: number
+  remote: string
+  kind: 'unauthorized' | 'blocked'
+  path: string
+}
+
+export interface ClipClientSource {
+  remote: string
+  lastSeen: number
+  count: number
+}
+
+export interface ClipAudit {
+  events: ClipAuthEvent[]
+  clients: ClipClientSource[]
+}
+
 /**
  * 上报模式：
  * - 'off'   : 只保留内存 ring buffer；不落库、不写文件
