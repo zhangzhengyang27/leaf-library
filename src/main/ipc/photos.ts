@@ -25,6 +25,7 @@ import { PhotoDataStore, type Photo, type SmartAlbumRules } from '../stores/Phot
 import { photoRepository } from '../db/repos'
 import type { AssetProcessingService } from '../services/AssetProcessingService'
 import { getThumbnailService } from '../services/ThumbnailService'
+import { writeXmpSidecar } from '../services/xmpSidecar'
 import { buildSmartAlbumWhere, type CompiledWhere } from '../db/smartAlbumRules'
 import type { PageSortCol } from '../db/repos/PhotoRepository'
 import fontkit from 'fontkit'
@@ -536,6 +537,20 @@ export function registerPhotoIpcHandlers(
             await pipeline.webp({ quality: 82 }).toFile(outPath)
           } else {
             copyFileSync(p.filePath, outPath)
+          }
+          // M-03/M-05：交付包给每张图写同名 XMP sidecar，Lightroom/Capture One 可带回评分/关键词
+          if (preset === 'delivery') {
+            try {
+              writeXmpSidecar(outPath, {
+                fileName: p.fileName,
+                rating: p.rating,
+                tags: p.tags,
+                description: p.description,
+                takenAt: p.takenAt
+              })
+            } catch (sidecarError) {
+              log.warn('export', `XMP sidecar failed: ${outPath}`, sidecarError)
+            }
           }
           exported += 1
           manifestRows.push({
