@@ -195,7 +195,11 @@ describe('BackupSchedulerService · runNow（立即备份）', () => {
     expect(manifest.encrypted).toBe(false)
     // 三份 leaf-backup 里最旧的 old1 被清掉（保留策略的选择逻辑归 backupRetention 单测）
     const remaining = readdirSync(dir)
-      .filter((n) => n.startsWith('leaf-backup-') && (n.endsWith('.db') || n.endsWith('.leafbak')))
+      .filter(
+        (n) =>
+          n.startsWith('leaf-backup-') &&
+          (n.endsWith('.db') || n.endsWith('.db.gz') || n.endsWith('.leafbak'))
+      )
       .sort()
     expect(remaining.length).toBe(2)
     expect(remaining).not.toContain('leaf-backup-2020-01-01T00-00-00-000Z.db')
@@ -272,7 +276,9 @@ describe('BackupSchedulerService · checkDue（到期判定与失败通知节流
     const dir = join(root, 'backups')
     return existsSync(dir)
       ? readdirSync(dir).filter(
-          (n) => n.startsWith('leaf-backup-') && (n.endsWith('.db') || n.endsWith('.leafbak'))
+          (n) =>
+            n.startsWith('leaf-backup-') &&
+            (n.endsWith('.db') || n.endsWith('.db.gz') || n.endsWith('.leafbak'))
         )
       : []
   }
