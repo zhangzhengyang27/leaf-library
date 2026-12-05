@@ -32,6 +32,7 @@ import {
 } from '@renderer/utils/searchAnalytics'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { loadDoubleClickAction, type DoubleClickAction } from './photos/constants/appPreferences'
+import { funnelSummary, readFunnel } from '@renderer/utils/onboardingFunnel'
 import type { UpdateStatus, UpdateEvent } from '../types/update'
 import type { InstalledPlugin } from '@renderer/types/plugin'
 import { PLUGIN_CATEGORY_LABELS } from '@renderer/types/plugin'
@@ -309,6 +310,9 @@ const shortcutGroups = [
 ]
 
 const shortcutQuery = ref('')
+// A-03：首启漏斗只读快照（进入设置页时读取；无上报）
+const funnelState = readFunnel()
+const funnelText = funnelSummary(funnelState)
 const filteredShortcutGroups = computed(() => {
   const q = shortcutQuery.value.trim().toLowerCase()
   if (!q) return shortcutGroups
@@ -2250,6 +2254,27 @@ onBeforeUnmount(() => {
 
           <!-- ════════ 快捷键 ════════ -->
           <template v-else-if="activeTab === 'shortcuts'">
+            <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
+              <h3 class="mb-2 text-xs font-medium text-fg-primary">首启漏斗（本机）</h3>
+              <p class="mb-2 text-[11px] text-fg-secondary">{{ funnelText }}</p>
+              <div class="grid grid-cols-[64px_1fr] gap-y-1 text-[11px]">
+                <span class="text-fg-muted">首次导入</span>
+                <span class="text-fg-secondary">{{
+                  funnelState?.import ? new Date(funnelState.import).toLocaleString() : '未完成'
+                }}</span>
+                <span class="text-fg-muted">首次搜索</span>
+                <span class="text-fg-secondary">{{
+                  funnelState?.search ? new Date(funnelState.search).toLocaleString() : '未完成'
+                }}</span>
+                <span class="text-fg-muted">首次 AI</span>
+                <span class="text-fg-secondary">{{
+                  funnelState?.ai ? new Date(funnelState.ai).toLocaleString() : '未完成'
+                }}</span>
+              </div>
+              <p class="mt-2 text-[10px] text-fg-muted">
+                只记录三个时间点，不上传、不关联素材内容；用于验证新用户是否走完导入 → 搜索 → AI。
+              </p>
+            </section>
             <div class="relative mb-4">
               <AppIcon
                 icon="ic_search"

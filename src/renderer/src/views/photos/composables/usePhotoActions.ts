@@ -18,6 +18,7 @@ import { useExportPreset } from './useExportPreset'
 import { usePhotoImport } from './usePhotoImport'
 import { useOperationLog } from './useOperationLog'
 import { loadImportPolicy } from './importPolicy'
+import { markFunnel } from '@renderer/utils/onboardingFunnel'
 
 const SIMILARITY_THRESHOLD = 10
 
@@ -86,6 +87,7 @@ function build() {
 
       await data.loadFolders()
       if (newPhotos.length > 0) {
+        markFunnel('import')
         toast.success(
           `成功导入 ${newPhotos.length} 个素材`,
           folders.length > 0
@@ -114,6 +116,7 @@ function build() {
       const policy = loadImportPolicy()
       const result = await window.api.photos.addMultiple(filePaths, undefined, policy)
       if (result.photos.length > 0) {
+        markFunnel('import')
         toast.success(`成功导入 ${result.photos.length} 个素材`)
       }
       importReport.present(result, async (retryPaths) => {

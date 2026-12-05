@@ -11,6 +11,7 @@ import { useToast } from '@composables/useToast'
 import { useDialogs } from './useDialogs'
 import { usePhotoData } from './usePhotoData'
 import { useOperationLog } from './useOperationLog'
+import { markFunnel } from '@renderer/utils/onboardingFunnel'
 
 const progress = ref<{ done: number; total: number } | null>(null)
 let running = false
@@ -88,6 +89,7 @@ function build() {
         try {
           const r = await window.api.ai.batchMeta(ids)
           await data.loadPhotos()
+          if (r.done > 0) markFunnel('ai')
           const parts = [`已生成 ${r.done} 条`]
           if (r.skipped) parts.push(`无文字跳过 ${r.skipped}`)
           if (r.failed) parts.push(`失败 ${r.failed}`)
@@ -174,6 +176,7 @@ function build() {
             }
           }
           await data.loadPhotos()
+          if (done > 0) markFunnel('ai')
           const parts = [`已生成 ${done} 条`]
           if (skipped) parts.push(`跳过 ${skipped}`)
           if (failed) parts.push(`失败 ${failed}`)
