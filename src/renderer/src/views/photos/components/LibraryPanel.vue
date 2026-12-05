@@ -1168,15 +1168,37 @@ async function switchToLibrary(id: string, name: string): Promise<void> {
 function openDuplicatesFromHealth(): void {
   window.dispatchEvent(new CustomEvent('leaf:open-duplicates'))
 }
-/** A-05：体检问题项一键定位到临时智能夹；预置规则不落库 */
-function openSmartAlbumFromHealth(view: {
+/** A-05：体检问题项直接落到结果池——首次点按创建/复用一个“体检 · xx”智能夹 */
+async function openSmartAlbumFromHealth(view: {
   missing?: boolean
   thumbFailed?: boolean
   thumbPending?: boolean
   vectorMissing?: boolean
   analysisFailed?: boolean
-}): void {
-  actions.openSmartAlbumModal(null, view)
+}): Promise<void> {
+  const labels: Array<[keyof typeof view, string]> = [
+    ['missing', '断链素材'],
+    ['thumbFailed', '缩略图失败'],
+    ['thumbPending', '缩略图待生成'],
+    ['vectorMissing', '未建向量'],
+    ['analysisFailed', '分析失败']
+  ]
+  const hit = labels.find(([key]) => view[key])
+  if (!hit) return
+  const name = `体检 · ${hit[1]}`
+  await data.loadSmartAlbums()
+  const existing = data.smartAlbums.value.find((a) => a.name === name)
+  if (existing) {
+    tabs.setView(`smart:${existing.id}`, name)
+    return
+  }
+  try {
+    const album = await window.api.photos.createSmartAlbum(name, view)
+    await data.loadSmartAlbums()
+    tabs.setView(`smart:${album.id}`, name)
+  } catch (err) {
+    useToast().error('创建体检视图失败', { description: (err as Error).message })
+  }
 }
 function cancelMerge(): void {
   void window.api.libraries.cancelMerge()
