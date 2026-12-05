@@ -23,10 +23,13 @@ import type { PhotoDataStore } from '../stores/PhotoDataStore'
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { PrefRepository } from '../db/repos/PrefRepository'
 import { extractPathsFromText } from '../utils/clipboardPaths'
+import { getForegroundAppName, isAppExcluded, parseExcludedApps } from '../utils/foregroundApp'
 
 const PREF_KEY = 'clipboard:watch'
 /** C-09：全局暂停（监听仍开启，但不读取/导入新内容） */
 const PAUSED_KEY = 'clipboard:paused'
+/** C-09：前台应用命中这些名字时，本次剪贴板变化不导入（换行/逗号分隔） */
+const EXCLUDED_APPS_KEY = 'clipboard:excludedApps'
 const POLL_MS = 1000
 /** 导入后冻结窗口（防回环） */
 const FREEZE_MS = 2500
@@ -62,6 +65,25 @@ export class ClipboardWatcherService {
 
   getState(): { enabled: boolean; paused: boolean } {
     return { enabled: this.isEnabled(), paused: this.isPaused() }
+  }
+
+  /** C-09：按应用排除；存原始文本，读取时再归一 */
+  getExcludedApps(): string {
+    return this.prefs.get(EXCLUDED_APPS_KEY) ?? ''
+  }
+
+  setExcludedApps(raw: string): string {
+    const cleaned = [...new Set(parseExcludedApps(raw))].join('\n')
+    this.prefs.set(EXCLUDED_APPS_KEY, cleaned)
+    return cleaned
+  }
+
+  /** 当前剪贴板变化是否应跳过（前台应用在排除清单里） */
+  async shouldSkipForForeground(): Promise<boolean> {
+    const excluded = parseExcludedApps(this.getExcludedApps())
+    if (excluded.length === 0) return false
+    const app = await getForegroundAppName()
+    return isAppExcluded(app, excluded)
   }
 
   setEnabled(on: boolean): void {
@@ -165,6 +187,9 @@ export class ClipboardWatcherService {
       const snap = await this.snapshot()
       if (!snap.fingerprint || snap.fingerprint === this.lastFingerprint) return
       this.lastFingerprint = snap.fingerprint
+
+      // C-09：前台应用在排除清单（如密码管理器/聊天工具）时丢弃这次变化
+      if (await this.shouldSkipForForeground()) return
 
       const paths = snap.text ? extractPathsFromText(snap.text, existsSync, MAX_PATHS) : []
       if (paths.length > 0) {

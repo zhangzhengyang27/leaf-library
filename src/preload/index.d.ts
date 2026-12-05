@@ -453,6 +453,9 @@ export interface API {
     setEnabled: (on: boolean) => Promise<boolean>
     getState: () => Promise<{ enabled: boolean; paused: boolean }>
     setPaused: (paused: boolean) => Promise<{ enabled: boolean; paused: boolean }>
+    /** C-09：按前台应用排除（换行/逗号分隔，返回清洗后的清单） */
+    getExcludedApps: () => Promise<string>
+    setExcludedApps: (raw: string) => Promise<string>
   }
   /** F11：库存储模式 / 断链 / 迁移 */
   storage: {

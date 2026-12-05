@@ -1230,15 +1230,32 @@ async function onPickScreenshotDir(): Promise<void> {
 
 const clipboardWatchEnabled = ref(false)
 const clipboardWatchPaused = ref(false)
+const clipboardExcludedApps = ref('')
+const clipboardExcludedBusy = ref(false)
 
 async function loadClipboardWatch(): Promise<void> {
   try {
     const state = await window.api.clipboardWatch.getState()
     clipboardWatchEnabled.value = state.enabled
     clipboardWatchPaused.value = state.paused
+    clipboardExcludedApps.value = await window.api.clipboardWatch.getExcludedApps()
   } catch {
     clipboardWatchEnabled.value = false
     clipboardWatchPaused.value = false
+  }
+}
+
+async function saveClipboardExcludedApps(): Promise<void> {
+  clipboardExcludedBusy.value = true
+  try {
+    clipboardExcludedApps.value = await window.api.clipboardWatch.setExcludedApps(
+      clipboardExcludedApps.value
+    )
+    useToast().success('排除应用已保存')
+  } catch (error) {
+    useToast().error('保存失败', { description: (error as Error).message })
+  } finally {
+    clipboardExcludedBusy.value = false
   }
 }
 
@@ -3261,6 +3278,29 @@ onBeforeUnmount(() => {
                   aria-label="暂停剪贴板导入"
                   @update:model-value="toggleClipboardPaused"
                 />
+              </div>
+              <div v-if="clipboardWatchEnabled" class="mt-3 border-t border-line-subtle pt-3">
+                <p class="text-xs text-fg-primary">排除应用</p>
+                <p class="mt-0.5 text-[11px] text-fg-tertiary">
+                  前台是这些应用时不自动导入（如密码管理器、聊天工具）。填进程名，每行一个，例如
+                  <code class="rounded bg-surface-0 px-1">KeePassXC</code>；Windows 可不带
+                  <code class="rounded bg-surface-0 px-1">.exe</code>。
+                </p>
+                <textarea
+                  v-model="clipboardExcludedApps"
+                  rows="3"
+                  class="mt-2 w-full rounded-md border border-line-default bg-surface-1 px-2 py-1.5 font-mono text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  placeholder="KeePassXC&#10;1Password&#10;WeChat"
+                />
+                <div class="mt-2">
+                  <UButton
+                    size="sm"
+                    :loading="clipboardExcludedBusy"
+                    @click="saveClipboardExcludedApps"
+                  >
+                    保存排除清单
+                  </UButton>
+                </div>
               </div>
             </section>
           </template>

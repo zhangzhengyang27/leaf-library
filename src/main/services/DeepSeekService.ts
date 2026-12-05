@@ -33,6 +33,7 @@ import { photoRepository } from '../db/repos/PhotoRepository'
 import { photoFolderRepository } from '../db/repos/PhotoFolderRepository'
 import { tagRepository } from '../db/repos/TagRepository'
 import { prefRepository } from '../db/repos/PrefRepository'
+import { getActiveLibrary } from '../modules/libraryRegistry'
 import { getThumbnailService } from './ThumbnailService'
 import { getAiLocalOnly, getAiUsageSummary, recordAiUsage } from './AiUsageService'
 import {
@@ -1039,6 +1040,8 @@ export interface BatchRuntimeState {
   cancelled: boolean
   done: number
   total: number
+  /** E-08：任务归属库；切库后旧库 IPC 不能再暂停/取消新库任务 */
+  libraryId?: string
 }
 
 /** 在飞标记：IPC 可重复触发，重入会让两条进度流互相覆盖计数（文本/视觉两路共用一把锁） */
@@ -1050,8 +1053,30 @@ let batchState: BatchRuntimeState = {
   total: 0
 }
 
+/** 测试/早期启动时注册表可能未初始化，归一到稳定占位值 */
+function currentLibraryId(): string {
+  try {
+    return getActiveLibrary().id
+  } catch {
+    return 'default'
+  }
+}
+
 export function getBatchState(): BatchRuntimeState {
+  // 切库后旧库任务不向外暴露，避免标题栏把别的库进度当成本库
+  if (batchState.running && batchState.libraryId !== currentLibraryId()) {
+    return { running: false, paused: false, cancelled: false, done: 0, total: 0 }
+  }
   return { ...batchState }
+}
+
+/** E-08：库内队列隔离——只有当前库能暂停/继续/取消在飞批量 */
+function ownsActiveBatch(): { ok: true } | { ok: false; error: string } {
+  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  if (batchState.libraryId && batchState.libraryId !== currentLibraryId()) {
+    return { ok: false, error: '批量任务属于另一个素材库，切回该库后再操作' }
+  }
+  return { ok: true }
 }
 
 /**
@@ -1169,20 +1194,23 @@ export async function previewAiMeta(
 }
 
 export function pauseBatch(): { ok: boolean; error?: string } {
-  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  const own = ownsActiveBatch()
+  if (!own.ok) return own
   if (batchState.cancelled) return { ok: false, error: '任务正在取消' }
   batchState.paused = true
   return { ok: true }
 }
 
 export function resumeBatch(): { ok: boolean; error?: string } {
-  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  const own = ownsActiveBatch()
+  if (!own.ok) return own
   batchState.paused = false
   return { ok: true }
 }
 
 export function cancelBatch(): { ok: boolean; error?: string } {
-  if (!batchState.running) return { ok: false, error: '当前没有运行中的批量任务' }
+  const own = ownsActiveBatch()
+  if (!own.ok) return own
   batchState.cancelled = true
   batchState.paused = false
   return { ok: true }
@@ -1331,7 +1359,14 @@ export async function batchMeta(
   if (batchState.running) return ZERO_RESULT()
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
   rememberUndo(targets)
-  batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
+  batchState = {
+    running: true,
+    paused: false,
+    cancelled: false,
+    done: 0,
+    total: targets.length,
+    libraryId: currentLibraryId()
+  }
   try {
     const result = await runBatchLoop(
       targets,
@@ -1343,7 +1378,14 @@ export async function batchMeta(
     if (result.done === 0) lastMetaUndo = null
     return result
   } finally {
-    batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
+    batchState = {
+      running: false,
+      paused: false,
+      cancelled: false,
+      done: 0,
+      total: 0,
+      libraryId: currentLibraryId()
+    }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
   }
 }
@@ -1362,7 +1404,14 @@ export async function batchMetaField(
   if (batchState.running) return ZERO_RESULT()
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
   rememberUndo(targets)
-  batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
+  batchState = {
+    running: true,
+    paused: false,
+    cancelled: false,
+    done: 0,
+    total: targets.length,
+    libraryId: currentLibraryId()
+  }
   try {
     const result = await runBatchLoop(
       targets,
@@ -1375,7 +1424,14 @@ export async function batchMetaField(
     if (result.done === 0) lastMetaUndo = null
     return result
   } finally {
-    batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
+    batchState = {
+      running: false,
+      paused: false,
+      cancelled: false,
+      done: 0,
+      total: 0,
+      libraryId: currentLibraryId()
+    }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
   }
 }
@@ -1399,7 +1455,14 @@ export async function batchClassify(
   const failedIds: string[] = []
   const tokens: ChatUsage = { prompt: 0, completion: 0 }
 
-  batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
+  batchState = {
+    running: true,
+    paused: false,
+    cancelled: false,
+    done: 0,
+    total: targets.length,
+    libraryId: currentLibraryId()
+  }
   notify?.({ done: 0, total: targets.length, phase: 'running' })
   let cancelled = false
   try {
@@ -1462,7 +1525,14 @@ export async function batchClassify(
     }
   } finally {
     cancelled = batchState.cancelled
-    batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
+    batchState = {
+      running: false,
+      paused: false,
+      cancelled: false,
+      done: 0,
+      total: 0,
+      libraryId: currentLibraryId()
+    }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
   }
   return {
@@ -1493,7 +1563,14 @@ export async function batchVisionMeta(
   }
   const targets = photoIds.filter((id) => typeof id === 'string' && id).slice(0, BATCH_LIMIT)
   rememberUndo(targets)
-  batchState = { running: true, paused: false, cancelled: false, done: 0, total: targets.length }
+  batchState = {
+    running: true,
+    paused: false,
+    cancelled: false,
+    done: 0,
+    total: targets.length,
+    libraryId: currentLibraryId()
+  }
   try {
     const result = await runBatchLoop(
       targets,
@@ -1505,7 +1582,14 @@ export async function batchVisionMeta(
     if (result.done === 0) lastMetaUndo = null
     return result
   } finally {
-    batchState = { running: false, paused: false, cancelled: false, done: 0, total: 0 }
+    batchState = {
+      running: false,
+      paused: false,
+      cancelled: false,
+      done: 0,
+      total: 0,
+      libraryId: currentLibraryId()
+    }
     notify?.({ done: targets.length, total: targets.length, phase: 'idle' })
   }
 }

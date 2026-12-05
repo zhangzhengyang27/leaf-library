@@ -22,4 +22,10 @@ export function registerClipboardWatchIpcHandlers(): void {
     clipboardWatcherService.setPaused(Boolean(paused))
     return clipboardWatcherService.getState()
   })
+
+  // C-09：按前台应用排除
+  ipcMain.handle('clipboardWatch:getExcludedApps', () => clipboardWatcherService.getExcludedApps())
+  ipcMain.handle('clipboardWatch:setExcludedApps', (_e, raw: string) =>
+    clipboardWatcherService.setExcludedApps(String(raw ?? ''))
+  )
 }
