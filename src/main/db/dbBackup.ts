@@ -18,6 +18,7 @@ import { database } from './database'
 import { log } from '../services/LogService'
 import { decryptBackupFile, isEncryptedBackupFile } from '../services/BackupEncryption'
 import { readBackupManifest, sha256File } from '../services/BackupIntegrity'
+import { gunzipFile } from '../utils/gzipFile'
 
 /**
  * 把当前 leaf.db 复制到用户选的位置。
@@ -62,7 +63,7 @@ export async function importDb(getMainWindow: () => BrowserWindow | null): Promi
 
   const result = await dialog.showOpenDialog(win ?? undefined!, {
     title: '导入数据库',
-    filters: [{ name: 'Leaf 数据库/加密备份', extensions: ['db', 'leafbak'] }],
+    filters: [{ name: 'Leaf 数据库/压缩/加密备份', extensions: ['db', 'gz', 'leafbak'] }],
     properties: ['openFile']
   })
 
@@ -75,21 +76,15 @@ export async function importDb(getMainWindow: () => BrowserWindow | null): Promi
     return { imported: false, filePath: null }
   }
 
-  // I-03：先解密到临时文件，再按 manifest 做 SHA256 校验；不直接动当前库。
+  // I-03/H-09：先按 manifest 校验用户选中的原始备份（加密/gzip 的哈希都对应外层文件），
+  // 再解密/解压到临时文件；不直接动当前库。
   let tempDir: string | null = null
   let sourcePath = src
   let integrityText = '无 SHA256 manifest（旧备份）'
   try {
-    if (isEncryptedBackupFile(src)) {
-      tempDir = mkdtempSync(join(app.getPath('temp'), 'leaf-db-import-'))
-      sourcePath = join(tempDir, 'decrypted.db')
-      decryptBackupFile(src, sourcePath)
-      integrityText = '加密备份已用本机系统密钥解出'
-    }
-
     const manifest = readBackupManifest(src)
     if (manifest) {
-      const actual = await sha256File(sourcePath)
+      const actual = await sha256File(src)
       if (actual === manifest.sha256) {
         integrityText = 'SHA256 校验通过'
       } else {
@@ -103,11 +98,22 @@ export async function importDb(getMainWindow: () => BrowserWindow | null): Promi
           cancelId: 1
         })
         if (mismatch.response !== 0) {
-          if (tempDir) rmSync(tempDir, { recursive: true, force: true })
           return { imported: false, filePath: null }
         }
         integrityText = 'SHA256 校验不匹配（用户选择仍然导入）'
       }
+    }
+
+    if (isEncryptedBackupFile(src)) {
+      tempDir = mkdtempSync(join(app.getPath('temp'), 'leaf-db-import-'))
+      sourcePath = join(tempDir, 'decrypted.db')
+      decryptBackupFile(src, sourcePath)
+      integrityText += '；加密备份已用本机系统密钥解出'
+    } else if (/\.gz$/i.test(src)) {
+      tempDir = mkdtempSync(join(app.getPath('temp'), 'leaf-db-import-'))
+      sourcePath = join(tempDir, 'decompressed.db')
+      await gunzipFile(src, sourcePath)
+      integrityText += '；gzip 已解压'
     }
 
     // 二次确认（用户可能误选错文件）

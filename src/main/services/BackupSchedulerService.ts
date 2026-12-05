@@ -19,6 +19,7 @@ import { selectBackupsToDelete } from '../utils/backupRetention'
 import { NotificationService } from './NotificationService'
 import { encryptBackupFile, isBackupEncryptionAvailable } from './BackupEncryption'
 import { sha256File, writeBackupManifest } from './BackupIntegrity'
+import { gzipFile } from '../utils/gzipFile'
 
 const K_ENABLED = 'backup:auto-enabled'
 const K_INTERVAL = 'backup:interval-days'
@@ -119,6 +120,18 @@ export class BackupSchedulerService {
           warning = `备份已生成，但系统密钥加密失败：${(err as Error).message}`
           console.warn('[Backup] encrypt failed, keeping plaintext:', err)
         }
+      } else {
+        // H-09：无系统密钥环时用 gzip 压缩明文备份，减少磁盘占用；
+        // 仍由 manifest 的 SHA256 做完整性校验，恢复时自动解压。
+        try {
+          const gzFile = `${dbFile}.gz`
+          await gzipFile(dbFile, gzFile)
+          unlinkSync(dbFile)
+          finalFile = gzFile
+        } catch (err) {
+          warning = `备份已生成，但压缩失败：${(err as Error).message}`
+          console.warn('[Backup] gzip failed, keeping plaintext:', err)
+        }
       }
 
       const sha256 = await sha256File(finalFile)
@@ -139,7 +152,9 @@ export class BackupSchedulerService {
     try {
       const files = readdirSync(dir)
         .filter(
-          (n) => n.startsWith('leaf-backup-') && (n.endsWith('.db') || n.endsWith('.leafbak'))
+          (n) =>
+            n.startsWith('leaf-backup-') &&
+            (n.endsWith('.db') || n.endsWith('.db.gz') || n.endsWith('.leafbak'))
         )
         .map((name) => {
           try {
