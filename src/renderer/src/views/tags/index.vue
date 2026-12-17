@@ -1,12 +1,16 @@
 <template>
   <!-- 三栏壳子对齐 photos 页（028，Eagle：应用侧栏｜标签管理菜单｜内容区） -->
-  <div class="tags-page relative flex h-screen flex-row bg-surface-0">
+  <div
+    class="tags-page relative flex min-h-0 flex-row bg-surface-0"
+    :class="embedded ? 'h-full' : 'h-screen'"
+  >
     <div class="flex min-w-0 flex-1 flex-col">
-      <TitleBar />
+      <TitleBar v-if="!embedded" />
 
       <div class="flex min-h-0 flex-1 flex-row">
         <!-- ① 应用侧栏（复用 photos 的 LibraryPanel，「标签管理」行自带高亮） -->
         <div
+          v-if="!embedded"
           class="h-full shrink-0 overflow-hidden border-r border-line-subtle"
           :style="{ width: 'var(--shell-library-panel-w)' }"
         >
@@ -186,6 +190,8 @@ import TagManagerSidebar from './components/TagManagerSidebar.vue'
 import TagGroupSection from './components/TagGroupSection.vue'
 import { useTagManager } from './composables/useTagManager'
 import type { TagSummary } from '../../types/photo'
+
+const { embedded = false } = defineProps<{ embedded?: boolean }>()
 
 const router = useRouter()
 const tabs = useLibraryTabs()

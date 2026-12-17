@@ -21,6 +21,10 @@
 | 分类 | 工具 | tool id | 面板说明 |
 | --- | --- | --- | --- |
 | 整理与维护 | 相似查重 | `duplicates` | 全库 pHash 相似扫描 / MD5 相同文件扫描；结果复用 `DuplicateGroupsView`，支持忽略、导出报告、按推荐处理 |
+| 整理与维护 | 动作宏 | `actions` | 内嵌 `AssetActionsPanel`（与 `ActionsModal` 共用）：新建/编辑/克隆动作流水线，对当前选中素材一键执行 |
+| 整理与维护 | 批量整理 | `batch-organize` | 对当前选中素材批量设置评分（1–5 星 / 清除）、收藏 / 取消收藏与追加标签；复用 `usePhotoActions` |
+| 整理与维护 | 批量旋转与翻转 | `transform` | 对当前选中图片批量旋转 90° / 180° / 270° 或水平 / 垂直翻转；逐张调用 `edit` IPC，不支持格式自动跳过 |
+| 整理与维护 | 标签管理 | `tags` | 内嵌 `views/tags/index.vue`（`embedded` 模式，隐藏自带 TitleBar 与 LibraryPanel），管理群组、合并标签、常用标签与星标 |
 | 整理与维护 | 库体检与存储分析 | `health` | 内嵌 `LibraryHealthModal`，扫描断链、缩略图、向量、数据库健康度与空间分布 |
 | 整理与维护 | 批量重命名 | `batch-rename` | 作用于素材库当前选中项；复用 `BatchRenameModal` 与 `usePhotoSelection` |
 | 整理与维护 | 格式转换 | `convert` | 作用于当前选中项；复用 `ConvertModal`（WebP / PNG / JPG / AVIF） |
@@ -42,10 +46,11 @@
 
 ### 3. 依赖素材选择的工具
 
-`batch-rename`、`convert`、`export` 依赖素材库页面的当前选择（`usePhotoSelection` 模块单例）：
+`actions`、`batch-organize`、`transform`、`batch-rename`、`convert`、`export` 依赖素材库页面的当前选择（`usePhotoSelection` 模块单例）：
 
 - 工具箱会显示当前已选数量；未选中素材时按钮禁用，并提示先前往素材库（⌘1）选择。
 - 选择状态与素材库实时同步；即使从素材库切换过来，选中状态仍保留。
+- `transform` 仅处理 `isEditableImageFile` 允许的位图格式（HEIC / RAW / PSD 等会跳过）；批量执行前用确认框说明作用范围，完成后面板展示成功与失败数量。
 - 这些工具不要求在工具箱页复制一套图片池，避免与素材库视图筛选产生两套语义。
 
 ### 4. 复用偏好设置页签
@@ -70,7 +75,7 @@
 ### 6. 与偏好设置、旧弹窗的关系
 
 - 工具箱复用现有组件和 composable，不复制业务实现；设置项仍以偏好设置为唯一编辑入口，工具页是同一份状态的内嵌视图。
-- 原有弹窗（库体检、操作历史、批量重命名、格式转换、导出预设、书签、插件中心）继续保留原入口；`LibraryHealthModal` 与 `OperationHistoryModal` 增加 `embedded` 属性以支持无遮罩内嵌。
+- 原有弹窗（动作宏、库体检、操作历史、批量重命名、格式转换、导出预设、书签、插件中心）继续保留原入口；`LibraryHealthModal`、`OperationHistoryModal` 与 `views/tags/index.vue` 增加内嵌模式以支持无遮罩内嵌，`ActionsModal` 与工具箱共用 `AssetActionsPanel`。
 
 ## 二、开发者脚本（`scripts/`）
 

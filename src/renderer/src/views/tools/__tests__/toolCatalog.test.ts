@@ -42,6 +42,10 @@ describe('工具箱目录', () => {
   it('工具 id 与 toolCatalog 的联合类型保持同一份清单（防止漏注册）', () => {
     const expected: ToolId[] = [
       'duplicates',
+      'actions',
+      'batch-organize',
+      'transform',
+      'tags',
       'health',
       'history',
       'batch-rename',

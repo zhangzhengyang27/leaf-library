@@ -8,6 +8,10 @@ export type ToolCategoryId = 'organize' | 'capture' | 'intelligence' | 'system' 
 
 export type ToolId =
   | 'duplicates'
+  | 'actions'
+  | 'batch-organize'
+  | 'transform'
+  | 'tags'
   | 'health'
   | 'history'
   | 'batch-rename'
@@ -61,6 +65,38 @@ export const TOOLS: ToolDefinition[] = [
     category: 'organize',
     icon: 'ic-search-by-image',
     keywords: ['查重', '重复', '相似', 'phash', 'md5', 'duplicate']
+  },
+  {
+    id: 'actions',
+    name: '动作宏',
+    description: '把重命名、打标签、评分、转 WebP 与 AI 处理串成流水线，对选中素材一键执行',
+    category: 'organize',
+    icon: 'ic-toolbar-action',
+    keywords: ['动作', '宏', '流水线', '批量', '自动化', 'action', 'macro']
+  },
+  {
+    id: 'batch-organize',
+    name: '批量整理',
+    description: '对当前选中素材批量设置评分、收藏状态与追加标签',
+    category: 'organize',
+    icon: 'ic-filter-add',
+    keywords: ['批量', '整理', '评分', '收藏', '标签', 'tag', 'rating', 'favorite']
+  },
+  {
+    id: 'transform',
+    name: '批量旋转与翻转',
+    description: '对当前选中图片批量旋转 90°/180°/270° 或水平/垂直翻转',
+    category: 'organize',
+    icon: 'ic-toolbar-rotate',
+    keywords: ['旋转', '翻转', '镜像', '方向', 'rotate', 'flip', 'transform']
+  },
+  {
+    id: 'tags',
+    name: '标签管理',
+    description: '管理标签群组、合并标签、常用标签与星标，支持批量整理',
+    category: 'organize',
+    icon: 'ic-tags',
+    keywords: ['标签', '群组', '合并', '常用', 'tag', 'tags']
   },
   {
     id: 'health',

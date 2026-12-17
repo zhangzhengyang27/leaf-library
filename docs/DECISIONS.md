@@ -730,4 +730,4 @@ MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏�
 **影响面**：`router/index.ts`、`i18n.ts`、`App.vue`、`TitleBar.vue`、`LibraryPanel.vue`、
 `useLibraryPanel.ts`、`useSettingsPreferences.ts`、`SettingsView.vue`、
 `LibraryHealthModal.vue`、`OperationHistoryModal.vue`、`stats/index.vue`、新增
-`views/tools/**`（19 个工具面板）、`docs/TOOLS.md`。
+`views/tools/**`（23 个工具面板）、`docs/TOOLS.md`。

@@ -4,13 +4,16 @@ import { useRouter } from 'vue-router'
 import UButton from '@components/ui/UButton.vue'
 import SettingsView from '../../SettingsView.vue'
 import StatsView from '../../stats/index.vue'
+import TagManagerView from '../../tags/index.vue'
 import LibraryHealthModal from '../../photos/components/LibraryHealthModal.vue'
 import OperationHistoryModal from '../../photos/components/OperationHistoryModal.vue'
 import PluginCenterModal from '@components/plugins/PluginCenterModal.vue'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from '../../photos/composables/usePhotoData'
 import { useToast } from '@composables/useToast'
+import ActionsToolPanel from './ActionsToolPanel.vue'
 import BackupToolPanel from './BackupToolPanel.vue'
+import BatchOrganizePanel from './BatchOrganizePanel.vue'
 import BookmarkToolPanel from './BookmarkToolPanel.vue'
 import DeveloperScriptsPanel from './DeveloperScriptsPanel.vue'
 import DuplicateToolPanel from './DuplicateToolPanel.vue'
@@ -18,6 +21,7 @@ import EagleToolPanel from './EagleToolPanel.vue'
 import MetadataToolPanel from './MetadataToolPanel.vue'
 import MigrationToolPanel from './MigrationToolPanel.vue'
 import SelectionActionPanel from './SelectionActionPanel.vue'
+import TransformToolPanel from './TransformToolPanel.vue'
 import type { ToolDefinition, ToolId } from '../toolCatalog'
 
 const props = defineProps<{ tool: ToolDefinition }>()
@@ -34,6 +38,9 @@ const pluginCenterOpen = ref(false)
 
 const CUSTOM_PANELS: Partial<Record<ToolId, Component>> = {
   duplicates: DuplicateToolPanel,
+  actions: ActionsToolPanel,
+  'batch-organize': BatchOrganizePanel,
+  transform: TransformToolPanel,
   'batch-rename': SelectionActionPanel,
   convert: SelectionActionPanel,
   export: SelectionActionPanel,
@@ -139,6 +146,9 @@ async function openSmartAlbum(view: {
       </div>
       <PluginCenterModal v-model="pluginCenterOpen" />
     </div>
+
+    <!-- 标签管理（整页组件内嵌，去掉自带顶栏与资源库侧栏） -->
+    <TagManagerView v-else-if="tool.id === 'tags'" embedded class="min-h-0 flex-1" />
 
     <!-- 工具页专属面板 -->
     <component :is="customPanel" v-else-if="customPanel" :key="tool.id" v-bind="customPanelProps" />

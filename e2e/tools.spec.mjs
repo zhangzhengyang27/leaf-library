@@ -122,6 +122,32 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   })
   await expect(win.locator('header h1').first()).toHaveText('开发脚本与文档')
   await expect(win.getByText('开发者工具与脚本')).toBeVisible()
+
+  // 常用工具第一批：动作宏 / 批量整理 / 批量旋转与翻转 / 标签管理
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=actions'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('动作宏')
+  await expect(win.getByRole('button', { name: '建立动作' }).first()).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=batch-organize'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('批量整理')
+  await expect(win.getByText('批量整理已选素材')).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=transform'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('批量旋转与翻转')
+  await expect(win.getByRole('button', { name: '向左旋转 90°' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=tags'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('标签管理')
+  await expect(win.locator('button[title="新建标签"]')).toBeVisible()
+  await expect(win.getByText('没有标签')).toBeVisible({ timeout: 10000 })
 })
 
 test('工具箱：收藏与最近使用持久化、Ctrl+K 直达', async () => {

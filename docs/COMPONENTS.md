@@ -200,7 +200,7 @@
   左栏可见性新增 `tools` 行；`App.vue` 路由播报补 `routes.tools`（四语言 i18n）。
 - **页面壳**：`views/tools/index.vue` 复用 `TitleBar` + `LibraryPanel` 三栏壳子，主区含工具标题条、
   `components/ToolsNav.vue`（搜索/分类过滤/完整偏好设置入口）与 `ToolPanelHost.vue`。
-- **注册表与状态**：`views/tools/toolCatalog.ts` 定义 `TOOL_CATEGORIES` 与 19 个 `TOOLS`
+- **注册表与状态**：`views/tools/toolCatalog.ts` 定义 `TOOL_CATEGORIES` 与 23 个 `TOOLS`
   （organize / capture / intelligence / system / developer 五类）；`useToolsPage.ts` 负责
   `/tools?tool=<id>` 深链接同步、搜索与分类过滤；`toolPrefs.ts` 负责收藏与最近使用的
   `localStorage` 持久化（`leaf.tools.favorites.v1` / `leaf.tools.recents.v1`），
@@ -213,14 +213,19 @@
     `OperationHistoryModal embedded`；`stats` → `views/stats/index.vue embedded`；
     `duplicates` → `DuplicateGroupsView` + `useDuplicateScan` + `DuplicateScanModal`；
     `bookmark` → `BookmarkModal`；`plugins` 额外提供 `PluginCenterModal` 打开按钮。
-  - 专属面板：`SelectionActionPanel.vue`（`batch-rename` / `convert` / `export`，读取
-    `usePhotoSelection` 当前选择，未选中时禁用并提示去素材库）、`BackupToolPanel.vue`、
+  - 内嵌整页视图：`tags` → `views/tags/index.vue embedded`（隐藏自带 TitleBar 与
+    LibraryPanel，保留标签管理侧栏与内容区）。
+  - 专属面板：`ActionsToolPanel.vue`（复用 `components/AssetActionsPanel.vue`，与
+    `ActionsModal` 共用动作宏编辑/列表逻辑）、`BatchOrganizePanel.vue`（复用
+    `usePhotoActions` 批量评分/收藏/标签）、`TransformToolPanel.vue`（调用 `edit.rotate/flip`
+    逐张处理并汇总失败）、`SelectionActionPanel.vue`（`batch-rename` / `convert` / `export`，
+    读取 `usePhotoSelection` 当前选择，未选中时禁用并提示去素材库）、`BackupToolPanel.vue`、
     `MetadataToolPanel.vue`、`MigrationToolPanel.vue`、`EagleToolPanel.vue`、
     `DeveloperScriptsPanel.vue`（数据来自 `devScripts.ts`）。
 - **内嵌属性**：`SettingsView.vue` 新增 `embedded` / `embeddedTab` 并用动态组件映射 12 个页签；
   `LibraryHealthModal.vue` / `OperationHistoryModal.vue` 新增 `embedded`（Teleport 禁用、去掉
   遮罩与关闭按钮）；`views/stats/index.vue` 新增 `embedded`（隐藏返回按钮与页标题）。
-- **开发者文档**：`docs/TOOLS.md` 汇总应用内 19 个工具、内嵌模式说明与 `scripts/` 全部脚本
+- **开发者文档**：`docs/TOOLS.md` 汇总应用内 23 个工具、内嵌模式说明与 `scripts/` 全部脚本
   用法；工具页 `devScripts.ts` 与之同步维护。
 - **测试**：`views/tools/__tests__/` 覆盖注册表完整性、分类、深链接解析与收藏/最近使用存储；
   `e2e/tools.spec.mjs`（已纳入 `pnpm test:e2e:core`）在真机 Electron 中覆盖侧栏入口、
