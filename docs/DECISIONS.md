@@ -675,3 +675,34 @@ MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏�
 **理由**：见 `docs/数据库加密评估-2026-12.md`。密码锁（I-01）只锁 UI/协议读取，不能
 被表述为磁盘加密；SQLCipher 会更换原生模块并重验 FTS、迁移、备份全链路，收益与风险
 暂不匹配。
+
+## Decision-029 · 素材类型展示与能力判定收口到 `assetVisuals`
+
+**日期**：2026-12-17
+
+**决策**：`src/shared/assetVisuals.ts` 作为素材类型展示（图标/标签/分类）与能力判定
+（位图/音频/字体/书签/Office/文本/可缩略图、单选与多选能力）的唯一来源；资源库列表、
+网格卡片、详情检查器、预览工具栏、右键菜单统一读取它，不再各自写 `kind` 判断。
+
+- PDF/AI/PSD/PSB/EPS 仍以 `kind='image'` 入库以复用缩略图与文档索引链路，但
+  `isBitmapImageAsset` 把它们排除在位图动作之外（AI 编辑、裁切封面、A/B 对比、转 WebP、
+  对比候选等）；展示层 `getAssetFileVisual` 按扩展名细分为 PDF / 设计稿扩展名标签。
+- 右键类型专属动作：单选提供类型动作；同类型多选提供批量动作，混合多选按「全部满足」
+  取交集隐藏；批量打开书签（上限 10 个）与批量安装字体（上限 5 个）先经应用内确认框
+  显示数量与超出上限的跳过数；正文提取未开启时 Toast 提供「启用并重试」。
+- `AssetThumb` 内部按 `kind` 的渲染分支与筛选器 `kindFilter` 属于展示/筛选本身，可保留
+  直接判断；后续新增素材能力必须先扩展 `assetVisuals` 谓词再接入各消费方。
+
+**理由**：
+
+- 上一轮迭代中图标、详情页、右键菜单各自按 `kind` 判断，导致 PDF/PSD 等非位图仍露出
+  位图动作、混合多选露出单文件入口、旧图标与 emoji 残留、书签标题带抓取时间戳/随机
+  短哈希等口径分叉。
+- 保持 `kind='image'` 不动，避免破坏缩略图/文档索引/既有迁移与历史数据；用能力谓词
+  而不是新增 kind 来收敛动作口径，改动面更小且无需数据库迁移。
+- 批量动作加确认框与单次上限，避免一次弹出过多浏览器标签或系统字体安装窗口。
+
+**影响面**：共享 `assetVisuals.ts` 与单测、`photoContextMenuTypeActions.ts`、
+`usePhotoContextMenu.ts`、`PhotoListView.vue`、`AssetThumb.vue`、`PhotoInspector.vue`、
+预览相关 composable/工具栏、`ic-file-design.svg` 等图标；回归见
+`e2e/context-menu-types.spec.mjs`（已入 `test:e2e:core`）与相应组件单测。
