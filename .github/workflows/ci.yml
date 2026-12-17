@@ -234,7 +234,7 @@ jobs:
           path: out/
           retention-days: 7
 
-  # E2E 核心 14 条（含 a11y axe/键盘门禁）。Linux 下 Electron 依赖系统库，用 xvfb 包装。
+  # E2E 核心 15 条（含 a11y axe/键盘门禁与右键类型裁剪）。Linux 下 Electron 依赖系统库，用 xvfb 包装。
   # 2026-09-25 起转为必过：此前 continue-on-error 挂着从未真正运行过（触发分支
   # 写死 main、仓库无远端），观察期已无意义，红灯就是需要修的信号。
   e2e-smoke:
@@ -268,11 +268,11 @@ jobs:
       - name: electron-vite build
         run: pnpm exec electron-vite build
 
-      - name: E2E core (14 specs, incl. a11y)
+      - name: E2E core (15 specs, incl. a11y)
         run: xvfb-run -a pnpm test:e2e:core
 
   # J-04：Windows / macOS 真机核心套件。GitHub 托管 runner 有图形会话，
-  # 直接跑 core（14 spec，含 a11y），不依赖 xvfb。
+  # 直接跑 core（15 spec，含 a11y），不依赖 xvfb。
   e2e-platform-smoke:
     name: E2E Core (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
