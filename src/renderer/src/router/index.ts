@@ -1,4 +1,52 @@
+import { ref } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
+
+export type RouteLoadingVariant =
+  | 'default'
+  | 'editor'
+  | 'recorder-record'
+  | 'recorder-history'
+  | 'recorder-playback'
+  | 'recorder-clip'
+  | 'capture'
+
+/**
+ * 路由切换骨架屏状态。
+ *
+ * 原先由 App.vue 的 <Suspense> 承接异步路由组件；Vue 3 的 Suspense 仍是实验特性，
+ * 会在控制台刷实验 API 与槽位单根节点警告。改为路由守卫 + RouteLoading：
+ * 跨路由切换超过延迟阈值才显示骨架，同路由查询变化不闪。
+ */
+export const routeLoadingState = ref<{ variant: RouteLoadingVariant } | null>(null)
+
+let loadingTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearLoadingTimer(): void {
+  if (loadingTimer !== undefined) {
+    clearTimeout(loadingTimer)
+    loadingTimer = undefined
+  }
+}
+
+function loadingVariantForRoute(name: unknown): RouteLoadingVariant {
+  switch (String(name ?? '')) {
+    case 'snippets':
+      return 'editor'
+    case 'screenRecorderRecord':
+      return 'recorder-record'
+    case 'screenRecorderHistory':
+      return 'recorder-history'
+    case 'screenRecorderPlayback':
+      return 'recorder-playback'
+    case 'screenRecorderClip':
+      return 'recorder-clip'
+    case 'screenshot':
+    case 'screenshotCapture':
+      return 'capture'
+    default:
+      return 'default'
+  }
+}
 
 /**
  * Leaf 素材库 · 路由表（独立版）
@@ -56,6 +104,31 @@ const router = createRouter({
       component: () => import('../views/HelpView.vue')
     }
   ]
+})
+
+router.beforeEach((to, from) => {
+  clearLoadingTimer()
+  // 同一路由只改查询/锚点：组件已挂载，不需要骨架屏
+  if (to.name && from.name && to.name === from.name) {
+    routeLoadingState.value = null
+    return
+  }
+  const variant = loadingVariantForRoute(to.name)
+  const delay = variant.startsWith('recorder') || variant === 'capture' ? 160 : 120
+  loadingTimer = setTimeout(() => {
+    loadingTimer = undefined
+    routeLoadingState.value = { variant }
+  }, delay)
+})
+
+router.afterEach(() => {
+  clearLoadingTimer()
+  routeLoadingState.value = null
+})
+
+router.onError(() => {
+  clearLoadingTimer()
+  routeLoadingState.value = null
 })
 
 export default router

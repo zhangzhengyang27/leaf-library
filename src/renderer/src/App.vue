@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { currentLocale } from './i18n'
 import RouteLoading from './components/RouteLoading.vue'
+import { routeLoadingState } from './router'
 import AppShell from './components/shell/AppShell.vue'
 import AppIcon from './components/AppIcon.vue'
 import OnboardingWizard from './components/OnboardingWizard.vue'
@@ -26,15 +27,6 @@ import { useDialogs } from './views/photos/composables/useDialogs'
 
 // 代码审查：全局二次确认 / 输入弹窗（tags 等非 photos 路由也能调用 requestConfirm/requestPrompt）
 const { pendingConfirm, confirmChecked, confirming, runConfirmed } = useDialogs()
-
-type LoadingVariant =
-  | 'default'
-  | 'editor'
-  | 'recorder-record'
-  | 'recorder-history'
-  | 'recorder-playback'
-  | 'recorder-clip'
-  | 'capture'
 
 const route = useRoute()
 const router = useRouter()
@@ -395,44 +387,6 @@ onBeforeUnmount(() => {
   uninstallTrackpad?.()
   uninstallTrackpad = null
 })
-
-const loadingVariant = computed<LoadingVariant>(() => {
-  const routeName = String(route.name || '')
-
-  if (routeName === 'snippets') {
-    return 'editor'
-  }
-
-  if (routeName === 'screenRecorderRecord') {
-    return 'recorder-record'
-  }
-
-  if (routeName === 'screenRecorderHistory') {
-    return 'recorder-history'
-  }
-
-  if (routeName === 'screenRecorderPlayback') {
-    return 'recorder-playback'
-  }
-
-  if (routeName === 'screenRecorderClip') {
-    return 'recorder-clip'
-  }
-
-  if (routeName === 'screenshot' || routeName === 'screenshotCapture') {
-    return 'capture'
-  }
-
-  return 'default'
-})
-
-const loadingDelay = computed(() => {
-  if (loadingVariant.value.startsWith('recorder') || loadingVariant.value === 'capture') {
-    return 160
-  }
-
-  return 120
-})
 </script>
 
 <template>
@@ -441,26 +395,14 @@ const loadingDelay = computed(() => {
 
   <!-- 沉浸式路由：直接渲染（无壳子） -->
   <div v-if="!showShell" class="App-router h-screen overflow-auto">
-    <router-view v-slot="{ Component }">
-      <Suspense timeout="0">
-        <component :is="Component" />
-        <template #fallback>
-          <RouteLoading :variant="loadingVariant" :delay="loadingDelay" />
-        </template>
-      </Suspense>
-    </router-view>
+    <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
+    <router-view v-else />
   </div>
 
   <!-- 普通路由：AppShell 包裹（顶栏 + 侧边栏） -->
   <AppShell v-else>
-    <router-view v-slot="{ Component }">
-      <Suspense timeout="0">
-        <component :is="Component" />
-        <template #fallback>
-          <RouteLoading :variant="loadingVariant" :delay="loadingDelay" />
-        </template>
-      </Suspense>
-    </router-view>
+    <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
+    <router-view v-else />
   </AppShell>
 
   <!-- A-03：首启向导（只在 photos 路由、未完成时出现；跳过也记完成） -->
