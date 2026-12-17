@@ -9,6 +9,7 @@ import { buildItemLink } from '@shared/deepLink'
 import type { MenuItem } from '@composables/useContextMenu'
 import type { WallpaperMode } from '@shared/wallpaper'
 import { buildRecentItems, splitMoreItems } from './constants/contextMenuSections'
+import { selectionCapabilitiesOf } from '@shared/assetVisuals'
 import { REVERSE_SEARCH_ENGINES } from '../../../../main/utils/reverseSearch'
 import { MODE_LABEL } from './composables/useWallpaper'
 import { openBlankContextMenuImpl } from './photoContextMenuBlank'
@@ -111,10 +112,11 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
     // 打开文件所在的位置（第三方文件管理器动态列出）、复制…（来源 URL/注释）；
     // …更多▸（置顶/封面/壁纸/收藏/评分/移出）收敛为平铺区（UContextMenu 无层级）；
     const isSingle = ids.length === 1
-    // kind 感知菜单：图片专属项只在「所选全部是位图」时出现——Markdown/文本/视频
-    // 等类型不需要看到反向图搜/设为壁纸/转换为/黑白预览这些图片动作（Eagle 同款按
-    // 素材类型裁剪菜单；多选混合类型时按更保守口径整段隐藏）
-    const allImages = byIds(ids).length > 0 && byIds(ids).every((p) => p.kind === 'image')
+    // 按具体素材类型裁剪菜单：文本/代码/文档/音频/字体/书签与图片/视频各自只看到
+    // 真实适用的专属动作；多选混合类型时按「全部满足」取交集（保守口径）。
+    const selectedPhotos = byIds(ids)
+    const caps = selectionCapabilitiesOf(selectedPhotos)
+    const allImages = caps.allImages
     const lastFolderId = (() => {
       try {
         return localStorage.getItem('leaf.last-used-folder')
@@ -170,12 +172,12 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
               key: 'collage',
               label: `创建拼图（${ids.length} 张）`,
               icon: 'context-menu/ic-file-combine',
-              disabled: !byIds(ids).every((p) => p.kind === 'image')
+              disabled: !caps.allBitmapImages
             } as MenuItem
           ]
         : []),
-      // F3（Eagle 格式转换器）：转换为子菜单（图片专属——格式转换只对位图有意义）
-      ...(allImages
+      // F3（Eagle 格式转换器）：转换为子菜单（仅位图图片——PDF/AI/PSD 等不做转码）
+      ...(caps.allBitmapImages
         ? [
             {
               key: 'convert',
@@ -194,11 +196,15 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
       { key: 'd3', divider: true },
       { key: 'share', label: '分享', icon: 'ic_earth' },
       { key: 'd4', divider: true },
-      {
-        key: 'batch-rename',
-        label: ids.length > 1 ? `批量重命名（${ids.length} 项）…` : '批量重命名…',
-        icon: 'context-menu/ic-rename'
-      },
+      ...(ids.length > 1
+        ? [
+            {
+              key: 'batch-rename',
+              label: `批量重命名（${ids.length} 项）…`,
+              icon: 'context-menu/ic-rename'
+            } as MenuItem
+          ]
+        : []),
       ...(aiEntryVisible(ids)
         ? [
             {
@@ -208,7 +214,9 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
             } as MenuItem
           ]
         : []),
-      { key: 'rename', label: '重命名 ⌘R', icon: 'context-menu/ic-rename', disabled: !isSingle },
+      ...(isSingle
+        ? [{ key: 'rename', label: '重命名 ⌘R', icon: 'context-menu/ic-rename' } as MenuItem]
+        : []),
       // F1（Eagle）：剪切 → 目标文件夹 ⌘V 粘贴移动
       { key: 'cut', label: '剪切 ⌘X', icon: 'context-menu/ic-file-copy' },
       // 复制…▸（Eagle 4 子菜单形态；原 10 项平铺收敛）
@@ -229,7 +237,9 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
           { key: 'copy-url', label: '复制来源 URL', disabled: !isSingle || !photo.sourceUrl },
           { key: 'copy-desc', label: '复制注释', disabled: !isSingle || !photo.description },
           { key: 'copy-folder-path', label: '复制文件夹路径', disabled: !isSingle },
-          { key: 'copy-thumb', label: '复制缩略图', disabled: !isSingle },
+          ...(caps.allThumbable
+            ? [{ key: 'copy-thumb', label: '复制缩略图', disabled: !isSingle }]
+            : []),
           ...(allImages ? [{ key: 'copy-base64', label: '复制 Base64', disabled: !isSingle }] : [])
         ]
       },
@@ -254,7 +264,7 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
           ]
         : []),
       // 视频/GIF：重新抓取封面帧（Eagle 设当前画面为封面/刷新缩略图的落地版）
-      ...(photo.kind === 'video' || photo.fileName.toLowerCase().endsWith('.gif')
+      ...(caps.allVideoOrGif
         ? [
             {
               key: 'reextract-cover',
@@ -276,15 +286,27 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
             } as MenuItem
           ]
         : []),
-      { key: 'refresh-thumb', label: '刷新缩略图', icon: 'context-menu/ic-video-update-thumbnail' },
-      // 以下四项均为图片专属（颜色分析/pHash 以图搜图/反向图搜/黑白预览），非位图整段隐藏
-      ...(allImages
+      ...(caps.allRefreshable
+        ? [
+            {
+              key: 'refresh-thumb',
+              label: '刷新缩略图',
+              icon: 'context-menu/ic-video-update-thumbnail'
+            } as MenuItem
+          ]
+        : []),
+      // 颜色分析适用于图片/视频；以下四项为位图图片专属（PDF/AI/PSD 也不展示）
+      ...(caps.allRefreshable
         ? [
             {
               key: 'reanalyze-color',
               label: '重新分析颜色',
               icon: 'context-menu/ic-filter-item-color'
-            },
+            } as MenuItem
+          ]
+        : []),
+      ...(caps.allBitmapImages
+        ? [
             { key: 'similar', label: '以图搜图', icon: 'context-menu/ic-search-by-image' },
             // 反向图搜▸（Eagle find > reverse）：引擎只认 URL/上传，本地位图先进剪贴板再开页粘贴；
             // 多选禁用（一次只贴一张）
@@ -331,27 +353,19 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
             }
           ]
         : []),
-      {
-        key: 'brief',
-        label: '进入简报模式 F5',
-        icon: 'player/ic-toolbar-play',
-        disabled: !isSingle
-      },
-      {
-        key: 'advanced',
-        label: '进入高级模式 F8',
-        icon: 'player/ic-toolbar-fullscreen',
-        disabled: !isSingle
-      },
       { key: 'd6', divider: true },
       { key: 'pin', label: photo.pinnedAt ? '取消置顶' : '置顶', icon: 'ic-toolbar-pin' },
-      {
-        key: 'set-cover',
-        label: '设为文件夹封面',
-        icon: 'context-menu/ic-folder-set-cover',
-        disabled: !isSingle || !filters.activeFolder.value
-      },
-      ...(allImages
+      ...(filters.activeFolder.value && caps.allThumbable
+        ? [
+            {
+              key: 'set-cover',
+              label: '设为文件夹封面',
+              icon: 'context-menu/ic-folder-set-cover',
+              disabled: !isSingle
+            } as MenuItem
+          ]
+        : []),
+      ...(caps.allBitmapImages
         ? [
             {
               key: 'set-wallpaper',

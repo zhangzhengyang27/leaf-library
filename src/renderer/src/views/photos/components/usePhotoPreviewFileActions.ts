@@ -51,7 +51,9 @@ export function usePhotoPreviewFileActions(deps: PhotoPreviewFileActionsDeps) {
     }
     items.push(
       { key: 'rename', label: '重命名…' },
-      { key: 'xmp-read', label: '从 XMP 回读元数据' },
+      ...(props.photo.kind === 'image' || props.photo.kind === 'video'
+        ? [{ key: 'xmp-read', label: '从 XMP 回读元数据' }]
+        : []),
       { key: 'reveal', label: '在文件夹中显示' },
       { key: 'open', label: '用默认应用打开' },
       { key: 'copy-path', label: '复制文件路径' },

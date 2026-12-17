@@ -66,9 +66,9 @@
           :size="15"
         />
       </button>
-      <!-- F-12：自定义缩略图 / 恢复默认（仅图片与视频） -->
+      <!-- AI 编辑（抠图 / 放大 / 擦除，外部工具，仅位图图片） -->
       <button
-        v-if="ctx.photo.kind === 'image'"
+        v-if="ctx.isRasterImage"
         class="pv-icon"
         :class="ctx.externalOpen ? 'is-on' : ''"
         title="AI 编辑（抠图 / 放大 / 擦除，外部工具）"
