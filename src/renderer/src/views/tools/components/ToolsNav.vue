@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import { TOOL_CATEGORIES, type ToolCategoryId, type ToolId } from '../toolCatalog'
+import {
+  TOOL_CATEGORIES,
+  type ToolCategoryId,
+  type ToolDefinition,
+  type ToolId
+} from '../toolCatalog'
 import type { ToolGroup } from '../useToolsPage'
+import ToolNavRow from './ToolNavRow.vue'
 
 const props = defineProps<{
   query: string
   category: ToolCategoryId | 'all'
   groups: ToolGroup[]
   activeToolId: ToolId
+  favoriteIds: ToolId[]
+  favoriteTools: ToolDefinition[]
+  recentTools: ToolDefinition[]
 }>()
 
 const emit = defineEmits<{
   'update:query': [value: string]
   'update:category': [value: ToolCategoryId | 'all']
   select: [id: ToolId]
+  'toggle-favorite': [id: ToolId]
   'open-settings': []
 }>()
 
@@ -22,6 +32,8 @@ const searchText = computed({
   get: () => props.query,
   set: (value: string) => emit('update:query', value)
 })
+
+const favoriteSet = computed(() => new Set(props.favoriteIds))
 </script>
 
 <template>
@@ -81,6 +93,43 @@ const searchText = computed({
       <p v-if="groups.length === 0" class="px-2 py-8 text-center text-xs text-fg-muted">
         没有匹配的工具，试试换个关键词。
       </p>
+
+      <section v-if="favoriteTools.length > 0" class="mb-2" data-section="favorites">
+        <h2
+          class="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-fg-muted"
+          aria-label="收藏"
+        >
+          收藏
+        </h2>
+        <ToolNavRow
+          v-for="tool in favoriteTools"
+          :key="`fav-${tool.id}`"
+          :tool="tool"
+          :active="activeToolId === tool.id"
+          :favorite="true"
+          @select="emit('select', $event)"
+          @toggle-favorite="emit('toggle-favorite', $event)"
+        />
+      </section>
+
+      <section v-if="recentTools.length > 0" class="mb-2" data-section="recent">
+        <h2
+          class="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-fg-muted"
+          aria-label="最近使用"
+        >
+          最近使用
+        </h2>
+        <ToolNavRow
+          v-for="tool in recentTools"
+          :key="`recent-${tool.id}`"
+          :tool="tool"
+          :active="activeToolId === tool.id"
+          :favorite="favoriteSet.has(tool.id)"
+          @select="emit('select', $event)"
+          @toggle-favorite="emit('toggle-favorite', $event)"
+        />
+      </section>
+
       <section v-for="group in groups" :key="group.id" class="mb-2">
         <h2
           class="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-fg-muted"
@@ -88,23 +137,15 @@ const searchText = computed({
         >
           {{ group.label }}
         </h2>
-        <button
+        <ToolNavRow
           v-for="tool in group.tools"
           :key="tool.id"
-          type="button"
-          class="mb-0.5 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
-          :class="
-            activeToolId === tool.id
-              ? 'bg-surface-3 font-medium text-fg-primary'
-              : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary'
-          "
-          :aria-current="activeToolId === tool.id ? 'page' : undefined"
-          :title="tool.description"
-          @click="emit('select', tool.id)"
-        >
-          <AppIcon :icon="tool.icon" :size="14" class="shrink-0" />
-          <span class="min-w-0 flex-1 truncate">{{ tool.name }}</span>
-        </button>
+          :tool="tool"
+          :active="activeToolId === tool.id"
+          :favorite="favoriteSet.has(tool.id)"
+          @select="emit('select', $event)"
+          @toggle-favorite="emit('toggle-favorite', $event)"
+        />
       </section>
     </nav>
 

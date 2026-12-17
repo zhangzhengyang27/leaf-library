@@ -10,6 +10,7 @@ import {
   type ToolDefinition,
   type ToolId
 } from './toolCatalog'
+import { useToolPreferences } from './toolPrefs'
 
 export interface ToolGroup {
   id: ToolCategoryId
@@ -23,11 +24,16 @@ export function useToolsPage(): {
   activeTool: ComputedRef<ToolDefinition>
   activeToolId: Ref<ToolId>
   groups: ComputedRef<ToolGroup[]>
+  favoriteIds: Ref<ToolId[]>
+  favoriteTools: ComputedRef<ToolDefinition[]>
+  recentTools: ComputedRef<ToolDefinition[]>
   totalCount: number
   selectTool: (id: ToolId) => void
+  toggleFavorite: (id: ToolId) => void
 } {
   const route = useRoute()
   const router = useRouter()
+  const prefs = useToolPreferences()
 
   const query = ref('')
   const category = ref<ToolCategoryId | 'all'>('all')
@@ -58,7 +64,21 @@ export function useToolsPage(): {
       .filter((group) => group.tools.length > 0)
   })
 
+  const isUnfiltered = computed(() => !query.value.trim() && category.value === 'all')
+
+  const favoriteTools = computed<ToolDefinition[]>(() => {
+    if (!isUnfiltered.value) return []
+    return prefs.favoriteIds.value.map(getToolById)
+  })
+
+  const recentTools = computed<ToolDefinition[]>(() => {
+    if (!isUnfiltered.value) return []
+    const favorites = new Set(prefs.favoriteIds.value)
+    return prefs.recentIds.value.filter((id) => !favorites.has(id)).map(getToolById)
+  })
+
   function selectTool(id: ToolId): void {
+    prefs.markRecent(id)
     activeToolId.value = id
     if (route.query.tool === id) return
     router.replace({ path: '/tools', query: { ...route.query, tool: id } }).catch(() => {
@@ -71,8 +91,12 @@ export function useToolsPage(): {
     category,
     activeTool,
     activeToolId,
+    favoriteIds: prefs.favoriteIds,
+    favoriteTools,
+    recentTools,
     groups,
     totalCount: TOOLS.length,
-    selectTool
+    selectTool,
+    toggleFavorite: prefs.toggleFavorite
   }
 }

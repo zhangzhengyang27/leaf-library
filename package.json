@@ -40,7 +40,7 @@
     "test:e2e:smoke": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs e2e/onboarding.spec.mjs",
     "test:a11y": "playwright test e2e/a11y.spec.mjs",
     "test:mutation": "stryker run stryker.config.json",
-    "test:e2e:core": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs e2e/onboarding.spec.mjs e2e/import-chain.spec.mjs e2e/folder-cards.spec.mjs e2e/saved-filters.spec.mjs e2e/annotations.spec.mjs e2e/deep-link.spec.mjs e2e/image-edit.spec.mjs e2e/plugin-center.spec.mjs e2e/segment.spec.mjs e2e/library-merge.spec.mjs e2e/core-safety.spec.mjs e2e/a11y.spec.mjs e2e/context-menu-types.spec.mjs",
+    "test:e2e:core": "playwright test e2e/launch-smoke.spec.mjs e2e/library-health.spec.mjs e2e/onboarding.spec.mjs e2e/import-chain.spec.mjs e2e/folder-cards.spec.mjs e2e/saved-filters.spec.mjs e2e/annotations.spec.mjs e2e/deep-link.spec.mjs e2e/image-edit.spec.mjs e2e/plugin-center.spec.mjs e2e/segment.spec.mjs e2e/library-merge.spec.mjs e2e/core-safety.spec.mjs e2e/a11y.spec.mjs e2e/context-menu-types.spec.mjs e2e/tools.spec.mjs",
     "fixtures:raw": "node scripts/fetch-raw-fixtures.mjs",
     "rebuild:native": "electron-rebuild -f -o leaf-macos-share",
     "build:unpack": "pnpm run build && electron-builder --dir",

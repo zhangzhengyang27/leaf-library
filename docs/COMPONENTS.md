@@ -202,7 +202,10 @@
   `components/ToolsNav.vue`（搜索/分类过滤/完整偏好设置入口）与 `ToolPanelHost.vue`。
 - **注册表与状态**：`views/tools/toolCatalog.ts` 定义 `TOOL_CATEGORIES` 与 19 个 `TOOLS`
   （organize / capture / intelligence / system / developer 五类）；`useToolsPage.ts` 负责
-  `/tools?tool=<id>` 深链接同步、搜索与分类过滤。
+  `/tools?tool=<id>` 深链接同步、搜索与分类过滤；`toolPrefs.ts` 负责收藏与最近使用的
+  `localStorage` 持久化（`leaf.tools.favorites.v1` / `leaf.tools.recents.v1`），
+  `components/ToolNavRow.vue` 提供收藏星标与管理面板；`LibraryCommandPalette.vue`
+  通过 `TOOLS` 生成「工具：<名称>」直达命令与「打开：工具箱」入口。
 - **工具面板**：
   - 复用偏好设置：`ai` / `plugins` / `clip` / `autoimport` / `screenshot` / `developer` 通过
     `SettingsView` 的 `embedded` + `embeddedTab` 内嵌渲染（不注册 ESC 返回栈）。
@@ -219,5 +222,7 @@
   遮罩与关闭按钮）；`views/stats/index.vue` 新增 `embedded`（隐藏返回按钮与页标题）。
 - **开发者文档**：`docs/TOOLS.md` 汇总应用内 19 个工具、内嵌模式说明与 `scripts/` 全部脚本
   用法；工具页 `devScripts.ts` 与之同步维护。
-- **测试**：`views/tools/__tests__/` 覆盖注册表完整性、分类与深链接解析；真机走查 `/tools`
-  各分类面板与设置页签内嵌渲染。
+- **测试**：`views/tools/__tests__/` 覆盖注册表完整性、分类、深链接解析与收藏/最近使用存储；
+  `e2e/tools.spec.mjs`（已纳入 `pnpm test:e2e:core`）在真机 Electron 中覆盖侧栏入口、
+  深链接面板、内嵌设置页签、插件中心弹窗、收藏/最近使用持久化与 `Ctrl+K` 直达；
+  真机走查 `/tools` 各分类面板与设置页签内嵌渲染。

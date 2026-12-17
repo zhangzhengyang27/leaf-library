@@ -13,7 +13,18 @@ import { useToolsPage } from './useToolsPage'
 
 const router = useRouter()
 const { panelVisible } = useLibraryUI()
-const { query, category, activeTool, activeToolId, groups, selectTool } = useToolsPage()
+const {
+  query,
+  category,
+  activeTool,
+  activeToolId,
+  favoriteIds,
+  favoriteTools,
+  recentTools,
+  groups,
+  selectTool,
+  toggleFavorite
+} = useToolsPage()
 
 const activeCategoryLabel = computed(() => getCategoryById(activeTool.value.category).label)
 
@@ -64,7 +75,11 @@ function openSettings(): void {
               v-model:category="category"
               :groups="groups"
               :active-tool-id="activeToolId"
+              :favorite-ids="favoriteIds"
+              :favorite-tools="favoriteTools"
+              :recent-tools="recentTools"
               @select="selectTool"
+              @toggle-favorite="toggleFavorite"
               @open-settings="openSettings"
             />
 

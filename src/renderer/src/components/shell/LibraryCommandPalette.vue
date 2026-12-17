@@ -12,9 +12,9 @@ import AppIcon from '@components/AppIcon.vue'
 import { useLibraryCommandPalette } from '../../composables/useLibraryCommandPalette'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoActions } from '@views/photos/composables/usePhotoActions'
-import { useDuplicateScan } from '@views/photos/composables/useDuplicateScan'
 import { useToast } from '@composables/useToast'
 import { useRunInLibrary } from '@composables/useRunInLibrary'
+import { TOOLS } from '@views/tools/toolCatalog'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { describeNlCommand, parseNlCommand, type NlCommand } from '@shared/nlCommand'
 
@@ -22,7 +22,6 @@ const router = useRouter()
 const palette = useLibraryCommandPalette()
 const tabs = useLibraryTabs()
 const actions = usePhotoActions()
-const scan = useDuplicateScan()
 const toast = useToast()
 const runInLib = useRunInLibrary()
 let escScope: symbol | null = null
@@ -181,11 +180,13 @@ const commands = computed<Cmd[]>(() => {
       hint: '需先选中',
       run: () => window.dispatchEvent(new CustomEvent('leaf:delete-selected'))
     },
-    {
-      id: 'duplicates',
-      title: '工具：相似查重',
-      run: () => void scan.openDuplicateScan()
-    },
+    ...TOOLS.map((tool) => ({
+      id: `tool-${tool.id}`,
+      title: `工具：${tool.name}`,
+      hint: '工具箱',
+      run: () => router.push({ path: '/tools', query: { tool: tool.id } })
+    })),
+    { id: 'open-tools', title: '打开：工具箱', run: () => router.push('/tools') },
     {
       id: 'open-actions',
       title: '打开：素材动作',
