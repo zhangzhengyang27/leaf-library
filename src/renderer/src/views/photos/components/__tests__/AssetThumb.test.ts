@@ -52,7 +52,10 @@ describe('AssetThumb · 六类卡片渲染', () => {
     // happy-dom 环境下组件会访问 window.api.photos.fontInfo
     ;(globalThis as Record<string, unknown>).window = globalThis.window ?? {}
     ;(window as unknown as Record<string, unknown>).api = {
-      photos: { fontInfo: apiMock }
+      photos: {
+        fontInfo: apiMock,
+        readTextFile: vi.fn().mockResolvedValue({ ok: false, content: '' })
+      }
     }
     apiMock.mockResolvedValue({ familyName: 'Test Font', subfamilyName: 'Regular' })
   })
@@ -81,12 +84,13 @@ describe('AssetThumb · 六类卡片渲染', () => {
     expect(wrapper.text()).toContain('1:05')
   })
 
-  it('音频：🎵 卡片 + 时长', () => {
+  it('音频：类型图标卡片 + 时长', () => {
     const wrapper = mount(AssetThumb, {
       props: { photo: makePhoto('audio', { durationMs: 3_500 }) },
       global: globalStubs
     })
-    expect(wrapper.text()).toContain('🎵')
+    expect(wrapper.find('[data-file-type]').attributes('data-file-type')).toBe('audio')
+    expect(wrapper.text()).not.toContain('🎵')
     expect(wrapper.text()).toContain('0:04') // 3.5s 四舍五入
     expect(wrapper.find('video').exists()).toBe(false)
   })
@@ -102,7 +106,7 @@ describe('AssetThumb · 六类卡片渲染', () => {
     expect(wrapper.text()).toContain('SourceHan Bold')
   })
 
-  it('书签：🌐 + 标题（去时间戳前缀/扩展名）+ 域名', () => {
+  it('书签：类型图标 + 标题（去时间戳前缀/扩展名）+ 域名', () => {
     const wrapper = mount(AssetThumb, {
       props: {
         photo: makePhoto('bookmark', {
@@ -112,26 +116,42 @@ describe('AssetThumb · 六类卡片渲染', () => {
       },
       global: globalStubs
     })
-    expect(wrapper.text()).toContain('🌐')
+    expect(wrapper.find('[data-file-type]').attributes('data-file-type')).toBe('bookmark')
+    expect(wrapper.text()).not.toContain('🌐')
     expect(wrapper.text()).toContain('深度学习论文精读')
     expect(wrapper.text()).toContain('example.com')
   })
 
-  it('兜底文件：📄 + 扩展名', () => {
-    const wrapper = mount(AssetThumb, {
-      props: { photo: makePhoto('file', { fileName: 'archive.zip' }) },
-      global: globalStubs
-    })
-    expect(wrapper.text()).toContain('📄')
-    expect(wrapper.text()).toContain('zip') // 大写由 CSS uppercase 处理
+  it('兜底文件：按扩展名给出语义类型图标（不再统一 📄）', () => {
+    const cases = [
+      ['archive.zip', 'archive'],
+      ['deploy.ps1', 'script'],
+      ['helper.dll', 'executable'],
+      ['Dockerfile', 'config'],
+      ['config.json', 'config'],
+      ['main.ts', 'code'],
+      ['notes.md', 'markdown'],
+      ['连接共享磁盘.inetloc', 'shortcut'],
+      ['unknown.xyz', 'unknown']
+    ] as const
+    for (const [fileName, type] of cases) {
+      const wrapper = mount(AssetThumb, {
+        props: { photo: makePhoto('file', { fileName }) },
+        global: globalStubs
+      })
+      expect(wrapper.find('[data-file-type]').attributes('data-file-type')).toBe(type)
+      expect(wrapper.text()).not.toContain('📄')
+    }
   })
 
-  it('缩略图失败（thumbStatus=2）的图片 → 扩展名徽章卡片而非裂图', () => {
+  it('缩略图失败（thumbStatus=2）的图片 → 类型图标 + 扩展名徽章而非裂图', () => {
     const wrapper = mount(AssetThumb, {
       props: { photo: makePhoto('image', { fileName: 'design.psd', thumbStatus: 2 }) },
       global: globalStubs
     })
     expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('[data-file-type]').attributes('data-file-type')).toBe('image')
+    expect(wrapper.text()).not.toContain('🖼️')
     expect(wrapper.text()).toContain('PSD')
   })
 })
@@ -143,7 +163,10 @@ describe('AssetThumb · M3 标注数徽标（开关 × 条数 四态）', () => 
     setActivePinia(createPinia())
     ;(globalThis as Record<string, unknown>).window = globalThis.window ?? {}
     ;(window as unknown as Record<string, unknown>).api = {
-      photos: { fontInfo: apiMock }
+      photos: {
+        fontInfo: apiMock,
+        readTextFile: vi.fn().mockResolvedValue({ ok: false, content: '' })
+      }
     }
     apiMock.mockResolvedValue(null)
   })

@@ -1,14 +1,14 @@
 <template>
   <!-- M3：整体包一层 relative 根容器——本组件模板是多分支碎片，各调用方容器未必
        relative（列表行小缩略图/自由网格），徽标需要确定贴住缩略图自身的定位上下文 -->
-  <div class="relative h-full w-full">
+  <div class="relative h-full w-full" :data-file-type="fileVisual.category">
     <!-- 位图/SVG/PDF：缩略图；生成失败（thumbStatus=2，如 PSD）→ 扩展名徽章兜底 -->
     <div
       v-if="photo.kind === 'image' && photo.thumbStatus === 2"
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
       :title="photo.thumbError ? `缩略图生成失败：${photo.thumbError}` : '缩略图生成失败'"
     >
-      <span class="text-4xl">🖼️</span>
+      <AppIcon icon="ic-file-image" :size="32" class="text-fg-muted" />
       <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
         {{ fileExtension.toUpperCase() }}
       </span>
@@ -62,7 +62,7 @@
       v-else-if="photo.kind === 'audio'"
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-100 dark:from-gray-800 dark:to-teal-900/60"
     >
-      <span class="text-4xl">🎵</span>
+      <AppIcon icon="ic-file-audio" :size="32" class="text-fg-muted" />
       <span v-if="durationLabel" class="mt-1 text-[10px] text-gray-500 dark:text-gray-300">
         {{ durationLabel }}
       </span>
@@ -94,7 +94,7 @@
       v-else-if="photo.kind === 'bookmark'"
       class="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-sky-50 to-indigo-100 dark:from-gray-800 dark:to-indigo-900/60"
     >
-      <span class="text-4xl">🌐</span>
+      <AppIcon icon="ic-bookmark" :size="32" class="text-fg-muted" />
       <span
         class="max-w-[90%] truncate px-1 text-[11px] font-medium text-gray-600 dark:text-gray-200"
       >
@@ -108,9 +108,14 @@
       v-else-if="isTextFile && textContent"
       class="h-full w-full overflow-hidden bg-white p-2.5 dark:bg-surface-2"
     >
-      <p class="mb-1 truncate text-[13px] font-bold leading-tight text-gray-800 dark:text-gray-100">
-        {{ textTitle }}
-      </p>
+      <div class="mb-1 flex items-center gap-1.5">
+        <AppIcon :icon="fileVisual.icon" :size="14" class="shrink-0 text-fg-muted" />
+        <p
+          class="min-w-0 truncate text-[13px] font-bold leading-tight text-gray-800 dark:text-gray-100"
+        >
+          {{ textTitle }}
+        </p>
+      </div>
       <pre
         class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-[11px] leading-snug text-gray-600 dark:text-gray-300"
         >{{ textContent }}</pre>
@@ -121,7 +126,7 @@
       v-else
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
     >
-      <span class="text-3xl">📄</span>
+      <AppIcon :icon="fileVisual.icon" :size="32" class="text-fg-muted" />
       <span
         class="mt-1 rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600 dark:text-gray-300"
       >
@@ -146,6 +151,8 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch, onUnmounted } from 'vue'
 import { CODE_EXTENSIONS, isFontFile, TEXT_EXTENSIONS } from '@shared/assetTypes'
+import { getAssetFileVisual } from '@shared/assetVisuals'
+import AppIcon from '@components/AppIcon.vue'
 import { mediaUrl } from '@renderer/utils/mediaPath'
 import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
 import type { Photo } from '../../../types/photo'
@@ -301,6 +308,8 @@ const fileExtension = computed(() => {
   const idx = props.photo.fileName.lastIndexOf('.')
   return idx >= 0 ? props.photo.fileName.slice(idx + 1) : 'file'
 })
+
+const fileVisual = computed(() => getAssetFileVisual(props.photo))
 
 // —— ④-4（Eagle 4 文件列表选项）：GIF/WebP 自动播放 ——
 // 开：缩略图直接用原图（浏览器原生持续动图）；关（默认）：静态 thumb://，悬停才动。

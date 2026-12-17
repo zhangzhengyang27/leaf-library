@@ -17,6 +17,7 @@ import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Photo } from '../../../types/photo'
 import { KIND_LABELS, isEditableImageFile } from '@shared/assetTypes'
+import { isBitmapImageAsset } from '@shared/assetVisuals'
 import { ANALYSIS_STAGE_LABELS, ANALYSIS_STAGES, type AnalysisStage } from '@shared/analysis'
 import { buildItemLink } from '@shared/deepLink'
 import { usePhotoData } from '../composables/usePhotoData'
@@ -382,10 +383,11 @@ export function usePhotoInspector(
     if (p) void actions.exportSelected([p.id])
   }
 
-  /** 十五轮 B4：主色板色点（palette 优先，退化单主色；Eagle 预览下方色点行） */
+  /** 十五轮 B4：主色板色点（palette 优先，退化单主色；Eagle 预览下方色点行）
+   *  严格按类型裁剪：只有图片/视频才可能生成主色板，文本/音频等不展示空区块。 */
   const paletteColors = computed<string[]>(() => {
     const p = single.value
-    if (!p) return []
+    if (!p || (p.kind !== 'image' && p.kind !== 'video')) return []
     if (p.palette && p.palette.length > 0) return p.palette
     return p.colorDominant ? [p.colorDominant] : []
   })
@@ -505,7 +507,7 @@ export function usePhotoInspector(
 
   // —— 阶段 4.2 · 操作区 ——
 
-  const canSetWallpaper = computed(() => single.value?.kind === 'image')
+  const canSetWallpaper = computed(() => !!single.value && isBitmapImageAsset(single.value))
 
   function revealInFolder(): void {
     actions.revealInFolder(photos.value)

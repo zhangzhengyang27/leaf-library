@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PhotoInspectorAnnotations from './PhotoInspectorAnnotations.vue'
+import AssetThumb from './AssetThumb.vue'
 import PhotoInspectorBatchEditor from './PhotoInspectorBatchEditor.vue'
 import PhotoInspectorPlugins from './PhotoInspectorPlugins.vue'
 import PhotoInspectorFooter from './PhotoInspectorFooter.vue'
@@ -193,7 +194,9 @@ const {
             muted
             controls
           />
-          <div v-else class="flex size-full items-center justify-center text-3xl">🎵</div>
+          <div v-else class="size-full">
+            <AssetThumb :photo="single" />
+          </div>
         </div>
 
         <!-- 十五轮 B4：主色板色点行（Eagle：描边胶囊容器内多色点） -->

@@ -60,14 +60,14 @@ export function useLibraryPanel() {
       key: 'unsorted',
       view: 'unsorted',
       title: '未分类',
-      icon: 'ic_tagUncategorized',
+      icon: 'ic-inbox',
       count: data.unsortedPhotos.value.length
     },
     {
       key: 'untagged',
       view: 'untagged',
       title: '未标签',
-      icon: 'ic_untaggeds',
+      icon: 'ic-tag',
       count: data.sidebarCounts.value.untagged
     },
     {
@@ -78,7 +78,7 @@ export function useLibraryPanel() {
       count: data.sidebarCounts.value.recentViewed
     },
     { key: 'random', view: 'random', title: '随机模式', icon: 'ic_random' },
-    { key: 'tag-manager', view: '', title: '标签管理', icon: 'ic_tagAll' },
+    { key: 'tag-manager', view: '', title: '标签管理', icon: 'ic-tags' },
     {
       key: 'trash',
       view: 'trash',

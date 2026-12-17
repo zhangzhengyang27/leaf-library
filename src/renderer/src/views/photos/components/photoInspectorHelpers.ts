@@ -45,16 +45,35 @@ export function extLabel(p: Photo): string {
 }
 
 export function hasGpsOf(p: Photo | null): boolean {
-  return p != null && p.latitude != null && p.longitude != null
+  if (p == null || (p.kind !== 'image' && p.kind !== 'video')) return false
+  return p.latitude != null && p.longitude != null
+}
+
+/** EXIF 只属于图片/视频；且导入时缺省写入的 takenAt（=importedAt/fsCreatedAt）不算真实拍摄时间 */
+function hasExifLikeFields(p: Photo): boolean {
+  if (p.kind !== 'image' && p.kind !== 'video') return false
+  const hasTakenAt = p.takenAt != null && p.takenAt !== p.importedAt && p.takenAt !== p.fsCreatedAt
+  return Boolean(
+    hasTakenAt ||
+    p.cameraModel ||
+    p.lensModel ||
+    p.iso ||
+    p.aperture ||
+    p.shutter ||
+    p.focalLength ||
+    (p.latitude != null && p.longitude != null)
+  )
 }
 
 export function buildExifRows(
   p: Photo | null,
   expanded: boolean
 ): Array<{ label: string; value: string }> {
-  if (!p) return []
+  if (!p || !hasExifLikeFields(p)) return []
   const rows: Array<{ label: string; value: string }> = []
-  if (p.takenAt) rows.push({ label: '拍摄', value: fmtDate(p.takenAt, expanded) })
+  if (p.takenAt && p.takenAt !== p.importedAt && p.takenAt !== p.fsCreatedAt) {
+    rows.push({ label: '拍摄', value: fmtDate(p.takenAt, expanded) })
+  }
   if (p.cameraModel) rows.push({ label: '相机', value: p.cameraModel })
   if (p.lensModel) rows.push({ label: '镜头', value: p.lensModel })
   if (p.iso) rows.push({ label: 'ISO', value: String(p.iso) })
