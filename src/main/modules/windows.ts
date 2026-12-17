@@ -134,8 +134,6 @@ export function createWindow(route?: string): BrowserWindow {
       ? `${process.env['ELECTRON_RENDERER_URL']}#${route}`
       : process.env['ELECTRON_RENDERER_URL']
     window.loadURL(url)
-    // 开发模式默认打开开发者工具（electron-vite 官方模板惯例）
-    window.webContents.openDevTools()
   } else {
     const filePath = join(__dirname, '../renderer/index.html')
     // 十五轮 D18：带 route 的窗口把路由写进 hash（#/photos?boot-view=…），生产模式同样生效
