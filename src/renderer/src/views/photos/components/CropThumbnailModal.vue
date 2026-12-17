@@ -242,6 +242,7 @@ function onUp(): void {
 
 function confirm(): void {
   if (!box.value) return
-  emit('apply', box.value)
+  // IPC 使用结构化克隆，不能直接传响应式 Proxy
+  emit('apply', { ...box.value })
 }
 </script>

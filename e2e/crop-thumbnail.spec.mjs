@@ -15,7 +15,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
   statSync,
   writeFileSync
@@ -190,6 +189,15 @@ test('裁切框可移动、可拖边角缩放，不误改选区', async () => {
     await page.locator('button[title^="裁切封面"]').click()
     const stage = page.locator('[data-testid="crop-stage"]')
     await stage.waitFor({ timeout: 10_000 })
+    const stageImg = stage.locator('img')
+    await expect
+      .poll(() => stageImg.evaluate((el) => el.complete && el.naturalWidth > 0), {
+        timeout: 15_000,
+        intervals: [200]
+      })
+      .toBe(true)
+    // 等图片撑开舞台后再取坐标，否则会按 0 尺寸拖拽
+    await expect.poll(async () => (await stage.boundingBox())?.width ?? 0).toBeGreaterThan(0)
     const sb = await stage.boundingBox()
     expect(sb).not.toBeNull()
 
@@ -284,8 +292,18 @@ test('按框裁切生成 1024 方图 + sidecar；原图不动，clear 可恢复'
     expect(c.ok).toBe(true)
     expect(existsSync(sidecarPath)).toBe(false)
     expect(existsSync(customPath)).toBe(false)
-    // 清掉自定义图后，普通缩略图仍在（不需要重建）
-    expect(readdirSync(thumbDir).some((f) => f !== 'custom.jpg')).toBe(true)
+    // clear 会同时清掉两档缓存，下次请求 thumb:// 时按原图重建（不需要手动刷新）
+    await page.evaluate(
+      (pid) =>
+        new Promise((resolve, reject) => {
+          const img = new Image()
+          img.onload = () => resolve(img.naturalWidth)
+          img.onerror = () => reject(new Error('thumb reload failed'))
+          img.src = `thumb://1024/${pid}`
+        }),
+      id
+    )
+    expect(existsSync(join(thumbDir, '1024.jpg'))).toBe(true)
   } finally {
     await closeApp()
   }
