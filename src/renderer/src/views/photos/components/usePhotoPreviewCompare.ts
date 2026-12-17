@@ -2,6 +2,7 @@
  * PhotoPreview F-13 A/B 对比：候选、切换与叠加模式状态。
  */
 import { computed, ref, watch, type Ref } from 'vue'
+import { isBitmapImageAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 
 export function usePhotoPreviewCompare(deps: {
@@ -16,9 +17,7 @@ export function usePhotoPreviewCompare(deps: {
   const compareMode = ref<'split' | 'overlay'>('split')
   const compareOpacity = ref(0.5)
   const compareCandidates = computed(() =>
-    props.photos.filter(
-      (p) => p.id !== props.photo?.id && p.kind === 'image' && !/\.(pdf|ai)$/i.test(p.fileName)
-    )
+    props.photos.filter((p) => p.id !== props.photo?.id && isBitmapImageAsset(p))
   )
   const comparePhoto = computed(
     () => compareCandidates.value.find((p) => p.id === compareId.value) ?? null

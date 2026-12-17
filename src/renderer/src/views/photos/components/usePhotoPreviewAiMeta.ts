@@ -4,7 +4,7 @@
 import { computed, ref, type Ref } from 'vue'
 import { useToast } from '@composables/useToast'
 import { hasAiWorthyText } from '@shared/ocrText'
-import { isTextFile } from '@shared/assetTypes'
+import { isTextualAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 
 export interface PhotoPreviewAiMetaEmit {
@@ -24,8 +24,7 @@ export function usePhotoPreviewAiMeta(deps: {
     const p = props.photo
     if (!p) return false
     return (
-      p.kind === 'text' ||
-      isTextFile(p.fileName) ||
+      isTextualAsset(p) ||
       hasAiWorthyText(p.docText) ||
       hasAiWorthyText(p.ocrText)
     )

@@ -5,7 +5,13 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, type UnwrapRef } from 'vue'
 import { useToast } from '@composables/useToast'
 import { useContextMenu } from '@composables/useContextMenu'
-import { isFontFile, isPlayableVideoFile, isTextFile } from '@shared/assetTypes'
+import { isPlayableVideoFile } from '@shared/assetTypes'
+import {
+  isAudioAsset as isAudioAssetOf,
+  isBitmapImageAsset,
+  isFontAsset as isFontAssetOf,
+  isThumbableAsset
+} from '@shared/assetVisuals'
 import { hasAiWorthyText } from '@shared/ocrText'
 // 标注消费端（M1 框选 / M2 时间点）：形状与校验单源在 @shared/annotations
 import { normalizeAnnotationInput, type PhotoAnnotation } from '@shared/annotations'
@@ -142,7 +148,7 @@ export function usePhotoPreview(
 
   // ---- 字体预览（三期 P3）：rawfile:// + FontFace 样张 ----
 
-  const isFontAsset = computed(() => (props.photo ? isFontFile(props.photo.fileName) : false))
+  const isFontAsset = computed(() => (props.photo ? isFontAssetOf(props.photo) : false))
   /** 不可预览类型的出口：交系统默认应用（与网格「双击文件」同语义） */
   const openWithSystemApp = (): void => {
     const path = props.photo?.filePath
@@ -151,7 +157,7 @@ export function usePhotoPreview(
       if (!ok) useToast().error('打开失败', { description: '文件不存在或已被移动' })
     })
   }
-  const isAudio = computed(() => props.photo?.kind === 'audio')
+  const isAudio = computed(() => (props.photo ? isAudioAssetOf(props.photo) : false))
 
   // —— 六期：视频逐帧步进 / 倍速 ——
   const {
@@ -176,6 +182,8 @@ export function usePhotoPreview(
   } = usePhotoPreviewVideo(props)
 
   const isGenericFile = computed(() => props.photo?.kind === 'file')
+  /** 可自定义封面/回读 XMP 的素材（图片/视频），与右键菜单共用能力口径 */
+  const isThumbable = computed(() => (props.photo ? isThumbableAsset(props.photo) : false))
 
   // —— F18：ZIP 内容浏览 ——
 
@@ -292,10 +300,8 @@ export function usePhotoPreview(
     void wallpaper.openMenu(props.photo, x, y)
   }
 
-  /** PDF/AI 也归 kind='image'（要进缩略图与文档索引链路），但按位图设计的动作对它们无意义 */
-  const isRasterImage = computed(
-    () => props.photo?.kind === 'image' && !/\.(pdf|ai)$/i.test(props.photo.fileName)
-  )
+  /** PDF/AI/PSD/PSB/EPS 也归 kind='image'（要进缩略图与文档索引链路），但按位图设计的动作对它们无意义 */
+  const isRasterImage = computed(() => (props.photo ? isBitmapImageAsset(props.photo) : false))
 
   const shortcutHint = computed((): string => {
     // 标注模式是左键语义完全不同的状态，提示直接换一套，免得还写着「翻页」误导
@@ -617,6 +623,7 @@ export function usePhotoPreview(
     isPdf,
     isRasterImage,
     isTextAsset,
+    isThumbable,
     isTypingInChrome,
     isVideo,
     isVideoInline,

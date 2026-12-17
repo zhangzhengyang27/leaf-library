@@ -215,6 +215,11 @@ export function isTextualAsset(asset: AssetLike): boolean {
   return asset.kind === 'file' && isTextFile(asset.fileName)
 }
 
+/** 视频素材。 */
+export function isVideoAsset(asset: AssetLike): boolean {
+  return asset.kind === 'video'
+}
+
 /** 音频素材。 */
 export function isAudioAsset(asset: AssetLike): boolean {
   return asset.kind === 'audio'

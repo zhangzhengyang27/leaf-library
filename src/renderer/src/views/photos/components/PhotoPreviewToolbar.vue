@@ -77,7 +77,7 @@
         <AppIcon icon="ic-ai" :size="15" />
       </button>
       <button
-        v-if="ctx.photo.kind === 'image' || ctx.photo.kind === 'video'"
+        v-if="ctx.isThumbable"
         class="pv-icon"
         title="选择图片作为自定义缩略图"
         @click="ctx.chooseCustomThumbnail"
@@ -85,7 +85,7 @@
         <AppIcon icon="ic_photo" :size="15" />
       </button>
       <button
-        v-if="ctx.photo.kind === 'image' || ctx.photo.kind === 'video'"
+        v-if="ctx.isThumbable"
         class="pv-icon"
         title="恢复原图缩略图"
         @click="ctx.clearCustomThumbnail"

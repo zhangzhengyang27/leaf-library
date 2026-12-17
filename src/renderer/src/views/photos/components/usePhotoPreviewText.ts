@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-function-return-type */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, watch, onMounted } from 'vue'
-import { isTextFile, OFFICE_DOC_EXTENSIONS } from '@shared/assetTypes'
+import { isOfficeDocAsset, isTextualAsset } from '@shared/assetVisuals'
 import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePreview'
 import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
@@ -12,17 +12,11 @@ export function usePhotoPreviewText(ctx: Record<string, any>) {
   // —— F4：文本 / Markdown / HTML 预览（kind='text'） ——
   /** 判文本看扩展名而不是只看 kind：Eagle 导入与早期入库的 .txt 落库时 kind 是 'file'，
    *  只看 kind 会让它们掉进「该类型暂不支持预览」兜底卡（hasTextSignal 同一口径） */
-  const isTextAsset = computed((): boolean => {
-    const p = props.photo
-    if (!p) return false
-    return p.kind === 'text' || (p.kind === 'file' && isTextFile(p.fileName))
-  })
+  const isTextAsset = computed((): boolean => !!props.photo && isTextualAsset(props.photo))
   const isMarkdown = computed(() => ['md', 'markdown'].includes(fileExt.value))
   const isHtmlDoc = computed(() => ['html', 'htm'].includes(fileExt.value))
   /** F-03：PDF 走自己的 pdfjs 分支，其余 Office 文档走 officeparser HTML 预览 */
-  const isOfficeAsset = computed(
-    () => !!props.photo && OFFICE_DOC_EXTENSIONS.includes(fileExt.value) && fileExt.value !== 'pdf'
-  )
+  const isOfficeAsset = computed(() => !!props.photo && isOfficeDocAsset(props.photo))
   const textContent = ref<string | null>(null)
   const textTooLarge = ref(false)
 

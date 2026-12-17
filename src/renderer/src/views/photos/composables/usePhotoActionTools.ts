@@ -3,6 +3,7 @@
  */
 import { ref, type Ref } from 'vue'
 import { useToast } from '@composables/useToast'
+import { isBitmapImageAsset } from '@shared/assetVisuals'
 import { toastError } from '@composables/useErrorToast'
 import type { Photo } from '@renderer/types/photo'
 import type { usePhotoData } from './usePhotoData'
@@ -26,7 +27,7 @@ export function createPhotoActionTools(deps: PhotoActionToolsDeps) {
   function handleConvertToWebP(ids: string[]): void {
     const imageIds = data
       .byIds(ids)
-      .filter((p) => p.kind === 'image' && !p.fileName.toLowerCase().endsWith('.webp'))
+      .filter((p) => isBitmapImageAsset(p) && !p.fileName.toLowerCase().endsWith('.webp'))
       .map((p) => p.id)
     if (imageIds.length === 0) {
       toast.info('选中项中没有可转换的图片（已跳过视频/音频/已是 WebP）')
@@ -68,7 +69,7 @@ export function createPhotoActionTools(deps: PhotoActionToolsDeps) {
     const ext = `.${format}`
     const imageIds = data
       .byIds(ids)
-      .filter((p) => p.kind === 'image' && !p.fileName.toLowerCase().endsWith(ext))
+      .filter((p) => isBitmapImageAsset(p) && !p.fileName.toLowerCase().endsWith(ext))
       .map((p) => p.id)
     if (imageIds.length === 0) {
       toast.info('选中项中没有可转换的图片（已跳过非图片与同格式）')

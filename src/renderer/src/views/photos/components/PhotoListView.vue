@@ -10,7 +10,7 @@ import AppIcon from '@components/AppIcon.vue'
 import EmptyState from '@components/ui/EmptyState.vue'
 import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
 import ErrorState from '@components/ui/ErrorState.vue'
-import { KIND_LABELS } from '@shared/assetTypes'
+import { getAssetFileVisual } from '@shared/assetVisuals'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'
 import AssetThumb from './AssetThumb.vue'
@@ -196,13 +196,9 @@ function onDragStart(photo: Photo, e: DragEvent): void {
   emit('drag-photos', { photo, e })
 }
 
-const kindIcon: Record<string, string> = {
-  image: 'ic_photo',
-  video: 'ic_film',
-  audio: 'ic_music',
-  font: 'ic_font-sans',
-  bookmark: 'ic_book',
-  file: 'context-menu/ic-filter-item-ext'
+/** 类型列与网格/详情/右键共用同一套文件类型视觉口径（assetVisuals） */
+function assetVisual(photo: Photo): ReturnType<typeof getAssetFileVisual> {
+  return getAssetFileVisual(photo)
 }
 
 function formatSize(bytes: number): string {
@@ -633,13 +629,10 @@ defineExpose({ scrollToPhoto })
 
               <span
                 class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
-                :title="KIND_LABELS[block.photo.kind]"
+                :title="assetVisual(block.photo).label"
               >
-                <AppIcon
-                  :icon="kindIcon[block.photo.kind] ?? 'context-menu/ic-filter-item-ext'"
-                  :size="13"
-                />
-                {{ KIND_LABELS[block.photo.kind] }}
+                <AppIcon :icon="assetVisual(block.photo).icon" :size="13" />
+                {{ assetVisual(block.photo).label }}
               </span>
 
               <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
@@ -735,13 +728,10 @@ defineExpose({ scrollToPhoto })
 
               <span
                 class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
-                :title="KIND_LABELS[photo.kind]"
+                :title="assetVisual(photo).label"
               >
-                <AppIcon
-                  :icon="kindIcon[photo.kind] ?? 'context-menu/ic-filter-item-ext'"
-                  :size="13"
-                />
-                {{ KIND_LABELS[photo.kind] }}
+                <AppIcon :icon="assetVisual(photo).icon" :size="13" />
+                {{ assetVisual(photo).label }}
               </span>
 
               <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">

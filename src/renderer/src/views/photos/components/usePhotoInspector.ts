@@ -17,7 +17,7 @@ import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Photo } from '../../../types/photo'
 import { KIND_LABELS, isEditableImageFile } from '@shared/assetTypes'
-import { isBitmapImageAsset } from '@shared/assetVisuals'
+import { isBitmapImageAsset, isThumbableAsset } from '@shared/assetVisuals'
 import { ANALYSIS_STAGE_LABELS, ANALYSIS_STAGES, type AnalysisStage } from '@shared/analysis'
 import { buildItemLink } from '@shared/deepLink'
 import { usePhotoData } from '../composables/usePhotoData'
@@ -387,7 +387,7 @@ export function usePhotoInspector(
    *  严格按类型裁剪：只有图片/视频才可能生成主色板，文本/音频等不展示空区块。 */
   const paletteColors = computed<string[]>(() => {
     const p = single.value
-    if (!p || (p.kind !== 'image' && p.kind !== 'video')) return []
+    if (!p || !isThumbableAsset(p)) return []
     if (p.palette && p.palette.length > 0) return p.palette
     return p.colorDominant ? [p.colorDominant] : []
   })

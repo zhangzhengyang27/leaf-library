@@ -3,12 +3,13 @@
  */
 import { computed, ref, watch } from 'vue'
 import { isPlayableVideoFile } from '@shared/assetTypes'
+import { isAudioAsset, isVideoAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
 import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
 
 export function usePhotoPreviewVideo(props: { photo: Photo | null; autoplayAudio?: boolean }) {
-  const isVideo = computed(() => props.photo?.kind === 'video')
+  const isVideo = computed(() => (props.photo ? isVideoAsset(props.photo) : false))
   /** Chromium 实测能内联播放的视频容器；false 时退化为封面 + 系统播放器 */
   const canInlinePlay = computed(() =>
     props.photo ? isPlayableVideoFile(props.photo.fileName) : false
@@ -29,7 +30,7 @@ export function usePhotoPreviewVideo(props: { photo: Photo | null; autoplayAudio
     const id = props.photo?.id
     videoShots.value = []
     videoShotsError.value = ''
-    if (!id || props.photo?.kind !== 'video') return
+    if (!id || !props.photo || !isVideoAsset(props.photo)) return
     try {
       videoShots.value = await window.api.video.getShots(id)
     } catch {
@@ -76,7 +77,7 @@ export function usePhotoPreviewVideo(props: { photo: Photo | null; autoplayAudio
   watch(
     [audioPlayerRef, () => props.photo?.id, () => props.autoplayAudio],
     ([player, id, autoplay]) => {
-      if (!player || !id || !autoplay || props.photo?.kind !== 'audio') return
+      if (!player || !id || !autoplay || !props.photo || !isAudioAsset(props.photo)) return
       if (autoPlayedAudioId === id) return
       autoPlayedAudioId = id
       void player.toggle().catch(() => {

@@ -10,6 +10,7 @@ import {
   isOfficeDocAsset,
   isTextualAsset,
   isThumbableAsset,
+  isVideoAsset,
   selectionCapabilitiesOf
 } from '../assetVisuals'
 
@@ -96,6 +97,8 @@ describe('assetVisuals · 能力判定', () => {
     expect(isThumbableAsset(text)).toBe(false)
     expect(isThumbableAsset(audio)).toBe(false)
     expect(isAnimatedCoverAsset(video)).toBe(true)
+    expect(isVideoAsset(video)).toBe(true)
+    expect(isVideoAsset(image)).toBe(false)
     expect(isAnimatedCoverAsset(gif)).toBe(true)
     expect(isAnimatedCoverAsset(image)).toBe(false)
     expect(isTextualAsset(text)).toBe(true)

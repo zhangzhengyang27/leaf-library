@@ -5,7 +5,13 @@ import PhotoInspectorBatchEditor from './PhotoInspectorBatchEditor.vue'
 import PhotoInspectorPlugins from './PhotoInspectorPlugins.vue'
 import PhotoInspectorFooter from './PhotoInspectorFooter.vue'
 import type { Photo } from '../../../types/photo'
+import { isAudioAsset, isVideoAsset } from '@shared/assetVisuals'
 import { usePhotoInspector } from './usePhotoInspector'
+
+/** 只有视频/音频展示时长（与检查器原有裁剪一致，集中到能力判定避免散落 kind 字面量） */
+function isDurationAsset(photo: Photo): boolean {
+  return isVideoAsset(photo) || isAudioAsset(photo)
+}
 
 const props = withDefaults(
   defineProps<{
@@ -425,13 +431,13 @@ const {
                 <dt class="text-fg-tertiary">格式</dt>
                 <dd class="text-fg-secondary">{{ extLabel(single) }}</dd>
               </div>
-              <div v-if="single.kind === 'video' || single.kind === 'audio'" class="contents">
+              <div v-if="isDurationAsset(single)" class="contents">
                 <dt class="text-fg-tertiary">时长</dt>
                 <dd class="text-fg-secondary">{{ fmtDuration(single.durationMs) }}</dd>
               </div>
               <!-- 节拍是估的（迁移 024：能量包络自相关，只看前 120 秒），所以带"≈"并在
                  title 里交代算法边界 —— 慢歌常被读成两倍速，无节拍感的音频干脆没有这行 -->
-              <div v-if="single.kind === 'audio' && single.bpm" class="contents">
+              <div v-if="isAudioAsset(single) && single.bpm" class="contents">
                 <dt class="text-fg-tertiary">节拍</dt>
                 <dd
                   class="text-fg-secondary"

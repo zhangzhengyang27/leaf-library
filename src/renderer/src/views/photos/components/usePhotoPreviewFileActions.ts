@@ -3,6 +3,7 @@
  */
 import { useToast } from '@composables/useToast'
 import type { MenuItem } from '@composables/useContextMenu'
+import { isThumbableAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 import { useDialogs } from '../composables/useDialogs'
 
@@ -51,7 +52,7 @@ export function usePhotoPreviewFileActions(deps: PhotoPreviewFileActionsDeps) {
     }
     items.push(
       { key: 'rename', label: '重命名…' },
-      ...(props.photo.kind === 'image' || props.photo.kind === 'video'
+      ...(isThumbableAsset(props.photo)
         ? [{ key: 'xmp-read', label: '从 XMP 回读元数据' }]
         : []),
       { key: 'reveal', label: '在文件夹中显示' },

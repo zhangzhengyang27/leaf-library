@@ -2,13 +2,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, watch } from 'vue'
 import { useToast } from '@composables/useToast'
-import { bookmarkTitleOf } from '@shared/assetVisuals'
+import { bookmarkTitleOf, isBookmarkAsset } from '@shared/assetVisuals'
 import type { CropRect } from '@shared/cropRect'
 
 export function usePhotoPreviewBookmark(ctx: Record<string, any>) {
   const { props, emit } = ctx
   // —— 六期：书签 ——
-  const isBookmark = computed(() => props.photo?.kind === 'bookmark')
+  const isBookmark = computed(() => (props.photo ? isBookmarkAsset(props.photo) : false))
   const bookmarkOfflineOpen = ref(false)
   watch(
     () => props.photo?.id,
