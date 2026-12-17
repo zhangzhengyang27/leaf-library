@@ -153,3 +153,41 @@
   uninstall（仅 userData/plugins 安装件）、importPlugin（yauzl 解包 + zip slip 防护 + 同 id 拒绝）、
   listAll（ManagedPlugin：+enabled/+source）。类型单源 `src/shared/plugin.ts`。
 - 消费方 PhotoInspector/PhotoPreview 改读 enabledPlugins——禁用插件扩展点即时消失。
+
+## 素材类型语义与右键动作（2026-12-17）
+
+- **`src/shared/assetVisuals.ts`**：素材类型视觉与能力的唯一判定源。
+  - `getAssetFileVisual` 输出 `{ category, icon, label }`：PDF → `pdf/ic-file-text/PDF`；PSD / PSB /
+    AI / EPS（即使 `kind='image'`）→ `design/ic-file-design` + 对应扩展名标签；普通位图仍为
+    `image/ic-file-image/图片`。新增 `ic-file-design.svg`（Lucide `file-pen`）。
+  - 能力判定：`isImageAsset` / `isVideoAsset` / `isAudioAsset` / `isFontAsset` / `isBookmarkAsset` /
+    `isOfficeDocAsset` / `isTextualAsset` / `isThumbableAsset` / `isBitmapImageAsset` /
+    `isAnimatedCoverAsset`。其中 `isBitmapImageAsset` 排除 PDF/AI/PSD/PSB/EPS，位图动作
+    （AI 编辑、裁切封面、A/B 对比、转 WebP、对比候选）统一用它。`bookmarkTitleOf` 统一去掉
+    抓取时间戳与随机短哈希前缀。
+  - `SelectionCapabilities` / `selectionCapabilitiesOf`：单选 `singleAudio/singleFont/singleBookmark/
+    singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmarks/allOfficeDocs` 等；
+    混合多选按「全部满足」取交集，类型专属动作自然隐藏。
+- **`photoContextMenuTypeActions.ts`**：右键类型专属动作的构建与分发，`usePhotoContextMenu.ts`
+  只负责调用与主分发。
+  - 单选：音频「播放音频 / 复制时长」；字体「安装字体 / 复制字体信息」；书签「打开来源链接 /
+    复制来源链接 / 复制书签标题」（无 `sourceUrl` 时隐藏链接动作）；Office「复制文档正文 /
+    提取或重新提取文档正文」，PDF 排除。
+  - 纯类型多选：批量复制时长/字体信息/书签标题/文档正文，批量「打开来源链接」与「安装字体」；
+    批量打开书签上限 10 个、批量安装字体上限 5 个，均经 `useDialogs().requestConfirm` 二次确认
+    并提示跳过数量。正文提取返回未开启时 Toast 提供「启用并重试」。
+- **预览与检查器**：
+  - `usePhotoPreview.ts` 通过 `assetVisuals` 计算 `isRasterImage` / `isThumbable` 等能力；
+    `PhotoPreviewToolbar` 仅在 `ctx.isThumbable` 时显示自定义缩略图，`usePhotoPreviewCompare`
+    候选只用 `isBitmapImageAsset`；`usePhotoPreviewText` / `usePhotoPreviewBookmark` /
+    `usePhotoPreviewVideo` 共用类型判定。
+  - `PhotoInspector` 按类型裁剪信息（非图片不显示 EXIF/主色，音频显示时长与节拍）；`PhotoPreview`
+    支持 `autoplayAudio`（`usePreview.openPhoto(photo,{autoplayAudio:true})` 触发，同一 id 只播一次）。
+  - `AssetThumb.vue` 兜底图标取 `fileVisual.icon`；`AudioPlayer.vue` 改用 `AppIcon`；
+    `PhotoListView.vue` 类型列直接使用 `getAssetFileVisual` 的图标与标签。
+- **测试**：`assetVisuals.test.ts`、`photoContextMenuTypeActions.test.ts`、
+  `usePhotoPreviewCompare.test.ts`、`PhotoPreviewNonBitmapActions.test.ts`、
+  `PhotoListView.types.test.ts`；真机 `e2e/context-menu-types.spec.mjs` 覆盖单选/多选/混合多选与
+  批量确认框，已纳入 `pnpm test:e2e:core`（共 15 个 spec）。
+- `AssetThumb` 内部按 `kind` 的渲染分支与 `usePhotoFilters` 的 `kindFilter` 属于展示/筛选本身，
+  保持直接判断；新增能力请先加 `assetVisuals` 判定，避免各端口径再次分叉。
