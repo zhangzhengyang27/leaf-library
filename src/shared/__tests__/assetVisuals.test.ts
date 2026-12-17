@@ -157,10 +157,20 @@ describe('assetVisuals · 能力判定', () => {
     expect(selectionCapabilitiesOf([bookmark])).toMatchObject({ singleBookmark: true })
     expect(selectionCapabilitiesOf([docx])).toMatchObject({ singleOfficeDoc: true })
     expect(selectionCapabilitiesOf([pdfDoc])).toMatchObject({ singleOfficeDoc: false })
-    expect(selectionCapabilitiesOf([audio, audio])).toMatchObject({ singleAudio: false })
+    expect(selectionCapabilitiesOf([audio, audio])).toMatchObject({
+      singleAudio: false,
+      allAudio: true,
+      allFonts: false
+    })
+    expect(selectionCapabilitiesOf([font, font])).toMatchObject({ allFonts: true })
+    expect(selectionCapabilitiesOf([bookmark, bookmark])).toMatchObject({ allBookmarks: true })
+    expect(selectionCapabilitiesOf([docx, xlsx])).toMatchObject({ allOfficeDocs: true })
+    expect(selectionCapabilitiesOf([docx, pdfDoc])).toMatchObject({ allOfficeDocs: false })
     expect(selectionCapabilitiesOf([docx, bookmark])).toMatchObject({
       singleOfficeDoc: false,
-      singleBookmark: false
+      singleBookmark: false,
+      allOfficeDocs: false,
+      allBookmarks: false
     })
   })
 })

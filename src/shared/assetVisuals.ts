@@ -258,6 +258,11 @@ export interface SelectionCapabilities {
   allVideoOrGif: boolean
   /** 所选全部是文本/代码类 */
   allTextual: boolean
+  /** 所选全部是音频 / 字体 / 书签 / Office 文档 */
+  allAudio: boolean
+  allFonts: boolean
+  allBookmarks: boolean
+  allOfficeDocs: boolean
   /** 单选且该素材有缩略图 */
   singleThumbable: boolean
   /** 单选且是音频 / 字体 / 书签 / Office 文档 */
@@ -280,6 +285,10 @@ export function selectionCapabilitiesOf(assets: readonly AssetLike[]): Selection
     allThumbable: every(isThumbableAsset),
     allVideoOrGif: every(isAnimatedCoverAsset),
     allTextual: every(isTextualAsset),
+    allAudio: every(isAudioAsset),
+    allFonts: every(isFontAsset),
+    allBookmarks: every(isBookmarkAsset),
+    allOfficeDocs: every(isOfficeDocAsset),
     singleThumbable: single(isThumbableAsset),
     singleAudio: single(isAudioAsset),
     singleFont: single(isFontAsset),
