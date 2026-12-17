@@ -3,6 +3,7 @@
  * 从 PhotoInspector.vue 拆出。
  */
 import { csvCell } from '@shared/csv'
+import { isThumbableAsset } from '@shared/assetVisuals'
 import type { PhotoAnnotation } from '@shared/annotations'
 import type { Photo } from '../../../types/photo'
 
@@ -45,13 +46,13 @@ export function extLabel(p: Photo): string {
 }
 
 export function hasGpsOf(p: Photo | null): boolean {
-  if (p == null || (p.kind !== 'image' && p.kind !== 'video')) return false
+  if (p == null || !isThumbableAsset(p)) return false
   return p.latitude != null && p.longitude != null
 }
 
 /** EXIF 只属于图片/视频；且导入时缺省写入的 takenAt（=importedAt/fsCreatedAt）不算真实拍摄时间 */
 function hasExifLikeFields(p: Photo): boolean {
-  if (p.kind !== 'image' && p.kind !== 'video') return false
+  if (!isThumbableAsset(p)) return false
   const hasTakenAt = p.takenAt != null && p.takenAt !== p.importedAt && p.takenAt !== p.fsCreatedAt
   return Boolean(
     hasTakenAt ||

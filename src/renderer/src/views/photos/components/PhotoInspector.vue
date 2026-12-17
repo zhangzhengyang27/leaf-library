@@ -5,7 +5,7 @@ import PhotoInspectorBatchEditor from './PhotoInspectorBatchEditor.vue'
 import PhotoInspectorPlugins from './PhotoInspectorPlugins.vue'
 import PhotoInspectorFooter from './PhotoInspectorFooter.vue'
 import type { Photo } from '../../../types/photo'
-import { isAudioAsset, isVideoAsset } from '@shared/assetVisuals'
+import { isAudioAsset, isImageAsset, isVideoAsset } from '@shared/assetVisuals'
 import { usePhotoInspector } from './usePhotoInspector'
 
 /** 只有视频/音频展示时长（与检查器原有裁剪一致，集中到能力判定避免散落 kind 字面量） */
@@ -188,13 +188,13 @@ const {
             {{ kindBadge }}
           </span>
           <img
-            v-if="single.kind === 'image'"
+            v-if="isImageAsset(single)"
             :src="`thumb://1024/${single.id}`"
             class="max-h-full max-w-full object-contain"
             alt=""
           />
           <video
-            v-else-if="single.kind === 'video'"
+            v-else-if="isVideoAsset(single)"
             :src="mediaUrl('video', single.filePath)"
             class="max-h-full max-w-full object-contain"
             muted

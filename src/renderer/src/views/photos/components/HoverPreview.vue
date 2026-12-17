@@ -7,6 +7,7 @@
  * 这里把 hover 状态收进单个卡片子组件：悬停只重渲染本卡片，兄弟卡片零开销。
  */
 import { ref } from 'vue'
+import { isAudioAsset } from '@shared/assetVisuals'
 import AssetThumb from './AssetThumb.vue'
 import { mediaUrl } from '@renderer/utils/mediaPath'
 import type { Photo } from '../../../types/photo'
@@ -39,7 +40,7 @@ const audioSrc = (p: Photo): string => mediaUrl('video', p.filePath)
     />
     <!-- §2.D 音频悬停即播（video:// 支持音频） -->
     <audio
-      v-if="hovered && photo.kind === 'audio'"
+      v-if="hovered && isAudioAsset(photo)"
       :src="audioSrc(photo)"
       autoplay
       loop

@@ -6,7 +6,7 @@ import { computed, type Ref } from 'vue'
 import type { Router } from 'vue-router'
 import type { Photo } from '../../types/photo'
 import type { DeepLinkTarget } from '@shared/deepLink'
-import { isTextFile } from '@shared/assetTypes'
+import { isBitmapImageAsset, isTextualAsset } from '@shared/assetVisuals'
 import { hasAiWorthyText } from '@shared/ocrText'
 import { useToast } from '@composables/useToast'
 import { recordSearchClick } from '@renderer/utils/searchAnalytics'
@@ -144,13 +144,9 @@ export function createPhotoIndexHandlers(deps: PhotoIndexHandlersDeps) {
    */
   function aiEntryVisible(ids: string[]): boolean {
     const photos = byIds(ids)
-    if (!photos.some((p) => p.kind === 'image') || visionReady.value) return true
+    if (!photos.some(isBitmapImageAsset) || visionReady.value) return true
     return photos.some(
-      (p) =>
-        p.kind === 'text' ||
-        isTextFile(p.fileName) ||
-        hasAiWorthyText(p.docText) ||
-        hasAiWorthyText(p.ocrText)
+      (p) => isTextualAsset(p) || hasAiWorthyText(p.docText) || hasAiWorthyText(p.ocrText)
     )
   }
 

@@ -215,6 +215,11 @@ export function isTextualAsset(asset: AssetLike): boolean {
   return asset.kind === 'file' && isTextFile(asset.fileName)
 }
 
+/** 图片素材（含 PDF/AI/PSD 等以 image kind 入库的非位图）。 */
+export function isImageAsset(asset: AssetLike): boolean {
+  return asset.kind === 'image'
+}
+
 /** 视频素材。 */
 export function isVideoAsset(asset: AssetLike): boolean {
   return asset.kind === 'video'

@@ -11,6 +11,7 @@
  */
 import { ref, type Ref } from 'vue'
 import { isPlayableVideoFile } from '@shared/assetTypes'
+import { isAudioAsset, isVideoAsset } from '@shared/assetVisuals'
 import type { Photo } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
 import { usePhotoClipboard } from './usePhotoClipboard'
@@ -164,7 +165,8 @@ function build() {
         if (
           e.shiftKey &&
           (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
-          shiftStepTarget?.kind === 'video' &&
+          shiftStepTarget &&
+          isVideoAsset(shiftStepTarget) &&
           isPlayableVideoFile(shiftStepTarget.fileName)
         ) {
           return
@@ -179,8 +181,8 @@ function build() {
           // QuickLook 习惯：预览中再按空格 = 关闭（焦点在输入控件/按钮上时让路）。
           // 可内联播放的视频与音频例外——空格归播放/暂停，由 PhotoPreview 处理。
           const cur = preview.previewPhoto.value
-          if (cur?.kind === 'audio') return
-          if (cur?.kind === 'video' && isPlayableVideoFile(cur.fileName)) return
+          if (cur && isAudioAsset(cur)) return
+          if (cur && isVideoAsset(cur) && isPlayableVideoFile(cur.fileName)) return
           e.preventDefault()
           preview.close()
         }

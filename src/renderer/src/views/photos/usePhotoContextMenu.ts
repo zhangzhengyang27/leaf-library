@@ -9,7 +9,7 @@ import { buildItemLink } from '@shared/deepLink'
 import type { MenuItem } from '@composables/useContextMenu'
 import type { WallpaperMode } from '@shared/wallpaper'
 import { buildRecentItems, splitMoreItems } from './constants/contextMenuSections'
-import { selectionCapabilitiesOf } from '@shared/assetVisuals'
+import { isBitmapImageAsset, selectionCapabilitiesOf } from '@shared/assetVisuals'
 import { REVERSE_SEARCH_ENGINES } from '../../../../main/utils/reverseSearch'
 import { MODE_LABEL } from './composables/useWallpaper'
 import { openBlankContextMenuImpl } from './photoContextMenuBlank'
@@ -706,7 +706,7 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
         // M3：位图走视觉链（每条带一次缩略图请求），其余素材并到文本链，两段串行、
         // 用量合并报；视觉未配置时维持文本链现状（位图会被「无文字信号」跳过）。
         const bitmapIds = byIds(ids)
-          .filter((p) => p.kind === 'image')
+          .filter(isBitmapImageAsset)
           .map((p) => p.id)
         if (bitmapIds.length && visionReady.value) {
           void aiBatch.runVision(

@@ -7,6 +7,7 @@ import {
   isAudioAsset,
   isBookmarkAsset,
   isFontAsset,
+  isImageAsset,
   isOfficeDocAsset,
   isTextualAsset,
   isThumbableAsset,
@@ -97,6 +98,9 @@ describe('assetVisuals · 能力判定', () => {
     expect(isThumbableAsset(text)).toBe(false)
     expect(isThumbableAsset(audio)).toBe(false)
     expect(isAnimatedCoverAsset(video)).toBe(true)
+    expect(isImageAsset(image)).toBe(true)
+    expect(isImageAsset(pdf)).toBe(true)
+    expect(isImageAsset(video)).toBe(false)
     expect(isVideoAsset(video)).toBe(true)
     expect(isVideoAsset(image)).toBe(false)
     expect(isAnimatedCoverAsset(gif)).toBe(true)

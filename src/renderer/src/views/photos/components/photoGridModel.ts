@@ -3,6 +3,7 @@
  * 网格列类、缩略图底色、卡片简介/名称/tooltip/扩展名标签。
  */
 import { computed, type Ref } from 'vue'
+import { isAudioAsset, isBookmarkAsset, isFontAsset, isVideoAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 import type { DisplayOptions, ThumbSize } from '@renderer/stores/libraryTabs'
 
@@ -165,19 +166,19 @@ export function createPhotoGridModel(
         return fmtCardDate(p.fsCreatedAt ?? p.createdAt)
       case 'dimensions':
       default:
-        if (p.kind === 'video' || p.kind === 'audio') {
+        if (isVideoAsset(p) || isAudioAsset(p)) {
           if (!p.durationMs) return '—'
           const total = Math.round(p.durationMs / 1000)
           return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
         }
-        if (p.kind === 'bookmark') {
+        if (isBookmarkAsset(p)) {
           try {
             return new URL(p.sourceUrl ?? '').hostname
           } catch {
             return '书签'
           }
         }
-        if (p.kind === 'font') return '字体'
+        if (isFontAsset(p)) return '字体'
         if (p.width && p.height) return `${p.width} × ${p.height}`
         return fmtCardSize(p.fileSize)
     }
@@ -204,8 +205,8 @@ export function createPhotoGridModel(
   function extBadge(p: Photo): string {
     const i = p.fileName.lastIndexOf('.')
     if (i >= 0 && i < p.fileName.length - 1) return p.fileName.slice(i + 1).toUpperCase()
-    if (p.kind === 'bookmark') return 'WEB'
-    if (p.kind === 'font') return 'FONT'
+    if (isBookmarkAsset(p)) return 'WEB'
+    if (isFontAsset(p)) return 'FONT'
     return 'FILE'
   }
 

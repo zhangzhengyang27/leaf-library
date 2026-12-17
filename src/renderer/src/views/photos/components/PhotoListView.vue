@@ -10,7 +10,7 @@ import AppIcon from '@components/AppIcon.vue'
 import EmptyState from '@components/ui/EmptyState.vue'
 import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
 import ErrorState from '@components/ui/ErrorState.vue'
-import { getAssetFileVisual } from '@shared/assetVisuals'
+import { getAssetFileVisual, isVideoAsset } from '@shared/assetVisuals'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'
 import AssetThumb from './AssetThumb.vue'
@@ -209,7 +209,7 @@ function formatSize(bytes: number): string {
 }
 
 function formatDims(photo: Photo): string {
-  if (photo.kind === 'video' && photo.durationMs) {
+  if (isVideoAsset(photo) && photo.durationMs) {
     const sec = Math.round(photo.durationMs / 1000)
     return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
   }
