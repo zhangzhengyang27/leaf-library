@@ -11,6 +11,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { columnPeaks, seekRatioFromPointer } from '@renderer/utils/audioWaveform'
+import AppIcon from '@components/AppIcon.vue'
 
 const props = defineProps<{
   /** 只传 id：路径与波形都由主进程自己查，渲染层不经手文件路径 */
@@ -449,7 +450,9 @@ defineExpose({
 
 <template>
   <div class="flex w-full flex-col items-center gap-3 text-white">
-    <div class="text-6xl opacity-70">🎵</div>
+    <div class="flex items-center justify-center opacity-70">
+      <AppIcon icon="ic-file-audio" :size="56" />
+    </div>
     <canvas
       ref="canvasRef"
       data-waveform

@@ -14,6 +14,8 @@ import { usePhotoFilters } from './usePhotoFilters'
 const previewId = ref<string | null>(null)
 const previewSnapshot = ref<Photo | null>(null)
 const lastViewedId = ref<string | null>(null)
+/** 打开预览后是否自动开始播放音频（右键「播放音频」）。翻页/关闭后复位。 */
+const autoPlayAudio = ref(false)
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式 API 返回对象由实现推导
 function build() {
@@ -31,8 +33,9 @@ function build() {
     previewSnapshot.value = photo
   }
 
-  function openPhoto(photo: Photo): void {
+  function openPhoto(photo: Photo, options?: { autoplayAudio?: boolean }): void {
     lastViewedId.value = photo.id
+    autoPlayAudio.value = Boolean(options?.autoplayAudio)
     show(photo)
   }
 
@@ -44,6 +47,7 @@ function build() {
   function close(): void {
     previewId.value = null
     previewSnapshot.value = null
+    autoPlayAudio.value = false
   }
 
   // 翻页池选择（审查 P3-38）：地图视图的展示池是 flatDisplayPhotos（主池），
@@ -58,7 +62,10 @@ function build() {
     if (!id) return
     const pool = pagePool()
     const idx = pool.findIndex((p) => p.id === id)
-    if (idx > 0) show(pool[idx - 1])
+    if (idx > 0) {
+      autoPlayAudio.value = false
+      show(pool[idx - 1])
+    }
   }
 
   function next(): void {
@@ -66,17 +73,33 @@ function build() {
     if (!id) return
     const pool = pagePool()
     const idx = pool.findIndex((p) => p.id === id)
-    if (idx >= 0 && idx < pool.length - 1) show(pool[idx + 1])
+    if (idx >= 0 && idx < pool.length - 1) {
+      autoPlayAudio.value = false
+      show(pool[idx + 1])
+    }
   }
 
   /** 幻灯片循环：回到当前翻页池第一张 */
   function first(): void {
     if (!previewId.value) return
     const pool = pagePool()
-    if (pool.length > 0) show(pool[0])
+    if (pool.length > 0) {
+      autoPlayAudio.value = false
+      show(pool[0])
+    }
   }
 
-  return { previewPhoto, lastViewedId, openPhoto, openById, close, previous, next, first }
+  return {
+    previewPhoto,
+    lastViewedId,
+    autoPlayAudio,
+    openPhoto,
+    openById,
+    close,
+    previous,
+    next,
+    first
+  }
 }
 
 type Preview = ReturnType<typeof build>

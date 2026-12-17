@@ -192,6 +192,7 @@
       :photo="previewPhoto"
       :grayscale="previewGrayscale"
       :brief-mode="briefMode"
+      :autoplay-audio="autoPlayAudio"
       :photos="filters.flatDisplayPhotos.value"
       @close="preview.close"
       @previous="preview.previous"
@@ -368,7 +369,7 @@ const { pendingConfirm } = useDialogs()
 
 // ── 模板需要的解构（保持模板与旧版相近）──
 const { loading, loadError, allPhotos, dictionaryTags } = data
-const { previewPhoto } = preview
+const { previewPhoto, autoPlayAudio } = preview
 const {
   locked,
   unlockPassword,

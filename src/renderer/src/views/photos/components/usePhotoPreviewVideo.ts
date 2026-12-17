@@ -7,7 +7,7 @@ import type { Photo } from '../../../types/photo'
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
 import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
 
-export function usePhotoPreviewVideo(props: { photo: Photo | null }) {
+export function usePhotoPreviewVideo(props: { photo: Photo | null; autoplayAudio?: boolean }) {
   const isVideo = computed(() => props.photo?.kind === 'video')
   /** Chromium 实测能内联播放的视频容器；false 时退化为封面 + 系统播放器 */
   const canInlinePlay = computed(() =>
@@ -69,6 +69,21 @@ export function usePhotoPreviewVideo(props: { photo: Photo | null }) {
   const playbackRate = ref(1)
   const playbackRateLabel = computed(() =>
     playbackRate.value === 1 ? '1x' : `${playbackRate.value}x`
+  )
+
+  // 右键「播放音频」：播放器挂载后自动触发一次播放，同一次预览只自动播放一次
+  let autoPlayedAudioId: string | null = null
+  watch(
+    [audioPlayerRef, () => props.photo?.id, () => props.autoplayAudio],
+    ([player, id, autoplay]) => {
+      if (!player || !id || !autoplay || props.photo?.kind !== 'audio') return
+      if (autoPlayedAudioId === id) return
+      autoPlayedAudioId = id
+      void player.toggle().catch(() => {
+        /* 自动播放被浏览器策略拦截时保持手动播放，不打断预览 */
+      })
+    },
+    { flush: 'post' }
   )
 
   /**

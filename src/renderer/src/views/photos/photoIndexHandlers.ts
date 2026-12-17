@@ -189,8 +189,8 @@ export function createPhotoIndexHandlers(deps: PhotoIndexHandlersDeps) {
   }
 
   /** 打开预览并记录「最近查看」（§3 L4 / §2.B 固定入口） */
-  function onPreviewPhoto(photo: Photo): void {
-    preview.openPhoto(photo)
+  function onPreviewPhoto(photo: Photo, options?: { autoplayAudio?: boolean }): void {
+    preview.openPhoto(photo, options)
     void data.setLastViewed(photo.id)
     const query = tabs.active?.searchKeyword ?? ''
     if (query.trim()) recordSearchClick(query, photo.id)

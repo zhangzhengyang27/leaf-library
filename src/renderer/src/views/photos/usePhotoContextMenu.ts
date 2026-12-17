@@ -13,6 +13,8 @@ import { selectionCapabilitiesOf } from '@shared/assetVisuals'
 import { REVERSE_SEARCH_ENGINES } from '../../../../main/utils/reverseSearch'
 import { MODE_LABEL } from './composables/useWallpaper'
 import { openBlankContextMenuImpl } from './photoContextMenuBlank'
+import { fmtDuration } from './components/photoInspectorHelpers'
+import { getInstalledFontFamilies, isFamilyInstalled } from '../../utils/installedFonts'
 
 export interface PhotoContextMenuApi {
   openBlankContextMenu: (e: MouseEvent) => void
@@ -117,6 +119,49 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
     const selectedPhotos = byIds(ids)
     const caps = selectionCapabilitiesOf(selectedPhotos)
     const allImages = caps.allImages
+    // 类型专属动作：仅单选时展示，避免多选混合类型出现语义错误的一次性动作
+    const typeSpecificItems: MenuItem[] = []
+    if (caps.singleAudio) {
+      typeSpecificItems.push(
+        { key: 'play-audio', label: '播放音频', icon: 'player/ic-toolbar-play' },
+        {
+          key: 'copy-audio-duration',
+          label: '复制时长',
+          icon: 'context-menu/ic-filter-item-duration',
+          disabled: !photo.durationMs
+        }
+      )
+    }
+    if (caps.singleFont) {
+      typeSpecificItems.push(
+        { key: 'install-font', label: '安装字体', icon: 'ic_download' },
+        { key: 'copy-font-info', label: '复制字体信息', icon: 'context-menu/ic-filter-item-note' }
+      )
+    }
+    if (caps.singleBookmark) {
+      if (photo.sourceUrl) {
+        typeSpecificItems.push({ key: 'open-bookmark', label: '打开来源链接', icon: 'ic_earth' })
+      }
+      typeSpecificItems.push({
+        key: 'copy-bookmark-title',
+        label: '复制书签标题',
+        icon: 'context-menu/ic-filter-item-note'
+      })
+    }
+    if (caps.singleOfficeDoc) {
+      if (photo.docText) {
+        typeSpecificItems.push({
+          key: 'copy-doc-text',
+          label: '复制文档正文',
+          icon: 'context-menu/ic-filter-item-note'
+        })
+      }
+      typeSpecificItems.push({
+        key: 'extract-doc-text',
+        label: photo.docText ? '重新提取文档正文' : '提取文档正文',
+        icon: 'ic_refresh'
+      })
+    }
     const lastFolderId = (() => {
       try {
         return localStorage.getItem('leaf.last-used-folder')
@@ -262,6 +307,9 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
               disabled: !isSingle
             } as MenuItem
           ]
+        : []),
+      ...(typeSpecificItems.length
+        ? [{ key: 'd-type', divider: true } as MenuItem, ...typeSpecificItems]
         : []),
       // 视频/GIF：重新抓取封面帧（Eagle 设当前画面为封面/刷新缩略图的落地版）
       ...(caps.allVideoOrGif
@@ -482,6 +530,68 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
         }
       } else if (key === 'open') {
         onPreviewPhoto(photo)
+      } else if (key === 'play-audio') {
+        onPreviewPhoto(photo, { autoplayAudio: true })
+      } else if (key === 'copy-audio-duration') {
+        if (!photo.durationMs) {
+          useToast().warning('暂无时长信息', { description: '该音频未解析出可复制的时长' })
+        } else {
+          const text = fmtDuration(photo.durationMs)
+          await window.api.photos.copyText(text)
+          useToast().success('已复制时长', { description: text })
+        }
+      } else if (key === 'install-font') {
+        const ok = await window.api.system.openPath(photo.filePath)
+        if (!ok) useToast().error('打开字体文件失败', { description: '文件不存在或已被移动' })
+      } else if (key === 'copy-font-info') {
+        let info: Awaited<ReturnType<typeof window.api.photos.fontInfo>> | null = null
+        try {
+          info = await window.api.photos.fontInfo(photo.filePath)
+        } catch {
+          info = null
+        }
+        if (!info?.familyName) {
+          useToast().error('读取字体信息失败', { description: '无法解析该字体文件' })
+        } else {
+          const families = await getInstalledFontFamilies()
+          const installed = isFamilyInstalled(families, info.familyName)
+          const lines = [
+            `字体族：${info.familyName}`,
+            info.subfamilyName ? `样式：${info.subfamilyName}` : '',
+            info.fullName && info.fullName !== info.familyName ? `全名：${info.fullName}` : '',
+            `安装状态：${installed ? '已安装' : '未安装'}`
+          ].filter(Boolean)
+          const text = lines.join('\n')
+          await window.api.photos.copyText(text)
+          useToast().success('已复制字体信息', { description: info.familyName })
+        }
+      } else if (key === 'open-bookmark') {
+        if (photo.sourceUrl) {
+          const ok = await window.api.system.openExternal(photo.sourceUrl)
+          if (!ok) useToast().error('打开链接失败', { description: photo.sourceUrl })
+        }
+      } else if (key === 'copy-bookmark-title') {
+        const title =
+          photo.fileName.replace(/\.(png|jpe?g|webp)$/i, '').replace(/^\d+_/, '') || photo.fileName
+        await window.api.photos.copyText(title)
+        useToast().success('已复制书签标题', { description: title })
+      } else if (key === 'copy-doc-text') {
+        if (photo.docText) {
+          await window.api.photos.copyText(photo.docText)
+          useToast().success('已复制文档正文', {
+            description: `${photo.docText.length} 字`
+          })
+        }
+      } else if (key === 'extract-doc-text') {
+        const r = await window.api.photos.retryAnalysis(photo.id, 'doc')
+        if (r.ok) {
+          await loadAll()
+          useToast().success(photo.docText ? '已重新提交正文提取' : '已提交正文提取', {
+            description: '提取完成后会自动更新文档正文'
+          })
+        } else {
+          useToast().error('提取文档正文失败', { description: r.error })
+        }
       } else if (key === 'favorite') {
         for (const id of ids) void actions.handleToggleFavorite(id)
       } else if (key.startsWith('rate-')) {

@@ -39,6 +39,7 @@ export interface PhotoPreviewProps {
   photos: Photo[]
   grayscale?: boolean
   briefMode?: boolean
+  autoplayAudio?: boolean
 }
 
 export interface PhotoPreviewEmit {

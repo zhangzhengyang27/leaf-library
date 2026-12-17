@@ -3,6 +3,10 @@ import {
   getAssetFileVisual,
   isAnimatedCoverAsset,
   isBitmapImageAsset,
+  isAudioAsset,
+  isBookmarkAsset,
+  isFontAsset,
+  isOfficeDocAsset,
   isTextualAsset,
   isThumbableAsset,
   selectionCapabilitiesOf
@@ -63,6 +67,11 @@ describe('assetVisuals · 能力判定', () => {
   const gif = { kind: 'image', fileName: 'a.gif' }
   const text = { kind: 'file', fileName: 'a.md' }
   const audio = { kind: 'audio', fileName: 'a.mp3' }
+  const font = { kind: 'font', fileName: 'a.ttf' }
+  const bookmark = { kind: 'bookmark', fileName: 'a.png' }
+  const docx = { kind: 'file', fileName: 'a.docx' }
+  const xlsx = { kind: 'file', fileName: 'a.xlsx' }
+  const pdfDoc = { kind: 'file', fileName: 'a.pdf' }
 
   it('位图动作排除 PDF/AI/PSD', () => {
     expect(isBitmapImageAsset(image)).toBe(true)
@@ -118,6 +127,30 @@ describe('assetVisuals · 能力判定', () => {
     expect(selectionCapabilitiesOf([video])).toMatchObject({
       allVideoOrGif: true,
       singleThumbable: true
+    })
+  })
+
+  it('音频/字体/书签/Office 专属能力只对单选生效', () => {
+    expect(isAudioAsset(audio)).toBe(true)
+    expect(isFontAsset(font)).toBe(true)
+    expect(isBookmarkAsset(bookmark)).toBe(true)
+    expect(isOfficeDocAsset(docx)).toBe(true)
+    expect(isOfficeDocAsset(xlsx)).toBe(true)
+    expect(isOfficeDocAsset(pdfDoc)).toBe(false)
+    expect(selectionCapabilitiesOf([audio])).toMatchObject({
+      singleAudio: true,
+      singleFont: false,
+      singleBookmark: false,
+      singleOfficeDoc: false
+    })
+    expect(selectionCapabilitiesOf([font])).toMatchObject({ singleFont: true })
+    expect(selectionCapabilitiesOf([bookmark])).toMatchObject({ singleBookmark: true })
+    expect(selectionCapabilitiesOf([docx])).toMatchObject({ singleOfficeDoc: true })
+    expect(selectionCapabilitiesOf([pdfDoc])).toMatchObject({ singleOfficeDoc: false })
+    expect(selectionCapabilitiesOf([audio, audio])).toMatchObject({ singleAudio: false })
+    expect(selectionCapabilitiesOf([docx, bookmark])).toMatchObject({
+      singleOfficeDoc: false,
+      singleBookmark: false
     })
   })
 })

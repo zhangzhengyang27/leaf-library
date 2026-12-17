@@ -4,7 +4,13 @@
  * 单源放在 shared：渲染层卡片、详情检查器与右键菜单都从这里取口径，
  * 避免出现「详情页给 Markdown 显示音符」「右键给文本显示刷新缩略图」这类分叉。
  */
-import { CODE_EXTENSIONS, TEXT_EXTENSIONS, extensionOf, isTextFile } from './assetTypes'
+import {
+  CODE_EXTENSIONS,
+  OFFICE_DOC_EXTENSIONS,
+  TEXT_EXTENSIONS,
+  extensionOf,
+  isTextFile
+} from './assetTypes'
 
 export type AssetVisualCategory =
   | 'image'
@@ -209,6 +215,27 @@ export function isTextualAsset(asset: AssetLike): boolean {
   return asset.kind === 'file' && isTextFile(asset.fileName)
 }
 
+/** 音频素材。 */
+export function isAudioAsset(asset: AssetLike): boolean {
+  return asset.kind === 'audio'
+}
+
+/** 字体素材。 */
+export function isFontAsset(asset: AssetLike): boolean {
+  return asset.kind === 'font'
+}
+
+/** 书签素材。 */
+export function isBookmarkAsset(asset: AssetLike): boolean {
+  return asset.kind === 'bookmark'
+}
+
+/** Office 文档（与 OfficeDocPreview 同口径；PDF 走独立 PDF 预览，不算 Office）。 */
+export function isOfficeDocAsset(asset: AssetLike): boolean {
+  const ext = extensionOf(asset.fileName)
+  return ext !== 'pdf' && OFFICE_DOC_EXTENSIONS.includes(ext)
+}
+
 export interface SelectionCapabilities {
   /** 所选全部是图片 kind（含 PDF/AI/PSD） */
   allImages: boolean
@@ -224,12 +251,19 @@ export interface SelectionCapabilities {
   allTextual: boolean
   /** 单选且该素材有缩略图 */
   singleThumbable: boolean
+  /** 单选且是音频 / 字体 / 书签 / Office 文档 */
+  singleAudio: boolean
+  singleFont: boolean
+  singleBookmark: boolean
+  singleOfficeDoc: boolean
 }
 
 /** 多选统一按「全部满足」判定；空选择一律 false（不展示类型专属动作）。 */
 export function selectionCapabilitiesOf(assets: readonly AssetLike[]): SelectionCapabilities {
   const every = (predicate: (asset: AssetLike) => boolean): boolean =>
     assets.length > 0 && assets.every(predicate)
+  const single = (predicate: (asset: AssetLike) => boolean): boolean =>
+    assets.length === 1 && predicate(assets[0])
   return {
     allImages: every((a) => a.kind === 'image'),
     allBitmapImages: every(isBitmapImageAsset),
@@ -237,6 +271,10 @@ export function selectionCapabilitiesOf(assets: readonly AssetLike[]): Selection
     allThumbable: every(isThumbableAsset),
     allVideoOrGif: every(isAnimatedCoverAsset),
     allTextual: every(isTextualAsset),
-    singleThumbable: assets.length === 1 && isThumbableAsset(assets[0])
+    singleThumbable: single(isThumbableAsset),
+    singleAudio: single(isAudioAsset),
+    singleFont: single(isFontAsset),
+    singleBookmark: single(isBookmarkAsset),
+    singleOfficeDoc: single(isOfficeDocAsset)
   }
 }

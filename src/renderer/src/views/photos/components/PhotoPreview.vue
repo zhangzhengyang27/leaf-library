@@ -15,8 +15,10 @@ const props = withDefaults(
     grayscale?: boolean
     /** 十八轮 P3：简报模式（Eagle F5）——隐藏全部 UI，纯图片全屏展示+自动幻灯片 */
     briefMode?: boolean
+    /** 右键「播放音频」打开预览后自动开始播放 */
+    autoplayAudio?: boolean
   }>(),
-  { grayscale: false, briefMode: false }
+  { grayscale: false, briefMode: false, autoplayAudio: false }
 )
 
 const emit = defineEmits<{
@@ -295,6 +297,9 @@ const ctx = reactive({
   },
   get briefMode() {
     return props.briefMode ?? false
+  },
+  get autoplayAudio() {
+    return props.autoplayAudio ?? false
   }
 })
 </script>
