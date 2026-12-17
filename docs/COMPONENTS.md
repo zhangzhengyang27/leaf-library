@@ -191,3 +191,33 @@
   批量确认框，已纳入 `pnpm test:e2e:core`（共 15 个 spec）。
 - `AssetThumb` 内部按 `kind` 的渲染分支与 `usePhotoFilters` 的 `kindFilter` 属于展示/筛选本身，
   保持直接判断；新增能力请先加 `assetVisuals` 判定，避免各端口径再次分叉。
+
+## 工具箱页 `/tools`（2026-12-17）
+
+- **入口与路由**：`src/renderer/src/router/index.ts` 新增 `tools` 路由；`LibraryPanel.vue`
+  固定项新增「工具箱」（`key: 'tools'`，`useLibraryPanel` 暴露 `inTools`，点击跳 `/tools`）；
+  `TitleBar.vue` 在 `tools` 路由显示资源库选择器与「工具箱」面包屑；`useSettingsPreferences.ts`
+  左栏可见性新增 `tools` 行；`App.vue` 路由播报补 `routes.tools`（四语言 i18n）。
+- **页面壳**：`views/tools/index.vue` 复用 `TitleBar` + `LibraryPanel` 三栏壳子，主区含工具标题条、
+  `components/ToolsNav.vue`（搜索/分类过滤/完整偏好设置入口）与 `ToolPanelHost.vue`。
+- **注册表与状态**：`views/tools/toolCatalog.ts` 定义 `TOOL_CATEGORIES` 与 19 个 `TOOLS`
+  （organize / capture / intelligence / system / developer 五类）；`useToolsPage.ts` 负责
+  `/tools?tool=<id>` 深链接同步、搜索与分类过滤。
+- **工具面板**：
+  - 复用偏好设置：`ai` / `plugins` / `clip` / `autoimport` / `screenshot` / `developer` 通过
+    `SettingsView` 的 `embedded` + `embeddedTab` 内嵌渲染（不注册 ESC 返回栈）。
+  - 复用旧弹窗/视图：`health` → `LibraryHealthModal embedded`；`history` →
+    `OperationHistoryModal embedded`；`stats` → `views/stats/index.vue embedded`；
+    `duplicates` → `DuplicateGroupsView` + `useDuplicateScan` + `DuplicateScanModal`；
+    `bookmark` → `BookmarkModal`；`plugins` 额外提供 `PluginCenterModal` 打开按钮。
+  - 专属面板：`SelectionActionPanel.vue`（`batch-rename` / `convert` / `export`，读取
+    `usePhotoSelection` 当前选择，未选中时禁用并提示去素材库）、`BackupToolPanel.vue`、
+    `MetadataToolPanel.vue`、`MigrationToolPanel.vue`、`EagleToolPanel.vue`、
+    `DeveloperScriptsPanel.vue`（数据来自 `devScripts.ts`）。
+- **内嵌属性**：`SettingsView.vue` 新增 `embedded` / `embeddedTab` 并用动态组件映射 12 个页签；
+  `LibraryHealthModal.vue` / `OperationHistoryModal.vue` 新增 `embedded`（Teleport 禁用、去掉
+  遮罩与关闭按钮）；`views/stats/index.vue` 新增 `embedded`（隐藏返回按钮与页标题）。
+- **开发者文档**：`docs/TOOLS.md` 汇总应用内 19 个工具、内嵌模式说明与 `scripts/` 全部脚本
+  用法；工具页 `devScripts.ts` 与之同步维护。
+- **测试**：`views/tools/__tests__/` 覆盖注册表完整性、分类与深链接解析；真机走查 `/tools`
+  各分类面板与设置页签内嵌渲染。

@@ -706,3 +706,28 @@ MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏�
 `usePhotoContextMenu.ts`、`PhotoListView.vue`、`AssetThumb.vue`、`PhotoInspector.vue`、
 预览相关 composable/工具栏、`ic-file-design.svg` 等图标；回归见
 `e2e/context-menu-types.spec.mjs`（已入 `test:e2e:core`）与相应组件单测。
+
+## Decision-030 · 新增独立工具箱页 `/tools`，复用偏好设置与工具弹窗而非复制实现
+
+**日期**：2026-12-17
+
+**决策**：新增左侧栏固定入口「工具箱」与 `/tools` 路由，聚合素材库周边工具；
+`SettingsView.vue` 增加 `embedded` / `embeddedTab` 内嵌模式，`LibraryHealthModal.vue` /
+`OperationHistoryModal.vue` / `views/stats/index.vue` 增加 `embedded` 模式，工具页直接复用
+现有组件与 composable；依赖素材库当前选择的工具（批量重命名、格式转换、导出预设）读取
+`usePhotoSelection` 同源状态，不复制图片池。左侧栏新增 `inTools` 高亮与 `tools` 可见性项，
+`TitleBar` 在工具箱路由显示资源库选择器与「工具箱」面包屑。
+
+- 工具注册表与搜索/分类/深链接统一收口在 `views/tools/toolCatalog.ts` 与
+  `useToolsPage.ts`；`/tools?tool=<id>` 可刷新保持。
+- 开发者脚本速查放在 `views/tools/devScripts.ts`，完整说明独立交付到 `docs/TOOLS.md`。
+- 内嵌模式不注册 ESC 返回栈，避免在工具箱按 Esc 跳回素材库。
+
+**理由**：开发素材库过程中沉淀了大量工具，但入口散落在设置页签、右键菜单与多个弹窗中；
+复制一套工具实现会造成状态与口径分叉。复用现有组件并增加最小内嵌属性，改动面小，且
+设置页/旧弹窗/工具箱共享同一份状态与初始化清理链路。
+
+**影响面**：`router/index.ts`、`i18n.ts`、`App.vue`、`TitleBar.vue`、`LibraryPanel.vue`、
+`useLibraryPanel.ts`、`useSettingsPreferences.ts`、`SettingsView.vue`、
+`LibraryHealthModal.vue`、`OperationHistoryModal.vue`、`stats/index.vue`、新增
+`views/tools/**`（19 个工具面板）、`docs/TOOLS.md`。

@@ -27,6 +27,8 @@ interface StatsDetail {
   ratingDist: Array<{ rating: number; count: number }>
 }
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+
 const router = useRouter()
 
 const goBack = (): void => {
@@ -94,8 +96,15 @@ const maxRating = computed(() =>
 </script>
 
 <template>
-  <div class="StatsView mx-auto w-full max-w-[820px] px-10 py-12">
+  <div
+    :class="
+      props.embedded
+        ? 'mx-auto w-full max-w-[960px] px-5 pb-8 pt-3'
+        : 'StatsView mx-auto w-full max-w-[820px] px-10 py-12'
+    "
+  >
     <button
+      v-if="!props.embedded"
       type="button"
       class="mb-6 flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none"
       @click="goBack"
@@ -104,7 +113,7 @@ const maxRating = computed(() =>
       <span>返回素材库</span>
     </button>
 
-    <div class="mb-6 flex items-center gap-2">
+    <div v-if="!props.embedded" class="mb-6 flex items-center gap-2">
       <h1 class="text-lg font-semibold text-fg-primary">素材库统计</h1>
       <UBadge variant="brand">统计</UBadge>
     </div>

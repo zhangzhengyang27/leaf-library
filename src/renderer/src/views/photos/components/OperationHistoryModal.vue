@@ -11,7 +11,7 @@ import { useOperationLog, type OperationLogEntry } from '../composables/useOpera
  * 有逆操作的条目可撤销（删除 ↔ 恢复、导入 → 移入回收站、加/移除标签、移动文件夹、
  * 批量重命名、评分/收藏/描述回写）。
  */
-defineProps<{ open: boolean }>()
+defineProps<{ open?: boolean; embedded?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { entries, undoOperation, clearHistory } = useOperationLog()
@@ -59,17 +59,25 @@ function clearAll(): void {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="embedded">
     <div
-      v-if="open"
-      class="fixed inset-0 grid place-items-center bg-black/50 p-6"
-      style="z-index: 1080"
-      @click.self="emit('close')"
+      v-if="open || embedded"
+      :class="
+        embedded
+          ? 'flex h-full min-h-0 flex-col bg-surface-0'
+          : 'fixed inset-0 grid place-items-center bg-black/50 p-6'
+      "
+      :style="embedded ? undefined : 'z-index: 1080'"
+      @click.self="!embedded && emit('close')"
     >
       <div
-        class="flex max-h-[min(640px,90vh)] w-[560px] max-w-full flex-col overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl"
-        role="dialog"
-        aria-modal="true"
+        :class="
+          embedded
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'flex max-h-[min(640px,90vh)] w-[560px] max-w-full flex-col overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl'
+        "
+        :role="embedded ? undefined : 'dialog'"
+        :aria-modal="embedded ? undefined : 'true'"
         aria-labelledby="operation-history-title"
       >
         <header class="flex items-center justify-between border-b border-line-subtle px-5 py-3.5">
@@ -81,6 +89,7 @@ function clearAll(): void {
             <span class="text-[11px] text-fg-muted">{{ entries.length }} 条</span>
           </div>
           <button
+            v-if="!embedded"
             type="button"
             class="flex size-6 items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
             aria-label="关闭操作历史"

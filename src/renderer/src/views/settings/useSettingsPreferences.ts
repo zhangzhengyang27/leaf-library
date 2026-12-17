@@ -49,6 +49,7 @@ export function useSettingsPreferences(ctx: SettingsCtx): SettingsCtx {
     { key: 'untagged', label: '未标签' },
     { key: 'random', label: '随机模式' },
     { key: 'tag-manager', label: '标签管理' },
+    { key: 'tools', label: '工具箱' },
     { key: 'trash', label: '回收站' }
   ] as const
   const sidebarRows2 = [

@@ -128,8 +128,11 @@ const isMac = computed(() => navigator.userAgent.includes('Mac'))
 
 const inLibrary = computed(() => String(route.name || '') === 'photos')
 const inTagManager = computed(() => String(route.name || '') === 'tags')
+const inTools = computed(() => String(route.name || '') === 'tools')
 /** 资源库选择器只在侧栏可见时出现（位于 TitleBar 左段，与顶部图标同一行） */
-const showLibrarySwitcher = computed(() => (inLibrary.value && panelVisible.value) || inTagManager.value)
+const showLibrarySwitcher = computed(
+  () => (inLibrary.value && panelVisible.value) || inTagManager.value || inTools.value
+)
 const { activeLibraryName, openLibraryMenu } = useLibrarySwitcher()
 
 interface Crumb {
@@ -143,6 +146,7 @@ interface Crumb {
  *  「搜索结果 (N)」为二十六轮 Eagle 实测行为，保留。 */
 const breadcrumb = computed<Crumb[]>(() => {
   if (inTagManager.value) return [{ label: '标签管理' }]
+  if (inTools.value) return [{ label: '工具箱' }]
   if (!inLibrary.value) return []
   const segs: Crumb[] = []
   const view = tabs.activeView
@@ -382,7 +386,7 @@ const iconBtn =
         </template>
       </nav>
       <span
-        v-if="!inLibrary && !inTagManager"
+        v-if="!inLibrary && !inTagManager && !inTools"
         class="select-none text-sm font-semibold text-fg-primary"
         >Leaf</span
       >

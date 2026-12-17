@@ -36,6 +36,7 @@ const zhCN = {
   routes: {
     photos: '素材库',
     tags: '标签管理',
+    tools: '工具箱',
     stats: '素材库统计',
     settings: '设置',
     duplicateGroups: '重复图片',
@@ -71,6 +72,7 @@ const zhTW: typeof zhCN = {
   routes: {
     photos: '素材庫',
     tags: '標籤管理',
+    tools: '工具箱',
     stats: '素材庫統計',
     settings: '設定',
     duplicateGroups: '重複圖片',
@@ -106,6 +108,7 @@ const en: typeof zhCN = {
   routes: {
     photos: 'Library',
     tags: 'Tags',
+    tools: 'Toolbox',
     stats: 'Statistics',
     settings: 'Settings',
     duplicateGroups: 'Duplicates',
@@ -142,6 +145,7 @@ const ja: typeof zhCN = {
   routes: {
     photos: 'ライブラリ',
     tags: 'タグ管理',
+    tools: 'ツールボックス',
     stats: '統計',
     settings: '設定',
     duplicateGroups: '重複画像',

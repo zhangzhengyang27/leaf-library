@@ -41,6 +41,7 @@ const {
   healthOpen,
   historyOpen,
   inTagManager,
+  inTools,
   isActive,
   isDescendantFolder,
   matchesFilter,
@@ -105,7 +106,13 @@ const {
           v-for="item in fixedItems.filter((i) => (i.key === 'all' ? true : vis(i.key)))"
           :key="item.key"
           :item="item"
-          :active="item.key === 'tag-manager' ? inTagManager : isActive(item.view)"
+          :active="
+            item.key === 'tag-manager'
+              ? inTagManager
+              : item.key === 'tools'
+                ? inTools
+                : isActive(item.view)
+          "
           @open="openItem(item)"
           @contextmenu="item.key === 'trash' && openTrashMenu($event)"
         />

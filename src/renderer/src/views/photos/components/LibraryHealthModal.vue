@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useToast } from '@composables/useToast'
 import { ANALYSIS_STAGE_LABELS, type AnalysisStage } from '@shared/analysis'
 
-const props = defineProps<{ open: boolean }>()
+const props = defineProps<{ open?: boolean; embedded?: boolean }>()
 const emit = defineEmits<{
   close: []
   openDuplicates: []
@@ -105,9 +105,9 @@ async function load(): Promise<void> {
 }
 
 watch(
-  () => props.open,
-  (open) => {
-    if (open) void load()
+  () => props.open || props.embedded,
+  (visible) => {
+    if (visible) void load()
   },
   { immediate: true }
 )
@@ -288,14 +288,22 @@ async function ignoreFailure(item: {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="embedded">
     <div
-      v-if="open"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6"
-      @click.self="emit('close')"
+      v-if="open || embedded"
+      :class="
+        embedded
+          ? 'flex h-full min-h-0 flex-col bg-surface-0'
+          : 'fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-6'
+      "
+      @click.self="!embedded && emit('close')"
     >
       <div
-        class="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl"
+        :class="
+          embedded
+            ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+            : 'flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl'
+        "
       >
         <div
           class="flex shrink-0 items-center justify-between border-b border-line-subtle px-5 py-3"
@@ -316,6 +324,7 @@ async function ignoreFailure(item: {
               {{ loading ? '扫描中…' : '重新体检' }}
             </button>
             <button
+              v-if="!embedded"
               type="button"
               class="rounded-md px-2 py-1 text-lg leading-none text-fg-muted hover:bg-surface-hover hover:text-fg-primary"
               title="关闭"

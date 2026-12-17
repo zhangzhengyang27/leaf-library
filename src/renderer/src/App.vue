@@ -45,6 +45,7 @@ const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')
 const ROUTE_LABEL_KEYS: Record<string, string> = {
   photos: 'routes.photos',
   tags: 'routes.tags',
+  tools: 'routes.tools',
   stats: 'routes.stats',
   settings: 'routes.settings',
   duplicateGroups: 'routes.duplicateGroups',

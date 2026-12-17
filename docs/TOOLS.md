@@ -1,0 +1,144 @@
+# Leaf 工具箱与开发者脚本
+
+本文档面向两类读者：想在应用内使用「工具箱」的用户，以及需要维护 `scripts/` 下校验、夹具、
+发布与诊断脚本的开发者。应用内工具页的注册表是
+`src/renderer/src/views/tools/toolCatalog.ts`，本文档与 `src/renderer/src/views/tools/devScripts.ts`
+保持同步；新增工具或脚本时请一并更新这三处。
+
+## 一、应用内工具箱
+
+### 1. 入口与布局
+
+- 左侧固定项「工具箱」（所有素材库视图通用），或直接访问 `/tools`。
+- 深链接：`/tools?tool=<toolId>`（例如 `/tools?tool=health`），切换工具时会把当前 tool 写回 query，便于刷新保持状态。
+- 布局沿用三栏壳子：`TitleBar` + 素材库 `LibraryPanel` + 工具导航（搜索、分类过滤、完整偏好设置入口）+ 当前工具面板。
+- 工具箱支持按名称、描述与关键词搜索；分类筛选与搜索可叠加。
+
+### 2. 工具清单
+
+| 分类 | 工具 | tool id | 面板说明 |
+| --- | --- | --- | --- |
+| 整理与维护 | 相似查重 | `duplicates` | 全库 pHash 相似扫描 / MD5 相同文件扫描；结果复用 `DuplicateGroupsView`，支持忽略、导出报告、按推荐处理 |
+| 整理与维护 | 库体检与存储分析 | `health` | 内嵌 `LibraryHealthModal`，扫描断链、缩略图、向量、数据库健康度与空间分布 |
+| 整理与维护 | 批量重命名 | `batch-rename` | 作用于素材库当前选中项；复用 `BatchRenameModal` 与 `usePhotoSelection` |
+| 整理与维护 | 格式转换 | `convert` | 作用于当前选中项；复用 `ConvertModal`（WebP / PNG / JPG / AVIF） |
+| 整理与维护 | 导出与预设 | `export` | 作用于当前选中项；复用 `useExportPreset` 单例与 `ExportPresetModal` |
+| 整理与维护 | 元数据清单 | `metadata` | 导出 CSV / JSON 清单，或导入回填评分、收藏、描述与标签 |
+| 整理与维护 | 备份与恢复 | `backup` | 自动备份、数据库导出导入、库快照与恢复出厂 |
+| 采集与集成 | 截图设置 | `screenshot` | 内嵌偏好设置截图页签；截图触发仍走菜单「工具 → 截图」或全局快捷键 |
+| 采集与集成 | 书签收藏 | `bookmark` | 打开 `BookmarkModal`，支持单条收藏与批量导入网址 |
+| 采集与集成 | 剪藏与 MCP | `clip` | 内嵌偏好设置剪藏页签，管理剪藏服务与最小权限 Token |
+| 采集与集成 | 自动导入与剪贴板 | `autoimport` | 内嵌偏好设置自动导入页签，管理监听文件夹与剪贴板导入 |
+| 采集与集成 | Eagle 迁移 | `eagle` | 导入 `.library` / `.eaglepack`，或导出 eaglepack |
+| 智能与扩展 | AI 模型与任务 | `ai` | 内嵌偏好设置 AI 页签：OCR、正文抽取、向量索引、文本/视觉模型与调用统计 |
+| 智能与扩展 | 插件中心 | `plugins` | 内嵌插件页签，并提供「打开插件中心」按钮（`PluginCenterModal`） |
+| 数据与系统 | 统计面板 | `stats` | 内嵌 `views/stats/index.vue`（embedded 模式），展示汇总卡与分布图 |
+| 数据与系统 | 整库迁移 | `migration` | 把当前资源库迁移到移动磁盘并校验数据库 |
+| 数据与系统 | 操作历史 | `history` | 内嵌 `OperationHistoryModal`，查看批量操作记录并撤销可逆操作 |
+| 诊断与开发 | 性能与日志 | `developer` | 内嵌偏好设置开发者页签：日志模式、诊断包、崩溃报告、性能与 FFmpeg 探测 |
+| 诊断与开发 | 开发脚本与文档 | `scripts` | `scripts/` 速查列表（见下文），完整说明见本文档 |
+
+### 3. 依赖素材选择的工具
+
+`batch-rename`、`convert`、`export` 依赖素材库页面的当前选择（`usePhotoSelection` 模块单例）：
+
+- 工具箱会显示当前已选数量；未选中素材时按钮禁用，并提示先前往素材库（⌘1）选择。
+- 选择状态与素材库实时同步；即使从素材库切换过来，选中状态仍保留。
+- 这些工具不要求在工具箱页复制一套图片池，避免与素材库视图筛选产生两套语义。
+
+### 4. 复用偏好设置页签
+
+`SettingsView.vue` 支持内嵌模式：
+
+```vue
+<SettingsView embedded :embedded-tab="'ai'" />
+```
+
+- `embedded` 为 true 时不渲染遮罩、左侧导航与底部按钮，只渲染指定页签；`embeddedTab` 取偏好设置页签 id（`general` / `sidebar` / `control` / `shortcuts` / `screenshot` / `notification` / `privacy` / `autoimport` / `ai` / `plugins` / `clip` / `developer`）。
+- 内嵌模式不注册 ESC 返回栈（`useSettingsViewLifecycle` 收到 no-op 的 attach/detach），避免在工具箱按 Esc 跳回素材库。
+- 仍会执行完整初始化与卸载清理（含更新事件订阅、向量状态定时器、迁移进度监听等）。
+
+### 5. 新增工具
+
+1. 在 `toolCatalog.ts` 的 `ToolId` 与 `TOOLS` 中登记工具（名称、描述、分类、图标、关键词、`settingsTab`）。
+2. 若复用偏好设置页签：填写 `settingsTab`；否则在 `views/tools/components/` 新建面板并在 `ToolPanelHost.vue` 的 `CUSTOM_PANELS` 注册（需要额外 props 时补 `customPanelProps`）。
+3. 需要为工具页新增动作按钮时，在 `ToolPanelHost.vue` 中按 `tool.id` 分支处理。
+4. 更新本文档的工具清单与 `CHANGELOG.md`（用户可感知变化）。
+
+### 6. 与偏好设置、旧弹窗的关系
+
+- 工具箱复用现有组件和 composable，不复制业务实现；设置项仍以偏好设置为唯一编辑入口，工具页是同一份状态的内嵌视图。
+- 原有弹窗（库体检、操作历史、批量重命名、格式转换、导出预设、书签、插件中心）继续保留原入口；`LibraryHealthModal` 与 `OperationHistoryModal` 增加 `embedded` 属性以支持无遮罩内嵌。
+
+## 二、开发者脚本（`scripts/`）
+
+### 前置环境
+
+- Node：项目期望 `>=20 <21`；Node 22 会打印 engine 警告，但当前 CI 与本地验证均可运行。
+- pnpm 9；安装依赖时若本地 store 与 `node_modules/.modules.yaml` 不一致，请带 `--store-dir` 指向既有 store。
+- Python 夹具脚本需要对应依赖（`python-docx` / `openpyxl` / `python-pptx` / `reportlab` / `pypdf`）。
+- 部分夹具脚本需要 ffmpeg 或网络下载样本；产物通常不入库。
+
+### 1. 校验门禁
+
+| 脚本 | 命令 | 作用 / 何时运行 |
+| --- | --- | --- |
+| `check-sfc-integrity.mjs` | `node scripts/check-sfc-integrity.mjs` | 检查 `.vue` 模板/脚本段是否残缺；`pnpm lint` 已包含 |
+| `check-source-integrity.mjs` | `node scripts/check-source-integrity.mjs` | 检查截断文件、缺失资源与死文件；`pnpm lint` 已包含 |
+| `check-ipc-contract.mjs` | `node scripts/check-ipc-contract.mjs` | 核对 IPC 契约、preload 暴露与主进程 handler；`pnpm lint` 已包含 |
+| `check-preload-arity.mjs` | `node scripts/check-preload-arity.mjs` | 比对 preload 实现与类型声明的参数个数；`pnpm lint` 已包含 |
+| `check-dependency-policy.mjs` | `node scripts/check-dependency-policy.mjs` | 依赖大版本基线检查；`pnpm lint` 已包含 |
+| `check-doc-consistency.mjs` | `node scripts/check-doc-consistency.mjs` | 文档与代码一致性闸（Electron 版本、BACKLOG、`leaf://` 协议等）；`pnpm lint` 已包含 |
+| `check-core-coverage.mjs` | `pnpm test:coverage:core` 或 `node scripts/check-core-coverage.mjs` | 核心目录覆盖率门（数据库、服务等） |
+| `check-worktree-state.mjs` | `node scripts/check-worktree-state.mjs` / `--strict` | 写盘前对账（只读）；CI 用 `--strict`，有已跟踪改动即失败 |
+| `check-light-mode-readiness.mjs` | `node scripts/check-light-mode-readiness.mjs` | 浅色主题静态兼容检查（硬编码 hex、内联颜色等） |
+| `lint-css-changed.mjs` | `pnpm lint:css:changed` | 只对 git 改动的 `.vue/.css/.less` 跑 stylelint token 规则 |
+| `check-release-tag.mjs` | `pnpm check:release -- --tag v1.2.3` | 发布前版本一致性校验（tag 与 package/更新配置） |
+
+### 2. 测试夹具
+
+| 脚本 | 命令 | 产物 / 说明 |
+| --- | --- | --- |
+| `make-ai-eval-fixtures.mjs` | `node scripts/make-ai-eval-fixtures.mjs` | 合成 AI 评估集（50 图 + 20 查询 + 10 动作）→ `e2e/fixtures/ai-eval/` |
+| `make-ai-eval-real.mjs` | `node scripts/make-ai-eval-real.mjs` | 从 Wikimedia Commons 拉真实照片评估集 → `e2e/fixtures/ai-eval-real/`（仅本地评估） |
+| `make-office-fixtures.py` | `python scripts/make-office-fixtures.py` | Office 预览矩阵夹具（docx/xlsx/pptx/odt/ods/odp/rtf/epub/损坏样本）→ `e2e/fixtures/office-matrix/` |
+| `make-pdf-matrix.py` | `python scripts/make-pdf-matrix.py` | 20 个 PDF 边界样本 → `e2e/fixtures/pdf-matrix/`（需 `reportlab`、`pypdf`） |
+| `make-video-codec-fixtures.mjs` | `node scripts/make-video-codec-fixtures.mjs` | 视频编码 / HDR / 旋转样本矩阵 → `e2e/fixtures/video-codecs/`（需 ffmpeg） |
+| `fetch-raw-fixtures.mjs` | `node scripts/fetch-raw-fixtures.mjs` | 按需下载相机 RAW 样本（不入库）；对应 RAW 测试在本机缺样本时跳过 |
+| `fetch-audio-fixtures.sh` | `bash scripts/fetch-audio-fixtures.sh` | 下载三份音频真素材到 `LEAF_AUDIO_DIR`（默认不入库） |
+
+### 3. 构建与发布
+
+| 脚本 | 命令 | 作用 |
+| --- | --- | --- |
+| `app-icon-map.mjs` | `node scripts/app-icon-map.mjs` | 缺失 Eagle 图标的 Lucide 替代映射表（键为 `AppIcon` 名称，值为 lucide-static 文件名） |
+| `generate-app-icons.mjs` | `node scripts/generate-app-icons.mjs` | 按映射把 Lucide SVG 复制到 `src/renderer/src/assets/lucide-icons/` |
+| `icon-inventory.mjs` | `node scripts/icon-inventory.mjs` | 扫描源码中的 `AppIcon` 引用并列出缺口（缺失时退出码 1） |
+| `generate-sbom.mjs` | `pnpm sbom`（`--out sbom.cdx.json`） | 从生产依赖生成 CycloneDX 1.5 SBOM；发布附件与 CI artifact |
+| `generate-third-party-notices.mjs` | `pnpm licenses` / `pnpm licenses:check` | 生成或校验第三方许可清单（`--check` 用于 CI） |
+| `generate-release-notes.mjs` | `pnpm notes` / `node scripts/generate-release-notes.mjs --write` | 从上一个 `v*` tag 到 HEAD 的提交生成 CHANGELOG 草稿，需发布前润色 |
+| `write-release-checksums.mjs` | `node scripts/write-release-checksums.mjs --dir dist --out dist/SHA256SUMS-win-x64.txt` | 为发布安装包生成 SHA256SUMS（不含 blockmap/更新元数据） |
+| `compare-builds.mjs` | `node scripts/compare-builds.mjs out-a out-b` | 比较两次构建产物 SHA256，用于可复现构建验证 |
+
+### 4. 环境与诊断
+
+| 脚本 | 命令 | 作用 |
+| --- | --- | --- |
+| `check-ai-env.mjs` | `node scripts/check-ai-env.mjs` | 检查本机 onnxruntime / AI 运行环境，不启动应用 |
+| `bench-embedding.mjs` | `node scripts/bench-embedding.mjs [张数]` | 向量化与语义检索基准（纯 Node，默认 100 张） |
+| `capture-shell.mjs` | `node scripts/capture-shell.mjs` | 启动应用并截图，做视觉走查 |
+| `patch-dev-electron.mjs` | `pnpm dev` 自动执行 | macOS 开发态重命名 Electron 壳子（打包态不影响） |
+
+### 5. 与 pnpm 脚本的关系
+
+- `pnpm lint`：eslint + `check-sfc-integrity` + `check-source-integrity` + `check-doc-consistency` + `check-ipc-contract` + `check-preload-arity` + `check-dependency-policy`。
+- `pnpm lint:css:changed`：`lint-css-changed.mjs`；完整 CSS 检查用 `pnpm lint:css`。
+- `pnpm typecheck` / `pnpm build` / `pnpm test`：常规提交前验证；动主进程/渲染加载链加跑 `pnpm build`。
+- `pnpm test:e2e:core`：CI 核心 e2e 电池；`pnpm test:a11y` 单独跑无障碍用例。
+- `pnpm licenses`、`pnpm licenses:check`、`pnpm sbom`、`pnpm notes`、`pnpm check:release`：发布/法务相关脚本入口。
+
+### 6. 注意事项
+
+- `scripts/_probes/` 是一次性调试脚本归档位，不纳入 git、不作为实现依据。
+- 夹具产物若体积较大或来自网络，按脚本注释决定是否入库；不要顺手提交二进制样本。
+- 修改 IPC / preload / 路由 / 文档口径后，先跑 `pnpm lint` 再提交；CI 会跑 `check-worktree-state.mjs --strict`。

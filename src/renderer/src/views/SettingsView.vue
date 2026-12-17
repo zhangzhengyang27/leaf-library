@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, reactive, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { currentLocale, setLocale, type LocaleCode } from '@renderer/i18n'
@@ -33,6 +33,30 @@ import SettingsDeveloperTab from './settings/SettingsDeveloperTab.vue'
 import SettingsNav from './settings/SettingsNav.vue'
 import SettingsLogPreviewModal from './settings/SettingsLogPreviewModal.vue'
 import { useSettingsViewLifecycle } from './settings/useSettingsViewLifecycle'
+
+/** 工具页内嵌模式：只渲染单个页签内容，不带浮层/导航/底部按钮 */
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean
+    embeddedTab?: string
+  }>(),
+  { embedded: false, embeddedTab: '' }
+)
+
+const TAB_COMPONENTS: Record<string, Component> = {
+  general: SettingsGeneralTab,
+  sidebar: SettingsSidebarTab,
+  control: SettingsControlTab,
+  shortcuts: SettingsShortcutsTab,
+  screenshot: SettingsScreenshotTab,
+  notification: SettingsNotificationTab,
+  privacy: SettingsPrivacyTab,
+  autoimport: SettingsAutoImportTab,
+  ai: SettingsAiTab,
+  plugins: SettingsPluginsTab,
+  clip: SettingsClipTab,
+  developer: SettingsDeveloperTab
+}
 
 /**
  * 二十八轮：偏好设置一比一复刻 Eagle（窗口卡 840×650：左侧导航 + 右侧卡片 +
@@ -84,6 +108,17 @@ const {
   gotoTab,
   gotoAnchor
 } = useSettingsNavState
+
+if (props.embedded && props.embeddedTab && TAB_COMPONENTS[props.embeddedTab]) {
+  activeTab.value = props.embeddedTab
+}
+watch(
+  () => props.embeddedTab,
+  (tab) => {
+    if (props.embedded && tab && TAB_COMPONENTS[tab]) activeTab.value = tab
+  }
+)
+const activeTabComponent = computed(() => TAB_COMPONENTS[activeTab.value] ?? SettingsGeneralTab)
 
 const useSettingsPreferencesState = useSettingsPreferences({
   theme,
@@ -399,10 +434,12 @@ const { loadInitialData } = useSettingsViewLifecycle({
   loadVectorStatus, loadDescPolicy, loadTagPolicy, loadUpdateChannel,
   loadGlobalShortcuts, loadAppShortcuts, loadPerfStats, loadFfmpegInfo,
   setUpdateUnsubscriber, updateStatus, updateError, updateVersion, updateProgress,
-  attachSettingsEsc, loadClipConfig, loadWatchedFolders, loadClipboardWatch,
+  attachSettingsEsc: props.embedded ? () => {} : attachSettingsEsc,
+  loadClipConfig, loadWatchedFolders, loadClipboardWatch,
   loadOcrStatus, loadDocTextStatus, loadBackupConfig, loadSnapshotEstimate,
   loadScreenshotSettings, loadCrashSettings, loadPlugins, loadAiConfig,
-  appVersion, systemInfo, telemetryMode, stopVectorTimer, detachSettingsEsc,
+  appVersion, systemInfo, telemetryMode, stopVectorTimer,
+  detachSettingsEsc: props.embedded ? () => {} : detachSettingsEsc,
   disposeUpdateSubscriber
 })
 
@@ -706,8 +743,19 @@ const ctx = reactive({
 </script>
 
 <template>
+  <!-- 工具页内嵌模式：只渲染单个页签 -->
+  <div v-if="embedded" class="flex h-full min-h-0 flex-col bg-surface-0">
+    <div class="app-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4">
+      <component :is="activeTabComponent" :ctx="ctx" />
+    </div>
+  </div>
+
   <!-- Eagle 偏好设置窗口复刻：居中 840×650 卡片 + 半透明遮罩 -->
-  <div class="fixed inset-0 z-40 grid place-items-center bg-black/50 p-6" @click.self="goBack">
+  <div
+    v-else
+    class="fixed inset-0 z-40 grid place-items-center bg-black/50 p-6"
+    @click.self="goBack"
+  >
     <div
       class="flex h-[min(650px,100%)] w-[840px] max-w-full overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl"
     >
@@ -739,43 +787,7 @@ const ctx = reactive({
         </header>
 
         <div class="app-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-2">
-          <!-- ════════ 常用 ════════ -->
-          <SettingsGeneralTab v-if="activeTab === 'general'" :ctx="ctx" />
-
-          <!-- ════════ 左栏 ════════ -->
-          <SettingsSidebarTab v-else-if="activeTab === 'sidebar'" :ctx="ctx" />
-
-          <!-- ════════ 操控 ════════ -->
-          <SettingsControlTab v-else-if="activeTab === 'control'" :ctx="ctx" />
-
-          <!-- ════════ 快捷键 ════════ -->
-          <SettingsShortcutsTab v-else-if="activeTab === 'shortcuts'" :ctx="ctx" />
-
-          <!-- ════════ 截图 ════════ -->
-          <SettingsScreenshotTab v-else-if="activeTab === 'screenshot'" :ctx="ctx" />
-
-          <!-- ════════ 通知 ════════ -->
-          <SettingsNotificationTab v-else-if="activeTab === 'notification'" :ctx="ctx" />
-
-          <!-- ════════ 密码保护 ════════ -->
-          <SettingsPrivacyTab v-else-if="activeTab === 'privacy'" :ctx="ctx" />
-
-          <!-- ════════ 自动导入 ════════ -->
-          <SettingsAutoImportTab v-else-if="activeTab === 'autoimport'" :ctx="ctx" />
-
-          <!-- ════════ AI 搜索 ════════ -->
-
-          <!-- ════════ AI 模型与任务（E-01：文本/视觉/嵌入同页） ════════ -->
-          <SettingsAiTab v-else-if="activeTab === 'ai'" :ctx="ctx" />
-
-          <!-- ════════ 插件（Leaf 增值） ════════ -->
-          <SettingsPluginsTab v-else-if="activeTab === 'plugins'" :ctx="ctx" />
-
-          <!-- ════════ 剪藏（Leaf 增值，Eagle 开发者 API Token 同形态） ════════ -->
-          <SettingsClipTab v-else-if="activeTab === 'clip'" :ctx="ctx" />
-
-          <!-- ════════ 开发者选项 ════════ -->
-          <SettingsDeveloperTab v-else-if="activeTab === 'developer'" :ctx="ctx" />
+          <component :is="activeTabComponent" :ctx="ctx" />
         </div>
 
         <!-- 底部操作条（Eagle 同位同序） -->
@@ -785,12 +797,12 @@ const ctx = reactive({
         </footer>
       </section>
     </div>
-
-    <SettingsLogPreviewModal
-      v-model="logPreviewOpen"
-      v-model:log-only-errors="logOnlyErrors"
-      :log-preview="logPreview"
-      @export="onExportLogs"
-    />
   </div>
+
+  <SettingsLogPreviewModal
+    v-model="logPreviewOpen"
+    v-model:log-only-errors="logOnlyErrors"
+    :log-preview="logPreview"
+    @export="onExportLogs"
+  />
 </template>

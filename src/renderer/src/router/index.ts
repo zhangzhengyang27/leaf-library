@@ -79,6 +79,11 @@ const router = createRouter({
       component: () => import('../views/tags/index.vue')
     },
     {
+      path: '/tools',
+      name: 'tools',
+      component: () => import('../views/tools/index.vue')
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('../views/SettingsView.vue')
