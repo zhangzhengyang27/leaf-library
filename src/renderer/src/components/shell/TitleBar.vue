@@ -25,6 +25,7 @@ import QuickSwitcherModal from './QuickSwitcherModal.vue'
 import { useContextMenu } from '@composables/useContextMenu'
 import { useRunInLibrary } from '@composables/useRunInLibrary'
 import { useLibraryUI } from '../../composables/useLibraryUI'
+import { useLibrarySwitcher } from '@views/photos/components/useLibrarySwitcher'
 import { useLibraryTabs, type LibraryLayout } from '@renderer/stores/libraryTabs'
 import {
   ensurePinned,
@@ -127,6 +128,9 @@ const isMac = computed(() => navigator.userAgent.includes('Mac'))
 
 const inLibrary = computed(() => String(route.name || '') === 'photos')
 const inTagManager = computed(() => String(route.name || '') === 'tags')
+/** 资源库选择器只在侧栏可见时出现（位于 TitleBar 左段，与顶部图标同一行） */
+const showLibrarySwitcher = computed(() => (inLibrary.value && panelVisible.value) || inTagManager.value)
+const { activeLibraryName, openLibraryMenu } = useLibrarySwitcher()
 
 interface Crumb {
   label: string
@@ -287,10 +291,30 @@ const iconBtn =
       class="flex shrink-0 items-center border-r border-line-subtle bg-[rgba(44,47,50,0.03)] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] dark:bg-[rgba(248,249,251,0.03)]"
       :class="[
         isMac ? 'pl-[76px]' : 'pl-2',
-        panelVisible ? 'w-[var(--shell-library-panel-w)] justify-end pr-3' : 'justify-start pr-1'
+        showLibrarySwitcher
+          ? 'w-[var(--shell-library-panel-w)] justify-between gap-1 pr-2'
+          : 'justify-start pr-1'
       ]"
     >
-      <div class="LeafTitleBar-nodrag flex items-center gap-0.5">
+      <!-- 资源库选择器（与侧栏同宽同底；点击弹出资源库菜单） -->
+      <button
+        v-if="showLibrarySwitcher"
+        type="button"
+        class="LeafTitleBar-nodrag flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left transition-colors hover:bg-surface-hover focus-visible:shadow-ring-focus focus-visible:outline-none"
+        :aria-label="`切换资源库：${activeLibraryName}`"
+        @click="openLibraryMenu($event)"
+      >
+        <span
+          class="flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-500 text-white shadow-sm"
+        >
+          <AppIcon icon="ic_folder-close" :size="14" />
+        </span>
+        <span class="min-w-0 truncate text-[13px] font-semibold text-fg-primary">{{
+          activeLibraryName
+        }}</span>
+        <AppIcon icon="ic_unfold-more" :size="12" class="ml-0.5 shrink-0 text-fg-muted" />
+      </button>
+      <div class="LeafTitleBar-nodrag flex shrink-0 items-center gap-0.5">
         <NotificationCenter />
         <UTooltip content="导入" position="bottom">
           <button :class="iconBtn" aria-label="导入" :disabled="!inLibrary" @click="openImportMenu">

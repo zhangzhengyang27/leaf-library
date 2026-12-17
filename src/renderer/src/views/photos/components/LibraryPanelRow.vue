@@ -170,7 +170,12 @@ const vEditFocus = {
         class="absolute -left-[15px] flex size-4 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
         @click.stop.prevent="emit('toggle-expand', $event)"
       >
-        <AppIcon icon="ic-arrow-right" :size="12" :class="expanded ? 'rotate-90' : ''" />
+        <AppIcon
+          icon="ic-chevron-right"
+          :size="12"
+          :class="expanded ? 'rotate-90' : ''"
+          class="transition-transform duration-fast"
+        />
       </span>
       <span
         v-if="item.color && !item.tintIcon"

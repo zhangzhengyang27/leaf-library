@@ -13,6 +13,7 @@ import { usePhotoActions } from '../composables/usePhotoActions'
 import { usePhotoImport } from '../composables/usePhotoImport'
 import { useLibraryPanelMenus } from './useLibraryPanelMenus'
 import { useLibraryPanelFolderOps } from './useLibraryPanelFolderOps'
+import { useLibrarySwitcher } from './useLibrarySwitcher'
 import type { PhotoFolder } from '../../../types/photo'
 import {
   SMART_EXPANDED_KEY,
@@ -42,6 +43,17 @@ export function useLibraryPanel() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()
   const actions = usePhotoActions()
+  const { requestPrompt, requestConfirm } = useDialogs()
+  const {
+    libraryList,
+    activeLibraryName,
+    switchingTo,
+    healthOpen,
+    historyOpen,
+    mergeProgress,
+    reloadLibraries,
+    switchToLibrary
+  } = useLibrarySwitcher()
   // 侧栏文件夹行接外部拖入：与网格共用同一个导入漏斗（模块单例）
   const photoImport = usePhotoImport()
 
@@ -371,49 +383,9 @@ export function useLibraryPanel() {
   // ── R4/R5：文件夹解锁会话缓存 + 封面/锁标记 ──
   const unlockedFolderIds = ref<Set<string>>(new Set())
 
-  // ── D-013 多资源库切换 ──
-
-  interface LibraryView {
-    id: string
-    name: string
-    path: string
-    legacy: boolean
-    active: boolean
-  }
-  const { requestPrompt, requestConfirm } = useDialogs()
-  const libraryList = ref<LibraryView[]>([])
-  const activeLibraryName = ref('默认资源库')
+  // ── D-013 多资源库切换：状态/菜单在 useLibrarySwitcher（TitleBar 选择器共用）──
   /** B-16：合并进度（按 100 条分块提交，主进程逐块推送） */
-  interface MergeProgressView {
-    phase: 'tags' | 'photos' | 'done'
-    current: number
-    total: number
-    photosAdded: number
-    photosSkipped: number
-    tagsAdded: number
-    cancelled?: boolean
-    error?: string
-  }
-  const mergeProgress = ref<MergeProgressView | null>(null)
   let offMergeProgress: (() => void) | null = null
-  /** A-05/A-06：库体检弹窗 */
-  const healthOpen = ref(false)
-  /** A-08：本地批量操作历史 */
-  const historyOpen = ref(false)
-  /** A-09：切库是 relaunch，先给一个可见的“正在切换”遮罩，避免点完像没反应 */
-  const switchingTo = ref<string | null>(null)
-
-  async function switchToLibrary(id: string, name: string): Promise<void> {
-    if (switchingTo.value) return
-    switchingTo.value = name
-    // 让遮罩先画出来再 relaunch；250ms 不足以闪烁，但足够 paint 一帧
-    await new Promise((resolve) => setTimeout(resolve, 350))
-    try {
-      await window.api.libraries.switchTo(id)
-    } catch {
-      switchingTo.value = null
-    }
-  }
   function openDuplicatesFromHealth(): void {
     window.dispatchEvent(new CustomEvent('leaf:open-duplicates'))
   }
@@ -452,20 +424,6 @@ export function useLibraryPanel() {
   function cancelMerge(): void {
     void window.api.libraries.cancelMerge()
   }
-
-  async function reloadLibraries(): Promise<void> {
-    try {
-      const res = await window.api.libraries.list()
-      libraryList.value = res.libraries
-      activeLibraryName.value = res.libraries.find((l) => l.active)?.name ?? '默认资源库'
-      // A-09：视图/筛选按库恢复，切库 relaunch 后回到该库上次的视角
-      const active = res.libraries.find((l) => l.active)
-      if (active) tabs.setLibraryScope(active.id)
-    } catch {
-      /* ignore */
-    }
-  }
-  void reloadLibraries()
 
   const dragOverKey = ref<string | null>(null)
   const dragOverKind = ref<'move' | 'copy' | 'forbidden' | null>(null)
@@ -581,7 +539,7 @@ export function useLibraryPanel() {
     }
   }
 
-  const { openFolderMenu, openQuickMenu, openSmartMenu, openLibraryMenu, openTrashMenu } =
+  const { openFolderMenu, openQuickMenu, openSmartMenu, openTrashMenu } =
     useLibraryPanelMenus({
       EAGLE_FOLDER_COLOR,
       FOLDER_COLORS,
@@ -712,7 +670,6 @@ export function useLibraryPanel() {
     openDuplicatesFromHealth,
     openFolderMenu,
     openItem,
-    openLibraryMenu,
     openQuickMenu,
     openSmartAlbumFromHealth,
     openSmartMenu,

@@ -16,7 +16,6 @@ const {
   FOLDER_COLORS,
   FOLDER_ICON_EMOJIS,
   actions,
-  activeLibraryName,
   applyFolderColor,
   autoScrollDir,
   autoScrollTimer,
@@ -44,7 +43,6 @@ const {
   inTagManager,
   isActive,
   isDescendantFolder,
-  libraryList,
   matchesFilter,
   menu,
   mergeProgress,
@@ -60,7 +58,6 @@ const {
   openDuplicatesFromHealth,
   openFolderMenu,
   openItem,
-  openLibraryMenu,
   openQuickMenu,
   openSmartAlbumFromHealth,
   openSmartMenu,
@@ -69,7 +66,6 @@ const {
   photoImport,
   quickAccessIds,
   quickItems,
-  reloadLibraries,
   renamingFolderId,
   requestConfirm,
   requestPrompt,
@@ -79,7 +75,6 @@ const {
   sidebarVis,
   sortFolderList,
   stopAutoScroll,
-  switchToLibrary,
   switchingTo,
   tabs,
   toggleAllExpand,
@@ -102,27 +97,7 @@ const {
     class="relative flex h-full w-full shrink-0 flex-col overflow-hidden bg-[rgba(44,47,50,0.03)] dark:bg-[rgba(248,249,251,0.03)]"
   >
     <div ref="treeScroll" class="flex-1 overflow-x-hidden overflow-y-auto px-2 pb-3 pt-2">
-      <!-- 库名行（Eagle：整行点击弹出资源库菜单；回「全部」走「全部」项） -->
-      <div
-        class="mb-2 flex h-10 items-center rounded-md px-1 transition-colors duration-fast hover:bg-surface-hover"
-      >
-        <button
-          type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left focus-visible:shadow-ring-focus focus-visible:outline-none"
-          :aria-label="`切换资源库：${activeLibraryName}`"
-          @click="openLibraryMenu($event)"
-        >
-          <span
-            class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white shadow-sm"
-          >
-            <AppIcon icon="ic_folder-close" />
-          </span>
-          <span class="min-w-0 truncate text-[13px] font-semibold text-fg-primary">{{
-            activeLibraryName
-          }}</span>
-          <AppIcon icon="ic_unfold-more" :size="13" class="ml-0.5 shrink-0 text-fg-muted" />
-        </button>
-      </div>
+      <!-- 库名选择器已上移到 TitleBar 左段与顶部图标同一行；侧栏只保留树与底部筛选 -->
 
       <!-- 固定项（G3：Eagle 顺序；十二轮按设置页·左栏开关过滤） -->
       <div class="mb-1">
@@ -148,9 +123,10 @@ const {
             @click="toggleGroup('smart')"
           >
             <AppIcon
-              icon="ic-arrow-right"
+              icon="ic-chevron-right"
               :size="12"
               :class="collapsedGroups.has('smart') ? '' : 'rotate-90'"
+              class="transition-transform duration-fast"
             />
           </button>
           <div class="min-w-2 flex-1" />
@@ -196,9 +172,10 @@ const {
             @click="toggleGroup('quick')"
           >
             <AppIcon
-              icon="ic-arrow-right"
+              icon="ic-chevron-right"
               :size="12"
               :class="collapsedGroups.has('quick') ? '' : 'rotate-90'"
+              class="transition-transform duration-fast"
             />
           </button>
         </div>
@@ -228,9 +205,10 @@ const {
             @click="toggleGroup('folder')"
           >
             <AppIcon
-              icon="ic-arrow-right"
+              icon="ic-chevron-right"
               :size="12"
               :class="collapsedGroups.has('folder') ? '' : 'rotate-90'"
+              class="transition-transform duration-fast"
             />
           </button>
           <div class="min-w-2 flex-1" />
