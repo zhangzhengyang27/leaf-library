@@ -31,7 +31,9 @@ const sections: PhotoSection[] = [
       makePhoto('md', 'file', 'notes.md'),
       makePhoto('audio', 'audio', 'speech.wav'),
       makePhoto('font', 'font', 'ProbeSans.ttf'),
-      makePhoto('bookmark', 'bookmark', '示例书签.png')
+      makePhoto('bookmark', 'bookmark', '示例书签.png'),
+      makePhoto('psd', 'image', 'design.psd'),
+      makePhoto('pdf', 'image', 'sample.pdf')
     ]
   }
 ]
@@ -66,14 +68,24 @@ describe('PhotoListView · 类型列与 assetVisuals 同口径', () => {
       }
     })
     await flushPromises()
-    expect(wrapper.findAll('.list-row')).toHaveLength(4)
+    expect(wrapper.findAll('.list-row')).toHaveLength(6)
     const text = wrapper.text()
     expect(text).toContain('Markdown')
     expect(text).toContain('音频')
     expect(text).toContain('字体')
     expect(text).toContain('书签')
+    expect(text).toContain('PSD')
+    expect(text).toContain('PDF')
     const icons = wrapper.findAll('[data-icon]').map((el) => el.attributes('data-icon'))
-    expect(icons).toEqual(expect.arrayContaining(['ic-file-text', 'ic-file-audio', 'ic-file-type', 'ic-bookmark']))
+    expect(icons).toEqual(
+      expect.arrayContaining([
+        'ic-file-text',
+        'ic-file-audio',
+        'ic-file-type',
+        'ic-bookmark',
+        'ic-file-design'
+      ])
+    )
     expect(icons).not.toContain('ic_music')
     expect(icons).not.toContain('ic_film')
     expect(icons).not.toContain('ic_font-sans')

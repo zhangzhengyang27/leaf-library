@@ -39,6 +39,34 @@ describe('assetVisuals · 文件类型图标映射', () => {
     })
   })
 
+  it('非位图图片 kind 按扩展名细分 PDF / 设计稿，不再统一显示图片', () => {
+    expect(getAssetFileVisual({ kind: 'image', fileName: 'report.pdf' })).toEqual({
+      category: 'pdf',
+      icon: 'ic-file-text',
+      label: 'PDF'
+    })
+    expect(getAssetFileVisual({ kind: 'image', fileName: 'design.psd' })).toEqual({
+      category: 'design',
+      icon: 'ic-file-design',
+      label: 'PSD'
+    })
+    expect(getAssetFileVisual({ kind: 'image', fileName: 'poster.ai' })).toEqual({
+      category: 'design',
+      icon: 'ic-file-design',
+      label: 'AI'
+    })
+    expect(getAssetFileVisual({ kind: 'image', fileName: 'vector.eps' })).toEqual({
+      category: 'design',
+      icon: 'ic-file-design',
+      label: 'EPS'
+    })
+    expect(getAssetFileVisual({ kind: 'image', fileName: 'shot.png' })).toEqual({
+      category: 'image',
+      icon: 'ic-file-image',
+      label: '图片'
+    })
+  })
+
   it('文件类素材按扩展名细分语义图标', () => {
     const cases: Array<[string, string, string]> = [
       ['notes.md', 'markdown', 'ic-file-text'],

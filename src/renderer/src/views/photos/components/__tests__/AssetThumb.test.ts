@@ -150,7 +150,7 @@ describe('AssetThumb · 六类卡片渲染', () => {
       global: globalStubs
     })
     expect(wrapper.find('img').exists()).toBe(false)
-    expect(wrapper.find('[data-file-type]').attributes('data-file-type')).toBe('image')
+    expect(wrapper.find('[data-file-type]').attributes('data-file-type')).toBe('design')
     expect(wrapper.text()).not.toContain('🖼️')
     expect(wrapper.text()).toContain('PSD')
   })

@@ -28,6 +28,7 @@ export type AssetVisualCategory =
   | 'presentation'
   | 'document'
   | 'pdf'
+  | 'design'
   | 'executable'
   | 'shortcut'
   | 'unknown'
@@ -61,6 +62,7 @@ const CATEGORY_VISUALS: Record<AssetVisualCategory, AssetFileVisual> = {
   presentation: { category: 'presentation', icon: 'ic-presentation', label: '演示文稿' },
   document: { category: 'document', icon: 'ic-file-text', label: '文档' },
   pdf: { category: 'pdf', icon: 'ic-file-text', label: 'PDF' },
+  design: { category: 'design', icon: 'ic-file-design', label: '设计稿' },
   executable: { category: 'executable', icon: 'ic-binary', label: '可执行文件' },
   shortcut: { category: 'shortcut', icon: 'ic-link', label: '快捷方式' },
   unknown: { category: 'unknown', icon: 'ic-file', label: '文件' }
@@ -148,11 +150,19 @@ const CONFIG_FILE_NAMES = new Set([
   'brewfile',
   'vagrantfile'
 ])
+/** 非位图「图片」kind：只能出缩略图，不能做位图动作，展示按扩展名细分为 PDF/设计稿。 */
+const NON_BITMAP_IMAGE_EXTS = new Set(['pdf', 'ai', 'psd', 'psb', 'eps'])
+const DESIGN_EXTS = new Set(['ai', 'psd', 'psb', 'eps'])
+
+function designVisualFor(ext: string): AssetFileVisual {
+  return { ...CATEGORY_VISUALS.design, label: ext.toUpperCase() }
+}
 
 function byExt(fileName: string): AssetFileVisual {
   const ext = extensionOf(fileName)
   const base = fileName.toLowerCase()
   if (ext === 'pdf') return CATEGORY_VISUALS.pdf
+  if (DESIGN_EXTS.has(ext)) return designVisualFor(ext)
   if (base.startsWith('.env')) return CATEGORY_VISUALS.config
   if (MARKDOWN_EXTS.has(ext)) return CATEGORY_VISUALS.markdown
   if (SCRIPT_EXTS.has(ext)) return CATEGORY_VISUALS.script
@@ -171,8 +181,11 @@ function byExt(fileName: string): AssetFileVisual {
 /** 根据素材类型与扩展名给出统一的图标/标签口径。 */
 export function getAssetFileVisual(asset: AssetLike): AssetFileVisual {
   switch (asset.kind) {
-    case 'image':
-      return CATEGORY_VISUALS.image
+    case 'image': {
+      // PDF/AI/PSD/PSB/EPS 虽以 image kind 入库，但展示口径按扩展名细分，避免都叫「图片」
+      const ext = extensionOf(asset.fileName)
+      return NON_BITMAP_IMAGE_EXTS.has(ext) ? byExt(asset.fileName) : CATEGORY_VISUALS.image
+    }
     case 'video':
       return CATEGORY_VISUALS.video
     case 'audio':
@@ -189,9 +202,6 @@ export function getAssetFileVisual(asset: AssetLike): AssetFileVisual {
       return byExt(asset.fileName)
   }
 }
-
-/** 非位图的「图片」kind：PDF / AI / PSD 等只能出缩略图，不能做位图动作。 */
-const NON_BITMAP_IMAGE_EXTS = new Set(['pdf', 'ai', 'psd', 'psb', 'eps'])
 
 /** 有缩略图可复用的素材（图片/视频）。 */
 export function isThumbableAsset(asset: AssetLike): boolean {

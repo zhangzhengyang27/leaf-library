@@ -8,7 +8,7 @@
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
       :title="photo.thumbError ? `缩略图生成失败：${photo.thumbError}` : '缩略图生成失败'"
     >
-      <AppIcon icon="ic-file-image" :size="32" class="text-fg-muted" />
+      <AppIcon :icon="fileVisual.icon" :size="32" class="text-fg-muted" />
       <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
         {{ fileExtension.toUpperCase() }}
       </span>
