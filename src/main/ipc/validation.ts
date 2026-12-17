@@ -48,9 +48,91 @@ export function validateIpcArity(channel: string, maxArgs: number, args: unknown
   return args
 }
 
+/**
+ * 从函数源码里数形参个数。
+ * 不能用 `fn.length`：带默认值的形参不计入 length（`(_e, opts = {})` 的 length 是 1），
+ * 会把渲染层的合法调用误判成「多余实参」。这里按源码顶层逗号切形参。
+ * 解析不了或含 rest 形参时返回 null（不设上限，宁放勿误杀）。
+ */
+export function countDeclaredParams(fn: (...args: never[]) => unknown): number | null {
+  // 去块注释（形参里的行注释极罕见，忽略）
+  const src = Function.prototype.toString
+    .call(fn)
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .trim()
+  // 箭头函数单形参（无括号）：`e => ...` / `async e => ...`
+  if (/^(?:async\s+)?[A-Za-z_$][\w$]*\s*=>/.test(src)) return 1
+  const open = src.indexOf('(')
+  if (open < 0) return 0
+  let depth = 0
+  let close = -1
+  let quote: string | null = null
+  for (let i = open; i < src.length; i++) {
+    const ch = src[i]
+    if (quote) {
+      if (ch === '\\') {
+        i++
+        continue
+      }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+      continue
+    }
+    if (ch === '(') depth++
+    else if (ch === ')') {
+      depth--
+      if (depth === 0) {
+        close = i
+        break
+      }
+    }
+  }
+  if (close < 0) return null
+  const inner = src.slice(open + 1, close).trim()
+  if (!inner) return 0
+  const params: string[] = []
+  let cur = ''
+  let nest = 0
+  quote = null
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i]
+    if (quote) {
+      cur += ch
+      if (ch === '\\' && i + 1 < inner.length) {
+        cur += inner[++i]
+        continue
+      }
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+      cur += ch
+      continue
+    }
+    if (ch === '(' || ch === '[' || ch === '{') nest++
+    else if (ch === ')' || ch === ']' || ch === '}') nest--
+    if (ch === ',' && nest === 0) {
+      params.push(cur.trim())
+      cur = ''
+      continue
+    }
+    cur += ch
+  }
+  if (cur.trim()) params.push(cur.trim())
+  if (params.some((p) => p.startsWith('...'))) return null
+  return params.length
+}
+
 /** 从 handler 形参个数推默认上限；rest 形参返回 null（不设限） */
-export function declaredMaxArgs(fn: (...args: never[]) => unknown, skipFirst = false): number | null {
-  const src = Function.prototype.toString.call(fn)
-  if (/\.\.\.[A-Za-z_$]/.test(src)) return null
-  return Math.max(0, fn.length - (skipFirst ? 1 : 0))
+export function declaredMaxArgs(
+  fn: (...args: never[]) => unknown,
+  skipFirst = false
+): number | null {
+  const count = countDeclaredParams(fn)
+  if (count === null) return null
+  return Math.max(0, count - (skipFirst ? 1 : 0))
 }

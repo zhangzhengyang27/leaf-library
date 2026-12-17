@@ -41,6 +41,31 @@ describe('PhotoRepository · searchPhotos（FTS + LIKE 混合）', () => {
     expect(photos.searchPhotos('12345').map((x) => x.id)).toEqual([b.id])
   })
 
+  it('D-02: getSearchPageRanked 偏移游标分页无重无漏，筛选条件不丢', () => {
+    const created = [] as string[]
+    for (let i = 0; i < 5; i++) created.push(photos.addPhoto(`/cat-${i}.png`).id)
+    photos.setDescription(created[0]!, 'cat')
+    const picked: string[] = []
+    let cursor: string | null = null
+    let total = 0
+    for (let n = 0; n < 10; n++) {
+      const page = photos.getSearchPageRanked({
+        where: 'deleted_at IS NULL',
+        query: 'cat',
+        limit: 2,
+        cursor: cursor ?? undefined
+      })
+      total = page.total
+      picked.push(...page.items.map((p) => p.id))
+      cursor = page.nextCursor
+      if (!cursor) break
+    }
+    expect(total).toBe(5)
+    expect(picked).toHaveLength(5)
+    expect(new Set(picked).size).toBe(5)
+    expect(new Set(picked)).toEqual(new Set(created))
+  })
+
   it('D-02: 相关性把文件名前缀排在标签/描述命中之前', () => {
     const tagged = photos.addPhoto('/other.png')
     photos.updatePhoto(tagged.id, { tags: ['cat'] })

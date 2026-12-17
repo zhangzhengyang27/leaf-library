@@ -3,8 +3,8 @@
  * J-07：preload 契约校验。
  *
  * 只做静态扫描，不启动 Electron：
- * - 主进程侧：ipcMain.handle/on、registerHandlers({...})、registerPhotoHandlers({...})、
- *   registerPrefixedHandlers(prefix, {...}) 注册的通道；
+ * - 主进程侧：ipcMain.handle/on、safeHandle(channel, handler)、registerHandlers({...})、
+ *   registerPhotoHandlers({...})、registerPrefixedHandlers(prefix, {...}) 注册的通道；
  * - preload 侧：ipcRenderer.invoke/send 调用的通道。
  * 任何 invoke/send 目标没有对应主进程处理器即失败，避免“类型里有、运行时没有”的残留。
  */
@@ -19,8 +19,11 @@ const PRELOAD_DIR = join(ROOT, 'src/preload')
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)
-    if (statSync(full).isDirectory()) walk(full, out)
-    else if (full.endsWith('.ts')) out.push(full)
+    if (statSync(full).isDirectory()) {
+      // 只扫生产代码：测试里也会注册用于验证的假通道
+      if (name === '__tests__') continue
+      walk(full, out)
+    } else if (full.endsWith('.ts') && !full.endsWith('.test.ts')) out.push(full)
   }
   return out
 }
@@ -33,14 +36,40 @@ function propName(node) {
   return null
 }
 
-function objectKeys(node) {
+const fnReturnKeys = new Map()
+
+function objectKeys(node, seen = new Set()) {
   if (!node || !ts.isObjectLiteralExpression(node)) return []
   const keys = []
   for (const p of node.properties) {
+    if (ts.isSpreadAssignment(p) && ts.isCallExpression(p.expression)) {
+      const name = calleeText(p.expression.expression)
+      if (fnReturnKeys.has(name) && !seen.has(name)) {
+        seen.add(name)
+        keys.push(...fnReturnKeys.get(name))
+      }
+      continue
+    }
     const n = propName(p.name)
     if (n) keys.push(n)
   }
   return keys
+}
+
+function collectFnReturns(sf) {
+  for (const stmt of sf.statements) {
+    if (!ts.isFunctionDeclaration(stmt) || !stmt.body || !stmt.name) continue
+    const keys = []
+    for (const st of stmt.body.statements) {
+      if (!ts.isReturnStatement(st) || !st.expression || !ts.isObjectLiteralExpression(st.expression)) continue
+      for (const p of st.expression.properties) {
+        if (ts.isSpreadAssignment(p) && ts.isCallExpression(p.expression)) continue
+        const k = propName(p.name)
+        if (k) keys.push(k)
+      }
+    }
+    if (keys.length) fnReturnKeys.set(stmt.name.text, keys)
+  }
 }
 
 function calleeText(expr) {
@@ -70,10 +99,11 @@ function addMain(channel, file) {
 for (const file of walk(MAIN_DIR)) {
   const text = readFileSync(file, 'utf8')
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  collectFnReturns(sf)
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
       const name = calleeText(node.expression)
-      if (name === 'ipcMain.handle' || name === 'ipcMain.on') {
+      if (name === 'ipcMain.handle' || name === 'ipcMain.on' || name === 'safeHandle') {
         const ch = firstStringArg(node)
         if (ch) addMain(ch, file)
       } else if (name === 'registerHandlers' && node.arguments[0]) {

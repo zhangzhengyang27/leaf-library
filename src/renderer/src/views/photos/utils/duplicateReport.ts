@@ -5,6 +5,7 @@
  * 同组图片重新扫描、重新导入后 id 会变，但内容哈希不变，忽略规则仍然有效。
  */
 import type { Photo } from '@renderer/types/photo'
+import { csvCell } from '@shared/csv'
 
 export interface DuplicateReportGroup {
   photos: Photo[]
@@ -30,11 +31,6 @@ export function filterIgnoredGroups<T extends DuplicateReportGroup>(
     else visible.push(group)
   }
   return { visible, ignoredCount }
-}
-
-const csvCell = (value: unknown): string => {
-  const text = value === null || value === undefined ? '' : String(value)
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 export interface DuplicateReportRow {

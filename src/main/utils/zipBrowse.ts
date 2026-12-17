@@ -131,7 +131,11 @@ function splitZipChain(chain: string): string[] {
   return segs
 }
 
-function readEntry(zip: yauzl.ZipFile, entry: yauzl.Entry, maxBytes = MAX_EXTRACT_BYTES): Promise<Buffer> {
+function readEntry(
+  zip: yauzl.ZipFile,
+  entry: yauzl.Entry,
+  maxBytes = MAX_EXTRACT_BYTES
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     zip.openReadStream(entry, (err, stream) => {
       if (err || !stream) {

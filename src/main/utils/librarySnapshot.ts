@@ -27,7 +27,8 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, isAbsolute, join, resolve } from 'node:path'
+import { isInsideOrEqual } from './pathContainment'
 import { sha256File } from '../services/BackupIntegrity'
 
 export const SNAPSHOT_FORMAT = 'leaf-library-snapshot'
@@ -157,8 +158,7 @@ export async function buildSnapshot(options: {
   // 目标目录不能在任一源目录内部，否则 cpSync 会把自己复制进去
   const targetResolved = resolve(target)
   for (const dir of dirs) {
-    const rel = relative(resolve(dir.path), targetResolved)
-    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+    if (isInsideOrEqual(targetResolved, dir.path)) {
       throw new Error(`快照目录不能放在 ${dir.name} 内部`)
     }
   }

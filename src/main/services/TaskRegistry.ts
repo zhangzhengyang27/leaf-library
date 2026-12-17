@@ -144,7 +144,7 @@ export class TaskRegistry {
 
   cancel(id: string): boolean {
     const task = this.tasks.get(id)
-    if (!task || !task.cancellable || task.status !== 'running' && task.status !== 'paused') {
+    if (!task || !task.cancellable || (task.status !== 'running' && task.status !== 'paused')) {
       return false
     }
     task.cancelHandler?.()

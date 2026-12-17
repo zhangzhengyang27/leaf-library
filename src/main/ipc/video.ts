@@ -1,10 +1,10 @@
-import { ipcMain } from 'electron'
 import { detectVideoShots, getVideoShots } from '../services/VideoSceneService'
 
+import { safeHandle } from '../ipc/utils'
 /** D-15：视频镜头/关键帧 */
 export function registerVideoIpcHandlers(): void {
-  ipcMain.handle('video:getShots', (_e, photoId: string) => getVideoShots(String(photoId ?? '')))
-  ipcMain.handle('video:detectShots', async (_e, photoId: string) => {
+  safeHandle('video:getShots', (_e, photoId: string) => getVideoShots(String(photoId ?? '')))
+  safeHandle('video:detectShots', async (_e, photoId: string) => {
     try {
       return { ok: true as const, shots: await detectVideoShots(String(photoId ?? '')) }
     } catch (error) {

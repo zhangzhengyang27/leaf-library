@@ -1,14 +1,15 @@
-import { BrowserWindow, ipcMain } from 'electron'
+import { BrowserWindow } from 'electron'
 import type { PreferencesDataStore } from '../stores/PreferencesDataStore'
 
+import { safeHandle } from '../ipc/utils'
 export function registerPreferencesIpcHandlers(preferencesStore: PreferencesDataStore): void {
   // 获取编辑器设置
-  ipcMain.handle('preferences:getEditorSettings', () => {
+  safeHandle('preferences:getEditorSettings', () => {
     return preferencesStore.getEditorSettings()
   })
 
   // 更新编辑器设置
-  ipcMain.handle(
+  safeHandle(
     'preferences:updateEditorSettings',
     (_event, updates: Partial<import('../stores/PreferencesDataStore').EditorSettings>) => {
       return preferencesStore.updateEditorSettings(updates)
@@ -16,13 +17,13 @@ export function registerPreferencesIpcHandlers(preferencesStore: PreferencesData
   )
 
   // 获取主题设置
-  ipcMain.handle('preferences:getTheme', () => {
+  safeHandle('preferences:getTheme', () => {
     return preferencesStore.getTheme()
   })
 
   // 设置主题。入参白名单校验（审查 P3-21）：任意值曾被持久化并广播给全部窗口，
   // 坏值落库后读取静默回退 auto，用户设置丢失且无告警
-  ipcMain.handle('preferences:setTheme', (_event, theme: 'light' | 'dark' | 'auto') => {
+  safeHandle('preferences:setTheme', (_event, theme: 'light' | 'dark' | 'auto') => {
     if (theme !== 'light' && theme !== 'dark' && theme !== 'auto') {
       throw new Error('invalid theme value')
     }
@@ -37,26 +38,26 @@ export function registerPreferencesIpcHandlers(preferencesStore: PreferencesData
   })
 
   // 获取所有偏好设置
-  ipcMain.handle('preferences:getPreferences', () => {
+  safeHandle('preferences:getPreferences', () => {
     return preferencesStore.getPreferences()
   })
 
   // onboarding 状态
-  ipcMain.handle('preferences:isOnboardingCompleted', () => {
+  safeHandle('preferences:isOnboardingCompleted', () => {
     return preferencesStore.isOnboardingCompleted()
   })
-  ipcMain.handle('preferences:setOnboardingCompleted', () => {
+  safeHandle('preferences:setOnboardingCompleted', () => {
     preferencesStore.setOnboardingCompleted()
   })
-  ipcMain.handle('preferences:resetOnboarding', () => {
+  safeHandle('preferences:resetOnboarding', () => {
     preferencesStore.resetOnboarding()
   })
 
   // onboarding 阶段收藏模块
-  ipcMain.handle('preferences:getFavoriteModules', () => {
+  safeHandle('preferences:getFavoriteModules', () => {
     return preferencesStore.getFavoriteModules()
   })
-  ipcMain.handle('preferences:setFavoriteModules', (_event, ids: string[]) => {
+  safeHandle('preferences:setFavoriteModules', (_event, ids: string[]) => {
     preferencesStore.setFavoriteModules(ids)
   })
 }

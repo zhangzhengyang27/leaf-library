@@ -119,7 +119,8 @@ export function summarizeFilter(rules: SmartAlbumRules): string {
       parts.push(`近似色 ${rules.colorClose.hex}（准确度 ${rules.colorClose.accuracy}）`)
     } else {
       const closeParts = [`近似色 ${rules.colorClose.hex}`]
-      if (extra > 0) closeParts.push(`${rules.colorClose.mode === 'all' ? '全部' : '任一'}辅色 ${extra}`)
+      if (extra > 0)
+        closeParts.push(`${rules.colorClose.mode === 'all' ? '全部' : '任一'}辅色 ${extra}`)
       if (excluded > 0) closeParts.push(`排除 ${excluded} 色`)
       closeParts.push(`准确度 ${rules.colorClose.accuracy}`)
       parts.push(closeParts.join('，'))

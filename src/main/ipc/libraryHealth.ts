@@ -20,6 +20,7 @@ import { thumbnailCacheService } from '../services/ThumbnailCacheService'
 import { photoRepository } from '../db/repos'
 import type { SmartAlbumRules } from '@shared/smartAlbumRules'
 
+import { safeHandle } from '../ipc/utils'
 type HealthIssueView = Pick<
   SmartAlbumRules,
   'missing' | 'thumbFailed' | 'thumbPending' | 'vectorMissing' | 'analysisFailed'
@@ -125,7 +126,7 @@ function dirBytes(dir: string): { bytes: number; count: number } {
 
 export function registerLibraryHealthIpcHandlers(): void {
   ipcMain.removeHandler('libraryHealth:getReport')
-  ipcMain.handle('libraryHealth:getReport', async (): Promise<LibraryHealthReport> => {
+  safeHandle('libraryHealth:getReport', async (): Promise<LibraryHealthReport> => {
     const db = database.handle
     const totalRow = db
       .prepare(
@@ -362,7 +363,7 @@ export function registerLibraryHealthIpcHandlers(): void {
   })
 
   // H-10：数据库完整性体检 / 整理。只读检查可随时跑；optimize 会在关库时也自动跑一次。
-  ipcMain.handle('libraryHealth:checkDb', () => {
+  safeHandle('libraryHealth:checkDb', () => {
     const db = database.handle
     const started = Date.now()
     const integrity = db.pragma('integrity_check') as Array<{ integrity_check: string }>
@@ -393,11 +394,11 @@ export function registerLibraryHealthIpcHandlers(): void {
   })
 
   // H-10：月度自动体检状态 / 手动立即体检（quick_check，不阻塞到 integrity 全扫）
-  ipcMain.handle('libraryHealth:getAutoCheck', () => databaseHealthService.getStatus())
-  ipcMain.handle('libraryHealth:runAutoCheck', () => databaseHealthService.runCheck())
+  safeHandle('libraryHealth:getAutoCheck', () => databaseHealthService.getStatus())
+  safeHandle('libraryHealth:runAutoCheck', () => databaseHealthService.runCheck())
 
   // H-10：VACUUM 阈值策略——空闲页占比 ≥20% 且可回收 ≥20MB 才允许，避免每次小删都重写整库
-  ipcMain.handle('libraryHealth:vacuumDb', () => {
+  safeHandle('libraryHealth:vacuumDb', () => {
     const db = database.handle
     const pageCount = num((db.pragma('page_count', { simple: true }) as number) ?? 0)
     const freelist = num((db.pragma('freelist_count', { simple: true }) as number) ?? 0)
@@ -432,7 +433,7 @@ export function registerLibraryHealthIpcHandlers(): void {
     }
   })
 
-  ipcMain.handle('libraryHealth:optimizeDb', () => {
+  safeHandle('libraryHealth:optimizeDb', () => {
     const db = database.handle
     const started = Date.now()
     db.pragma('optimize')
@@ -449,7 +450,7 @@ export function registerLibraryHealthIpcHandlers(): void {
   })
 
   // H-06：缩略图缓存治理。先清孤儿；给了 maxBytes 再按 mtime 做 LRU。
-  ipcMain.handle('libraryHealth:pruneThumbs', async (_e, opts?: { maxBytes?: number }) => {
+  safeHandle('libraryHealth:pruneThumbs', async (_e, opts?: { maxBytes?: number }) => {
     const svc = getThumbnailService()
     if (!svc) throw new Error('缩略图服务未就绪')
     const maxBytes =
@@ -465,18 +466,18 @@ export function registerLibraryHealthIpcHandlers(): void {
 
   // H-06：容量上限可配 + 缺失缩略图重建
   ipcMain.removeHandler('libraryHealth:getThumbCacheConfig')
-  ipcMain.handle('libraryHealth:getThumbCacheConfig', () => ({
+  safeHandle('libraryHealth:getThumbCacheConfig', () => ({
     limitMb: thumbnailCacheService.getLimitMb(),
     lastAutoPruneAt: thumbnailCacheService.getLastAutoPruneAt()
   }))
   ipcMain.removeHandler('libraryHealth:setThumbCacheLimit')
-  ipcMain.handle('libraryHealth:setThumbCacheLimit', async (_e, mb: number) => {
+  safeHandle('libraryHealth:setThumbCacheLimit', async (_e, mb: number) => {
     const limitMb = thumbnailCacheService.setLimitMb(mb)
     const result = await thumbnailCacheService.run(false)
     return { limitMb, result }
   })
   ipcMain.removeHandler('libraryHealth:rebuildThumbs')
-  ipcMain.handle('libraryHealth:rebuildThumbs', async (_e, limit?: number) =>
+  safeHandle('libraryHealth:rebuildThumbs', async (_e, limit?: number) =>
     thumbnailCacheService.rebuildMissing(limit)
   )
 

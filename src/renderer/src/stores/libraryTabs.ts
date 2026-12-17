@@ -302,9 +302,13 @@ function migrateLegacyFilterFields(tab: Record<string, unknown>): void {
   // 二十九轮 G3 的两个新键同样要归一：旧持久化标签上它们是 undefined，
   // 不归一的话「近似色」档一刷新就掉回色系，形状像没生效
   if (tab.colorMatch !== 'close') tab.colorMatch = 'bucket'
-  const legacyClose = tab.colorClose as
-    | { hex?: unknown; accuracy?: unknown; colors?: unknown; exclude?: unknown; mode?: unknown }
-    | null
+  const legacyClose = tab.colorClose as {
+    hex?: unknown
+    accuracy?: unknown
+    colors?: unknown
+    exclude?: unknown
+    mode?: unknown
+  } | null
   if (
     !legacyClose ||
     typeof legacyClose.hex !== 'string' ||

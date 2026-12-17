@@ -36,6 +36,28 @@ export function sanitizeIpcMessage(err: unknown): string {
 }
 
 /**
+ * 裸 `ipcMain.handle` 的统一替代（审查 2026-12-17 P1）。
+ *
+ * 此前只有 photos/deepseek/notifications/screenshots 走 registerHandlers/registerPrefixedHandlers，
+ * 其余约 170 个通道直接 `ipcMain.handle`：异常带着完整绝对路径原样进渲染层，
+ * 多余实参也不拦截。这里与 registerHandlers 同口径：统一 log + 脱敏 + 形参个数兜底，
+ * 并先 removeHandler 防重复注册。
+ */
+export function safeHandle(channel: string, handler: IpcHandler): void {
+  const maxArgs = declaredMaxArgs(handler, true)
+  ipcMain.removeHandler(channel)
+  ipcMain.handle(channel, async (event, ...args) => {
+    try {
+      const checked = maxArgs === null ? args : validateIpcArity(channel, maxArgs, args)
+      return await handler(event, ...checked)
+    } catch (err) {
+      log.error('ipc', `${channel} failed`, err)
+      throw sanitizeError(err)
+    }
+  })
+}
+
+/**
  * 批量注册 IPC 处理器，减少样板代码。
  * 先移除已有 handler 防止重复注册报错。
  * 统一错误包装：log 原始错误，向渲染层抛脱敏后的错误。

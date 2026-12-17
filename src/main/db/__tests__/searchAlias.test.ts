@@ -22,6 +22,17 @@ describe('D-04 搜索别名与纠错', () => {
     expect(nearestWord('zzzz', ['photo'])).toBeNull()
   })
 
+  it('文件名分隔段各自产出拼音别名（分段命中）', () => {
+    const aliases = pinyinAliases('素材-000123-城市夜景')
+    expect(aliases).toContain('chengshiyejing')
+    expect(aliases).toContain('csyj')
+    expect(aliases).toContain('sucai')
+    expect(aliases).toContain('sc')
+    const city = photos.addPhoto('/素材-000123-城市夜景.png')
+    expect(photos.searchPhotos('chengshi').map((p) => p.id)).toEqual([city.id])
+    expect(photos.searchPhotos('csyj').map((p) => p.id)).toEqual([city.id])
+  })
+
   it('中文文件名可被拼音全拼/首字母命中', () => {
     const city = photos.addPhoto('/城市夜景.png')
     expect(photos.searchPhotos('chengshi').map((p) => p.id)).toEqual([city.id])

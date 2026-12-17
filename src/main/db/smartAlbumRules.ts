@@ -460,9 +460,7 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
   // A-05：库体检问题项可直接下推成临时智能夹。三者都只读，不改任何标记。
   if (rules.missing) conds.push('missing_at IS NOT NULL')
   if (rules.vectorMissing) {
-    conds.push(
-      `NOT EXISTS (SELECT 1 FROM photo_vectors pv WHERE pv.photo_id = photo_photos.id)`
-    )
+    conds.push(`NOT EXISTS (SELECT 1 FROM photo_vectors pv WHERE pv.photo_id = photo_photos.id)`)
   }
   if (rules.analysisFailed) conds.push(`analysis_status LIKE '%"state":"failed"%'`)
 

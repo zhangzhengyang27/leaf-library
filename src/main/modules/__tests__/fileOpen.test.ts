@@ -25,10 +25,7 @@ describe('K-05 文件关联 argv 解析', () => {
     writeFileSync(png, 'x')
     writeFileSync(txt, 'x')
     mkdirSync(sub)
-    const paths = filePathsFromArgv(
-      ['--flag', dir, sub, txt, png, png, 'leaf://item/x'],
-      dir
-    )
+    const paths = filePathsFromArgv(['--flag', dir, sub, txt, png, png, 'leaf://item/x'], dir)
     expect(paths).toEqual([png])
   })
 

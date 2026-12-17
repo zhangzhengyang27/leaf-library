@@ -13,7 +13,8 @@
 
 import { dialog, app, BrowserWindow } from 'electron'
 import { existsSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs'
-import { join, relative, isAbsolute, resolve } from 'node:path'
+import { join } from 'node:path'
+import { isInsideOrEqual } from '../utils/pathContainment'
 import { database } from './database'
 import { log } from '../services/LogService'
 import { decryptBackupFile, isEncryptedBackupFile } from '../services/BackupEncryption'
@@ -39,7 +40,11 @@ function snapshotSourceDirs(): SnapshotSourceDir[] {
     { name: 'wallpaper', path: activeSubdir('wallpaper') },
     { name: 'bookmarks', path: activeSubdir('bookmarks') },
     { name: 'clips', path: activeSubdir('clips') },
-    { name: 'converted', path: activeSubdir('converted') }
+    { name: 'converted', path: activeSubdir('converted') },
+    // 与 LibraryMigrationService.LIBRARY_SUBDIRS 对齐：裁切参数/转写/外部编辑结果也是用户数据
+    { name: 'crops', path: activeSubdir('crops') },
+    { name: 'transcripts', path: activeSubdir('transcripts') },
+    { name: 'external-edits', path: activeSubdir('external-edits') }
   ]
 }
 
@@ -122,8 +127,7 @@ export async function restoreLibrarySnapshot(getMainWindow: () => BrowserWindow 
 
   // 快照不能在将被替换的目录里，否则恢复时会把源目录改名
   for (const dir of snapshotSourceDirs()) {
-    const rel = relative(resolve(dir.path), resolve(snapshotDir))
-    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+    if (isInsideOrEqual(snapshotDir, dir.path)) {
       throw new Error(`快照目录位于 ${dir.name} 内，请先移动到库外再恢复`)
     }
   }
@@ -247,7 +251,7 @@ export async function importDb(getMainWindow: () => BrowserWindow | null): Promi
     if (isEncryptedBackupFile(src)) {
       tempDir = mkdtempSync(join(app.getPath('temp'), 'leaf-db-import-'))
       sourcePath = join(tempDir, 'decrypted.db')
-      decryptBackupFile(src, sourcePath)
+      await decryptBackupFile(src, sourcePath)
       integrityText += '；加密备份已用本机系统密钥解出'
     } else if (/\.gz$/i.test(src)) {
       tempDir = mkdtempSync(join(app.getPath('temp'), 'leaf-db-import-'))

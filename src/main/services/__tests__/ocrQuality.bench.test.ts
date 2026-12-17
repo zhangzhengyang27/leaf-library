@@ -54,14 +54,18 @@ describe.skipIf(!RUN)('D-12 OCR 中英混排基准', () => {
       const { data } = await worker.recognize(base)
       const text = String(data.text ?? '')
       const acc = accuracy('素材库 2026 年度报告 Invoice total 1280 USD 发票金额 1280 元', text)
-      console.log(`[OCR bench] confidence=${data.confidence} accuracy=${(acc * 100).toFixed(1)}% text=${JSON.stringify(text.trim())}`)
+      console.log(
+        `[OCR bench] confidence=${data.confidence} accuracy=${(acc * 100).toFixed(1)}% text=${JSON.stringify(text.trim())}`
+      )
       expect(acc).toBeGreaterThanOrEqual(0.9)
 
       const rotated = await sharp(base).rotate(90).png().toBuffer()
       const upright = await sharp(rotated).rotate(270).png().toBuffer()
       const r2 = await worker.recognize(upright)
       const rotatedText = compact(String(r2.data.text ?? ''))
-      console.log(`[OCR bench] rotated-corrected confidence=${r2.data.confidence} text=${JSON.stringify(rotatedText)}`)
+      console.log(
+        `[OCR bench] rotated-corrected confidence=${r2.data.confidence} text=${JSON.stringify(rotatedText)}`
+      )
       expect(rotatedText).toContain('发票')
     } finally {
       await worker.terminate()

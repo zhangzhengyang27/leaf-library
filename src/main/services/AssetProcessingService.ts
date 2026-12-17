@@ -419,6 +419,12 @@ export class AssetProcessingService {
         this.notify(photoId, 'failed')
         return
       }
+      // 已处理完成（thumb_status=1）：重复入队直接短路，避免再次完整解码/EXIF/pHash/md5；
+      // 需要重算的入口（如替换文件）会先把状态重置为 0。
+      if (photo.thumbStatus === 1) {
+        this.notify(photoId, 'done')
+        return
+      }
       if (!existsSync(photo.filePath)) {
         console.warn(`[AssetProcessing] file missing, skip: ${photo.filePath}`)
         photos.setThumbStatus(photoId, 2, '源文件不存在')

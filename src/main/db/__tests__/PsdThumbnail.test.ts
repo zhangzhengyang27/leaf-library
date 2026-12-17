@@ -135,8 +135,7 @@ describe('PsdThumbnail.extractPsdThumbnail', () => {
     const width = 3
     const height = 2
     const rgb = Buffer.from([
-      255, 0, 0, 0, 255, 0, 0, 0, 255,
-      255, 255, 0, 0, 255, 255, 255, 0, 255
+      255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 0, 0, 255, 255, 255, 0, 255
     ])
     const dir = mkdtempSync(join(tmpdir(), 'leaf-psd-test-'))
     const psdPath = join(dir, 'composite.psd')

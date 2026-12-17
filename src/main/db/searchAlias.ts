@@ -109,25 +109,58 @@ export function synonymVariants(query: string): string[] {
 export function pinyinAliases(text: string | null | undefined): string[] {
   if (!text) return []
   const src = String(text).slice(0, 200)
+  const clean = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const aliasesOfParts = (parts: string[]): string[] => {
+    const filtered = parts.filter((s) => s.length > 0)
+    if (filtered.length === 0) return []
+    const full = filtered.join('')
+    const initials = filtered.map((s) => s[0]).join('')
+    return [...new Set([full, initials])].filter((t) => t.length >= 2)
+  }
+  const aliasesOf = (part: string): string[] => {
+    if (!part) return []
+    try {
+      const arr = pinyin(part, { toneType: 'none', type: 'array' }) as string[]
+      return aliasesOfParts(arr.map(clean))
+    } catch {
+      return []
+    }
+  }
+  // 文件名里的“素材-000123-城市夜景”按分隔符拆段：每段各出一份拼音，
+  // 这样 chengshi 能命中段首，而不是只能从整个文件名开头匹配。
+  // 优化：pinyin(src) 返回与码点一一对齐的数组，一次调用后按段切片复用，
+  // 不再对整串 + 每个分段重复调用 pinyin-pro（N 段原先要 N+1 次）。
+  const codePoints = [...src]
+  const segments: string[][] = []
   try {
     const arr = pinyin(src, { toneType: 'none', type: 'array' }) as string[]
-    const parts = arr
-      .map((s) => s.toLowerCase().replace(/[^a-z0-9]/g, ''))
-      .filter((s) => s.length > 0)
-    if (parts.length === 0) return []
-    const full = parts.join('')
-    const initials = parts.map((s) => s[0]).join('')
-    return [...new Set([full, initials])].filter((t) => t.length >= 2)
+    if (arr.length === codePoints.length) {
+      let current: string[] = []
+      for (let i = 0; i < codePoints.length; i += 1) {
+        if (/[\p{L}\p{N}]/u.test(codePoints[i]!)) {
+          current.push(clean(arr[i]!))
+        } else if (current.length > 0) {
+          segments.push(current)
+          current = []
+        }
+      }
+      if (current.length > 0) segments.push(current)
+      const out = new Set<string>(aliasesOfParts(arr.map(clean)))
+      for (const seg of segments) for (const alias of aliasesOfParts(seg)) out.add(alias)
+      return [...out]
+    }
   } catch {
-    return []
+    /* 落到逐段调用兜底 */
   }
+  const fallbackSegments = src.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const out = new Set<string>(aliasesOf(src))
+  for (const segment of fallbackSegments) for (const alias of aliasesOf(segment)) out.add(alias)
+  return [...out]
 }
 
 /** 查询词折成 bigram/别名 FTS 的 token：去掉空白与标点，保留字母数字汉字 */
 export function queryToken(text: string): string {
-  return [...text.normalize('NFKC').toLowerCase()]
-    .filter((c) => /[\p{L}\p{N}]/u.test(c))
-    .join('')
+  return [...text.normalize('NFKC').toLowerCase()].filter((c) => /[\p{L}\p{N}]/u.test(c)).join('')
 }
 
 /** 零结果时的轻量纠错：与候选词编辑距离 ≤1（仅 ASCII，长度 ≥4） */

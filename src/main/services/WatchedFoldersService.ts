@@ -233,7 +233,12 @@ export class WatchedFoldersService {
     try {
       const added = this.photos.addPhotos(files)
       const processing = getAssetProcessingRef()
-      for (const p of added) processing?.enqueue(p.id)
+      // addPhotos 会把已在库/已跳过的素材也返回（其 filePath），只入队本次新增（待处理）
+      // 的条目；否则每次文件事件都会把整个监控目录（最多 SCAN_LIMIT 张）重新算一遍
+      // 缩略图/EXIF/pHash/整文件 md5。
+      for (const p of added) {
+        if (p.thumbStatus === 0) processing?.enqueue(p.id)
+      }
     } catch (err) {
       // scan 由 scheduleScan 的 void 调用驱动：不接住会成为 unhandled rejection
       console.error('[WatchedFolders] import failed:', folder, err)

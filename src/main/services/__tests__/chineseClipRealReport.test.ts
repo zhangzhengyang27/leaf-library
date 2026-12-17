@@ -14,7 +14,11 @@ const report = JSON.parse(
   queries: { hits: number; misses: number }
   metrics: { top1: number; top5: number }
   recommendedThreshold: number
-  thresholdSweep: Array<{ threshold: number; missFalsePositiveRate: number; hitTop1PassRate: number }>
+  thresholdSweep: Array<{
+    threshold: number
+    missFalsePositiveRate: number
+    hitTop1PassRate: number
+  }>
   rows: Array<{ id: string; expect: string | null; top1Category: string; top1Score: number }>
 }
 
@@ -30,12 +34,8 @@ describe('E-20 真实照片 CLIP 评估集', () => {
     const atDefault = report.thresholdSweep.find((s) => s.threshold === 0.41)!
     expect(atDefault.missFalsePositiveRate).toBe(0)
     expect(atDefault.hitTop1PassRate).toBe(1)
-    const minHit = Math.min(
-      ...report.rows.filter((r) => r.expect).map((r) => r.top1Score)
-    )
-    const maxMiss = Math.max(
-      ...report.rows.filter((r) => !r.expect).map((r) => r.top1Score)
-    )
+    const minHit = Math.min(...report.rows.filter((r) => r.expect).map((r) => r.top1Score))
+    const maxMiss = Math.max(...report.rows.filter((r) => !r.expect).map((r) => r.top1Score))
     expect(minHit).toBeGreaterThan(0.41)
     expect(maxMiss).toBeLessThan(0.41)
   })

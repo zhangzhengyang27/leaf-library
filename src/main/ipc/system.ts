@@ -8,7 +8,7 @@
  * 后续可以加：版本、平台、locale、磁盘占用等。
  */
 
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, shell } from 'electron'
 import { existsSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -18,6 +18,7 @@ import { isOpenPathAllowed } from '../utils/pathPolicy'
 import { collectPerfStats } from '../services/PerfStatsService'
 import { detectFfmpegCapabilities } from '../utils/ffmpeg'
 
+import { safeHandle } from '../ipc/utils'
 export interface SystemInfo {
   userDataPath: string
   dbPath: string
@@ -59,18 +60,18 @@ function showSharePanel(paths: string[]): boolean {
 }
 
 export function registerSystemInfoIpcHandlers(): void {
-  ipcMain.handle('system:info', (): SystemInfo => readSystemInfo())
+  safeHandle('system:info', (): SystemInfo => readSystemInfo())
 
   // H-11：本地性能面板（内存/CPU/库体积/素材数），点刷新才采样。
-  ipcMain.handle('system:getPerfStats', () => collectPerfStats(database.handle, database.path()))
+  safeHandle('system:getPerfStats', () => collectPerfStats(database.handle, database.path()))
 
   // F-08：FFmpeg 版本与 AV1/HDR 能力（设置页展示，失败不抛）
-  ipcMain.handle('system:ffmpegInfo', () => detectFfmpegCapabilities())
+  safeHandle('system:ffmpegInfo', () => detectFfmpegCapabilities())
 
   // F7：剪藏扩展目录（引导安装/访达定位用）；打包产物未含时返回 null。
   // 打包后 extension/chrome 经 extraResources 落在 resources/extension，
   // app.asar 内路径 Finder/Chrome 均无法加载（审查 P2-30）
-  ipcMain.handle('system:getExtensionDir', (): string | null => {
+  safeHandle('system:getExtensionDir', (): string | null => {
     const candidates = app.isPackaged
       ? [join(process.resourcesPath, 'extension'), join(app.getAppPath(), 'extension', 'chrome')]
       : [join(app.getAppPath(), 'extension', 'chrome')]
@@ -80,7 +81,7 @@ export function registerSystemInfoIpcHandlers(): void {
     return null
   })
 
-  ipcMain.handle('system:openPath', (_e, p: string): boolean => {
+  safeHandle('system:openPath', (_e, p: string): boolean => {
     if (!p) return false
     if (!existsSync(p)) {
       log.warn('systemInfo', `openPath: not found ${p}`)
@@ -95,8 +96,20 @@ export function registerSystemInfoIpcHandlers(): void {
   })
 
   // 六期：书签打开原链接（仅放行 http/https，防恶意协议）
-  ipcMain.handle('system:shareFiles', (_e, paths: string[]): boolean => showSharePanel(paths))
-  ipcMain.handle('system:openExternal', (_e, url: string): boolean => {
+  safeHandle('system:shareFiles', (_e, paths: unknown): boolean => {
+    if (!Array.isArray(paths) || paths.length === 0 || paths.length > 50) return false
+    const valid = paths.filter(
+      (p): p is string =>
+        typeof p === 'string' &&
+        p.length > 0 &&
+        p.length <= 4096 &&
+        existsSync(p) &&
+        isOpenPathAllowed(p)
+    )
+    if (valid.length === 0) return false
+    return showSharePanel(valid)
+  })
+  safeHandle('system:openExternal', (_e, url: string): boolean => {
     if (!/^https?:\/\//i.test(url ?? '')) return false
     void shell.openExternal(url)
     return true
@@ -105,7 +118,7 @@ export function registerSystemInfoIpcHandlers(): void {
   // 十八轮 P3：在其它应用打开——弹出应用选择器（macOS 选 .app），返回应用路径。
   // 选中的路径记入会话白名单，openWith/revealInApp 只放行白名单内的 appPath（审查 P1-4）
   const sessionAllowedApps = new Set<string>()
-  ipcMain.handle('system:pickApp', async (): Promise<string | null> => {
+  safeHandle('system:pickApp', async (): Promise<string | null> => {
     const options: Electron.OpenDialogOptions = {
       title: '选择应用',
       properties: ['openFile'],
@@ -129,7 +142,7 @@ export function registerSystemInfoIpcHandlers(): void {
   // 渲染层传入恶意字符串即可执行任意命令（RCE）。
   // filePath 过白名单 + appPath 必须来自 pickApp/KNOWN_FILE_MANAGERS 白名单：
   // 否则 XSS 可拿 Terminal.app 打开任意脚本 = 变相 RCE（审查 P1-4）。
-  ipcMain.handle('system:openWith', (_e, filePath: string, appPath: string): boolean => {
+  safeHandle('system:openWith', (_e, filePath: string, appPath: string): boolean => {
     if (
       !filePath ||
       !appPath ||
@@ -183,7 +196,7 @@ export function registerSystemInfoIpcHandlers(): void {
   for (const fm of KNOWN_FILE_MANAGERS) {
     if (existsSync(fm.appPath)) sessionAllowedApps.add(fm.appPath)
   }
-  ipcMain.handle('system:listFileManagers', (): Array<{ name: string; appPath: string }> => {
+  safeHandle('system:listFileManagers', (): Array<{ name: string; appPath: string }> => {
     return KNOWN_FILE_MANAGERS.filter((fm) => existsSync(fm.appPath)).map((fm) => ({
       name: fm.name,
       appPath: fm.appPath
@@ -191,7 +204,7 @@ export function registerSystemInfoIpcHandlers(): void {
   })
 
   // 十八轮 P3：在指定文件管理器中显示文件所在位置（打开所在文件夹并选中文件）
-  ipcMain.handle('system:revealInApp', (_e, filePath: string, appPath: string): boolean => {
+  safeHandle('system:revealInApp', (_e, filePath: string, appPath: string): boolean => {
     if (
       !filePath ||
       !appPath ||

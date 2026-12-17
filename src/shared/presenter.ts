@@ -18,12 +18,7 @@ export interface PresenterState {
 
 export type PresenterCommand = 'prev' | 'next' | 'toggle' | 'close'
 
-export const PRESENTER_COMMANDS: readonly PresenterCommand[] = [
-  'prev',
-  'next',
-  'toggle',
-  'close'
-]
+export const PRESENTER_COMMANDS: readonly PresenterCommand[] = ['prev', 'next', 'toggle', 'close']
 
 export function isPresenterCommand(value: unknown): value is PresenterCommand {
   return typeof value === 'string' && (PRESENTER_COMMANDS as readonly string[]).includes(value)

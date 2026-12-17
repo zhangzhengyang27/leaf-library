@@ -123,6 +123,21 @@ describe('Eagle 互操作', () => {
     expect(lib.invalid).toHaveLength(1)
   })
 
+  it('metadata 的 name/ext 带 ../ 不能逃出 .info 目录（路径穿越进 invalid）', async () => {
+    const root = join(dir, 'evil-lib')
+    mkdirSync(join(root, 'images', 'evil.info'), { recursive: true })
+    writeFileSync(join(root, 'metadata.json'), JSON.stringify({ folders: [], tags: [] }))
+    // 目录外放一个诱饵文件：旧实现会解析 ../escape.png 并把它当素材导入
+    writeFileSync(join(root, 'images', 'escape.png'), Buffer.from('decoy'))
+    writeFileSync(
+      join(root, 'images', 'evil.info', 'metadata.json'),
+      JSON.stringify({ id: 'evil', name: '../escape', ext: 'png', folders: [] })
+    )
+    const lib = await readEagleLibrary(root)
+    expect(lib.items).toHaveLength(0)
+    expect(lib.invalid.some((x) => x.path.includes('evil'))).toBe(true)
+  })
+
   it('扁平 parent 指针也能还原层级', () => {
     const flat = flattenEagleFolders([
       { id: 'a', name: 'A', parent: 'b' },

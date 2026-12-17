@@ -7,11 +7,10 @@
  * - 选中多张：切换为「批量编辑」态，统一应用标签 / 评分 / 备注（调用既有批量 action）。
  * 默认随选中态展开，关闭即清空选择。
  */
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import PluginSandbox from '@components/plugins/PluginSandbox.vue'
 import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
-import { Map as MLMap, Marker } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Photo } from '../../../types/photo'
 import { KIND_LABELS, isEditableImageFile } from '@shared/assetTypes'
@@ -34,6 +33,19 @@ import {
   normalizeSectionOrder,
   type InspectorSectionId
 } from './inspectorSectionOrder'
+import {
+  fmtSize,
+  fmtDate,
+  fmtDuration,
+  pureNameOf,
+  extWithDotOf,
+  extLabel,
+  buildExifRows,
+  buildAdvancedRows,
+  hasGpsOf,
+  downloadAnnotations
+} from './photoInspectorHelpers'
+import { useInspectorMiniMap } from './useInspectorMiniMap'
 
 /**
  * 代码审查 P0-11：props 从 photoIds（内部再 find）改为直接接收 Photo[]，
@@ -226,27 +238,6 @@ function toggleRating(r: number): void {
   void setRating(single.value?.rating === r ? 0 : r)
 }
 
-function fmtSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
-function fmtDate(ms?: number, full = false): string {
-  if (!ms) return '—'
-  const d = new Date(ms)
-  // 十五轮 B7：对齐 Eagle 斜杠式 `YYYY/MM/DD HH:mm`（R5 高级模式补秒）
-  const p = (n: number): string => String(n).padStart(2, '0')
-  const ymd = `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`
-  const hms = `${p(d.getHours())}:${p(d.getMinutes())}${full ? `:${p(d.getSeconds())}` : ''}`
-  return `${ymd} ${hms}`
-}
-function fmtDuration(ms?: number): string {
-  if (!ms) return '—'
-  const s = Math.round(ms / 1000)
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
-
 async function saveDescription(): Promise<void> {
   if (!single.value) return
   await actions.handleSetDescription(single.value.id, descDraft.value.trim())
@@ -269,15 +260,6 @@ async function setRating(r: number): Promise<void> {
 // —— 三轮 G11：Eagle 式检查器结构（就地名称/置顶/导出）——
 
 /** 十五轮 B6：Eagle 名称框只显纯名，扩展名在预览徽标上；保存时自动拼回 */
-function pureNameOf(fileName: string): string {
-  const i = fileName.lastIndexOf('.')
-  return i > 0 ? fileName.slice(0, i) : fileName
-}
-function extWithDotOf(fileName: string): string {
-  const i = fileName.lastIndexOf('.')
-  return i > 0 ? fileName.slice(i) : ''
-}
-
 /** 名称就地编辑草稿（Eagle：名称 textarea 直接可编辑） */
 const nameDraft = ref('')
 watch(
@@ -413,45 +395,8 @@ async function removeAnnotation(id: string): Promise<void> {
 /** B-10：当前素材标注导出（JSON 归档 / CSV 给表格）；字段与 PhotoAnnotation 对齐 */
 function exportAnnotations(format: 'json' | 'csv'): void {
   const p = single.value
-  if (!p || annotations.value.length === 0) return
-  const base = p.fileName.replace(/\.[^.]+$/, '') || 'photo'
-  let body = ''
-  let mime = 'application/json'
-  if (format === 'json') {
-    body = JSON.stringify(
-      {
-        photoId: p.id,
-        fileName: p.fileName,
-        exportedAt: new Date().toISOString(),
-        annotations: annotations.value
-      },
-      null,
-      2
-    )
-  } else {
-    mime = 'text/csv;charset=utf-8'
-    const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`
-    const rows: Array<Array<string | number>> = [
-      ['id', 'body', 'rect', 'atMs', 'createdAt', 'updatedAt']
-    ]
-    for (const a of annotations.value) {
-      rows.push([
-        a.id,
-        a.body,
-        a.rect ? `${a.rect.x},${a.rect.y},${a.rect.w},${a.rect.h}` : '',
-        a.atMs ?? '',
-        new Date(a.createdAt).toISOString(),
-        new Date(a.updatedAt).toISOString()
-      ])
-    }
-    body = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\r\n')
-  }
-  const url = URL.createObjectURL(new Blob([body], { type: mime }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${base}-annotations.${format}`
-  a.click()
-  URL.revokeObjectURL(url)
+  if (!p) return
+  downloadAnnotations(p, annotations.value, format)
 }
 
 // —— 检查器 ↔ 预览 overlay 选中联动（写端在 useAnnotationOverlay / 读端在两端模板）——// 预览关着时 hover/click 只高亮列表项自身（不去开预览）；预览开着时共享单例里的 id
@@ -533,11 +478,6 @@ const kindBadge = computed(() => {
 })
 
 /** 基本信息 · 格式（扩展名） */
-function extLabel(p: Photo): string {
-  const i = p.fileName.lastIndexOf('.')
-  return i >= 0 ? p.fileName.slice(i + 1).toUpperCase() : '—'
-}
-
 // —— 批量编辑 ——
 async function applyBatchTag(): Promise<void> {
   if (!newBatchTag.value.trim()) return
@@ -565,68 +505,17 @@ async function applyBatchDescription(): Promise<void> {
 
 // —— 阶段 4.2 · EXIF 区块 ——
 
-const hasExif = computed(() => {
-  const p = single.value
-  if (!p) return false
-  return Boolean(
-    p.cameraModel ||
-    p.lensModel ||
-    p.iso ||
-    p.aperture ||
-    p.shutter ||
-    p.focalLength ||
-    hasGps.value
-  )
-})
+const hasGps = computed(() => hasGpsOf(single.value))
 
-/** 合法坐标含 0（赤道/本初子午线），必须用 != null 判断 */
-const hasGps = computed(() => {
-  const p = single.value
-  return p != null && p.latitude != null && p.longitude != null
-})
+const hasExif = computed(() => buildExifRows(single.value, props.expanded).length > 0)
 
-const exifRows = computed<Array<{ label: string; value: string }>>(() => {
-  const p = single.value
-  if (!p) return []
-  const rows: Array<{ label: string; value: string }> = []
-  if (p.takenAt) rows.push({ label: '拍摄', value: fmtDate(p.takenAt, props.expanded) })
-  if (p.cameraModel) rows.push({ label: '相机', value: p.cameraModel })
-  if (p.lensModel) rows.push({ label: '镜头', value: p.lensModel })
-  if (p.iso) rows.push({ label: 'ISO', value: String(p.iso) })
-  if (p.aperture) rows.push({ label: '光圈', value: `f/${p.aperture}` })
-  if (p.shutter) rows.push({ label: '快门', value: p.shutter })
-  if (p.focalLength) rows.push({ label: '焦距', value: `${p.focalLength}mm` })
-  if (hasGps.value) {
-    rows.push({
-      label: 'GPS',
-      value: `${p.latitude!.toFixed(props.expanded ? 6 : 4)}, ${p.longitude!.toFixed(
-        props.expanded ? 6 : 4
-      )}`
-    })
-  }
-  return rows
-})
+const exifRows = computed<Array<{ label: string; value: string }>>(() =>
+  buildExifRows(single.value, props.expanded)
+)
 
-/** R5 高级模式：250px 窄栏常态放不下、也不该占位的排障字段 */
-const advancedRows = computed<Array<{ label: string; value: string; reveal?: boolean }>>(() => {
-  const p = single.value
-  if (!p || !props.expanded) return []
-  const rows: Array<{ label: string; value: string; reveal?: boolean }> = [
-    { label: '文件路径', value: p.filePath }
-  ]
-  // D-020 后拷贝行的 file_path 只是库里那份副本；用户真正想跳的是它在磁盘上的出处，
-  // 所以这行多给一颗「显示」（主进程按 source_path 过白名单，不是任意路径）
-  if (p.sourcePath) rows.push({ label: '原始路径', value: p.sourcePath, reveal: true })
-  if (p.width && p.height) {
-    rows.push({
-      label: '像素总数',
-      value: `${((p.width * p.height) / 1e6).toFixed(1)} MP`
-    })
-  }
-  if (p.phash) rows.push({ label: '感知哈希', value: p.phash })
-  if (p.hash) rows.push({ label: '内容哈希', value: p.hash })
-  return rows
-})
+const advancedRows = computed<Array<{ label: string; value: string; reveal?: boolean }>>(() =>
+  buildAdvancedRows(single.value, props.expanded)
+)
 
 // —— ⑤ 检查器区块折叠记忆（Eagle 4.0：区块可折叠并记住状态） ——
 // 必须先于下方迷你地图 watch 声明：该 watch 依赖 inspectorCollapsed.exif 且 immediate
@@ -699,88 +588,16 @@ function resetInspectorOrder(): void {
 
 const tabs = useLibraryTabs()
 const { theme } = useTheme()
-const miniMapEl = ref<HTMLDivElement | null>(null)
-let miniMap: MLMap | null = null
-
-/** 城市标签（Nominatim 反查，失败静默） */
-const cityLabel = ref('')
-
-function isDarkNow(): boolean {
-  if (theme.value === 'dark') return true
-  if (theme.value === 'light') return false
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-}
-
-function destroyMiniMap(): void {
-  miniMap?.remove()
-  miniMap = null
-}
-
-function initMiniMap(): void {
-  const p = single.value
-  if (!miniMapEl.value || !p || p.latitude == null || p.longitude == null) return
-  destroyMiniMap()
-  const tile = isDarkNow() ? 'dark_all' : 'light_all'
-  miniMap = new MLMap({
-    container: miniMapEl.value,
-    style: {
-      version: 8,
-      sources: {
-        carto: {
-          type: 'raster',
-          tiles: [
-            `https://a.basemaps.cartocdn.com/${tile}/{z}/{x}/{y}@2x.png`,
-            `https://b.basemaps.cartocdn.com/${tile}/{z}/{x}/{y}@2x.png`,
-            `https://c.basemaps.cartocdn.com/${tile}/{z}/{x}/{y}@2x.png`
-          ],
-          tileSize: 256,
-          attribution: '© OpenStreetMap contributors © CARTO',
-          maxzoom: 20
-        }
-      },
-      layers: [{ id: 'basemap', type: 'raster', source: 'carto' }]
-    },
-    center: [p.longitude, p.latitude],
-    zoom: 10,
-    // 小地图仅供定位，禁用交互让点击落到覆盖层（跳地图视图）
-    interactive: false,
-    attributionControl: false
-  })
-  miniMap.on('load', () => {
-    if (!miniMap) return
-    new Marker({ color: '#10b981' })
-      .setLngLat([p.longitude as number, p.latitude as number])
-      .addTo(miniMap)
-  })
-}
+const { miniMapEl, cityLabel } = useInspectorMiniMap({
+  single,
+  hasGps,
+  inspectorCollapsed,
+  theme
+})
 
 function openInMapView(): void {
   tabs.setView('map', '地图')
 }
-
-// 选中项 / GPS / EXIF 折叠态变化时重建迷你地图并反查城市（审查 P2-14：
-// 旧 watch 依赖缺折叠态——折叠后容器 v-if 卸载导致旧 maplibre 实例泄漏、
-// 重新展开后地图永久空白）
-watch(
-  () => [single.value?.id, hasGps.value, inspectorCollapsed.value.exif] as const,
-  async ([id, gps, exifOpen]) => {
-    cityLabel.value = ''
-    if (!id || !gps || !exifOpen) {
-      destroyMiniMap()
-      return
-    }
-    const p = single.value
-    await nextTick()
-    initMiniMap()
-    if (p?.latitude == null || p?.longitude == null) return
-    const info = await window.api.photos.reverseGeocode(p.latitude, p.longitude).catch(() => null)
-    // 异步期间可能已切换选中项
-    if (info && single.value?.id === id) cityLabel.value = info.city
-  },
-  { immediate: true }
-)
-
-onUnmounted(destroyMiniMap)
 
 // —— 阶段 4.2 · 操作区 ——
 
@@ -1431,9 +1248,7 @@ function pickWallpaper(event: MouseEvent): void {
                 <span
                   v-if="single.ocrConfidence !== undefined"
                   class="text-[10px]"
-                  :class="
-                    single.ocrConfidence < ocrThreshold ? 'text-warning' : 'text-fg-muted'
-                  "
+                  :class="single.ocrConfidence < ocrThreshold ? 'text-warning' : 'text-fg-muted'"
                   :title="`OCR 置信度 ${single.ocrConfidence}%（设置页阈值 ${ocrThreshold}%）`"
                 >
                   {{ single.ocrConfidence }}%{{

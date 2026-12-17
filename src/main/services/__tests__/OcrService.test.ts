@@ -2,11 +2,7 @@
  * D-12：OCR 语言/置信度归一与旋转择优。不启动 tesseract worker。
  */
 import { describe, expect, it } from 'vitest'
-import {
-  OcrService,
-  normalizeMinConfidence,
-  normalizeOcrLanguages
-} from '../OcrService'
+import { OcrService, normalizeMinConfidence, normalizeOcrLanguages } from '../OcrService'
 
 function fakePrefs(init: Record<string, string> = {}): {
   get: (k: string) => string | null

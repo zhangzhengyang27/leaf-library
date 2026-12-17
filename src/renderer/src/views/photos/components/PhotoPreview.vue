@@ -1309,29 +1309,19 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@composables/useToast'
-import { useContextMenu, type MenuItem } from '@composables/useContextMenu'
-import {
-  isArchiveFile,
-  isFontFile,
-  isPlayableVideoFile,
-  isTextFile,
-  OFFICE_DOC_EXTENSIONS
-} from '@shared/assetTypes'
+import { useContextMenu } from '@composables/useContextMenu'
+import { isFontFile, isPlayableVideoFile, isTextFile } from '@shared/assetTypes'
 import { hasAiWorthyText } from '@shared/ocrText'
 // 标注消费端（M1 框选 / M2 时间点）：形状与校验单源在 @shared/annotations
 import { normalizeAnnotationInput, type PhotoAnnotation } from '@shared/annotations'
-import type { CropRect } from '@shared/cropRect'
 import type { Photo } from '../../../types/photo'
 import { useDialogs } from '../composables/useDialogs'
-import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePreview'
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
 import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
 import { shouldDownsamplePreview } from '../utils/previewMemory'
-import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
 import { usePhotoActions } from '../composables/usePhotoActions'
 import { useWallpaper } from '../composables/useWallpaper'
 import PluginSandbox from '@components/plugins/PluginSandbox.vue'
-import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import AppIcon from '@components/AppIcon.vue'
 import AudioPlayer from './AudioPlayer.vue'
 import PreviewFailureCard from './PreviewFailureCard.vue'
@@ -1340,7 +1330,12 @@ import AnnotationTickRail from './AnnotationTickRail.vue'
 import PhotoAnnotationOverlay from './PhotoAnnotationOverlay.vue'
 import CropThumbnailModal from './CropThumbnailModal.vue'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
-import { renderMarkdown } from '@renderer/utils/markdownPreview'
+import { usePhotoPreviewSlideshow } from './usePhotoPreviewSlideshow'
+import { usePhotoPreviewPdf } from './usePhotoPreviewPdf'
+import { usePhotoPreviewZip } from './usePhotoPreviewZip'
+import { usePhotoPreviewFont } from './usePhotoPreviewFont'
+import { usePhotoPreviewBookmark } from './usePhotoPreviewBookmark'
+import { usePhotoPreviewText } from './usePhotoPreviewText'
 
 const actions = usePhotoActions()
 const wallpaper = useWallpaper()
@@ -1375,6 +1370,30 @@ const emit = defineEmits<{
   /** 元数据被主进程回写后，让父层重拉当前池 */
   refresh: []
 }>()
+
+const {
+  isPdf,
+  pdfCanvas,
+  pdfLoading,
+  pdfError,
+  pdfPage,
+  pdfPageCount,
+  pdfNeedPassword,
+  pdfPassword,
+  pdfPasswordError,
+  pdfQuery,
+  pdfPageText,
+  pdfShowText,
+  pdfSearched,
+  pdfMatches,
+  pdfMatchIndex,
+  searchPdf,
+  gotoPdfMatch,
+  submitPdfPassword,
+  gotoPdfPage,
+  openPdf,
+  closePdf
+} = usePhotoPreviewPdf(props)
 
 const newTag = ref('')
 const hoverRating = ref<number | null>(null)
@@ -1475,251 +1494,31 @@ const handleAddTag = (): void => {
   newTag.value = ''
 }
 
-// —— §2.D 幻灯片播放 · F-14 间隔/循环/配乐/全屏 ——
-const slideshow = ref(false)
-let slideTimer: ReturnType<typeof setInterval> | null = null
-const previewRoot = ref<HTMLElement | null>(null)
-const slideshowMusicInput = ref<HTMLInputElement | null>(null)
-const slideshowMusicUrl = ref<string | null>(null)
-const slideshowMusicName = ref('')
-
-const SLIDE_INTERVAL_OPTIONS = [1000, 3000, 5000, 10000] as const
-const SLIDE_INTERVAL_KEY = 'leaf.slideshow.interval'
-const SLIDE_LOOP_KEY = 'leaf.slideshow.loop'
-
-function readSlideInterval(): number {
-  try {
-    const stored = Number(localStorage.getItem(SLIDE_INTERVAL_KEY))
-    if ((SLIDE_INTERVAL_OPTIONS as readonly number[]).includes(stored)) return stored
-  } catch (err) {
-    console.warn('[preview] 读取幻灯片间隔失败', err)
-  }
-  return 3000
-}
-
-function readSlideLoop(): boolean {
-  try {
-    return localStorage.getItem(SLIDE_LOOP_KEY) === '1'
-  } catch (err) {
-    console.warn('[preview] 读取幻灯片循环设置失败', err)
-    return false
-  }
-}
-
-const slideInterval = ref(readSlideInterval())
-const slideLoop = ref(readSlideLoop())
-
-watch(slideInterval, (ms) => {
-  try {
-    localStorage.setItem(SLIDE_INTERVAL_KEY, String(ms))
-  } catch (err) {
-    console.warn('[preview] 保存幻灯片间隔失败', err)
-  }
-  if (slideshow.value) startSlideshow()
+const compareOn = ref(false)
+const {
+  slideshow,
+  previewRoot,
+  slideshowMusicInput,
+  slideshowMusicUrl,
+  slideInterval,
+  startSlideshow,
+  stopSlideshow,
+  toggleSlideshow,
+  openSlideshowMenu,
+  onSlideshowMusicPicked
+} = usePhotoPreviewSlideshow({
+  props,
+  emit: (e) => {
+    if (e === 'restart') emit('restart')
+    else emit(e)
+  },
+  currentIndex,
+  hasNext,
+  handlePrevious,
+  handleNext,
+  compareOn,
+  openMenuAt
 })
-
-watch(slideLoop, (on) => {
-  try {
-    localStorage.setItem(SLIDE_LOOP_KEY, on ? '1' : '0')
-  } catch (err) {
-    console.warn('[preview] 保存幻灯片循环设置失败', err)
-  }
-})
-
-function startSlideshow(): void {
-  if (props.photos.length <= 1) return
-  compareOn.value = false
-  slideshow.value = true
-  if (slideTimer) clearInterval(slideTimer)
-  slideTimer = setInterval(() => {
-    if (!hasNext.value) {
-      if (slideLoop.value) {
-        emit('restart')
-        return
-      }
-      stopSlideshow()
-      return
-    }
-    emit('next')
-  }, slideInterval.value)
-}
-
-function stopSlideshow(): void {
-  slideshow.value = false
-  if (slideTimer) {
-    clearInterval(slideTimer)
-    slideTimer = null
-  }
-}
-
-function toggleSlideshow(): void {
-  if (slideshow.value) stopSlideshow()
-  else startSlideshow()
-}
-
-// —— F-14 双屏独立演示者视图 ——
-const presenterOpen = ref(false)
-let offPresenterCommand: (() => void) | null = null
-let offPresenterClosed: (() => void) | null = null
-
-function presenterPayload(): {
-  photoId: string
-  title: string
-  index: number
-  total: number
-  imageUrl: string
-  nextTitle: string
-  playing: boolean
-  intervalMs: number
-} | null {
-  const p = props.photo
-  if (!p) return null
-  const next = props.photos[currentIndex.value + 1]
-  return {
-    photoId: p.id,
-    title: p.fileName,
-    index: currentIndex.value,
-    total: props.photos.length,
-    imageUrl: `thumb://1024/${p.id}`,
-    nextTitle: next?.fileName ?? '',
-    playing: slideshow.value,
-    intervalMs: slideInterval.value
-  }
-}
-
-async function openPresenterWindow(): Promise<void> {
-  const payload = presenterPayload()
-  if (!payload) return
-  try {
-    const r = await window.api.presenter.open(payload)
-    presenterOpen.value = r.ok
-    if (r.ok) {
-      useToast().success(
-        r.displayCount > 1 ? `演示者视图已铺满第二块屏（共 ${r.displayCount} 屏）` : '单屏环境：演示者视图已窗口化打开'
-      )
-    }
-  } catch (err) {
-    useToast().error('打开演示者视图失败', {
-      description: err instanceof Error ? err.message : String(err)
-    })
-  }
-}
-
-watch(
-  [() => props.photo?.id, currentIndex, slideshow],
-  () => {
-    if (!presenterOpen.value) return
-    const payload = presenterPayload()
-    if (payload) void window.api.presenter.update(payload)
-  }
-)
-
-onMounted(() => {
-  // 单测里 window.api 只有用到的子集；presenter 不是每个预览用例都 mock
-  offPresenterCommand = window.api.presenter?.onCommand?.((cmd) => {
-    if (cmd === 'prev') handlePrevious()
-    else if (cmd === 'next') handleNext()
-    else if (cmd === 'toggle') toggleSlideshow()
-    else if (cmd === 'close') presenterOpen.value = false
-  }) ?? null
-  offPresenterClosed = window.api.presenter?.onClosed?.(() => {
-    presenterOpen.value = false
-  }) ?? null
-})
-
-onUnmounted(() => {
-  offPresenterCommand?.()
-  offPresenterCommand = null
-  offPresenterClosed?.()
-  offPresenterClosed = null
-  if (presenterOpen.value) void window.api.presenter?.close?.()
-})
-
-function revokeSlideshowMusic(): void {
-  if (slideshowMusicUrl.value) {
-    URL.revokeObjectURL(slideshowMusicUrl.value)
-    slideshowMusicUrl.value = null
-    slideshowMusicName.value = ''
-  }
-}
-
-function onSlideshowMusicPicked(event: Event): void {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file) return
-  if (!file.type.startsWith('audio/')) {
-    useToast().error('配乐格式不支持', { description: '请选择音频文件（mp3 / wav / m4a / ogg）' })
-    return
-  }
-  revokeSlideshowMusic()
-  slideshowMusicUrl.value = URL.createObjectURL(file)
-  slideshowMusicName.value = file.name
-}
-
-async function toggleFullscreen(): Promise<void> {
-  try {
-    if (document.fullscreenElement) {
-      await document.exitFullscreen()
-      return
-    }
-    const el = previewRoot.value
-    if (!el || typeof el.requestFullscreen !== 'function') {
-      useToast().error('全屏不可用', { description: '当前窗口不支持元素全屏' })
-      return
-    }
-    await el.requestFullscreen()
-  } catch (err) {
-    useToast().error('切换全屏失败', {
-      description: err instanceof Error ? err.message : String(err)
-    })
-  }
-}
-
-/** 预览工具栏与简报控制栏共用：间隔 / 循环 / 配乐 / 全屏 */
-function openSlideshowMenu(event: MouseEvent): void {
-  const items: MenuItem[] = SLIDE_INTERVAL_OPTIONS.map((ms) => ({
-    key: `interval:${ms}`,
-    label: `每 ${ms / 1000} 秒切换`,
-    checked: slideInterval.value === ms
-  }))
-  items.push({ key: 'd0', divider: true })
-  items.push({ key: 'loop', label: '循环播放', checked: slideLoop.value })
-  items.push({
-    key: 'music',
-    label: slideshowMusicUrl.value ? `更换配乐（${slideshowMusicName.value}）` : '选择配乐…'
-  })
-  if (slideshowMusicUrl.value) {
-    items.push({ key: 'music-clear', label: '移除配乐' })
-  }
-  items.push({ key: 'd1', divider: true })
-  items.push({
-    key: 'fullscreen',
-    label: document.fullscreenElement ? '退出全屏' : '全屏演示'
-  })
-  items.push({
-    key: 'presenter',
-    label: presenterOpen.value ? '更新演示者视图' : '演示者视图（第二屏）…'
-  })
-  openMenuAt(event.clientX, event.clientY, items, (key) => {
-    if (key.startsWith('interval:')) {
-      slideInterval.value = Number(key.slice('interval:'.length))
-    } else if (key === 'loop') {
-      slideLoop.value = !slideLoop.value
-    } else if (key === 'music') {
-      slideshowMusicInput.value?.click()
-    } else if (key === 'music-clear') {
-      revokeSlideshowMusic()
-    } else if (key === 'fullscreen') {
-      void toggleFullscreen()
-    } else if (key === 'presenter') {
-      void openPresenterWindow()
-    }
-  })
-}
-
-onUnmounted(stopSlideshow)
-onUnmounted(revokeSlideshowMusic)
 
 // ── 外框静止淡出（十八轮 P3 简报控制栏的同一套计时，现覆盖普通预览）──
 
@@ -2045,590 +1844,54 @@ const fileExt = computed(() => {
 })
 
 // 归档判定走单一真源（此前是 'zip' 字面量，归档类也没进 assetTypes 白名单）
-const isZip = computed(() => isArchiveFile(props.photo?.fileName ?? ''))
-const zipEntries = ref<Array<{ name: string; size: number; isDir: boolean; encrypted: boolean }>>(
-  []
-)
-const zipSelected = ref('')
-const zipPreview = ref<{ mime: string; dataUrl: string; text?: string } | null>(null)
-const zipMsg = ref('')
-/** F-11：当前嵌套 ZIP 路径（相对外层 zip 的条目链，最多 3 层） */
-const zipChain = ref<string[]>([])
-const zipBreadcrumb = computed(() =>
-  [props.photo?.fileName ?? 'ZIP', ...zipChain.value].join(' / ')
-)
 
-function fmtZipSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`
-  return `${(bytes / 1048576).toFixed(1)} MB`
-}
+const {
+  isZip,
+  zipEntries,
+  zipSelected,
+  zipPreview,
+  zipMsg,
+  zipChain,
+  zipBreadcrumb,
+  fmtZipSize,
+  onZipEntry,
+  goZipUp
+} = usePhotoPreviewZip(props)
 
-async function loadZipEntries(photoId: string, parentPath = ''): Promise<void> {
-  zipEntries.value = []
-  zipSelected.value = ''
-  zipPreview.value = null
-  zipMsg.value = ''
-  try {
-    const res = await window.api.photos.listZipEntries(photoId, parentPath || undefined)
-    // 竞态守卫（审查 P2-16）：await 期间可能已切换素材/目录，过期响应不得覆盖新状态
-    if (props.photo?.id !== photoId) return
-    if (res.ok) zipEntries.value = res.entries.filter((e) => !e.isDir)
-    else zipMsg.value = res.error ?? '读取失败'
-  } catch (err) {
-    if (props.photo?.id === photoId) zipMsg.value = (err as Error).message || '读取失败'
-  }
-}
+const usePhotoPreviewTextState = usePhotoPreviewText({ props, fileExt })
+const {
+  isTextAsset,
+  isMarkdown,
+  isHtmlDoc,
+  isOfficeAsset,
+  textContent,
+  textTooLarge,
+  htmlPreviewContent,
+  renderedMarkdown,
+  renderedCode,
+  textPreview,
+  formatPlugin
+} = usePhotoPreviewTextState
 
-watch(
-  [() => props.photo?.id, isZip],
-  async ([photoId, isZipAsset]) => {
-    zipChain.value = []
-    if (!photoId || !isZipAsset) {
-      zipEntries.value = []
-      zipSelected.value = ''
-      zipPreview.value = null
-      zipMsg.value = ''
-      return
-    }
-    await loadZipEntries(photoId)
-  },
-  { immediate: true }
-)
-
-async function onZipEntry(e: { name: string; size: number; encrypted?: boolean }): Promise<void> {
-  const photoId = props.photo!.id
-  zipSelected.value = e.name
-  zipPreview.value = null
-  if (e.encrypted) {
-    zipMsg.value = '该条目已加密，Leaf 暂不支持解密预览；请解压后导入原文件'
-    return
-  }
-  // F-11：进入嵌套 ZIP，右侧列表切换到内层条目
-  if (/\.zip$/i.test(e.name)) {
-    if (zipChain.value.length >= 3) {
-      zipMsg.value = '嵌套层级超过 3 层，请解压外层后浏览'
-      return
-    }
-    zipChain.value = [...zipChain.value, e.name]
-    await loadZipEntries(photoId, zipChain.value.join('/'))
-    return
-  }
-  zipMsg.value = '提取中…'
-  try {
-    const res = await window.api.photos.extractZipEntry(
-      photoId,
-      e.name,
-      zipChain.value.join('/') || undefined
-    )
-    // 双重守卫：素材已切换或用户已选中其它条目时丢弃过期响应（审查 P2-16）
-    if (props.photo?.id !== photoId || zipSelected.value !== e.name) return
-    if (res.ok && res.dataUrl && res.mime) {
-      zipMsg.value = ''
-      // UTF-8 安全解码（atob 产出的是 latin1 串，中文文本会乱码）
-      let text: string | undefined
-      if (res.mime === 'text/plain') {
-        const bin = atob(res.dataUrl.split(',')[1] ?? '')
-        text = new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
-      }
-      zipPreview.value = { mime: res.mime, dataUrl: res.dataUrl, text }
-    } else {
-      zipMsg.value = res.error ?? '无法预览该文件'
-    }
-  } catch (err) {
-    if (props.photo?.id === photoId) zipMsg.value = (err as Error).message || '提取失败'
-  }
-}
-
-async function goZipUp(): Promise<void> {
-  if (!props.photo || zipChain.value.length === 0) return
-  zipChain.value = zipChain.value.slice(0, -1)
-  await loadZipEntries(props.photo.id, zipChain.value.join('/'))
-}
-
-// —— F4：文本 / Markdown / HTML 预览（kind='text'） ——
-/** 判文本看扩展名而不是只看 kind：Eagle 导入与早期入库的 .txt 落库时 kind 是 'file'，
- *  只看 kind 会让它们掉进「该类型暂不支持预览」兜底卡（hasTextSignal 同一口径） */
-const isTextAsset = computed((): boolean => {
-  const p = props.photo
-  if (!p) return false
-  return p.kind === 'text' || (p.kind === 'file' && isTextFile(p.fileName))
-})
-const isMarkdown = computed(() => ['md', 'markdown'].includes(fileExt.value))
-const isHtmlDoc = computed(() => ['html', 'htm'].includes(fileExt.value))
-/** F-03：PDF 走自己的 pdfjs 分支，其余 Office 文档走 officeparser HTML 预览 */
-const isOfficeAsset = computed(
-  () => !!props.photo && OFFICE_DOC_EXTENSIONS.includes(fileExt.value) && fileExt.value !== 'pdf'
-)
-const textContent = ref<string | null>(null)
-const textTooLarge = ref(false)
-
-/** sandbox iframe 里相对路径资源（图片/样式）默认无法解析：
- *  注入 <base href="rawfile://素材所在目录/">，子资源经协议逐文件校验加载
- *  （同目录兄弟文件已入库时可用）；HTML 自带 <base> 时尊重原值不注入 */
-const htmlPreviewContent = computed((): string | undefined => {
-  const raw = textContent.value
-  if (!isHtmlDoc.value || !raw || !props.photo) return undefined
-  if (/<base[\s>]/i.test(raw)) return raw
-  const dir = props.photo.filePath.replace(/[\\/][^\\/]*$/, '/')
-  const baseTag = `<base href="rawfile://${encodeMediaPath(dir)}">`
-  if (/<head[^>]*>/i.test(raw)) return raw.replace(/<head[^>]*>/i, (m) => `${m}${baseTag}`)
-  return baseTag + raw
-})
-
-/** md 渲染：解析 + 高亮 + 清洗都在 utils/markdownPreview 里（清洗必须是最后一道闸，
- *  剪藏/下载来的 .md 属不可信输入）。这里只补一步相对图片改写。 */
-const renderedMarkdown = computed(() => {
-  if (!isMarkdown.value || !textContent.value) return ''
-  return rewriteMdRelativeSrc(renderMarkdown(textContent.value))
-})
-
-/**
- * Markdown 里的相对图片（`![](img.png)`）在应用文档下会解析到 out/renderer/ 而 404
- * （真机表现为 REQFAIL file:///…/out/renderer/ok.png）。按素材所在目录改写成
- * rawfile://，仍由协议侧的「必须是已入库素材」把关。
- * 刻意放在 sanitize 之后改写：不必为 rawfile: 放宽 img 的 scheme allowlist，
- * 清洗面保持原样。
- */
-function rewriteMdRelativeSrc(html: string): string {
-  const p = props.photo
-  if (!p) return html
-  const dir = p.filePath.replace(/[\\/][^\\/]*$/, '/')
-  return html.replace(/(<img[^>]*\ssrc=")([^"]+)(")/gi, (m, head, src, tail) => {
-    // 绝对 URL / scheme / 协议相对 / 根路径 / 锚点都不动
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(src)) return m
-    return `${head}rawfile://${encodeMediaPath(dir + src)}${tail}`
-  })
-}
-
-/**
- * 代码文件整片着色（库里 4,206 条代码/数据文本原先是纯文本）。
- * 认不出语言的、以及超 HIGHLIGHT_MAX_CHARS 的，返回的都是转义过的原文，
- * 所以模板可以无条件 v-html——见 utils/codePreview.ts 的三条约束。
- */
-const renderedCode = computed((): CodeHighlight => {
-  const raw = textContent.value
-  if (raw === null || !props.photo) return { html: '', language: null }
-  return highlightCodeFile(props.photo.fileName, raw)
-})
-
-watch(
-  [() => props.photo?.id, isTextAsset],
-  async ([photoId, isText]) => {
-    textContent.value = null
-    textTooLarge.value = false
-    if (!photoId || !isText) return
-    const p = props.photo
-    if (!p) return
-    const res = await window.api.photos
-      .readTextFile(p.filePath)
-      .catch(() => ({ ok: false as const, error: 'read failed' }))
-    if (!res.ok) {
-      if (res.error === 'file too large') textTooLarge.value = true
-      return
-    }
-    if (props.photo?.id === photoId) textContent.value = res.content
-  },
-  { immediate: true }
-)
-
-// —— 阶段 5.1：格式预览插件扩展点（category=format，按扩展名匹配） ——
-// P1（D-025）：改读 usePluginRegistry 的 enabled 视图——禁用插件即时退出格式匹配
-const { enabledPlugins: registryEnabled, reload: reloadRegistry } = usePluginRegistry()
-const formatPlugins = computed(() => registryEnabled.value)
-const textPreview = ref<{ fileName: string; ext: string; content: string } | null>(null)
-
-const formatPlugin = computed(
-  () =>
-    formatPlugins.value.find((p) => p.category === 'format' && p.formats.includes(fileExt.value)) ??
-    null
-)
-
-// 插件声明该格式时读取文本内容注入沙箱；读取失败/非文本 → 交给兜底卡片
-watch(
-  [() => props.photo?.id, formatPlugin],
-  async ([photoId, plugin]) => {
-    textPreview.value = null
-    if (!photoId || !plugin) return
-    const p = props.photo
-    if (!p) return
-    const res = await window.api.photos
-      .readTextFile(p.filePath)
-      .catch(() => ({ ok: false as const, error: 'read failed' }))
-    if (res.ok && props.photo?.id === photoId) {
-      textPreview.value = { fileName: p.fileName, ext: fileExt.value, content: res.content }
-    }
-  },
-  { immediate: true }
-)
-
-onMounted(() => void reloadRegistry())
-
-// —— 阶段 4.3：PDF/AI 多页预览（pdfjs 渲染 + 翻页；rawfile:// 加载原文件） ——
-const isPdf = computed(() => /\.(pdf|ai)$/i.test(props.photo?.fileName ?? ''))
-
-type PdfJsModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
-let pdfjsMod: PdfJsModule | null = null
-/** pdfjs worker（每次打开文档时按需新建，closePdf 显式 terminate + 回收 blob） */
-let pdfWorker: Worker | null = null
-let pdfWorkerBlobUrl: string | null = null
-
-/**
- * 预置 pdfjs 的 worker。pdfjs v6 在 try 块外解构 GlobalWorkerOptions.workerSrc，
- * 没有 worker 时 getDocument 直接同步抛错 → 预览整体打不开。
- *
- * 走 workerPort 而不是 workerSrc：worker 源码以 ?raw 内联成 blob module worker
- * （pdf.worker.mjs 零静态依赖，不需要 pdfjs 的 CDN wrapper 二次 import()，
- * 也不用往 CSP 里加 file:/http 源）。必须是**真 worker**而不是主线程 fake worker：
- * ICC/wasm 取数用同步 XHR，Chromium 只在 worker 里允许给它设 responseType。
- */
-async function ensurePdfWorker(mod: PdfJsModule): Promise<void> {
-  if (pdfWorker) return
-  const src = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?raw')
-  pdfWorkerBlobUrl = URL.createObjectURL(new Blob([src.default], { type: 'text/javascript' }))
-  pdfWorker = new Worker(pdfWorkerBlobUrl, { type: 'module' })
-  mod.GlobalWorkerOptions.workerPort = pdfWorker as unknown as Worker & { port?: never }
-}
-let pdfDoc: Awaited<ReturnType<PdfJsModule['getDocument']>['promise']> | null = null
-let pdfLoadingTask: { destroy: () => Promise<void> } | null = null
-
-const pdfCanvas = ref<HTMLCanvasElement | null>(null)
-const pdfLoading = ref(false)
-const pdfError = ref('')
-const pdfPage = ref(1)
-const pdfPageCount = ref(0)
-// F-10：加密 PDF 在 pdf.js 回调里要密码，不把 PasswordException 直接甩给用户
-const pdfNeedPassword = ref(false)
-const pdfPassword = ref('')
-const pdfPasswordError = ref('')
-let pdfPasswordUpdate: ((password: string) => void) | null = null
-
-// F-10：PDF 文本搜索 + 可选中文本（pdfjs getTextContent，不依赖额外 text layer）
-const pdfQuery = ref('')
-const pdfPageText = ref('')
-const pdfShowText = ref(false)
-const pdfSearched = ref(false)
-const pdfMatches = ref<Array<{ page: number; snippet: string }>>([])
-const pdfMatchIndex = ref(0)
-let pdfSearchToken = 0
-
-async function pdfTextOfPage(pageNumber: number): Promise<string> {
-  if (!pdfDoc) return ''
-  const page = await pdfDoc.getPage(pageNumber)
-  const content = await page.getTextContent()
-  return (content.items as Array<{ str?: string }>)
-    .map((item) => item.str ?? '')
-    .join(' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-async function searchPdf(): Promise<void> {
-  const q = pdfQuery.value.trim()
-  const token = ++pdfSearchToken
-  pdfSearched.value = true
-  pdfMatches.value = []
-  pdfMatchIndex.value = 0
-  if (!q || !pdfDoc) return
-  const needle = q.toLowerCase()
-  const maxPages = Math.min(pdfPageCount.value, 500)
-  const matches: Array<{ page: number; snippet: string }> = []
-  for (let p = 1; p <= maxPages; p++) {
-    if (token !== pdfSearchToken || props.photo?.id == null) return
-    let text = ''
-    try {
-      text = await pdfTextOfPage(p)
-    } catch {
-      // 文档被关闭/切换时停止，不把 pdfjs 的销毁异常抛到 UI
-      if (token !== pdfSearchToken) return
-      continue
-    }
-    let from = 0
-    while (matches.length < 200) {
-      const hit = text.toLowerCase().indexOf(needle, from)
-      if (hit < 0) break
-      const start = Math.max(0, hit - 24)
-      matches.push({ page: p, snippet: text.slice(start, start + q.length + 48) })
-      from = hit + Math.max(1, q.length)
-    }
-    if (matches.length >= 200) break
-  }
-  if (token !== pdfSearchToken) return
-  pdfMatches.value = matches
-  if (matches.length > 0) {
-    pdfPage.value = matches[0].page
-    await renderPdfPage()
-  }
-}
-
-function gotoPdfMatch(delta: -1 | 1): void {
-  if (pdfMatches.value.length === 0) return
-  const count = pdfMatches.value.length
-  pdfMatchIndex.value = (pdfMatchIndex.value + delta + count) % count
-  const target = pdfMatches.value[pdfMatchIndex.value]
-  if (target && target.page !== pdfPage.value) {
-    pdfPage.value = target.page
-    void renderPdfPage()
-  }
-}
-
-function submitPdfPassword(): void {
-  if (!pdfPasswordUpdate || !pdfPassword.value) return
-  pdfPasswordError.value = ''
-  pdfNeedPassword.value = false
-  pdfLoading.value = true
-  pdfPasswordUpdate(pdfPassword.value)
-  pdfPassword.value = ''
-}
-
-/** 渲染当前页到 canvas（按视口等比缩放到长边 ≤ 1600）。
- *  串行化（审查 P3-53）：pdf.js 不允许并发渲染同一 canvas，快速翻页时
- *  旧实现并发 render 会抛错并显示「页面渲染失败」 */
-let pdfRenderChain: Promise<void> = Promise.resolve()
-
-function renderPdfPage(): Promise<void> {
-  const run = pdfRenderChain.then(async () => {
-    const canvas = pdfCanvas.value
-    if (!canvas || !pdfDoc) return
-    const pageNumber = pdfPage.value
-    pdfLoading.value = true
-    pdfError.value = ''
-    try {
-      const page = await pdfDoc.getPage(pageNumber)
-      const base = page.getViewport({ scale: 1 })
-      const scale = Math.min(1600 / Math.max(base.width, base.height), 2)
-      const viewport = page.getViewport({ scale })
-      canvas.width = Math.ceil(viewport.width)
-      canvas.height = Math.ceil(viewport.height)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      await page.render({ canvas, canvasContext: ctx, viewport }).promise
-      if (pdfPage.value !== pageNumber) return
-      const content = await page.getTextContent()
-      pdfPageText.value = (content.items as Array<{ str?: string }>)
-        .map((item) => item.str ?? '')
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    } catch (err) {
-      pdfError.value = `页面渲染失败：${(err as Error).message}`
-    } finally {
-      if (pdfPage.value === pageNumber) pdfLoading.value = false
-    }
-  })
-  pdfRenderChain = run.catch(() => {})
-  return run
-}
-
-function gotoPdfPage(delta: -1 | 1): void {
-  const next = pdfPage.value + delta
-  if (next < 1 || next > pdfPageCount.value) return
-  pdfPage.value = next
-  void renderPdfPage()
-}
-
-async function openPdf(): Promise<void> {
-  await closePdf()
-  pdfSearchToken++
-  pdfQuery.value = ''
-  pdfPageText.value = ''
-  pdfSearched.value = false
-  pdfMatches.value = []
-  pdfMatchIndex.value = 0
-  const p = props.photo
-  if (!p) return
-  pdfLoading.value = true
-  pdfError.value = ''
-  try {
-    if (!pdfjsMod) pdfjsMod = await import('pdfjs-dist/legacy/build/pdf.mjs')
-    await ensurePdfWorker(pdfjsMod)
-    const url = `rawfile://${encodeMediaPath(p.filePath)}`
-    // pdfres:// 协议（protocols.ts）暴露 pdfjs-dist 的辅助资源：缺了它们，
-    // 含 CJK cmap/非嵌入标准字体的 PDF 预览缺字，JPEG2000/JBIG2 图像解不出。
-    // useWorkerFetch 显式 true：pdfjs 默认只对 http(s) 判定为可 fetch，
-    // false 时辅助资源会改走页面上下文的同步 XHR（拿不到 ICC/wasm）
-    const task = pdfjsMod.getDocument({
-      url,
-      useWorkerFetch: true,
-      cMapUrl: 'pdfres://cmaps/',
-      standardFontDataUrl: 'pdfres://standard_fonts/',
-      wasmUrl: 'pdfres://wasm/',
-      iccUrl: 'pdfres://iccs/'
-    })
-    task.onPassword = (updatePassword, reason) => {
-      pdfPasswordUpdate = updatePassword
-      pdfNeedPassword.value = true
-      pdfLoading.value = false
-      pdfPasswordError.value = reason === 2 ? '密码错误，请重试' : ''
-    }
-    pdfLoadingTask = task
-    pdfDoc = await task.promise
-    pdfPageCount.value = pdfDoc.numPages
-    pdfPage.value = 1
-    await renderPdfPage()
-  } catch (err) {
-    pdfError.value = `PDF 打开失败：${(err as Error).message}`
-  } finally {
-    pdfLoading.value = false
-  }
-}
-
-async function closePdf(): Promise<void> {
-  try {
-    await pdfLoadingTask?.destroy()
-  } catch {
-    /* ignore */
-  }
-  pdfLoadingTask = null
-  pdfDoc = null
-  // port 形态的 worker 不会被 pdfjs 回收（它只 terminate 自己 new出来的 #webWorker）
-  if (pdfWorker) {
-    pdfWorker.terminate()
-    pdfWorker = null
-  }
-  if (pdfWorkerBlobUrl) {
-    URL.revokeObjectURL(pdfWorkerBlobUrl)
-    pdfWorkerBlobUrl = null
-  }
-  if (pdfjsMod) pdfjsMod.GlobalWorkerOptions.workerPort = null
-  pdfPageCount.value = 0
-  pdfPage.value = 1
-  pdfError.value = ''
-  pdfNeedPassword.value = false
-  pdfPassword.value = ''
-  pdfPasswordError.value = ''
-  pdfPasswordUpdate = null
-  // F-10：搜索/文本状态跟文档生命周期走，切文件不残留旧结果
-  pdfSearchToken++
-  pdfQuery.value = ''
-  pdfPageText.value = ''
-  pdfSearched.value = false
-  pdfMatches.value = []
-  pdfMatchIndex.value = 0
-}
-
-// 切照片 / 卸载时释放 PDF 文档
-watch(
-  [isPdf, () => props.photo?.id],
-  async ([isPdfAsset]) => {
-    if (!isPdfAsset) {
-      await closePdf()
-      return
-    }
-    await openPdf()
-  },
-  { immediate: true }
-)
-
-// —— 六期：书签 ——
-const isBookmark = computed(() => props.photo?.kind === 'bookmark')
-const bookmarkOfflineOpen = ref(false)
-watch(
-  () => props.photo?.id,
-  () => {
-    bookmarkOfflineOpen.value = false
-  }
-)
-
-/** F-12：自定义封面；文件选择与缩放都在主进程完成，原图不动 */
-// E-22：外部 AI 编辑器列表与执行状态
-type ExternalEditor = {
-  id: 'rembg' | 'upscale' | 'erase'
-  name: string
-  available: boolean
-  hint: string
-}
-const externalOpen = ref(false)
-const externalEditors = ref<ExternalEditor[]>([])
-const externalBusy = ref(false)
-const externalBusyId = ref<string | null>(null)
-const externalMsg = ref('')
-
-async function toggleExternalEditors(): Promise<void> {
-  externalOpen.value = !externalOpen.value
-  externalMsg.value = ''
-  if (externalOpen.value) {
-    try {
-      externalEditors.value = await window.api.photos.listExternalEditors()
-    } catch (err) {
-      externalMsg.value = err instanceof Error ? err.message : String(err)
-    }
-  }
-}
-
-async function runExternal(id: ExternalEditor['id']): Promise<void> {
-  if (!props.photo || externalBusy.value) return
-  externalBusy.value = true
-  externalBusyId.value = id
-  externalMsg.value = ''
-  try {
-    const r = await window.api.photos.runExternalEdit(props.photo.id, id)
-    if (r.ok) {
-      externalMsg.value = '已生成新素材（标签：AI编辑）'
-      emit('refresh')
-    } else {
-      externalMsg.value = r.error ?? '执行失败'
-    }
-  } catch (err) {
-    externalMsg.value = err instanceof Error ? err.message : String(err)
-  } finally {
-    externalBusy.value = false
-    externalBusyId.value = null
-  }
-}
-
-async function chooseCustomThumbnail(): Promise<void> {
-  if (!props.photo) return
-  const r = await window.api.photos.chooseCustomThumbnail(props.photo.id)
-  if (r.ok) {
-    useToast().success('已设为自定义缩略图')
-    emit('refresh')
-  } else if (!r.canceled) {
-    useToast().error('设置缩略图失败', { description: r.error })
-  }
-}
-
-async function clearCustomThumbnail(): Promise<void> {
-  if (!props.photo) return
-  await window.api.photos.clearCustomThumbnail(props.photo.id)
-  useToast().success('已恢复原图缩略图')
-  emit('refresh')
-}
-
-// F-12：裁切封面（归一化框 → main 生成 custom.jpg + sidecar）
-const cropOpen = ref(false)
-const cropBusy = ref(false)
-async function applyCropThumbnail(rect: CropRect): Promise<void> {
-  if (!props.photo) return
-  cropBusy.value = true
-  try {
-    const r = await window.api.photos.setCropThumbnail(props.photo.id, rect)
-    if (!r.ok) {
-      useToast().error('裁切封面失败', { description: r.error })
-      return
-    }
-    cropOpen.value = false
-    useToast().success('已按选区生成封面')
-    emit('refresh')
-  } catch (err) {
-    useToast().error('裁切封面失败', { description: (err as Error).message })
-  } finally {
-    cropBusy.value = false
-  }
-}
-const bookmarkTitle = computed(() =>
-  (props.photo?.fileName ?? '').replace(/\.png$/i, '').replace(/^\d+_/, '')
-)
-function openBookmarkUrl(): void {
-  const url = props.photo?.sourceUrl
-  if (url) {
-    void window.api.system
-      .openExternal(url)
-      .catch((err: unknown) =>
-        useToast().error('打开链接失败', { description: (err as Error).message })
-      )
-  }
-}
+const usePhotoPreviewBookmarkState = usePhotoPreviewBookmark({ props, emit })
+const {
+  isBookmark,
+  bookmarkOfflineOpen,
+  externalOpen,
+  externalEditors,
+  externalBusy,
+  externalBusyId,
+  externalMsg,
+  toggleExternalEditors,
+  runExternal,
+  chooseCustomThumbnail,
+  clearCustomThumbnail,
+  cropOpen,
+  cropBusy,
+  applyCropThumbnail,
+  bookmarkTitle,
+  openBookmarkUrl
+} = usePhotoPreviewBookmarkState
 
 // —— 六期：反地理编码（城市标注，Nominatim + 缓存，失败静默） ——
 const cityLabel = ref('')
@@ -2651,192 +1914,29 @@ const mediaUrl = computed(() => {
   if (!props.photo) return ''
   return `video://${encodeMediaPath(props.photo.filePath)}`
 })
-// —— ⑤（Eagle 4.0）：字形表缺字检测（主进程 fontkit cmap） ——
-
-const glyphGridOpen = ref(false)
-const glyphScanning = ref(false)
-const glyphScanError = ref('')
-/** ASCII 可打印区 + CJK 统一表意文字前 2000 字抽样 */
-const glyphChars = ref<string[]>([])
-const glyphMissingSet = ref<Set<number>>(new Set())
-const glyphMissingCount = computed(() => glyphMissingSet.value.size)
-
-function buildGlyphChars(): string[] {
-  const out: string[] = []
-  for (let c = 0x20; c <= 0x7e; c++) out.push(String.fromCodePoint(c))
-  for (let c = 0x4e00; c < 0x4e00 + 2000; c++) out.push(String.fromCodePoint(c))
-  return out
-}
-
-function toggleGlyphGrid(): void {
-  glyphGridOpen.value = !glyphGridOpen.value
-  if (glyphGridOpen.value && glyphChars.value.length === 0) {
-    glyphChars.value = buildGlyphChars()
-    void scanMissingGlyphs()
-  }
-}
-
-/** 缺字判定走主进程 fontkit 的 cmap：canvas 逐字绘制测不出来（见 fontGlyphs 注释） */
-async function scanMissingGlyphs(): Promise<void> {
-  const p = props.photo
-  if (!p) return
-  glyphScanning.value = true
-  glyphScanError.value = ''
-  glyphMissingSet.value = new Set()
-  try {
-    const chars = glyphChars.value
-    const codePoints = chars.map((ch) => ch.codePointAt(0) ?? 0)
-    const res = await window.api.photos.fontGlyphs(p.filePath, codePoints)
-    // await 期间可能已切换素材：过期结果不得写进当前网格
-    if (props.photo?.id !== p.id) return
-    if (!res.ok) {
-      glyphScanError.value = res.error
-      return
-    }
-    const missing = new Set(res.missing)
-    const hit = new Set<number>()
-    codePoints.forEach((cp, i) => {
-      if (missing.has(cp)) hit.add(i)
-    })
-    glyphMissingSet.value = hit
-  } catch (err) {
-    glyphScanError.value = (err as Error).message || '字形检测失败'
-  } finally {
-    glyphScanning.value = false
-  }
-}
-
-const fontSampleStyle = ref<Record<string, string>>({})
-const fontRealName = ref<string | null>(null)
-/** F-06：可变字体轴（wght/wdth 等），非可变字体为空 */
-interface FontAxis {
-  tag: string
-  name: string
-  min: number
-  default: number
-  max: number
-}
-const fontAxes = ref<FontAxis[]>([])
-const fontAxisValues = ref<Record<string, number>>({})
-const fontVariationSettings = computed(() =>
-  fontAxes.value.length
-    ? fontAxes.value
-        .map((axis) => `"${axis.tag}" ${fontAxisValues.value[axis.tag] ?? axis.default}`)
-        .join(', ')
-    : ''
-)
-const fontSampleFullStyle = computed<Record<string, string>>(() => ({
-  ...fontSampleStyle.value,
-  ...(fontVariationSettings.value ? { fontVariationSettings: fontVariationSettings.value } : {})
-}))
-/** F-05：null=检测中/无法判断，true/false=与系统字体库比对结果 */
-const fontInstalled = ref<boolean | null>(null)
-// F-06：样张自定义；字号/字重只影响主样张，字形表保持 15px 网格
-const FONT_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const
-const FONT_SAMPLE_PRESETS = [
-  { label: '中文', text: '永远相信美好的事情即将发生' },
-  { label: 'English', text: 'The quick brown fox jumps over the lazy dog.' },
-  { label: '日本語', text: 'いろはにほへと ちりぬるを 色は匂へど' },
-  { label: '한국어', text: '다람쥐 헌 쳇바퀴에 타고파' },
-  { label: '符号', text: 'AaBbCc 0123 !@#$%&*()[]{}<>/\\|' }
-] as const
-const fontSampleText = ref('AaBbCc 0123 永远相信美好的事情即将发生')
-const fontSampleSize = ref(48)
-const fontWeight = ref(500)
-const fontPreviewStyle = computed<Record<string, string>>(() => ({
-  ...fontSampleFullStyle.value,
-  fontSize: `${fontSampleSize.value}px`,
-  fontWeight: String(fontWeight.value)
-}))
-
-function resetFontSample(): void {
-  fontSampleText.value = 'AaBbCc 0123 永远相信美好的事情即将发生'
-  fontSampleSize.value = 48
-  fontWeight.value = 500
-}
-let lastFontFamily = ''
-
-// 监听 photo id + 是否字体（审查修复：原只监听布尔值，两字体间切换不触发、样张错串）
-watch(
-  [isFontAsset, () => props.photo?.id],
-  async ([isFont]) => {
-    const photoIdAtStart = props.photo?.id
-    // 审查修复：字形表结果按字体隔离——切换素材时重置，防止残留上一个字体的缺字集
-    glyphGridOpen.value = false
-    glyphChars.value = []
-    glyphMissingSet.value = new Set()
-    glyphScanError.value = ''
-    fontAxes.value = []
-    fontAxisValues.value = {}
-    // 先释放上一个字体，避免 document.fonts 无限增长（审查修复：按 lastFamily 清理）
-    if (lastFontFamily) {
-      for (const f of Array.from(document.fonts)) {
-        if (f.family === lastFontFamily) document.fonts.delete(f)
-      }
-      lastFontFamily = ''
-    }
-    if (!isFont || !props.photo) {
-      fontSampleStyle.value = {}
-      fontRealName.value = null
-      fontInstalled.value = null
-      return
-    }
-    // 真实字体名（fontkit）+ 系统安装态（F-05，主进程扫描结果缓存）
-    fontInstalled.value = null
-    const fontPhotoId = props.photo.id
-    const fontPath = props.photo.filePath
-    void (async () => {
-      try {
-        const info = await window.api.photos.fontInfo(fontPath)
-        if (props.photo?.id !== fontPhotoId) return
-        fontRealName.value =
-          info?.subfamilyName && !/^regular$/i.test(info.subfamilyName)
-            ? `${info.familyName} ${info.subfamilyName}`
-            : (info?.familyName ?? null)
-        fontAxes.value = info?.variationAxes ?? []
-        fontAxisValues.value = Object.fromEntries(
-          fontAxes.value.map((axis) => [axis.tag, axis.default])
-        )
-        if (!info?.familyName) return
-        const families = await getInstalledFontFamilies()
-        if (props.photo?.id !== fontPhotoId) return
-        fontInstalled.value = isFamilyInstalled(families, info.familyName)
-      } catch {
-        if (props.photo?.id === fontPhotoId) fontInstalled.value = null
-      }
-    })()
-    const url = `rawfile://${encodeMediaPath(props.photo.filePath)}`
-    const family = `leaf-font-${props.photo.id}`
-    try {
-      const face = new FontFace(family, `url("${url}")`)
-      await face.load()
-      // await 期间可能已切换素材：过期结果直接丢弃（审查 P3-54），
-      // 否则样张串字体且 lastFontFamily 指向旧字体造成泄漏
-      if (props.photo?.id !== photoIdAtStart) {
-        document.fonts.delete(face)
-        return
-      }
-      document.fonts.add(face)
-      lastFontFamily = family
-      fontSampleStyle.value = { fontFamily: `"${family}", serif` }
-    } catch (err) {
-      console.error('字体加载失败:', err)
-      fontSampleStyle.value = {}
-    }
-  },
-  { immediate: true }
-)
-
-/** F-06：把所有可变轴恢复到字体默认值 */
-function resetFontAxes(): void {
-  fontAxisValues.value = Object.fromEntries(fontAxes.value.map((axis) => [axis.tag, axis.default]))
-}
-
-/** F-05：未安装时打开字体文件，交给系统字体查看器/安装器 */
-async function installFont(): Promise<void> {
-  if (!props.photo) return
-  await window.api.system.openPath(props.photo.filePath)
-}
+const {
+  glyphGridOpen,
+  glyphScanning,
+  glyphScanError,
+  glyphChars,
+  glyphMissingCount,
+  glyphMissingSet,
+  toggleGlyphGrid,
+  fontSampleFullStyle,
+  fontRealName,
+  fontAxes,
+  fontAxisValues,
+  fontInstalled,
+  FONT_WEIGHTS,
+  FONT_SAMPLE_PRESETS,
+  fontSampleText,
+  fontSampleSize,
+  fontWeight,
+  fontPreviewStyle,
+  resetFontSample,
+  resetFontAxes,
+  installFont
+} = usePhotoPreviewFont({ props, isFontAsset })
 
 /** 主按钮：按屏自动适配并设置；▾：展开策略菜单（菜单顶部说明会裁掉多少） */
 const handleSetWallpaper = (): void => {
@@ -2855,7 +1955,6 @@ const isRasterImage = computed(
 )
 
 // —— F-13 A/B 对比：并排 / 叠加，叠加可调透明度 ——
-const compareOn = ref(false)
 const compareId = ref<string | null>(null)
 const compareMode = ref<'split' | 'overlay'>('split')
 const compareOpacity = ref(0.5)

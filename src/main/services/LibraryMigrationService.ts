@@ -8,6 +8,8 @@
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { copyFile, mkdir, readdir } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { isStrictlyInside } from '../utils/pathContainment'
+import { throttleProgress } from '../utils/progressThrottle'
 import Database from 'better-sqlite3'
 import { database } from '../db/database'
 import {
@@ -57,34 +59,31 @@ interface FileRef {
   size: number
 }
 
-async function collect(dir: string, relBase: string, out: FileRef[]): Promise<void> {
+/** 收集目录下所有普通文件，返回本次累计字节数（进度分母不必每次全量 reduce） */
+async function collect(dir: string, relBase: string, out: FileRef[]): Promise<number> {
   const entries = await readdir(dir, { withFileTypes: true })
+  let bytes = 0
   for (const ent of entries) {
     const full = join(dir, ent.name)
     const rel = relBase ? `${relBase}/${ent.name}` : ent.name
     if (ent.isSymbolicLink()) continue
     if (ent.isDirectory()) {
-      await collect(full, rel, out)
+      bytes += await collect(full, rel, out)
       continue
     }
     if (!ent.isFile()) continue
-    out.push({ from: full, rel, size: statSync(full).size })
+    const size = statSync(full).size
+    out.push({ from: full, rel, size })
+    bytes += size
   }
+  return bytes
 }
 
 /** Windows 路径大小写不敏感；迁移前不能把同一个库当成两个目录。 */
 function samePath(a: string, b: string): boolean {
   const left = resolve(a)
   const right = resolve(b)
-  return process.platform === 'win32'
-    ? left.toLowerCase() === right.toLowerCase()
-    : left === right
-}
-
-/** child 是否在 parent 内（不含相等）；不同盘符返回绝对路径也算不在。 */
-function isInside(parent: string, child: string): boolean {
-  const rel = relative(resolve(parent), resolve(child))
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right
 }
 
 /** 清理本次迁移目标：原本不存在的目录整个删；原本是空目录则只删我们写进去的内容。 */
@@ -121,7 +120,7 @@ function rewriteReferencedFiles(targetDb: string, sourceRoot: string, targetRoot
           ? row.file_path
           : join(sourceRoot, row.file_path)
         const rel = relative(sourceRoot, sourceFile)
-        if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+        if (!isStrictlyInside(sourceFile, sourceRoot)) {
           throw new Error(`素材不在当前库目录内，无法迁移：${row.file_path}`)
         }
         update.run(join(targetRoot, rel), row.id)
@@ -138,15 +137,13 @@ function rewriteReferencedFiles(targetDb: string, sourceRoot: string, targetRoot
 function verifyReferencedFiles(targetDb: string, targetRoot: string): void {
   const check = new Database(targetDb, { readonly: true, fileMustExist: true })
   try {
-    const rows = check
-      .prepare('SELECT file_path FROM photo_photos')
-      .all() as Array<{ file_path: string }>
+    const rows = check.prepare('SELECT file_path FROM photo_photos').all() as Array<{
+      file_path: string
+    }>
     for (const row of rows) {
-      const targetFile = isAbsolute(row.file_path)
-        ? row.file_path
-        : join(targetRoot, row.file_path)
+      const targetFile = isAbsolute(row.file_path) ? row.file_path : join(targetRoot, row.file_path)
       const rel = relative(targetRoot, targetFile)
-      if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+      if (!isStrictlyInside(targetFile, targetRoot)) {
         throw new Error(`目标库素材路径越界：${row.file_path}`)
       }
       if (!existsSync(targetFile)) {
@@ -183,10 +180,15 @@ export async function migrateLibraryTo(
   }
   if (
     samePath(targetPath, sourceRoot) ||
-    isInside(sourceRoot, targetPath) ||
-    isInside(targetPath, sourceRoot)
+    isStrictlyInside(targetPath, sourceRoot) ||
+    isStrictlyInside(sourceRoot, targetPath)
   ) {
-    return { ok: false, files: 0, bytes: 0, error: '目标目录不能是当前库本身，也不能与当前库互相包含' }
+    return {
+      ok: false,
+      files: 0,
+      bytes: 0,
+      error: '目标目录不能是当前库本身，也不能与当前库互相包含'
+    }
   }
   const targetExistedBefore = existsSync(targetPath)
   if (targetExistedBefore) {
@@ -217,6 +219,7 @@ export async function migrateLibraryTo(
   const files: FileRef[] = []
   let copied = 0
   let bytes = 0
+  const progress = throttleProgress(onProgress)
   try {
     // 先做 DB 快照：之后新导入的素材不会进入目标 DB；文件复制阶段再按快照校验。
     const targetDb = dbPathOf(entry)
@@ -230,19 +233,21 @@ export async function migrateLibraryTo(
     for (const sub of LIBRARY_SUBDIRS) {
       const dir = join(sourceRoot, sub)
       if (existsSync(dir)) {
-        await collect(dir, sub, files)
+        scannedBytes += await collect(dir, sub, files)
         scanDone++
-        scannedBytes = files.reduce((n, f) => n + f.size, 0)
-        onProgress?.({
-          phase: 'scan',
-          current: scanDone,
-          total: LIBRARY_SUBDIRS.length,
-          bytes: scannedBytes,
-          totalBytes: 0
-        })
+        progress(
+          {
+            phase: 'scan',
+            current: scanDone,
+            total: LIBRARY_SUBDIRS.length,
+            bytes: scannedBytes,
+            totalBytes: 0
+          },
+          true
+        )
       }
     }
-    const totalBytes = files.reduce((n, f) => n + f.size, 0)
+    const totalBytes = scannedBytes
 
     for (const file of files) {
       const dest = join(targetRoot, file.rel)
@@ -250,7 +255,7 @@ export async function migrateLibraryTo(
       await copyFile(file.from, dest)
       copied++
       bytes += file.size
-      onProgress?.({
+      progress({
         phase: 'copy',
         current: copied,
         total: files.length,
@@ -260,13 +265,16 @@ export async function migrateLibraryTo(
       })
     }
 
-    onProgress?.({
-      phase: 'verify',
-      current: files.length,
-      total: files.length,
-      bytes,
-      totalBytes
-    })
+    progress(
+      {
+        phase: 'verify',
+        current: files.length,
+        total: files.length,
+        bytes,
+        totalBytes
+      },
+      true
+    )
 
     const check = new Database(targetDb, { readonly: true, fileMustExist: true })
     try {
@@ -282,13 +290,16 @@ export async function migrateLibraryTo(
     rewriteReferencedFiles(targetDb, sourceRoot, targetRoot)
     verifyReferencedFiles(targetDb, targetRoot)
 
-    onProgress?.({
-      phase: 'done',
-      current: files.length,
-      total: files.length,
-      bytes,
-      totalBytes
-    })
+    progress(
+      {
+        phase: 'done',
+        current: files.length,
+        total: files.length,
+        bytes,
+        totalBytes
+      },
+      true
+    )
     return { ok: true, entry, path: targetRoot, files: copied, bytes }
   } catch (err) {
     try {

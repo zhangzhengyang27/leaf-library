@@ -31,7 +31,7 @@
     <!-- 空状态（二十四轮对齐 Eagle：插画 + 拖放引导 + 双按钮；回收站保留原样；
          文件夹视图有子文件夹卡片时不算空——卡片本身就是内容） -->
     <div
-      v-else-if="sections.length === 0 && folders.length === 0"
+      v-else-if="sections.every((s) => s.photos.length === 0) && folders.length === 0"
       class="flex flex-col items-center justify-center py-20 text-fg-muted"
     >
       <template v-if="emptySearch">

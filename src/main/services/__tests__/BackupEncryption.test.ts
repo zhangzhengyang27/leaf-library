@@ -54,24 +54,24 @@ describe('I-03 backup encryption / integrity', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('加密文件带 LEAFBK2 头，解密后与源文件一致', () => {
-    encryptBackupFile(src, enc)
+  it('加密文件带 LEAFBK2 头，解密后与源文件一致', async () => {
+    await encryptBackupFile(src, enc)
     expect(isEncryptedBackupFile(enc)).toBe(true)
     expect(readFileSync(enc).subarray(0, 7).toString('ascii')).toBe('LEAFBK2')
-    decryptBackupFile(enc, dec)
+    await decryptBackupFile(enc, dec)
     expect(readFileSync(dec, 'utf8')).toBe('leaf-database-bytes')
   })
 
-  it('v2 先 gzip 再加密：重复内容明显变小', () => {
+  it('v2 先 gzip 再加密：重复内容明显变小', async () => {
     const big = Buffer.alloc(512 * 1024, 'leaf-database-page-')
     writeFileSync(src, big)
-    encryptBackupFile(src, enc)
+    await encryptBackupFile(src, enc)
     expect(readFileSync(enc).length).toBeLessThan(big.length / 2)
-    decryptBackupFile(enc, dec)
+    await decryptBackupFile(enc, dec)
     expect(readFileSync(dec).equals(big)).toBe(true)
   })
 
-  it('兼容读取旧版 LEAFBK1 明文密文备份', () => {
+  it('兼容读取旧版 LEAFBK1 明文密文备份', async () => {
     const key = loadOrCreateBackupKey()
     const iv = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', key, iv)
@@ -81,16 +81,16 @@ describe('I-03 backup encryption / integrity', () => {
       Buffer.concat([Buffer.from('LEAFBK1', 'ascii'), iv, cipher.getAuthTag(), ciphertext])
     )
     expect(isEncryptedBackupFile(enc)).toBe(true)
-    decryptBackupFile(enc, dec)
+    await decryptBackupFile(enc, dec)
     expect(readFileSync(dec, 'utf8')).toBe('leaf-database-bytes')
   })
 
-  it('密文被篡改后解密抛错（GCM tag 不符）', () => {
-    encryptBackupFile(src, enc)
+  it('密文被篡改后解密抛错（GCM tag 不符）', async () => {
+    await encryptBackupFile(src, enc)
     const bytes = readFileSync(enc)
     bytes[bytes.length - 1] ^= 0xff
     writeFileSync(enc, bytes)
-    expect(() => decryptBackupFile(enc, dec)).toThrow()
+    await expect(decryptBackupFile(enc, dec)).rejects.toThrow()
   })
 
   it('manifest 记录 SHA256；内容变了 verify 返回 mismatch', async () => {

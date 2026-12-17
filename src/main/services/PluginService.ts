@@ -43,6 +43,9 @@ const EXTRA_DIR_PREF = 'plugins:extraDir'
 const ENABLED_PREF_PREFIX = 'plugins:enabled:'
 const PUBLISHER_PREF_PREFIX = 'plugins:publisher:'
 const SIGNATURE_SUFFIX = '.sig'
+/** 审查 2026-12-17：解包上限（条目数 + 解压后总字节），防 zip bomb 撑爆磁盘 */
+const PLUGIN_ZIP_MAX_ENTRIES = 5000
+const PLUGIN_ZIP_MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 
 /**
  * I-09：签名是插件包旁的分离文件 `<x>.leafplugin.sig`（JSON）：
@@ -349,7 +352,11 @@ export class PluginService {
     }
   }
 
-  /** 解包 zip 到 destDir；zip slip（entry 路径逃逸 destDir）整包拒绝 */
+  /**
+   * 解包 zip 到 destDir；zip slip（entry 路径逃逸 destDir）整包拒绝。
+   * 审查 2026-12-17：下载侧有字节上限，但解包侧此前不设限——
+   * 构造包可声明/解出超大体积（zip bomb）撑满磁盘，这里按条目数 + 解压总量双上限拒绝。
+   */
   private extractPluginZip(
     zipPath: string,
     destDir: string
@@ -362,6 +369,14 @@ export class PluginService {
         }
         const safeRoot = resolve(destDir) + sep
         let failed: string | null = null
+        let entryCount = 0
+        let totalBytes = 0
+        const abort = (message: string): void => {
+          if (failed) return
+          failed = message
+          zip.close()
+          settle({ ok: false, error: message })
+        }
         zip.on('entry', (entry: yauzl.Entry) => {
           if (failed) return
           const name = entry.fileName
@@ -374,34 +389,47 @@ export class PluginService {
             name.includes('..') ||
             resolve(destDir, name).startsWith(safeRoot) === false
           ) {
-            failed = `包内含不安全的路径: ${name}`
-            zip.close()
-            settle({ ok: false, error: failed })
+            abort(`包内含不安全的路径: ${name}`)
+            return
+          }
+          entryCount += 1
+          totalBytes += entry.uncompressedSize
+          if (entryCount > PLUGIN_ZIP_MAX_ENTRIES) {
+            abort(`插件包条目数超过上限（${PLUGIN_ZIP_MAX_ENTRIES}）`)
+            return
+          }
+          if (totalBytes > PLUGIN_ZIP_MAX_UNCOMPRESSED_BYTES) {
+            abort(
+              `插件包解压后体积超过上限（${PLUGIN_ZIP_MAX_UNCOMPRESSED_BYTES / 1024 / 1024} MB）`
+            )
             return
           }
           zip.openReadStream(entry, (serr, stream) => {
             if (serr || !stream) {
-              failed = '包内条目无法读取'
-              zip.close()
-              settle({ ok: false, error: failed })
+              abort('包内条目无法读取')
               return
             }
             const target = resolve(destDir, name)
             mkdirSync(dirname(target), { recursive: true })
             const out = createWriteStream(target)
+            let written = 0
             out.on('close', () => zip.readEntry())
-            out.on('error', () => {
-              failed = '解包写盘失败'
-              zip.close()
-              settle({ ok: false, error: failed })
+            out.on('error', () => abort('解包写盘失败'))
+            // 清单里的 uncompressedSize 可能作假：按实际流过的字节再兜一次底
+            stream.on('data', (chunk: Buffer) => {
+              written += chunk.length
+              if (written > PLUGIN_ZIP_MAX_UNCOMPRESSED_BYTES) {
+                out.destroy()
+                abort(
+                  `插件包解压后体积超过上限（${PLUGIN_ZIP_MAX_UNCOMPRESSED_BYTES / 1024 / 1024} MB）`
+                )
+              }
             })
             // I2：读流（inflate）出错必须有人接——无监听的 'error' 事件是未捕获异常，
             // 损坏/构造的包可以击穿主进程
             stream.on('error', (streamErr) => {
-              failed = `包内条目解压失败: ${(streamErr as Error).message}`
               out.destroy()
-              zip.close()
-              settle({ ok: false, error: failed })
+              abort(`包内条目解压失败: ${(streamErr as Error).message}`)
             })
             stream.pipe(out)
           })

@@ -106,9 +106,9 @@ const nativeSize = computed<number>(() => {
   if (!resolved.value) return FALLBACK_SIZE
   if (resolved.value.entry.kind === 'masks') return MASK_BOX
   const declared = ICON_SIZES[resolved.value.key]?.[0] ?? FALLBACK_SIZE
-  // Eagle 的 masks 是 40px 画布、实际墨迹约 20px；Lucide 的 24 画布会铺满整盒。
-  // 直接沿用 40 会把侧栏/标题图标放大成重叠的两行，超过 24 的一律按实际视觉盒收口。
-  if (resolved.value.entry.kind === 'lucide' && declared > 24) return MASK_BOX
+  // Eagle 的 icons/masks 多为 24/40 画布、实际墨迹约 16/20px；Lucide 的 24 画布直接铺满整盒，
+  // 24px 及以上若沿用声明尺寸会与相邻按钮图标贴在一起（工具栏图标挤成一团）。统一按 20px 视觉盒收口。
+  if (resolved.value.entry.kind === 'lucide' && declared >= 24) return MASK_BOX
   return declared
 })
 

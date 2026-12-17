@@ -1,6 +1,6 @@
 # Leaf · 数据库 Schema 设计文档
 
-> 版本：v19（migration 累计到 `032_search_bigram`；2026-12-05 与代码对齐）
+> 版本：v20（migration 累计到 `036_log_entries`；2026-12-17 与代码对齐）
 > 引擎：SQLite via `better-sqlite3`
 > 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL`
 > 路径：`<userData>/leaf.db`（多资源库后为 `<库路径>/library.db`）
@@ -348,7 +348,7 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 
 `database.ts` 把每个 migration 包在 `db.transaction()` 里，单条失败整个回滚。
 
-### 8.4 迁移历史（独立版 001 → 026）
+### 8.4 迁移历史（独立版 001 → 036）
 
 > 独立版从工具箱拆出时，schema 取自母项目共享链 001→017 演进后的**最终累计状态**，
 > 由 `001_library_init` 一次性建齐——所以下表 001 是"结果快照"，002 起才是本仓自己的演进。

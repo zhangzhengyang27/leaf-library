@@ -165,7 +165,7 @@ const iconBtn =
     <!-- 铃铛在标题栏左段（距窗口左缘仅 ~209px），面板必须向右展开，否则被窗口裁掉 -->
     <div
       v-if="open"
-      class="absolute left-0 top-full z-[1100] mt-1 w-80 overflow-hidden rounded-lg border border-line-default bg-surface-3 shadow-lg animate-in fade-in slide-in-from-top-1 duration-100"
+      class="absolute left-0 top-full z-[1100] mt-1 w-[340px] overflow-hidden rounded-lg border border-line-default bg-surface-3 shadow-lg animate-in fade-in slide-in-from-top-1 duration-100"
     >
       <header class="flex items-center justify-between border-b border-line-subtle px-3 py-2">
         <span class="text-xs font-semibold text-fg-primary">通知</span>
@@ -202,7 +202,9 @@ const iconBtn =
               />
             </div>
             <div
-              v-if="task.status === 'running' || task.status === 'paused' || task.status === 'failed'"
+              v-if="
+                task.status === 'running' || task.status === 'paused' || task.status === 'failed'
+              "
               class="mt-1.5 flex items-center gap-2"
             >
               <button

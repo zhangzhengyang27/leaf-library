@@ -32,39 +32,47 @@ describe('RAW 路由（跨平台）', () => {
 })
 
 describe.skipIf(present.length === 0)('RAW 内嵌 JPEG 抽取（全平台）', () => {
-  it.each(present)('%s 抽出 ≥1KB 的 JPEG，长边 ≤1024', async (name) => {
-    const dir = mkdtempSync(join(tmpdir(), 'leaf-raw-'))
-    const out = join(dir, 'preview.jpg')
-    try {
-      const r = await extractRawPreview(join(DIR, name), out, 1024)
-      expect(r.ok, r.error).toBe(true)
-      expect(statSync(out).size).toBeGreaterThan(1024)
-      const meta = await sharp(out).metadata()
-      expect(meta.format).toBe('jpeg')
-      expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBeLessThanOrEqual(1024)
-      expect(Math.min(meta.width ?? 0, meta.height ?? 0)).toBeGreaterThan(64)
-      // 相机内嵌预览是真实照片，不是纯色/空白
-      const stats = await sharp(out).stats()
-      expect(stats.channels[0].stdev).toBeGreaterThan(1)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
-  }, 30_000)
+  it.each(present)(
+    '%s 抽出 ≥1KB 的 JPEG，长边 ≤1024',
+    async (name) => {
+      const dir = mkdtempSync(join(tmpdir(), 'leaf-raw-'))
+      const out = join(dir, 'preview.jpg')
+      try {
+        const r = await extractRawPreview(join(DIR, name), out, 1024)
+        expect(r.ok, r.error).toBe(true)
+        expect(statSync(out).size).toBeGreaterThan(1024)
+        const meta = await sharp(out).metadata()
+        expect(meta.format).toBe('jpeg')
+        expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBeLessThanOrEqual(1024)
+        expect(Math.min(meta.width ?? 0, meta.height ?? 0)).toBeGreaterThan(64)
+        // 相机内嵌预览是真实照片，不是纯色/空白
+        const stats = await sharp(out).stats()
+        expect(stats.channels[0].stdev).toBeGreaterThan(1)
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    30_000
+  )
 })
 
 describe.skipIf(process.platform !== 'darwin' || present.length === 0)(
   'RAW 系统预览回退（macOS）',
   () => {
-    it.each(present)('%s 能出 ≥1KB 的 PNG', async (name) => {
-      const dir = mkdtempSync(join(tmpdir(), 'leaf-raw-sys-'))
-      const out = join(dir, 'preview.png')
-      try {
-        const ok = await renderSystemPreview(join(DIR, name), out, 512)
-        expect(ok).toBe(true)
-        expect(statSync(out).size).toBeGreaterThan(1024)
-      } finally {
-        rmSync(dir, { recursive: true, force: true })
-      }
-    }, 30_000)
+    it.each(present)(
+      '%s 能出 ≥1KB 的 PNG',
+      async (name) => {
+        const dir = mkdtempSync(join(tmpdir(), 'leaf-raw-sys-'))
+        const out = join(dir, 'preview.png')
+        try {
+          const ok = await renderSystemPreview(join(DIR, name), out, 512)
+          expect(ok).toBe(true)
+          expect(statSync(out).size).toBeGreaterThan(1024)
+        } finally {
+          rmSync(dir, { recursive: true, force: true })
+        }
+      },
+      30_000
+    )
   }
 )

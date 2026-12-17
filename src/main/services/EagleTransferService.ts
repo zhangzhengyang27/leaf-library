@@ -3,9 +3,12 @@
  * 放在独立文件里，EagleTransfer 保持可单测、不依赖全局 database。
  */
 import { stat } from 'fs/promises'
+import { basename } from 'path'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { photoFolderRepository } from '../db/repos/PhotoFolderRepository'
 import { photoAnnotationRepository } from '../db/repos/PhotoAnnotationRepository'
+import { photoStore } from '../stores'
+import { getAssetProcessingRef } from './assetProcessingRef'
 import type { Photo } from '../db/repos/PhotoRepository'
 import {
   exportEaglePack,
@@ -21,16 +24,33 @@ export async function importEagleIntoLibrary(
   conflict: 'skip' | 'update' = 'skip'
 ): Promise<EagleImportStats> {
   const lib: EagleLibrary = await readEagleLibrary(path)
+  const importedIds: string[] = []
   try {
-    return await importEagleLibrary(
+    const stats = await importEagleLibrary(
       lib,
       {
         findFolder: (parent, name) => photoFolderRepository.findByName(name, parent),
         createFolder: (parent, name) => photoFolderRepository.create(name, parent).id,
         addPhoto: (filePath, meta) => {
-          const before = photoRepository.getPhotoByPath(filePath)
-          const photo = photoRepository.addPhoto(filePath, meta)
-          return { photo, isNew: !before }
+          // 先认「已导入」：.library 的源路径固定，重导同一库时按 source_path 命中；
+          // 命中后不再拷贝，由 conflict=skip/update 决定跳过或回填标签评分
+          const known =
+            photoRepository.getPhotoByPathIncludingDeleted(filePath) ??
+            photoRepository.getPhotoBySourcePathIncludingDeleted(filePath)
+          if (known) return { photo: known, isNew: false }
+          // D-020：Eagle 导入也要拷贝入库（.eaglepack 的解包目录导入完即被清理，
+          // 直接引用源路径会全部断链；.library 也不能钉在库外目录上）
+          const metaMap = new Map([[filePath, { ...meta, fsCreatedAt: meta.createdAt }]])
+          const [photo] = photoStore.addPhotos([filePath], metaMap, { duplicatePolicy: 'skip' })
+          if (!photo) {
+            const raced =
+              photoRepository.getPhotoByPathIncludingDeleted(filePath) ??
+              photoRepository.getPhotoBySourcePathIncludingDeleted(filePath)
+            if (raced) return { photo: raced, isNew: false }
+            throw new Error(`素材复制入库失败：${basename(filePath)}`)
+          }
+          importedIds.push(photo.id)
+          return { photo, isNew: true }
         },
         setTags: (id, tags) => {
           photoRepository.setTags(id, tags)
@@ -50,6 +70,10 @@ export async function importEagleIntoLibrary(
       },
       { conflict, parentId }
     )
+    // 拷贝入库后的素材要走正常处理管线（缩略图/EXIF/色板/检索），否则卡片只会是占位
+    const processing = getAssetProcessingRef()
+    for (const id of importedIds) processing?.enqueue(id)
+    return stats
   } finally {
     await lib.cleanup?.()
   }

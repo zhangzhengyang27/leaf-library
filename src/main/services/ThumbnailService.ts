@@ -29,19 +29,19 @@ const JPEG_QUALITY: Record<ThumbSize, number> = { 256: 72, 1024: 80 }
  * 先短暂重试；仍不行就改名到同目录 `.deleting-*`（thumb:// 只认固定文件名，
  * 改名即等于清掉），残留文件交给下次磁盘治理。
  */
-function removeThumbFile(path: string): void {
+async function removeThumbFile(path: string): Promise<void> {
   for (let i = 0; i < 4; i++) {
     try {
-      rmSync(path, { force: true })
+      await fsPromises.rm(path, { force: true })
       return
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
       if (code !== 'EPERM' && code !== 'EBUSY') return
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40)
+      if (i < 3) await new Promise((resolve) => setTimeout(resolve, 40))
     }
   }
   try {
-    renameSync(path, `${path}.deleting-${Date.now()}`)
+    await fsPromises.rename(path, `${path}.deleting-${Date.now()}`)
   } catch {
     /* 仍被占用：保留文件，至少不把整个恢复操作变成失败 */
   }
@@ -150,10 +150,12 @@ export class ThumbnailService {
     }
   }
 
-  /** F-12：恢复默认缩略图——删自定义与两档缓存，下次 thumb:// 按原图重生成 */
-  clearCustom(photoId: string): void {
-    removeThumbFile(this.customPathFor(photoId))
-    for (const size of THUMB_SIZES) removeThumbFile(this.pathFor(photoId, size))
+  /** F-12：恢复默认缩略图——删自定义与两档缓存，下次 thumb:// 按原图重生成（异步重试，不阻塞主线程） */
+  async clearCustom(photoId: string): Promise<void> {
+    await Promise.all([
+      removeThumbFile(this.customPathFor(photoId)),
+      ...THUMB_SIZES.map((size) => removeThumbFile(this.pathFor(photoId, size)))
+    ])
   }
 
   /**

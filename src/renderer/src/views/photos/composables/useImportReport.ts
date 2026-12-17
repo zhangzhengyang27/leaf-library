@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { ImportReport } from '@shared/importTypes'
+import { csvCell } from '@shared/csv'
 import type { Photo } from '@renderer/types/photo'
 
 /**
@@ -11,11 +12,6 @@ import type { Photo } from '@renderer/types/photo'
 const report = ref<ImportReport<Photo> | null>(null)
 const open = ref(false)
 let retryHandler: ((paths: string[]) => Promise<void>) | null = null
-
-function csvCell(v: string): string {
-  const s = String(v ?? '')
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
 
 export function useImportReport(): {
   report: typeof report

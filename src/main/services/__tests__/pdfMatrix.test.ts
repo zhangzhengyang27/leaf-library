@@ -65,7 +65,9 @@ describe.skipIf(!existsSync(DIR))('F-10 PDF 矩阵', () => {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
     const root = getPdfjsDistRoot()
     const task = pdfjs.getDocument({
-      data: new Uint8Array(await (await import('node:fs/promises')).readFile(join(DIR, '05-cjk.pdf'))),
+      data: new Uint8Array(
+        await (await import('node:fs/promises')).readFile(join(DIR, '05-cjk.pdf'))
+      ),
       useSystemFonts: true,
       cMapUrl: root ? `${join(root, 'cmaps')}/` : undefined,
       standardFontDataUrl: root ? `${join(root, 'standard_fonts')}/` : undefined

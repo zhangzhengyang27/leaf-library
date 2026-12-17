@@ -47,9 +47,9 @@ describe('I-12 bookmark offscreen hardening policy', () => {
     expect(shouldBlockCaptureRequest('example.com', 'https://example.com/app.js', 'script')).toBe(
       false
     )
-    expect(
-      shouldBlockCaptureRequest('example.com', 'https://example.com/photo.jpg', 'image')
-    ).toBe(false)
+    expect(shouldBlockCaptureRequest('example.com', 'https://example.com/photo.jpg', 'image')).toBe(
+      false
+    )
     expect(
       shouldBlockCaptureRequest('example.com', 'https://www.google-analytics.com/collect', 'image')
     ).toBe(true)

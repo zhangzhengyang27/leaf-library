@@ -16,7 +16,11 @@ import { v4 as uuidv4 } from 'uuid'
 import type Database from 'better-sqlite3'
 import { database } from '../database'
 import { now } from '../repo'
-import { parseSmartAlbumRules, buildSmartAlbumWhere, type SmartAlbumRules } from '../smartAlbumRules'
+import {
+  parseSmartAlbumRules,
+  buildSmartAlbumWhere,
+  type SmartAlbumRules
+} from '../smartAlbumRules'
 
 export interface SmartAlbum {
   id: string

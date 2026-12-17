@@ -115,7 +115,8 @@ const en: typeof zhCN = {
   },
   settings: {
     language: 'Language',
-    languageHint: 'UI language. Applies immediately; untranslated text falls back to Simplified Chinese.'
+    languageHint:
+      'UI language. Applies immediately; untranslated text falls back to Simplified Chinese.'
   },
   locales: {
     zhCN: '简体中文',

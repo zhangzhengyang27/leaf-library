@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  isPresenterCommand,
-  presenterProgressText,
-  sanitizePresenterState
-} from '../presenter'
+import { isPresenterCommand, presenterProgressText, sanitizePresenterState } from '../presenter'
 
 describe('F-14 演示者视图契约', () => {
   it('命令白名单只认四个', () => {

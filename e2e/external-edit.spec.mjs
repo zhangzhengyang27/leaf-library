@@ -19,14 +19,16 @@ const MAIN_ENTRY = join(ROOT, 'out/main/index.js')
 function findRembg() {
   if (process.env.LEAF_REMBG_BIN) return process.env.LEAF_REMBG_BIN
   try {
-    return execFileSync(process.platform === 'win32' ? 'where' : 'which', ['rembg'], {
-      encoding: 'utf8',
-      timeout: 3000,
-      windowsHide: true
-    })
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .find(Boolean) ?? 'rembg'
+    return (
+      execFileSync(process.platform === 'win32' ? 'where' : 'which', ['rembg'], {
+        encoding: 'utf8',
+        timeout: 3000,
+        windowsHide: true
+      })
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .find(Boolean) ?? 'rembg'
+    )
   } catch {
     return 'rembg'
   }

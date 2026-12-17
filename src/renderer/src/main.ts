@@ -22,7 +22,11 @@ function installRendererErrorReporting(): void {
     }
   }
   window.addEventListener('error', (e) => {
-    report('error', e.message || 'window error', e.error instanceof Error ? e.error.stack : undefined)
+    report(
+      'error',
+      e.message || 'window error',
+      e.error instanceof Error ? e.error.stack : undefined
+    )
   })
   window.addEventListener('unhandledrejection', (e) => {
     const reason = e.reason

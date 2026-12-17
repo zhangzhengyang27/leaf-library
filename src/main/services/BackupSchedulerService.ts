@@ -112,7 +112,7 @@ export class BackupSchedulerService {
       if (isBackupEncryptionAvailable()) {
         try {
           const encFile = dbFile.replace(/\.db$/, '.leafbak')
-          encryptBackupFile(dbFile, encFile)
+          await encryptBackupFile(dbFile, encFile)
           unlinkSync(dbFile)
           finalFile = encFile
           encrypted = true

@@ -20,18 +20,14 @@ const api: API = {
     close: () => ipcRenderer.invoke('presenter:close'),
     command: (cmd) => ipcRenderer.send('presenter:command', cmd),
     onState: (cb) => {
-      const listener = (
-        _e: Electron.IpcRendererEvent,
-        state: Parameters<typeof cb>[0]
-      ): void => cb(state)
+      const listener = (_e: Electron.IpcRendererEvent, state: Parameters<typeof cb>[0]): void =>
+        cb(state)
       ipcRenderer.on('presenter:state', listener)
       return () => ipcRenderer.removeListener('presenter:state', listener)
     },
     onCommand: (cb) => {
-      const listener = (
-        _e: Electron.IpcRendererEvent,
-        cmd: Parameters<typeof cb>[0]
-      ): void => cb(cmd)
+      const listener = (_e: Electron.IpcRendererEvent, cmd: Parameters<typeof cb>[0]): void =>
+        cb(cmd)
       ipcRenderer.on('presenter:command', listener)
       return () => ipcRenderer.removeListener('presenter:command', listener)
     },
@@ -90,10 +86,7 @@ const api: API = {
     pickMigrationTarget: () => ipcRenderer.invoke('libraries:pickMigrationTarget'),
     migrateTo: (parentDir, name) => ipcRenderer.invoke('libraries:migrateTo', parentDir, name),
     onMigrationProgress: (cb) => {
-      const listener = (
-        _e: Electron.IpcRendererEvent,
-        p: Parameters<typeof cb>[0]
-      ): void => cb(p)
+      const listener = (_e: Electron.IpcRendererEvent, p: Parameters<typeof cb>[0]): void => cb(p)
       ipcRenderer.on('libraries:migrationProgress', listener)
       return () => ipcRenderer.removeListener('libraries:migrationProgress', listener)
     }
@@ -374,8 +367,8 @@ const api: API = {
     getByDateSection: () => ipcRenderer.invoke('photos:getByDateSection'),
     getDateSections: () => ipcRenderer.invoke('photos:getDateSections'),
     add: (filePath, metadata) => ipcRenderer.invoke('photos:add', filePath, metadata),
-    addMultiple: (filePaths, metadataMap) =>
-      ipcRenderer.invoke('photos:addMultiple', filePaths, metadataMap),
+    addMultiple: (filePaths, metadataMap, duplicatePolicy) =>
+      ipcRenderer.invoke('photos:addMultiple', filePaths, metadataMap, duplicatePolicy),
     getById: (id) => ipcRenderer.invoke('photos:getById', id),
     getByPath: (filePath) => ipcRenderer.invoke('photos:getByPath', filePath),
     update: (id, updates) => ipcRenderer.invoke('photos:update', id, updates),
@@ -532,15 +525,15 @@ const api: API = {
     selectFolder: () => ipcRenderer.invoke('photos:selectFolder'),
     selectEaglePack: () => ipcRenderer.invoke('photos:selectEaglePack'),
     selectFiles: () => ipcRenderer.invoke('photos:selectFiles'),
-    importFolderTree: (folderPath, parentId) =>
-      ipcRenderer.invoke('photos:importFolderTree', folderPath, parentId ?? null),
+    importFolderTree: (folderPath, parentId, duplicatePolicy) =>
+      ipcRenderer.invoke('photos:importFolderTree', folderPath, parentId ?? null, duplicatePolicy),
     // M-01 / M-02：Eagle 库 / eaglepack 互操作
     importEagle: (eaglePath, parentId, conflict) =>
       ipcRenderer.invoke('photos:importEagle', eaglePath, parentId ?? null, conflict ?? 'skip'),
     exportEagle: (opts) => ipcRenderer.invoke('photos:exportEagle', opts),
     // —— §2.A 收集入口 ——
-    importPaths: (filePaths, parentId) =>
-      ipcRenderer.invoke('photos:importPaths', filePaths, parentId ?? null),
+    importPaths: (filePaths, parentId, duplicatePolicy) =>
+      ipcRenderer.invoke('photos:importPaths', filePaths, parentId ?? null, duplicatePolicy),
     getClipboardFiles: () => ipcRenderer.invoke('photos:getClipboardFiles'),
     // ⌘V 粘贴内存位图（截图/网页图）直接入库
     importBlob: (payload) => ipcRenderer.invoke('photos:importBlob', payload),

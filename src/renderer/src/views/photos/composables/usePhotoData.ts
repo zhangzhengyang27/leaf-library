@@ -312,6 +312,8 @@ const TRASH_PAGE_SIZE = 200
 const trashCursor = ref<string | null>(null)
 const trashHasMore = ref(false)
 let trashPageInFlight = false
+/** 在飞期间又来了 reset（清空/恢复后重载）：记下待重置，本轮落地后重取 */
+let trashPendingReset = false
 
 function usePagedTrash(): boolean {
   try {
@@ -322,23 +324,35 @@ function usePagedTrash(): boolean {
 }
 
 const loadTrashPage = async (reset: boolean): Promise<void> => {
-  if (trashPageInFlight) return
+  if (trashPageInFlight) {
+    if (reset) trashPendingReset = true
+    return
+  }
   if (!reset && !trashHasMore.value) return
   trashPageInFlight = true
   try {
-    const page = await window.api.photos.getPage({
-      view: 'trash',
-      sort: 'deleted_at',
-      desc: true,
-      cursor: reset ? undefined : (trashCursor.value ?? undefined),
-      limit: TRASH_PAGE_SIZE
-    })
-    recycleBinPhotos.value = reset ? page.items : [...recycleBinPhotos.value, ...page.items]
-    recycleCount.value = page.total
-    trashCursor.value = page.nextCursor
-    trashHasMore.value = page.nextCursor !== null
-    // M3：回收站窗口落地即刷新标注数
-    void refreshAnnotationCounts(page.items.map((p) => p.id))
+    let doReset = reset
+    for (;;) {
+      trashPendingReset = false
+      const page = await window.api.photos.getPage({
+        view: 'trash',
+        sort: 'deleted_at',
+        desc: true,
+        cursor: doReset ? undefined : (trashCursor.value ?? undefined),
+        limit: TRASH_PAGE_SIZE
+      })
+      if (trashPendingReset) {
+        doReset = true
+        continue
+      }
+      recycleBinPhotos.value = doReset ? page.items : [...recycleBinPhotos.value, ...page.items]
+      recycleCount.value = page.total
+      trashCursor.value = page.nextCursor
+      trashHasMore.value = page.nextCursor !== null
+      // M3：回收站窗口落地即刷新标注数
+      void refreshAnnotationCounts(page.items.map((p) => p.id))
+      break
+    }
   } catch (error) {
     console.error('加载回收站失败:', error)
   } finally {
@@ -360,6 +374,8 @@ const FOLDER_PAGE_SIZE = 200
 const favoritesCursor = ref<string | null>(null)
 const favoritesHasMore = ref(false)
 let favoritesPageInFlight = false
+/** 在飞期间又来了 reset（收藏/取消收藏后刷新）：记下待重置，本轮落地后重取 */
+let favoritesPendingReset = false
 const folderCursor = ref<string | null>(null)
 const folderHasMore = ref(false)
 let folderPageInFlight = false
@@ -414,22 +430,34 @@ function usePagedFolder(): boolean {
 }
 
 const loadFavoritesPage = async (reset: boolean): Promise<void> => {
-  if (favoritesPageInFlight) return
+  if (favoritesPageInFlight) {
+    if (reset) favoritesPendingReset = true
+    return
+  }
   if (!reset && !favoritesHasMore.value) return
   favoritesPageInFlight = true
   try {
-    const page = await window.api.photos.getPage({
-      view: 'favorites',
-      sort: 'imported_at',
-      desc: true,
-      cursor: reset ? undefined : (favoritesCursor.value ?? undefined),
-      limit: FAVORITES_PAGE_SIZE
-    })
-    favoritesPhotos.value = reset ? page.items : [...favoritesPhotos.value, ...page.items]
-    favoritesCursor.value = page.nextCursor
-    favoritesHasMore.value = page.nextCursor !== null
-    // M3：收藏窗口落地即刷新标注数
-    void refreshAnnotationCounts(page.items.map((p) => p.id))
+    let doReset = reset
+    for (;;) {
+      favoritesPendingReset = false
+      const page = await window.api.photos.getPage({
+        view: 'favorites',
+        sort: 'imported_at',
+        desc: true,
+        cursor: doReset ? undefined : (favoritesCursor.value ?? undefined),
+        limit: FAVORITES_PAGE_SIZE
+      })
+      if (favoritesPendingReset) {
+        doReset = true
+        continue
+      }
+      favoritesPhotos.value = doReset ? page.items : [...favoritesPhotos.value, ...page.items]
+      favoritesCursor.value = page.nextCursor
+      favoritesHasMore.value = page.nextCursor !== null
+      // M3：收藏窗口落地即刷新标注数
+      void refreshAnnotationCounts(page.items.map((p) => p.id))
+      break
+    }
   } catch (error) {
     console.error('加载收藏失败:', error)
   } finally {
@@ -509,6 +537,10 @@ const searchPoolPhotos = ref<Photo[]>([])
 const searchCursor = ref<string | null>(null)
 const searchHasMore = ref(false)
 let searchPageInFlight = false
+/** 在飞期间又来了 reset（关键词/筛选变化）：记下最新请求，本轮落地后重取 */
+let pendingSearchRequest: { query: string; filters?: SmartAlbumRules } | null = null
+/** 最近一次搜索下推 spec：翻页/刷新复用，避免丢筛选维度、语义命中集与高级语法 */
+let lastSearchSpec: SmartAlbumRules | undefined
 /** 当前池对应的搜索词（displaySections 校验池与关键词一致才走服务端池） */
 const searchPoolQuery = ref('')
 
@@ -520,37 +552,62 @@ function usePagedSearch(): boolean {
   }
 }
 
+/** 取出并清空「在飞期间到达的 reset 请求」；用函数包裹避免 TS 把跨 await 的赋值窄化成 null */
+const takePendingSearchRequest = (): { query: string; filters?: SmartAlbumRules } | null => {
+  const req = pendingSearchRequest
+  pendingSearchRequest = null
+  return req
+}
+
 /** 全局搜索分页：filters 为维度 spec（不含 keyword），query 单独传递 */
 const loadSearchPage = async (
   reset: boolean,
   query: string,
-  filters?: SmartAlbumRules,
-  _scopes?: string[]
+  filters?: SmartAlbumRules
 ): Promise<void> => {
-  if (searchPageInFlight) return
+  if (searchPageInFlight) {
+    if (reset) pendingSearchRequest = { query, filters: filters ?? lastSearchSpec }
+    return
+  }
   if (!reset && !searchHasMore.value) return
   searchPageInFlight = true
   try {
-    const page = await window.api.photos.getPage({
-      view: 'search',
-      query,
-      filters: filters as never,
-      // D-02：搜索首屏按相关性（文件名精确 > 前缀 > 包含 > 标签 > 备注 > OCR > 正文；
-      // 置顶/近期加分）。相关性排序不带 keyset 游标，先给最相关的一页。
-      sort: 'relevance',
-      desc: true,
-      cursor: reset ? undefined : (searchCursor.value ?? undefined),
-      limit: SEARCH_PAGE_SIZE,
-      alias: isSearchAliasEnabled()
-    })
-    searchPoolPhotos.value = reset ? page.items : [...searchPoolPhotos.value, ...page.items]
-    searchCursor.value = page.nextCursor
-    searchHasMore.value = page.nextCursor !== null
-    searchPoolQuery.value = query
-    // D-18：只记首屏，翻页不重复记；同词筛选重载由记录器去重
-    if (reset && query.trim()) recordSearch(query, page.items.length)
-    // M3：搜索窗口落地即刷新标注数
-    void refreshAnnotationCounts(page.items.map((p) => p.id))
+    let doReset = reset
+    let doQuery = query
+    let doFilters = filters
+    for (;;) {
+      takePendingSearchRequest()
+      if (doReset && doFilters !== undefined) lastSearchSpec = doFilters
+      const spec = doFilters ?? lastSearchSpec
+      const page = await window.api.photos.getPage({
+        view: 'search',
+        query: doQuery,
+        filters: spec as never,
+        // D-02：搜索按相关性（文件名精确 > 前缀 > 包含 > 标签 > 备注 > OCR > 正文；
+        // 置顶/近期加分）；排名路径用偏移游标翻页，nextCursor 由主进程给出。
+        sort: 'relevance',
+        desc: true,
+        cursor: doReset ? undefined : (searchCursor.value ?? undefined),
+        limit: SEARCH_PAGE_SIZE,
+        alias: isSearchAliasEnabled()
+      })
+      const pending = takePendingSearchRequest()
+      if (pending) {
+        doReset = true
+        doQuery = pending.query
+        doFilters = pending.filters
+        continue
+      }
+      searchPoolPhotos.value = doReset ? page.items : [...searchPoolPhotos.value, ...page.items]
+      searchCursor.value = page.nextCursor
+      searchHasMore.value = page.nextCursor !== null
+      searchPoolQuery.value = doQuery
+      // D-18：只记首屏，翻页不重复记；同词筛选重载由记录器去重
+      if (doReset && doQuery.trim()) recordSearch(doQuery, page.items.length)
+      // M3：搜索窗口落地即刷新标注数
+      void refreshAnnotationCounts(page.items.map((p) => p.id))
+      break
+    }
   } catch (error) {
     console.error('搜索失败:', error)
   } finally {

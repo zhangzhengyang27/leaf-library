@@ -19,24 +19,20 @@ describe('F-03 Office 20 文件矩阵', () => {
     }
   })
 
-  it(
-    '至少 18 个文件能转出非空 HTML，损坏包返回可读错误',
-    async () => {
-      let okCount = 0
-      const failures: string[] = []
-      for (const name of files) {
-        const r = await renderOfficePreviewHtml(join(DIR, name))
-        if (r.ok && r.html.trim()) okCount += 1
-        else if (name.includes('corrupt')) {
-          expect(r.ok).toBe(false)
-          if (!r.ok) expect(r.error.length).toBeGreaterThan(0)
-        } else {
-          failures.push(`${name}: ${r.ok ? 'empty' : r.error}`)
-        }
+  it('至少 18 个文件能转出非空 HTML，损坏包返回可读错误', async () => {
+    let okCount = 0
+    const failures: string[] = []
+    for (const name of files) {
+      const r = await renderOfficePreviewHtml(join(DIR, name))
+      if (r.ok && r.html.trim()) okCount += 1
+      else if (name.includes('corrupt')) {
+        expect(r.ok).toBe(false)
+        if (!r.ok) expect(r.error.length).toBeGreaterThan(0)
+      } else {
+        failures.push(`${name}: ${r.ok ? 'empty' : r.error}`)
       }
-      expect(failures, failures.join('\n')).toEqual([])
-      expect(okCount).toBeGreaterThanOrEqual(20)
-    },
-    120_000
-  )
+    }
+    expect(failures, failures.join('\n')).toEqual([])
+    expect(okCount).toBeGreaterThanOrEqual(20)
+  }, 120_000)
 })

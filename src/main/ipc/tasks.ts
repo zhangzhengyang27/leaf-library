@@ -1,8 +1,9 @@
 /** G-08 · 统一任务中心 IPC（注册表 + 处理队列适配） */
-import { ipcMain } from 'electron'
+
 import { taskRegistry, type TaskSnapshot } from '../services/TaskRegistry'
 import { getAssetProcessingRef } from '../services/assetProcessingRef'
 
+import { safeHandle } from '../ipc/utils'
 const PROCESSING_TASK_ID = 'processing-queue'
 
 function processingTask(): TaskSnapshot | null {
@@ -29,13 +30,13 @@ function processingTask(): TaskSnapshot | null {
 }
 
 export function registerTaskIpcHandlers(): void {
-  ipcMain.handle('tasks:list', (): TaskSnapshot[] => {
+  safeHandle('tasks:list', (): TaskSnapshot[] => {
     const list = taskRegistry.list()
     const proc = processingTask()
     return proc ? [proc, ...list] : list
   })
 
-  ipcMain.handle('tasks:cancel', (_e, id: unknown): boolean => {
+  safeHandle('tasks:cancel', (_e, id: unknown): boolean => {
     if (id === PROCESSING_TASK_ID) {
       getAssetProcessingRef()?.cancelPending()
       return true
@@ -43,7 +44,7 @@ export function registerTaskIpcHandlers(): void {
     return typeof id === 'string' ? taskRegistry.cancel(id) : false
   })
 
-  ipcMain.handle('tasks:setPaused', (_e, id: unknown, paused: unknown): boolean => {
+  safeHandle('tasks:setPaused', (_e, id: unknown, paused: unknown): boolean => {
     if (id === PROCESSING_TASK_ID) {
       const ref = getAssetProcessingRef()
       if (!ref) return false

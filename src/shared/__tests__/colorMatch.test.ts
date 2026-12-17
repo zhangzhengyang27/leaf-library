@@ -105,7 +105,12 @@ describe('colorListCloseTo / parseColorList', () => {
 describe('colorCloseMatches · D-11 多色/排除', () => {
   it('normalizeColorHexes 去重、补 #、拒非法、限量', () => {
     expect(normalizeColorHexes(['ff0000', '#FF0000', 'blue'], 8)).toEqual(['#FF0000'])
-    expect(normalizeColorHexes(Array.from({ length: 20 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`), 8)).toHaveLength(8)
+    expect(
+      normalizeColorHexes(
+        Array.from({ length: 20 }, (_, i) => `#0000${i.toString(16).padStart(2, '0')}`),
+        8
+      )
+    ).toHaveLength(8)
   })
 
   it('任一/全部两种组合语义', () => {
@@ -125,4 +130,3 @@ describe('colorCloseMatches · D-11 多色/排除', () => {
     expect(colorCloseMatches([], spec)).toBe(false)
   })
 })
-

@@ -32,31 +32,27 @@ suite(`H-07 ${COUNT} 张 100MP 解码`, () => {
 
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-  it(
-    '并发闸下全部解码成功，RSS 峰值 < 4GB',
-    async () => {
-      let peakRss = 0
-      const sample = (): void => {
-        peakRss = Math.max(peakRss, process.memoryUsage().rss)
-      }
-      const t0 = performance.now()
-      await Promise.all(
-        Array.from({ length: COUNT }, () =>
-          withImageDecode(async () => {
-            // 不 resize：强制 libvips 全分辨率解码（10k×10k×3 ≈ 286MB/张）
-            const out = await sharp(file).raw().toBuffer()
-            sample()
-            return out.length
-          })
-        )
+  it('并发闸下全部解码成功，RSS 峰值 < 4GB', async () => {
+    let peakRss = 0
+    const sample = (): void => {
+      peakRss = Math.max(peakRss, process.memoryUsage().rss)
+    }
+    const t0 = performance.now()
+    await Promise.all(
+      Array.from({ length: COUNT }, () =>
+        withImageDecode(async () => {
+          // 不 resize：强制 libvips 全分辨率解码（10k×10k×3 ≈ 286MB/张）
+          const out = await sharp(file).raw().toBuffer()
+          sample()
+          return out.length
+        })
       )
-      const ms = performance.now() - t0
-      console.info(
-        `[H-07] ${COUNT} 张完成 ${(ms / 1000).toFixed(1)}s，` +
-          `RSS 峰值 ${(peakRss / 1024 / 1024).toFixed(0)}MB`
-      )
-      expect(peakRss).toBeLessThan(4 * 1024 ** 3)
-    },
-    600_000
-  )
+    )
+    const ms = performance.now() - t0
+    console.info(
+      `[H-07] ${COUNT} 张完成 ${(ms / 1000).toFixed(1)}s，` +
+        `RSS 峰值 ${(peakRss / 1024 / 1024).toFixed(0)}MB`
+    )
+    expect(peakRss).toBeLessThan(4 * 1024 ** 3)
+  }, 600_000)
 })

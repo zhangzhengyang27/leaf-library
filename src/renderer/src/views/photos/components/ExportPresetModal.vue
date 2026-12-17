@@ -124,7 +124,8 @@
         </template>
         <template v-else-if="preset === 'gallery'">
           生成静态
-          <code>index.html</code> 画廊：图片用相对路径，整个目录压缩后即可发给客户；可设访问密码、有效期与水印。
+          <code>index.html</code>
+          画廊：图片用相对路径，整个目录压缩后即可发给客户；可设访问密码、有效期与水印。
           它们只限制页面展示，不加密图片文件；查看者评论留在本机浏览器，可导出 JSON 归档。
         </template>
         <template v-else-if="preset === 'web'">

@@ -5,10 +5,11 @@
  * `global-shortcuts.json`（与截图快捷键的开关分开，截图仍走 ScreenshotService）。
  * 注册失败（组合键被占用/格式非法）不抛穿设置页，返回逐项错误让用户改。
  */
-import { app, BrowserWindow, globalShortcut, ipcMain } from 'electron'
+import { app, BrowserWindow, globalShortcut } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { safeHandle } from '../ipc/utils'
 export interface GlobalShortcutItem {
   enabled: boolean
   accelerator: string
@@ -37,7 +38,8 @@ function configPath(): string {
 
 function sanitizeItem(raw: unknown, fallback: GlobalShortcutItem): GlobalShortcutItem {
   const o = (raw ?? {}) as Partial<GlobalShortcutItem>
-  const accelerator = typeof o.accelerator === 'string' ? o.accelerator.trim() : fallback.accelerator
+  const accelerator =
+    typeof o.accelerator === 'string' ? o.accelerator.trim() : fallback.accelerator
   return {
     enabled: o.enabled === true,
     // 空串 = 用户清空，视为关闭；保留空串让 UI 知道没有设置
@@ -98,7 +100,11 @@ export function applyGlobalShortcuts(config: GlobalShortcutConfig): GlobalShortc
   unregisterGlobalShortcuts()
   const errors: GlobalShortcutApplyResult['errors'] = {}
   const used = new Set<string>()
-  const registerOne = (key: keyof GlobalShortcutConfig, channel: string, payload?: unknown) => {
+  const registerOne = (
+    key: keyof GlobalShortcutConfig,
+    channel: string,
+    payload?: unknown
+  ): void => {
     const item = config[key]
     if (!item.enabled) return
     const accel = item.accelerator.trim()
@@ -149,6 +155,6 @@ export function reapplyGlobalShortcuts(): void {
 }
 
 export function registerGlobalShortcutIpc(): void {
-  ipcMain.handle('app:getGlobalShortcuts', () => getGlobalShortcutConfig())
-  ipcMain.handle('app:setGlobalShortcuts', (_e, config: unknown) => setGlobalShortcutConfig(config))
+  safeHandle('app:getGlobalShortcuts', () => getGlobalShortcutConfig())
+  safeHandle('app:setGlobalShortcuts', (_e, config: unknown) => setGlobalShortcutConfig(config))
 }

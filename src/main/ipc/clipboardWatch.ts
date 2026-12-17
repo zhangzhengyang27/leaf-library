@@ -3,29 +3,30 @@
  *
  * 注册时按偏好自启动/停轮询；will-quit 清理在 ClipboardWatcherService 内自包含。
  */
-import { ipcMain } from 'electron'
+
 import { clipboardWatcherService } from '../services/ClipboardWatcherService'
 
+import { safeHandle } from '../ipc/utils'
 export function registerClipboardWatchIpcHandlers(): void {
   clipboardWatcherService.init()
 
-  ipcMain.handle('clipboardWatch:getEnabled', (): boolean => clipboardWatcherService.isEnabled())
+  safeHandle('clipboardWatch:getEnabled', (): boolean => clipboardWatcherService.isEnabled())
 
-  ipcMain.handle('clipboardWatch:setEnabled', (_e, on: boolean): boolean => {
+  safeHandle('clipboardWatch:setEnabled', (_e, on: boolean): boolean => {
     clipboardWatcherService.setEnabled(Boolean(on))
     return clipboardWatcherService.isEnabled()
   })
 
   // C-09：全局暂停/继续（监听仍开启，但不导入暂停期间的新内容）
-  ipcMain.handle('clipboardWatch:getState', () => clipboardWatcherService.getState())
-  ipcMain.handle('clipboardWatch:setPaused', (_e, paused: boolean) => {
+  safeHandle('clipboardWatch:getState', () => clipboardWatcherService.getState())
+  safeHandle('clipboardWatch:setPaused', (_e, paused: boolean) => {
     clipboardWatcherService.setPaused(Boolean(paused))
     return clipboardWatcherService.getState()
   })
 
   // C-09：按前台应用排除
-  ipcMain.handle('clipboardWatch:getExcludedApps', () => clipboardWatcherService.getExcludedApps())
-  ipcMain.handle('clipboardWatch:setExcludedApps', (_e, raw: string) =>
+  safeHandle('clipboardWatch:getExcludedApps', () => clipboardWatcherService.getExcludedApps())
+  safeHandle('clipboardWatch:setExcludedApps', (_e, raw: string) =>
     clipboardWatcherService.setExcludedApps(String(raw ?? ''))
   )
 }

@@ -13,9 +13,10 @@
  * 二进制**写成 leaf: 的处理器并落到用户机器的 LaunchServices 里——那是开发机被悄悄改配置，
  * 而且注册一次就留着，卸载 dev 构建也不会自己清掉。
  */
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { parseDeepLink, DEEP_LINK_SCHEME, type DeepLinkTarget } from '@shared/deepLink'
 
+import { safeHandle } from '../ipc/utils'
 let pending: DeepLinkTarget | null = null
 let getWindow: (() => BrowserWindow | null) | null = null
 
@@ -56,7 +57,7 @@ export function takePendingDeepLink(): DeepLinkTarget | null {
 export function registerDeepLinkHandlers(windowGetter: () => BrowserWindow | null): void {
   getWindow = windowGetter
   // 渲染层起来后主动取一次（冷启动时 push 没人听，这条是唯一的兜底）
-  ipcMain.handle('app:takeDeepLink', () => takePendingDeepLink())
+  safeHandle('app:takeDeepLink', () => takePendingDeepLink())
 
   if (app.isPackaged) {
     // 失败不抛：dev/沙箱/未安装态拿不到 handler 属正常

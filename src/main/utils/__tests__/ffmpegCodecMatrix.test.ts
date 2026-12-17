@@ -37,20 +37,24 @@ describe('F-08 视频编码矩阵', () => {
     for (const f of FILES) expect(existsSync(join(DIR, f)), f).toBe(true)
   })
 
-  it.each(FILES)('%s 能完整解码（-f null）且探到 2 秒/15fps', async (name) => {
-    const file = join(DIR, name)
-    await expect(
-      execFileAsync(getFfmpegPath(), ['-v', 'error', '-i', file, '-f', 'null', '-'], {
-        timeout: 30_000,
-        windowsHide: true
-      })
-    ).resolves.toBeTruthy()
-    const probe = await probeMedia(file)
-    expect(probe.durationMs).toBeGreaterThan(1500)
-    expect(probe.durationMs).toBeLessThan(2600)
-    expect(probe.fps).toBeGreaterThan(9)
-    expect(probe.fps).toBeLessThan(20)
-  }, 60_000)
+  it.each(FILES)(
+    '%s 能完整解码（-f null）且探到 2 秒/15fps',
+    async (name) => {
+      const file = join(DIR, name)
+      await expect(
+        execFileAsync(getFfmpegPath(), ['-v', 'error', '-i', file, '-f', 'null', '-'], {
+          timeout: 30_000,
+          windowsHide: true
+        })
+      ).resolves.toBeTruthy()
+      const probe = await probeMedia(file)
+      expect(probe.durationMs).toBeGreaterThan(1500)
+      expect(probe.durationMs).toBeLessThan(2600)
+      expect(probe.fps).toBeGreaterThan(9)
+      expect(probe.fps).toBeLessThan(20)
+    },
+    60_000
+  )
 
   it('HDR 样本保留 BT.2020/PQ 标记（不是按 SDR 猜）', async () => {
     const err = await ffmpegStderr(['-hide_banner', '-i', join(DIR, 'hdr-hevc.mp4')])

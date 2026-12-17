@@ -8,14 +8,7 @@
  *   由命令面板调用既有事件（选中为空时既有入口自己会提示）。
  * 解析不出来返回 unknown，由 UI 显示“没听懂”，不降级成危险动作。
  */
-export type NlActionId =
-  | 'rate'
-  | 'favorite'
-  | 'tag'
-  | 'move'
-  | 'delete'
-  | 'export'
-  | 'rename'
+export type NlActionId = 'rate' | 'favorite' | 'tag' | 'move' | 'delete' | 'export' | 'rename'
 
 export type NlCommand =
   | { kind: 'search'; text: string }
@@ -33,7 +26,10 @@ export function parseNlCommand(raw: string): NlCommand {
 
   if (SEARCH_PREFIX.test(text)) {
     // 保留颜色/类型/标签等检索词，只去掉“图片/素材/照片”这类泛词
-    const q = text.replace(SEARCH_PREFIX, '').replace(/[的地得]?(?:图片|素材|照片)$/u, '').trim()
+    const q = text
+      .replace(SEARCH_PREFIX, '')
+      .replace(/[的地得]?(?:图片|素材|照片)$/u, '')
+      .trim()
     return q ? { kind: 'search', text: q } : { kind: 'unknown' }
   }
 

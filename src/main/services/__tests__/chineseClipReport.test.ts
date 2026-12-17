@@ -15,7 +15,11 @@ const report = JSON.parse(
   queries: { hits: number; misses: number }
   metrics: { top1: number; top5: number }
   recommendedThreshold: number
-  thresholdSweep: Array<{ threshold: number; missFalsePositiveRate: number; hitTop1PassRate: number }>
+  thresholdSweep: Array<{
+    threshold: number
+    missFalsePositiveRate: number
+    hitTop1PassRate: number
+  }>
   rows: Array<{ id: string; expect: string | null; top1Category: string; top1Score: number }>
 }
 

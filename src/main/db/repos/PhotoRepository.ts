@@ -18,235 +18,54 @@
  */
 
 import { existsSync, renameSync, statSync } from 'fs'
-import { dirname, extname, isAbsolute, join as joinPath, relative } from 'path'
+import { dirname, extname, join as joinPath } from 'path'
+import { isInsideOrEqual } from '../../utils/pathContainment'
 import { v4 as uuidv4 } from 'uuid'
 import type Database from 'better-sqlite3'
 import { database } from '../database'
 import { now, chunkIds } from '../repo'
-import { decodePageCursor, encodePageCursor } from '../pageCursor'
 import { TagRepository } from './TagRepository'
 import { buildSmartAlbumWhere, type CompiledWhere, type SmartAlbumRules } from '../smartAlbumRules'
-import { nearestWord, queryToken, synonymVariants, toSimplified } from '../searchAlias'
 import { extOfFileName, hueBucketOf } from '../../../shared/colorHue'
-import { clusterDuplicates, findSimilar, type PhashItem } from '../photoSimilarity'
+import type { PhashItem } from '../photoSimilarity'
 import { kindOfExt, DOC_TEXT_QUERY_EXTENSIONS, type AssetKind } from '@shared/assetTypes'
 import { evaluateRenameTokens, sanitizeFileNameBase } from '@shared/filename'
-import type { SearchHit } from '@shared/searchTypes'
 import {
   parseAnalysisStatus,
   type AnalysisStage,
   type AnalysisStageStatus,
-  type AnalysisState,
-  type AnalysisStatusMap
+  type AnalysisState
 } from '@shared/analysis'
 
-export interface Photo {
-  id: string
-  filePath: string
-  fileName: string
-  fileSize: number
-  width?: number
-  height?: number
-  createdAt: number // 拍摄时间（无 EXIF 时为文件修改时间）
-  takenAt?: number // EXIF 拍摄时间
-  importedAt: number // 导入时间
-  modifiedAt: number // 文件修改时间
-  tags: string[]
-  isFavorite: boolean
-  dateSection: string // YYYY-MM-DD
-  // —— 014 起新增（处理管线/素材库）——
-  kind: AssetKind // image | video | audio | font | file | bookmark（016/017）
-  durationMs?: number // 视频/音频时长
-  /** 视频实测帧率（022，ffmpeg 探测；逐帧步进按它挪时间） */
-  fps?: number
-  /** 音频 BPM（024，仅在确实测出正数时挂上，检查器据此决定显不显示） */
-  bpm?: number
-  folderId?: string // 所属文件夹
-  sourceUrl?: string // 书签来源 URL（017，kind='bookmark'）
-  rating: number // 0-5
-  description?: string
-  source: string // manual | screenshot | clipboard | ...
-  thumbStatus: number // 0 待处理 / 1 完成 / 2 失败
-  /** B-20：thumb_status=2 时的失败原因（迁移 029） */
-  thumbError?: string | null
-  phash?: string // 64 位感知哈希（二期以图搜图/查重）
-  colorDominant?: string // 主色 #rrggbb
-  palette?: string[] // 主色板（006，检查器色点行，Eagle 多色板形态）
-  cameraModel?: string
-  lensModel?: string
-  iso?: number
-  aperture?: number
-  shutter?: string
-  focalLength?: number
-  latitude?: number
-  longitude?: number
-  hash?: string // 文件 md5（精确去重）
-  lastViewedAt?: number // 最近查看时间（§3 L4 / §2.B 固定入口）
-  fsCreatedAt?: number // 文件系统创建时间（003，排列「创建日期」）
-  fsModifiedAt?: number // 文件系统修改时间（003，排列「修改日期」）
-  pinnedAt?: number // 置顶时间（004，置顶项视图内优先）
-  sourcePath?: string // F11：copy 模式导入时的原始路径
-  missingAt?: number // F11：断链标记（扫描时置位，重定位/恢复后清除）
-  ocrText?: string // F12：图片内文字（tesseract，搜索/检查器用）
-  /** D-12：OCR 置信度 0–100；旧行/未记录为 undefined */
-  ocrConfidence?: number
-  docText?: string // 迁移 018：文档正文（officeparser，搜索/检查器用）
-  /** E-10：分析流水线各阶段状态（迁移 030；JSON 列） */
-  analysis?: AnalysisStatusMap
-  /** D-07：仅搜索页内存态，不落库；卡片显示命中字段/片段 */
-  searchHits?: SearchHit[]
-}
+import {
+  PHOTO_SELECT,
+  type PhotoAddMetadata,
+  type Photo,
+  type PhotoProcessingResult,
+  type PhotoRow,
+  type PhotoPage
+} from './photoTypes'
+import { searchPhotosQuery, getSearchPageRankedQuery } from './photoSearch'
+import { getPhotosPageQuery, type PageSortCol } from './photoPaging'
+import { getLibraryStatsRows, getPhotoStatsDetail } from './photoStats'
+import {
+  getAllPhashItemsQuery,
+  findSimilarPhotosQuery,
+  getDuplicatePhotoGroupsQuery
+} from './photoSimilarityRepo'
+import {
+  listAllForStorageScanQuery,
+  setMissingFlag,
+  relinkPhotoQuery,
+  listMissingQuery,
+  listMissingDetailsQuery,
+  listMissingIdsQuery,
+  relinkBatchQuery,
+  updateMigrationBatchQuery
+} from './photoMissing'
 
-/** 处理管线回填的数据（exifr / sharp / sharp-phash 产物） */
-export interface PhotoProcessingResult {
-  takenAt?: number | null
-  width?: number
-  height?: number
-  durationMs?: number | null
-  /** 视频实测帧率；undefined=本次没探（不覆盖旧值），null=探了但没有 */
-  fps?: number | null
-  /** 音频波形峰值（400 个 0–255，迁移 024）；同 fps 语义：undefined 不覆盖旧值 */
-  waveform?: Uint8Array | Buffer | null
-  /** 节拍估计（整数拍/分）；null=算不出节拍感 */
-  bpm?: number | null
-  hash?: string
-  phash?: string
-  colorDominant?: string
-  palette?: string[]
-  cameraModel?: string
-  lensModel?: string
-  iso?: number
-  aperture?: number
-  shutter?: string
-  focalLength?: number
-  latitude?: number
-  longitude?: number
-}
-
-interface PhotoRow {
-  id: string
-  source_url?: string | null
-  file_path: string
-  file_name: string
-  file_size: number
-  width: number | null
-  height: number | null
-  taken_at: number | null
-  imported_at: number
-  updated_at: number
-  hash: string | null
-  is_favorite: number
-  rating: number
-  description: string | null
-  camera_model: string | null
-  lens_model: string | null
-  iso: number | null
-  aperture: number | null
-  shutter: string | null
-  focal_length: number | null
-  latitude: number | null
-  longitude: number | null
-  phash: string | null
-  color_dominant: string | null
-  palette?: string | null
-  thumb_status: number
-  /** B-20：thumb_status=2 时的失败原因（迁移 029） */
-  thumb_error?: string | null
-  source: string
-  kind: string
-  duration_ms: number | null
-  fps?: number | null
-  /** 024：音频 BPM（列表 SELECT 未取时为空，仅在有值的行上挂到 Photo.bpm） */
-  bpm?: number | null
-  folder_id: string | null
-  deleted_at: number | null
-  last_viewed_at: number | null
-  fs_created_at: number | null
-  fs_modified_at: number | null
-  pinned_at: number | null
-  source_path?: string | null
-  missing_at?: number | null
-  ocr_text?: string | null
-  ocr_confidence?: number | null
-  doc_text?: string | null
-  analysis_status?: string | null
-}
-
-const PHOTO_SELECT = `
-  SELECT * FROM photo_photos
-`
-
-/**
- * 分页排序键（docs/PAGINATION_DESIGN.md §3）。
- * COLLATE 与游标比较一致（BINARY）；
- * taken_at 可空，keyset 下 NULL 比较是坑，未开放。
- * deleted_at 仅在 `deleted_at IS NOT NULL` 的 where 下使用（回收站），
- * 非空约束由查询侧保证（m015 部分索引配契约注释）。
- */
-export type PageSortCol =
-  | 'imported_at'
-  | 'file_name'
-  | 'file_size'
-  | 'deleted_at'
-  | 'rating'
-  | 'modified'
-  | 'created'
-  | 'taken'
-  | 'extension'
-  | 'dimensions'
-  | 'duration'
-
-/** 阶段 3：排序键 → 非空键表达式（keyset 无 NULL 分组坑；extension 带名称次序键） */
-const PAGE_SORT_KEYS: Record<PageSortCol, string[]> = {
-  imported_at: ['imported_at'],
-  file_name: ['file_name'],
-  file_size: ['file_size'],
-  deleted_at: ['deleted_at'],
-  rating: ['rating'],
-  modified: ['COALESCE(fs_modified_at, updated_at)'],
-  // 表上没有 created_at（Photo.createdAt 映射自 imported_at），别照模型字段名写列名
-  created: ['COALESCE(fs_created_at, taken_at, imported_at)'],
-  // D-10：拍摄时间单独排序；NULL 归到 0（无 EXIF）不参与 keyset 的 NULL 比较
-  taken: ['COALESCE(taken_at, 0)'],
-  extension: ['file_ext', 'file_name'],
-  dimensions: ['(COALESCE(width, 0) * COALESCE(height, 0))'],
-  duration: ['COALESCE(duration_ms, 0)']
-}
-
-/** 置顶分组表达式（元组首位；Eagle 行为置顶恒在最前） */
-const PAGE_PIN_EXPR = '(pinned_at IS NOT NULL)'
-
-/** 泛化键链：字典序续页条件。exprs=[k0,k1..] vals 与之一一对应，rowidVal 为末位并列键值 */
-function buildKeyChainCond(
-  exprs: string[],
-  vals: Array<string | number | null>,
-  rowidVal: number,
-  cmp: string
-): { sql: string; params: unknown[] } {
-  let sql = ''
-  const params: unknown[] = []
-  for (let i = exprs.length; i >= 0; i--) {
-    const isRowid = i === exprs.length
-    const expr = isRowid ? 'rowid' : exprs[i]!
-    const val = isRowid ? rowidVal : vals[i]!
-    if (i === exprs.length) {
-      sql = `(${expr} ${cmp} ?)`
-      params.unshift(val)
-    } else {
-      params.unshift(val, val)
-      sql = `(${expr} ${cmp} ? OR (${expr} = ? AND ${sql}))`
-    }
-  }
-  return { sql, params }
-}
-
-export interface PhotoPage {
-  items: Photo[]
-  /** null = 已到末页 */
-  nextCursor: string | null
-  /** 同 WHERE 的总数（与分页无关，供 UI 计数） */
-  total: number
-}
+export type { PhotoAddMetadata, Photo, PhotoProcessingResult, PhotoRow, PhotoPage, PageSortCol }
+export { escapeLike } from './photoSearch'
 
 export class PhotoRepository {
   /** 与本仓库绑定同一 db 的标签字典（避免依赖全局单例，测试可注入） */
@@ -374,6 +193,14 @@ export class PhotoRepository {
     return this.loadPhotos(rows)
   }
 
+  /** 只取 id（不 JOIN 标签、不映射 Photo）：排名搜索的候选集只需要 id */
+  private getBaseIds(where: string, order: string, params: unknown[] = []): string[] {
+    const rows = this.db
+      .prepare(`SELECT id FROM photo_photos WHERE ${where} ORDER BY ${order}`)
+      .all(...params) as Array<{ id: string }>
+    return rows.map((r) => r.id)
+  }
+
   /** 全部（按 imported_at DESC） */
   getAll(): Photo[] {
     return this.getBase('deleted_at IS NULL', 'imported_at DESC')
@@ -463,23 +290,7 @@ export class PhotoRepository {
   }
 
   /** 新建（按 file_path 唯一），返回 Photo；重复路径返回已存在 */
-  addPhoto(
-    filePath: string,
-    metadata?: {
-      width?: number
-      height?: number
-      fileSize?: number
-      createdAt?: number
-      modifiedAt?: number
-      source?: string
-      kind?: AssetKind
-      sourceUrl?: string
-      description?: string
-      sourcePath?: string
-      /** copy 模式：原文件的出生时间（副本的 birthtime 是导入那一刻，不能用） */
-      fsCreatedAt?: number
-    }
-  ): Photo {
+  addPhoto(filePath: string, metadata?: PhotoAddMetadata): Photo {
     const existing = this.getPhotoByPath(filePath)
     if (existing) return existing
     // 同路径素材在回收站（软删）时重新导入 = 恢复：file_path 无 UNIQUE 约束，
@@ -547,19 +358,7 @@ export class PhotoRepository {
   /** 批量添加（返回 newPhotos[]）。整批包在单事务里：
    *  旧实现逐条 autocommit，导入 1 万文件 = 1 万次隐式事务同步阻塞主进程，
    *  且中途失败已插入的行不回滚（入库一半的状态） */
-  addPhotos(
-    filePaths: string[],
-    metadataMap?: Map<
-      string,
-      {
-        width?: number
-        height?: number
-        fileSize?: number
-        sourcePath?: string
-        fsCreatedAt?: number
-      }
-    >
-  ): Photo[] {
+  addPhotos(filePaths: string[], metadataMap?: Map<string, PhotoAddMetadata>): Photo[] {
     const out: Photo[] = []
     // 分批事务（200/批）：整批单事务在误选大目录的超大导入下会撑爆
     // SQLite 内存直至 SIGTRAP（实测 33 万行提交时崩溃）；
@@ -1056,232 +855,26 @@ export class PhotoRepository {
       .run(now(), now(), id)
   }
 
-  /**
-   * 全文搜索（文件名 / 描述 / OCR 文本 / 标签名）。
-   *
-   * 混合策略：
-   * - ≥3 字符：走 FTS5 trigram 索引（m014），子串语义与旧 LIKE 等价且对 CJK 有效，
-   *   大库下把 O(n) 全表扫降为索引查找；标签名不在 FTS 内，保持 LIKE EXISTS 并联。
-   * - 1-2 字符（中文短词常见）或 FTS 异常：回退旧 LIKE 路径（trigram 最短匹配 3 字符）。
-   */
   searchPhotos(query: string, opts?: { alias?: boolean }): Photo[] {
-    const kw = query.trim()
-    if (kw === '') return []
-    const primary = this.searchPhotosCore(kw, opts?.alias !== false)
-    if (opts?.alias === false) return primary
-    // D-04：繁体查询折简体再搜一次，结果按主查询优先合并。
-    const simplified = toSimplified(kw)
-    let merged = primary
-    if (simplified !== kw) merged = mergePhotos(merged, this.searchPhotosCore(simplified))
-    if (merged.length > 0) return merged
-    // D-04：同义词（海报↔poster 等）只在零结果时兜底，避免扩张淹没原词。
-    for (const variant of synonymVariants(kw)) {
-      const extra = this.searchPhotosCore(variant)
-      if (extra.length > 0) return mergePhotos(merged, extra)
-    }
-    // D-04：轻量拼写纠错（仅 ASCII、零结果、候选文件名 5,000 行内）。
-    const corrected = this.suggestSearchCorrection(kw)
-    if (corrected) return this.searchPhotosCore(corrected)
-    return merged
+    return searchPhotosQuery(this.db, (w, o, p) => this.getBase(w, o, p), query, opts)
   }
 
-  /** 实际检索策略；别名包装只在 searchPhotos 外层做，避免递归扩张。 */
-  private searchPhotosCore(kw: string, allowAlias = true): Photo[] {
-    const len = [...kw].length
-    const ascii = /^[a-z0-9]+$/i.test(kw)
-    if ((len === 2 && allowAlias) || (allowAlias && ascii && len >= 3)) {
-      const viaBigram = this.searchViaBigram(kw)
-      if (viaBigram && viaBigram.length > 0) {
-        // ASCII ≥3 同时跑 trigram：bigram 命中拼音别名，trigram 命中英文原名。
-        if (!ascii) return viaBigram
-        const viaFts = this.searchViaFts(kw)
-        return viaFts ? mergePhotos(viaBigram, viaFts) : viaBigram
-      }
-    }
-    if (len >= 3) {
-      const viaFts = this.searchViaFts(kw)
-      if (viaFts) return viaFts
-    }
-    return this.searchViaLike(kw)
-  }
-
-  /** 零结果时从文件名里找汉明距离 1 的 ASCII 词；读 5,000 行封顶，避免大库拖慢。 */
-  private suggestSearchCorrection(kw: string): string | null {
-    if (!/^[a-z0-9]{4,}$/i.test(kw)) return null
-    try {
-      const rows = this.db
-        .prepare(
-          `SELECT file_name FROM photo_photos WHERE deleted_at IS NULL ORDER BY imported_at DESC LIMIT 5000`
-        )
-        .all() as Array<{ file_name: string }>
-      const tokens = new Set<string>()
-      for (const row of rows) {
-        for (const token of String(row.file_name).toLowerCase().split(/[^a-z0-9]+/)) {
-          if (token.length >= 4) tokens.add(token)
-        }
-      }
-      return nearestWord(kw, tokens)
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * D-03：2 字查询走 bigram FTS。标签名仍用 LIKE 并联（标签不在 bigram 表里）。
-   * 失败返回 null，由 searchPhotos 回退 LIKE，保证索引损坏时搜索不中断。
-   */
-  private searchViaBigram(kw: string): Photo[] | null {
-    try {
-      const token = queryToken(kw)
-      if (!token) return null
-      // ASCII 查询用前缀匹配：全拼 chengshi 命中 chengshiyejing，首字母 cs 命中 csyj。
-      const escaped = token.replace(/"/g, '""')
-      const match = /^[a-z0-9]+$/i.test(token) ? `"${escaped}"*` : `"${escaped}"`
-      const likeKw = `%${escapeLike(kw)}%`
-      return this.getBase(
-        `deleted_at IS NULL AND (
-           rowid IN (SELECT rowid FROM photo_bigram_fts WHERE photo_bigram_fts MATCH ?)
-           OR EXISTS (
-             SELECT 1 FROM photo_tags pt
-             JOIN tag_tags tt ON tt.id = pt.tag_id AND tt.deleted_at IS NULL
-             WHERE pt.photo_id = photo_photos.id AND tt.name LIKE ? ESCAPE '\\'
-           )
-         )`,
-        'imported_at DESC',
-        [match, likeKw]
-      )
-    } catch (e) {
-      console.warn(
-        '[PhotoRepository] bigram search failed, fallback to LIKE:',
-        (e as Error).message
-      )
-      return null
-    }
-  }
-
-  /** FTS 路径。MATCH 参数用短语转义（内部双引号翻倍），任何用户输入都不会构成 FTS 语法 */
-  private searchViaFts(kw: string): Photo[] | null {
-    try {
-      const match = `"${kw.replace(/"/g, '""')}"`
-      const likeKw = `%${escapeLike(kw)}%`
-      return this.getBase(
-        `deleted_at IS NULL AND (
-           rowid IN (SELECT rowid FROM photo_fts WHERE photo_fts MATCH ?)
-           OR EXISTS (
-             SELECT 1 FROM photo_tags pt
-             JOIN tag_tags tt ON tt.id = pt.tag_id AND tt.deleted_at IS NULL
-             WHERE pt.photo_id = photo_photos.id AND tt.name LIKE ? ESCAPE '\\'
-           )
-         )`,
-        'imported_at DESC',
-        [match, likeKw]
-      )
-    } catch (e) {
-      // 极端情况下索引损坏也不应让搜索功能失败：退回 LIKE
-      console.warn('[PhotoRepository] FTS search failed, fallback to LIKE:', (e as Error).message)
-      return null
-    }
-  }
-
-  private searchViaLike(kw: string): Photo[] {
-    const kwLike = `%${escapeLike(kw)}%`
-    return this.getBase(
-      `deleted_at IS NULL AND (
-         file_name LIKE ? ESCAPE '\\'
-         OR (description IS NOT NULL AND description LIKE ? ESCAPE '\\')
-         OR (ocr_text IS NOT NULL AND ocr_text LIKE ? ESCAPE '\\')
-         OR (doc_text IS NOT NULL AND doc_text LIKE ? ESCAPE '\\')
-         OR EXISTS (
-           SELECT 1 FROM photo_tags pt
-           JOIN tag_tags tt ON tt.id = pt.tag_id AND tt.deleted_at IS NULL
-           WHERE pt.photo_id = photo_photos.id AND tt.name LIKE ? ESCAPE '\\'
-         )
-       )`,
-      'imported_at DESC',
-      [kwLike, kwLike, kwLike, kwLike, kwLike]
-    )
-  }
-
-  /**
-   * D-02：搜索相关性排序（首屏，无 keyset 游标）。
-   *
-   * 关键词权重：文件名精确 > 文件名前缀 > 文件名包含 > 标签 > 备注 > OCR > 文档正文 > URL；
-   * 置顶 + 最近 30 天导入作为加分项。只用于搜索视图首页（limit ≤ 500），
-   * 避免把动态 score 塞进 keyset 游标导致跨页错位。
-   */
   getSearchPageRanked(opts: {
     where: string
     params?: unknown[]
     query: string
     limit?: number
     alias?: boolean
+    cursor?: string | null
   }): PhotoPage {
-    const q = opts.query.trim().toLowerCase()
-    const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 100), 1), 500)
-    if (!q) return { items: [], nextCursor: null, total: 0 }
-    // D-04：先用别名检索收窄候选集（拼音/繁简/同义词/纠错都在 searchPhotos 内），
-    // 再做相关性打分；否则只排序不过滤会把全库都当成“搜索结果”。
-    const matchedIds = this.searchPhotos(q, { alias: opts.alias !== false })
-      .slice(0, 5000)
-      .map((p) => p.id)
-    if (matchedIds.length === 0) return { items: [], nextCursor: null, total: 0 }
-    const idPlaceholders = matchedIds.map(() => '?').join(',')
-    const where = `(${opts.where}) AND photo_photos.id IN (${idPlaceholders})`
-    const like = `%${escapeLike(q)}%`
-    const prefix = `${escapeLike(q)}%`
-    const recentCutoff = now() - 30 * 24 * 60 * 60 * 1000
-    const scoreParams = [q, prefix, like, like, like, like, like, like, recentCutoff]
-    const scoreSql = `(
-      CASE WHEN LOWER(file_name) = ? THEN 120
-           WHEN LOWER(file_name) LIKE ? ESCAPE '\\' THEN 80
-           WHEN LOWER(file_name) LIKE ? ESCAPE '\\' THEN 45
-           ELSE 0 END
-      + CASE WHEN EXISTS (
-          SELECT 1 FROM photo_tags pt JOIN tag_tags tt ON tt.id = pt.tag_id AND tt.deleted_at IS NULL
-          WHERE pt.photo_id = photo_photos.id AND LOWER(tt.name) LIKE ? ESCAPE '\\'
-        ) THEN 55 ELSE 0 END
-      + CASE WHEN LOWER(COALESCE(description, '')) LIKE ? ESCAPE '\\' THEN 20 ELSE 0 END
-      + CASE WHEN LOWER(COALESCE(ocr_text, '')) LIKE ? ESCAPE '\\' THEN 10 ELSE 0 END
-      + CASE WHEN LOWER(COALESCE(doc_text, '')) LIKE ? ESCAPE '\\' THEN 6 ELSE 0 END
-      + CASE WHEN LOWER(COALESCE(source_url, '')) LIKE ? ESCAPE '\\' THEN 3 ELSE 0 END
-      + CASE WHEN pinned_at IS NOT NULL THEN 25 ELSE 0 END
-      + CASE WHEN imported_at > ? THEN 5 ELSE 0 END
-    )`
-    const whereParams = [...(opts.params ?? []), ...matchedIds]
-    const total = (
-      this.db
-        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${where}`)
-        .get(...whereParams) as { n: number }
-    ).n
-    const rows = this.db
-      .prepare(
-        `SELECT photo_photos.* FROM photo_photos
-         WHERE ${where}
-         ORDER BY (pinned_at IS NOT NULL) DESC, ${scoreSql} DESC, imported_at DESC
-         LIMIT ?`
-      )
-      .all(...whereParams, ...scoreParams, limit) as PhotoRow[]
-    return { items: this.loadPhotos(rows), nextCursor: null, total }
+    return getSearchPageRankedQuery(
+      this.db,
+      (w, o, p) => this.getBaseIds(w, o, p),
+      (rows) => this.loadPhotos(rows),
+      opts
+    )
   }
 
-  /**
-   * keyset 分页取素材（协议与分阶段迁移见 docs/PAGINATION_DESIGN.md）。
-   *
-   * - 游标 = (排序键, rowid) 复合键，深页码不衰减、插入/删除不漂移错页
-   * - where/params 由主进程内部构造（IPC 只收语义参数，渲染层不可传 SQL 片段）
-   * - 排序列只开放 NOT NULL 列（taken_at 可空，keyset 下 NULL 比较是坑，暂不开放）
-   * - fetch limit+1 探测 hasMore；total 用同 WHERE 的 COUNT
-   */
-  /**
-   * 阶段 3：泛化元组游标分页。
-   *
-   * - 排序键全部 COALESCE/列表达式为非空（keyset 无 NULL 分组坑）；
-   *   extension 额外带 file_name 次序键（JS 排序语义保真）。
-   * - 置顶分组在最前：元组 = (pinned, k0[, k1], rowid)，字典序比较。
-   * - 游标只携带键值（ks），续页键表达式由主进程按本次 sort 查表取得——
-   *   渲染层不可注入任何 SQL 片段（2026-09-18 审查 P0-2）。
-   * - 旧游标 { c, r } 单键形态兼容读取（p 恒 0，键表达式取本次 sort 主键）。
-   */
   getPhotosPage(opts: {
     where: string
     params?: unknown[]
@@ -1290,84 +883,7 @@ export class PhotoRepository {
     cursor?: string | null
     limit?: number
   }): PhotoPage {
-    const sortCol = opts.sort ?? 'imported_at'
-    const sortExprs = PAGE_SORT_KEYS[sortCol] ?? PAGE_SORT_KEYS['imported_at']
-    const desc = opts.desc ?? true
-    const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 100), 1), 500)
-    const dir = desc ? 'DESC' : 'ASC'
-    const cmp = desc ? '<' : '>'
-
-    const conds = [opts.where]
-    const params = [...(opts.params ?? [])]
-    const decoded = opts.cursor ? decodePageCursor(opts.cursor) : null
-    if (opts.cursor && !decoded) {
-      console.warn('[PhotoRepository] invalid page cursor ignored, restart from first page')
-    }
-    if (decoded) {
-      // 元组 = (pinned, k0, [k1], rowid)；旧游标无 ks → 主键单分量，p=0。
-      // 键表达式一律取自 PAGE_SORT_KEYS[sortCol]（主进程查表），渲染层游标只携带值。
-      const pinVal = decoded.p ?? 0
-      const keyVals = (decoded.ks ?? (decoded.c != null ? [decoded.c] : [])).filter(
-        (v): v is string | number | null =>
-          v === null || typeof v === 'string' || typeof v === 'number'
-      )
-      if (keyVals.length !== sortExprs.length) {
-        // 键值数量与排序键数量不符（旧格式游标 / 跨 sort 复用 / 篡改）：丢弃游标回到首页
-        console.warn('[PhotoRepository] cursor key count mismatch, restart from first page')
-      } else {
-        const chain = buildKeyChainCond(sortExprs, keyVals, decoded.r, cmp)
-        conds.push(`((${PAGE_PIN_EXPR} ${cmp} ?) OR (${PAGE_PIN_EXPR} = ? AND ${chain.sql}))`)
-        params.push(pinVal, pinVal, ...chain.params)
-      }
-    }
-
-    const baseParams = opts.params ?? []
-    const total = (
-      this.db
-        .prepare(`SELECT COUNT(*) AS n FROM photo_photos WHERE ${opts.where}`)
-        .get(...baseParams) as { n: number }
-    ).n
-
-    const keySelects = sortExprs.map((e, i) => `, ${e} AS __k${i}`).join('')
-    const orderBy = [
-      `${PAGE_PIN_EXPR} ${dir}`,
-      ...sortExprs.map((e) => `${e} ${dir}`),
-      `rowid ${dir}`
-    ].join(', ')
-
-    const rows = this.db
-      .prepare(
-        `SELECT photo_photos.*, photo_photos.rowid AS __page_rowid${keySelects}, ${PAGE_PIN_EXPR} AS __pin
-         FROM photo_photos
-         WHERE ${conds.join(' AND ')}
-         ORDER BY ${orderBy}
-         LIMIT ?`
-      )
-      .all(...params, limit + 1) as (PhotoRow & {
-      __page_rowid: number
-      __pin: number
-      __k0?: string | number
-      __k1?: string | number
-    })[]
-
-    const hasMore = rows.length > limit
-    const pageRows = hasMore ? rows.slice(0, limit) : rows
-    const items = this.loadPhotos(pageRows)
-    const last = hasMore && pageRows.length > 0 ? pageRows[pageRows.length - 1] : null
-    return {
-      items,
-      nextCursor:
-        last && typeof last.__page_rowid === 'number'
-          ? encodePageCursor({
-              p: last.__pin ? 1 : 0,
-              ks: sortExprs.map(
-                (_, i) => (last as unknown as Record<string, string | number>)[`__k${i}`] ?? null
-              ),
-              r: last.__page_rowid
-            })
-          : null,
-      total
-    }
+    return getPhotosPageQuery(this.db, (rows) => this.loadPhotos(rows), opts)
   }
 
   /** F12/D-12：保存 OCR 结果与置信度（null=清除回待识别；''=已识别但无文字） */
@@ -1377,7 +893,9 @@ export class PhotoRepository {
         ? Math.max(0, Math.min(100, Math.round(confidence)))
         : null
     this.db
-      .prepare(`UPDATE photo_photos SET ocr_text = ?, ocr_confidence = ?, updated_at = ? WHERE id = ?`)
+      .prepare(
+        `UPDATE photo_photos SET ocr_text = ?, ocr_confidence = ?, updated_at = ? WHERE id = ?`
+      )
       .run(text === null ? null : text, conf, now(), id)
     return this.getPhotoById(id)
   }
@@ -1650,7 +1168,7 @@ export class PhotoRepository {
       const newName = `${base || extname(photo.fileName).slice(1) || photo.fileName}${ext}`
       const target = joinPath(dir, newName)
       // 双保险：解析后的目标必须仍在素材原目录内
-      if (relative(dir, target).startsWith('..') || isAbsolute(relative(dir, target))) {
+      if (!isInsideOrEqual(target, dir)) {
         conflicts.push({ id: photo.id, fileName: newName })
         continue
       }
@@ -1915,33 +1433,7 @@ export class PhotoRepository {
     firstImportedAt: number | null
     lastImportedAt: number | null
   } {
-    const rows = this.db
-      .prepare(
-        `SELECT kind, COUNT(*) AS n, COALESCE(SUM(is_favorite), 0) AS fav,
-                MIN(imported_at) AS first_at, MAX(imported_at) AS last_at
-         FROM photo_photos WHERE deleted_at IS NULL GROUP BY kind`
-      )
-      .all() as Array<{
-      kind: string | null
-      n: number
-      fav: number
-      first_at: number | null
-      last_at: number | null
-    }>
-    const byKind: Record<string, number> = {}
-    let total = 0
-    let favorites = 0
-    let first: number | null = null
-    let last: number | null = null
-    for (const r of rows) {
-      const k = r.kind ?? 'image'
-      byKind[k] = r.n
-      total += r.n
-      favorites += r.fav
-      if (r.first_at != null && (first === null || r.first_at < first)) first = r.first_at
-      if (r.last_at != null && (last === null || r.last_at > last)) last = r.last_at
-    }
-    return { total, byKind, favorites, firstImportedAt: first, lastImportedAt: last }
+    return getLibraryStatsRows(this.db)
   }
 
   /** 库统计扩展维度（阶段 4.5 统计面板：类型/格式/大小/导入趋势/评分分布） */
@@ -1956,88 +1448,7 @@ export class PhotoRepository {
     importTrend: Array<{ month: string; count: number }>
     ratingDist: Array<{ rating: number; count: number }>
   } {
-    const base = this.getLibraryStats()
-
-    const byFormat = (
-      this.db
-        .prepare(
-          `SELECT
-             COALESCE(NULLIF(substr(file_name, instr(file_name, '.') + 1), file_name), '—') AS format,
-             COUNT(*) AS n
-           FROM photo_photos WHERE deleted_at IS NULL
-           GROUP BY format ORDER BY n DESC LIMIT 12`
-        )
-        .all() as Array<{ format: string; n: number }>
-    ).map((r) => ({ format: r.format.toLowerCase(), count: r.n }))
-
-    const sizeRows = this.db
-      .prepare(
-        `SELECT
-           CASE
-             WHEN file_size < 1048576 THEN '0-1MB'
-             WHEN file_size < 5242880 THEN '1-5MB'
-             WHEN file_size < 20971520 THEN '5-20MB'
-             WHEN file_size < 104857600 THEN '20-100MB'
-             ELSE '100MB+'
-           END AS bucket,
-           COUNT(*) AS n
-         FROM photo_photos WHERE deleted_at IS NULL
-         GROUP BY bucket`
-      )
-      .all() as Array<{ bucket: string | null; n: number }>
-    const SIZE_ORDER = ['0-1MB', '1-5MB', '5-20MB', '20-100MB', '100MB+']
-    const bySize = SIZE_ORDER.map((label) => ({
-      label,
-      count: sizeRows.find((r) => r.bucket === label)?.n ?? 0
-    }))
-
-    const trendRows = this.db
-      .prepare(
-        `SELECT strftime('%Y-%m', imported_at / 1000, 'unixepoch') AS month, COUNT(*) AS n
-         FROM photo_photos WHERE deleted_at IS NULL
-         GROUP BY month`
-      )
-      .all() as Array<{ month: string; n: number }>
-    const trendMap = new Map(trendRows.map((r) => [r.month, r.n]))
-    // 补全最近 12 个月，保证连续
-    const importTrend: Array<{ month: string; count: number }> = []
-    const now = new Date()
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-      importTrend.push({ month: key, count: trendMap.get(key) ?? 0 })
-    }
-
-    const ratingRows = this.db
-      .prepare(
-        `SELECT rating, COUNT(*) AS n FROM photo_photos
-         WHERE deleted_at IS NULL GROUP BY rating`
-      )
-      .all() as Array<{ rating: number; n: number }>
-    const ratingMap = new Map(ratingRows.map((r) => [r.rating, r.n]))
-    const ratingDist = [0, 1, 2, 3, 4, 5].map((rating) => ({
-      rating,
-      count: ratingMap.get(rating) ?? 0
-    }))
-
-    const sumRow = this.db
-      .prepare(
-        `SELECT COALESCE(SUM(MAX(file_size, 0)), 0) AS size, COALESCE(SUM(duration_ms), 0) AS duration
-         FROM photo_photos WHERE deleted_at IS NULL`
-      )
-      .get() as { size: number; duration: number }
-
-    return {
-      total: base.total,
-      favorites: base.favorites,
-      totalSize: sumRow.size,
-      totalDuration: sumRow.duration,
-      byKind: base.byKind,
-      byFormat,
-      bySize,
-      importTrend,
-      ratingDist
-    }
+    return getPhotoStatsDetail(this.db)
   }
 
   // —— 处理管线（AssetProcessingService 回填） ——
@@ -2180,7 +1591,8 @@ export class PhotoRepository {
    * B-08：智能夹计数。只走 COUNT(*) 不取行；色相桶仍需 JS 过滤（极少见），
    * 此时退回 queryByRules 再取长度，避免两套色相判定漂移。
    */
-  countByRules(rules: SmartAlbumRules, ancestorWheres: CompiledWhere[] = []): number {    if (rules.colorHue) return this.queryByRules(rules, ancestorWheres).length
+  countByRules(rules: SmartAlbumRules, ancestorWheres: CompiledWhere[] = []): number {
+    if (rules.colorHue) return this.queryByRules(rules, ancestorWheres).length
     const { whereSql, params } = buildSmartAlbumWhere(rules)
     const allParams = [...params, ...ancestorWheres.flatMap((w) => w.params)]
     const conds = [
@@ -2198,141 +1610,41 @@ export class PhotoRepository {
 
   /** 全库已算好 phash 的图片（相似度计算的输入） */
   getAllPhashItems(): PhashItem[] {
-    return this.db
-      .prepare(`SELECT id, phash FROM photo_photos WHERE deleted_at IS NULL AND phash IS NOT NULL`)
-      .all() as PhashItem[]
+    return getAllPhashItemsQuery(this.db)
   }
 
   /** 以图搜图：与指定图片相似（汉明距离 ≤ threshold），按距离升序 */
   findSimilarPhotos(photoId: string, threshold = 10): Array<{ photo: Photo; distance: number }> {
-    const items = this.getAllPhashItems()
-    if (!items.some((it) => it.id === photoId)) return []
-    const matches = findSimilar(items, photoId, threshold)
-    const out: Array<{ photo: Photo; distance: number }> = []
-    for (const m of matches) {
-      const photo = this.getPhotoById(m.id)
-      if (photo) out.push({ photo, distance: m.distance })
-    }
-    return out
+    return findSimilarPhotosQuery(this.db, (id) => this.getPhotoById(id), photoId, threshold)
   }
 
-  /**
-   * 查重（F5，对齐 Eagle「扫描相似图片/扫描相同文件」+ 范围）：
-   * - mode 'phash'（默认）：感知哈希汉明距离 ≤ threshold 聚类
-   * - mode 'hash'：md5 精确分组
-   * - photoIds：范围限定（当前视图/已选快照），缺省 = 全库
-   * 返回 ≥2 张的组，大组优先。
-   */
   getDuplicatePhotoGroups(
     threshold = 10,
     opts?: { mode?: 'phash' | 'hash'; photoIds?: string[] }
   ): Photo[][] {
-    const mode = opts?.mode ?? 'phash'
-    const scopeIds = opts?.photoIds
-
-    if (mode === 'hash') {
-      const params = scopeIds && scopeIds.length > 0 ? scopeIds : null
-      const rows: Array<{ id: string; hash: string }> = []
-      if (params) {
-        for (const chunk of chunkIds(params)) {
-          const placeholders = chunk.map(() => '?').join(',')
-          rows.push(
-            ...(this.db
-              .prepare(
-                `SELECT id, hash FROM photo_photos
-                 WHERE deleted_at IS NULL AND hash IS NOT NULL
-                   AND id IN (${placeholders})`
-              )
-              .all(...chunk) as Array<{ id: string; hash: string }>)
-          )
-        }
-      } else {
-        rows.push(
-          ...(this.db
-            .prepare(
-              `SELECT id, hash FROM photo_photos WHERE deleted_at IS NULL AND hash IS NOT NULL`
-            )
-            .all() as Array<{ id: string; hash: string }>)
-        )
-      }
-      const byHash = new Map<string, string[]>()
-      for (const r of rows) {
-        const list = byHash.get(r.hash) ?? []
-        list.push(r.id)
-        byHash.set(r.hash, list)
-      }
-      const out: Photo[][] = []
-      for (const ids of byHash.values()) {
-        if (ids.length < 2) continue
-        const photos = ids
-          .map((id) => this.getPhotoById(id))
-          .filter((p): p is Photo => p !== undefined)
-        if (photos.length >= 2) out.push(photos)
-      }
-      return out.sort((a, b) => b.length - a.length)
-    }
-
-    let items = this.getAllPhashItems()
-    if (scopeIds && scopeIds.length > 0) {
-      const allow = new Set(scopeIds)
-      items = items.filter((it) => allow.has(it.id))
-    }
-    if (items.length < 2) return []
-    const groups = clusterDuplicates(items, threshold)
-    const out: Photo[][] = []
-    for (const group of groups) {
-      const photos = group
-        .map((id) => this.getPhotoById(id))
-        .filter((p): p is Photo => p !== undefined)
-      if (photos.length >= 2) out.push(photos)
-    }
-    // 大组优先
-    return out.sort((a, b) => b.length - a.length)
+    return getDuplicatePhotoGroupsQuery(this.db, (id) => this.getPhotoById(id), threshold, opts)
   }
 
   // —— F11：库拷贝式存储 / 断链 ——
 
   /** 全库（未删除）路径清单：断链扫描 / 迁移器的输入 */
   listAllForStorageScan(): Array<{ id: string; filePath: string; missingAt: number | null }> {
-    const rows = this.db
-      .prepare(`SELECT id, file_path, missing_at FROM photo_photos WHERE deleted_at IS NULL`)
-      .all() as Array<{ id: string; file_path: string; missing_at: number | null }>
-    return rows.map((r) => ({ id: r.id, filePath: r.file_path, missingAt: r.missing_at ?? null }))
+    return listAllForStorageScanQuery(this.db)
   }
 
   /** 断链标记（missingAt=null 恢复正常） */
   setMissing(id: string, missingAt: number | null): void {
-    this.db.prepare(`UPDATE photo_photos SET missing_at = ? WHERE id = ?`).run(missingAt, id)
+    setMissingFlag(this.db, id, missingAt)
   }
 
   /** 重新定位：换绑到新路径并清除断链标记（元数据保留）。file_ext 同步维护（审查 P2-10） */
   relinkPhoto(id: string, newPath: string, sourcePath?: string): Photo | undefined {
-    const existing = this.getPhotoById(id)
-    if (!existing) return undefined
-    this.db
-      .prepare(
-        `UPDATE photo_photos SET file_path = ?, file_name = ?, file_ext = ?, missing_at = NULL,
-           source_path = COALESCE(?, source_path), updated_at = ? WHERE id = ?`
-      )
-      .run(
-        newPath,
-        basename(newPath),
-        extOfFileName(basename(newPath)),
-        sourcePath ?? null,
-        now(),
-        id
-      )
-    return this.getPhotoById(id)
+    return relinkPhotoQuery(this.db, (pid) => this.getPhotoById(pid), id, newPath, sourcePath)
   }
 
   /** F17：断链素材清单（库目录移动修复的输入） */
   listMissing(): Array<{ id: string; filePath: string }> {
-    const rows = this.db
-      .prepare(
-        `SELECT id, file_path FROM photo_photos WHERE deleted_at IS NULL AND missing_at IS NOT NULL`
-      )
-      .all() as Array<{ id: string; file_path: string }>
-    return rows.map((r) => ({ id: r.id, filePath: r.file_path }))
+    return listMissingQuery(this.db)
   }
 
   /** B-15：批量重定位按文件名/大小/哈希匹配，需要断链条目的名称、大小与内容哈希 */
@@ -2342,67 +1654,23 @@ export class PhotoRepository {
     fileSize: number | null
     hash: string | null
   }> {
-    const rows = this.db
-      .prepare(
-        `SELECT id, file_name, file_size, hash FROM photo_photos
-         WHERE deleted_at IS NULL AND missing_at IS NOT NULL`
-      )
-      .all() as Array<{
-      id: string
-      file_name: string
-      file_size: number | null
-      hash: string | null
-    }>
-    return rows.map((r) => ({
-      id: r.id,
-      fileName: r.file_name,
-      fileSize: r.file_size,
-      hash: r.hash
-    }))
+    return listMissingDetailsQuery(this.db)
   }
 
-  /**
-   * 只要 id 的断链清单：「把丢失素材移入回收站」是一次对全库的批量操作，
-   * 走 listMissing() 会把 5,001 条 filePath 一起 IPC 传回渲染层，纯浪费。
-   */
   listMissingIds(): string[] {
-    const rows = this.db
-      .prepare(`SELECT id FROM photo_photos WHERE deleted_at IS NULL AND missing_at IS NOT NULL`)
-      .all() as Array<{ id: string }>
-    return rows.map((r) => r.id)
+    return listMissingIdsQuery(this.db)
   }
 
   /** F17：批量换绑（事务；newPath 换绑 + 清 missing_at）。file_ext 同步维护（审查 P2-10） */
   relinkBatch(batch: Array<{ id: string; newPath: string }>): number {
-    const stmt = this.db.prepare(
-      `UPDATE photo_photos SET file_path = ?, file_name = ?, file_ext = ?, missing_at = NULL, updated_at = ? WHERE id = ?`
-    )
-    const tx = this.db.transaction(() => {
-      for (const it of batch)
-        stmt.run(
-          it.newPath,
-          basename(it.newPath),
-          extOfFileName(basename(it.newPath)),
-          now(),
-          it.id
-        )
-    })
-    tx()
-    return batch.length
+    return relinkBatchQuery(this.db, batch)
   }
 
   /** 迁移器批量换绑（copy 入库后）：事务更新 file_path/file_name/source_path */
   updateMigrationBatch(
     batch: Array<{ id: string; filePath: string; fileName: string; sourcePath: string }>
   ): void {
-    const stmt = this.db.prepare(
-      `UPDATE photo_photos
-       SET file_path = ?, file_name = ?, source_path = ?, updated_at = ? WHERE id = ?`
-    )
-    const tx = this.db.transaction(() => {
-      for (const it of batch) stmt.run(it.filePath, it.fileName, it.sourcePath, now(), it.id)
-    })
-    tx()
+    updateMigrationBatchQuery(this.db, batch)
   }
 }
 
@@ -2420,22 +1688,4 @@ function dateSectionOf(ts: number): string {
 }
 
 /** LIKE 通配符转义（% _ \） */
-export function escapeLike(input: string): string {
-  return input.replace(/[\\%_]/g, (c) => `\\${c}`)
-}
-
-/** 合并多路检索结果：保留前一组顺序，后组只补 id 不重复的项 */
-function mergePhotos(primary: Photo[], extra: Photo[]): Photo[] {
-  if (extra.length === 0) return primary
-  const seen = new Set(primary.map((p) => p.id))
-  const out = primary.slice()
-  for (const p of extra) {
-    if (!seen.has(p.id)) {
-      seen.add(p.id)
-      out.push(p)
-    }
-  }
-  return out
-}
-
 export const photoRepository = new PhotoRepository()

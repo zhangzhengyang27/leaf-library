@@ -140,6 +140,22 @@ describe('I-07 · 未显式 schema 通道的参数个数兜底', () => {
     expect(declaredMaxArgs((...args: unknown[]) => args)).toBeNull()
   })
 
+  it('带默认值/单形参箭头/对象方法简写都按源码数形参（不依赖 fn.length）', () => {
+    // fn.length 对默认值形参不计：(_e, a, b = 1) 的 length 是 2，按源码数应为 3 → 上限 2
+    const withDefault = (_event: unknown, a: string, b = 1): [string, number] => [a, b]
+    expect(declaredMaxArgs(withDefault, true)).toBe(2)
+    const single = (_e: unknown): unknown => _e
+    expect(declaredMaxArgs(single)).toBe(1)
+    const obj = {
+      handle(_e: unknown, x: string, y: number): [string, number] {
+        return [x, y]
+      }
+    }
+    expect(declaredMaxArgs(obj.handle, true)).toBe(2)
+    const destructured = (_e: unknown, { a, b }: { a: number; b: number }): number => a + b
+    expect(declaredMaxArgs(destructured, true)).toBe(1)
+  })
+
   it('多余实参拒绝，正常实参原样返回', () => {
     expect(validateIpcArity('demo:one', 1, ['x'])).toEqual(['x'])
     expect(() => validateIpcArity('demo:one', 1, ['x', 'extra'])).toThrow(IpcValidationError)

@@ -140,6 +140,24 @@ describe('PhotoRepository · getPhotosPage（keyset 分页）', () => {
     expect(empty.nextCursor).toBeNull()
   })
 
+  it('升序分页时置顶素材仍排最前（置顶优先级不受 desc 影响）', () => {
+    const a = photos.addPhoto('/pin-a.jpg')
+    const b = photos.addPhoto('/pin-b.jpg')
+    const c = photos.addPhoto('/pin-c.jpg')
+    photos.setPinned(b.id, true)
+
+    const walked = walkAll({
+      where: 'deleted_at IS NULL',
+      sort: 'imported_at',
+      desc: false,
+      limit: 1
+    })
+    expect(walked.total).toBe(3)
+    expect(walked.ids[0]).toBe(b.id)
+    expect(new Set(walked.ids)).toEqual(new Set([a.id, b.id, c.id]))
+    expect(walked.pages).toBe(3)
+  })
+
   it('deleted_at DESC 排序（回收站视图排序，m015 部分索引）遍历正确', () => {
     const a = photos.addPhoto('/a.jpg')
     const b = photos.addPhoto('/b.jpg')

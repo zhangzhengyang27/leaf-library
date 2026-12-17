@@ -1,6 +1,7 @@
 import { existsSync, statSync, promises as fsp } from 'fs'
 import { isAbsolute } from 'path'
 import { isAnnotationIdLike } from '@shared/annotations'
+import { csvCell } from '@shared/csv'
 import type { SmartAlbumRules } from '../db/smartAlbumRules'
 import { extensionOf, IMAGE_EXTENSIONS, RASTER_EXTENSIONS } from '@shared/assetTypes'
 import type { PhotoRepository, Photo } from '../db/repos/PhotoRepository'
@@ -289,11 +290,6 @@ function folderPathOf(folders: McpFolder[], id: string | null): string {
     cur = f.parentId ?? ''
   }
   return names.join('/')
-}
-
-function csvCell(value: unknown): string {
-  const s = value == null ? '' : String(value)
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 function auditResultSummary(value: unknown): string {

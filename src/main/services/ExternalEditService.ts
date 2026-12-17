@@ -8,7 +8,7 @@
  * - 产物写到 `external-edits/`，成功后作为新素材入库并打 `AI编辑` 标签，原图保留；
  * - 工具没装时列表里标 available=false，UI 给安装提示，不假装成功。
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
@@ -124,38 +124,102 @@ export const EXTERNAL_EDIT_PRESETS: ExternalEditPreset[] = [
     id: 'erase',
     name: '擦除（IOPaint / LaMa）',
     bin: process.env.LEAF_IOPAINT_BIN?.trim() || 'iopaint',
-    args: (input, output) => ['run', '--model=lama', '--device=cpu', '--image', input, '--output', output],
+    args: (input, output) => [
+      'run',
+      '--model=lama',
+      '--device=cpu',
+      '--image',
+      input,
+      '--output',
+      output
+    ],
     hint: 'pip install iopaint；无水印/路人区域需先用蒙版，当前按整图处理'
   }
 ]
 
-function whichSync(bin: string): string | null {
-  if (bin.includes('/') || bin.includes('\\')) return existsSync(bin) ? bin : null
-  try {
+/**
+ * 审查 2026-12-17 P1：原来是 `execFileSync('where'/'which')`，每次点开「外部 AI 编辑器」
+ * 面板都要在主进程同步起 3 个子进程（未安装时各等到 3s 超时），整个 UI 冻结。
+ * 改为 spawn 异步探测 + 30s 结果缓存（工具是否安装不会秒级变化）。
+ */
+function whichAsync(bin: string): Promise<string | null> {
+  if (bin.includes('/') || bin.includes('\\')) return Promise.resolve(existsSync(bin) ? bin : null)
+  return new Promise((resolve) => {
     const cmd = process.platform === 'win32' ? 'where' : 'which'
-    const out = execFileSync(cmd, [bin], {
-      encoding: 'utf8',
-      timeout: 3000,
-      windowsHide: true
+    let child: ReturnType<typeof spawn>
+    try {
+      child = spawn(cmd, [bin], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    } catch {
+      resolve(null)
+      return
+    }
+    let out = ''
+    let settled = false
+    const done = (value: string | null): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve(value)
+    }
+    const timer = setTimeout(() => {
+      try {
+        child.kill()
+      } catch {
+        /* 已退出 */
+      }
+      done(null)
+    }, 3000)
+    child.stdout?.setEncoding('utf8')
+    child.stdout?.on('data', (chunk: string) => {
+      if (out.length < 4096) out += chunk
     })
-    return out.split(/\r?\n/).map((s) => s.trim()).find(Boolean) ?? null
-  } catch {
-    return null
-  }
+    child.once('error', () => done(null))
+    child.once('close', (code) => {
+      if (code !== 0) return done(null)
+      done(
+        out
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .find(Boolean) ?? null
+      )
+    })
+  })
 }
 
-export function listExternalEditors(): Array<{
-  id: ExternalEditPresetId
-  name: string
-  available: boolean
-  hint: string
-}> {
-  return EXTERNAL_EDIT_PRESETS.map((p) => ({
-    id: p.id,
-    name: p.name,
-    available: whichSync(p.bin) !== null,
-    hint: p.hint
-  }))
+const WHICH_CACHE_TTL_MS = 30_000
+const whichCache = new Map<string, { at: number; resolved: string | null }>()
+
+async function whichCached(bin: string): Promise<string | null> {
+  // 显式路径只做一次 existsSync，不进缓存（测试/环境变量可能临时指向别的文件）
+  if (bin.includes('/') || bin.includes('\\')) return existsSync(bin) ? bin : null
+  const hit = whichCache.get(bin)
+  if (hit && Date.now() - hit.at < WHICH_CACHE_TTL_MS) return hit.resolved
+  const resolved = await whichAsync(bin)
+  whichCache.set(bin, { at: Date.now(), resolved })
+  return resolved
+}
+
+/** 测试用：清空 which 探测缓存 */
+export function clearExternalEditorCache(): void {
+  whichCache.clear()
+}
+
+export async function listExternalEditors(): Promise<
+  Array<{
+    id: ExternalEditPresetId
+    name: string
+    available: boolean
+    hint: string
+  }>
+> {
+  return Promise.all(
+    EXTERNAL_EDIT_PRESETS.map(async (p) => ({
+      id: p.id,
+      name: p.name,
+      available: (await whichCached(p.bin)) !== null,
+      hint: p.hint
+    }))
+  )
 }
 
 export function buildExternalEditArgs(
@@ -185,17 +249,19 @@ export async function runExternalEdit(
   if (!photo) throw new Error('素材不存在')
   if (photo.kind !== 'image') throw new Error('只支持图片素材')
   if (!existsSync(photo.filePath)) throw new Error('源文件不存在')
-  const bin = whichSync(preset.bin)
+  const bin = await whichCached(preset.bin)
   if (!bin) throw new Error(`未安装 ${preset.name}：${preset.hint}`)
 
   const dir = activeSubdir('external-edits')
   mkdirSync(dir, { recursive: true })
-  const outputPath = join(
-    dir,
-    `${photoId}-${presetId}-${Date.now()}.png`
-  )
+  const outputPath = join(dir, `${photoId}-${presetId}-${Date.now()}.png`)
   console.info('[ExternalEdit] run', presetId, bin, photo.filePath, '->', outputPath)
-  await runTool(bin, buildExternalEditArgs(preset, photo.filePath, outputPath), timeoutMs, outputPath)
+  await runTool(
+    bin,
+    buildExternalEditArgs(preset, photo.filePath, outputPath),
+    timeoutMs,
+    outputPath
+  )
   console.info('[ExternalEdit] done', existsSync(outputPath), outputPath)
   if (!existsSync(outputPath)) throw new Error('外部工具没有产出文件')
   const meta = await sharp(outputPath).metadata()

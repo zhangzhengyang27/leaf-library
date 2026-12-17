@@ -7,15 +7,14 @@
  * 防渲染层 XSS 借 shell.openPath（=可执行）/ showItemInFolder 触达磁盘任意位置。
  */
 import { app } from 'electron'
-import { isAbsolute, relative } from 'node:path'
+import { isInsideOrEqual } from './pathContainment'
 import { listLibraries } from '../modules/libraryRegistry'
 import { photoRepository } from '../db/repos'
 import { log } from '../services/LogService'
 
 /** child 是否位于 parent 目录内（或就是 parent 本身） */
 export function isInside(child: string, parent: string): boolean {
-  const rel = relative(parent, child)
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+  return isInsideOrEqual(child, parent)
 }
 
 export function isOpenPathAllowed(p: string): boolean {

@@ -47,7 +47,8 @@ describe('E-20 AI 评估集：50 图 / 20 查询 / 10 动作', () => {
     expect(manifest.queries.length).toBe(20)
     expect(manifest.queries.filter((q) => q.expect === null).length).toBe(10)
     expect(manifest.actions.length).toBe(10)
-    for (const image of manifest.images) expect(existsSync(join(DIR, image.file)), image.file).toBe(true)
+    for (const image of manifest.images)
+      expect(existsSync(join(DIR, image.file)), image.file).toBe(true)
   })
 
   it('10 条有目标查询 top1 命中；10 条无目标查询零误放', () => {

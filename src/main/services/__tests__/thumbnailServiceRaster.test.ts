@@ -85,7 +85,7 @@ describe('ThumbnailService 接 ffmpeg 兜底档', () => {
     const meta = await sharp(preview).metadata()
     expect([meta.width, meta.height]).toEqual([800, 500])
 
-    svc.clearCustom('photo-custom')
+    await svc.clearCustom('photo-custom')
     expect(svc.hasCustom('photo-custom')).toBe(false)
     expect(svc.getCachedPath('photo-custom', 256)).toBe(null)
     const regenerated = await svc.generate('photo-custom', png, 256)

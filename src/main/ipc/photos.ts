@@ -1,4 +1,4 @@
-import { extname, join, basename, relative, sep } from 'path'
+import { extname, join, basename } from 'path'
 import {
   copyFileSync,
   existsSync,
@@ -11,30 +11,28 @@ import {
   writeFileSync
 } from 'fs'
 import { tmpdir } from 'node:os'
-import type { BrowserWindow, OpenDialogOptions } from 'electron'
-import { ClipboardItem, clipboard, dialog, ipcMain, nativeImage, shell } from 'electron'
+import type { BrowserWindow } from 'electron'
+import { ClipboardItem, clipboard, shell } from 'electron'
 import { pathToFileURL } from 'node:url'
 import { extractPathsFromText } from '../utils/clipboardPaths'
-import { showOpenDialogFor, showSaveDialogFor } from '../modules/dialogs'
+import { showOpenDialogFor } from '../modules/dialogs'
 import { getActiveLibrary, activeSubdir } from '../modules/libraryRegistry'
 import { screenshotFileName } from '../utils/screenshotFile'
-import { buildShareGalleryHtml, type GalleryItem } from '../utils/shareGallery'
 import { registerPrefixedHandlers, sanitizeIpcMessage } from './utils'
-import { log } from '../services/LogService'
+import { createPhotoExportIpc } from './photoExportIpc'
+import { registerPhotoFileIpc } from './photoFileIpc'
 import { taskRegistry } from '../services/TaskRegistry'
 import { PHOTO_IPC_SCHEMAS } from './photosSchemas'
 import { PhotoDataStore, type Photo, type SmartAlbumRules } from '../stores/PhotoDataStore'
 import { photoRepository } from '../db/repos'
 import type { AssetProcessingService } from '../services/AssetProcessingService'
 import { getThumbnailService } from '../services/ThumbnailService'
-import { writeXmpSidecar } from '../services/xmpSidecar'
 import { listInstalledFontFamilies } from '../services/systemFonts'
 import { normalizeVariationAxes } from '../utils/fontMeta'
 import { buildSmartAlbumWhere, type CompiledWhere } from '../db/smartAlbumRules'
 import type { PageSortCol } from '../db/repos/PhotoRepository'
 import fontkit from 'fontkit'
 import { addBookmark as addBookmarkService } from '../services/BookmarkService'
-import { addBookmarksBatch } from '../services/BookmarkService'
 import {
   folderHasPassword as folderHasPasswordSvc,
   removeFolderPassword as removeFolderPasswordSvc,
@@ -46,19 +44,9 @@ import { reverseGeocode as reverseGeocodeService } from '../services/GeoCoder'
 import { ocrService } from '../services/OcrService'
 import { retryAnalysisStage, ignoreAnalysisStage } from '../services/AnalysisService'
 import type { AnalysisStage } from '@shared/analysis'
-import {
-  buildMetadataRows,
-  parseMetadata,
-  planMetadataImport,
-  serializeMetadata,
-  type MetadataFormat,
-  type MetadataImportStrategy
-} from '../services/MetadataTransferService'
 import { listZipEntries, listNestedZipEntries, extractZipEntryDataUrl } from '../utils/zipBrowse'
 import { uniqueFilePath } from '../utils/screenshotFile'
-import { sanitizeFileNameBase } from '@shared/filename'
 import { probeImportFiles } from '../utils/importPreflight'
-import { sanitizeDragPaths } from '../utils/dragPaths'
 import {
   listExternalEditors,
   runExternalEdit,
@@ -71,18 +59,12 @@ import {
   readCropSidecar
 } from '../services/CropThumbnailService'
 import { getReverseSearchEngine, openReverseSearchEngine } from '../utils/reverseSearch'
-import {
-  isOpenPathAllowed,
-  grantScanDir,
-  isScanDirAllowed,
-  isBundlePath
-} from '../utils/pathPolicy'
+import { isOpenPathAllowed, isBundlePath } from '../utils/pathPolicy'
 import { docTextService } from '../services/DocTextService'
-import { importEagleIntoLibrary, exportLibraryToEaglePack } from '../services/EagleTransferService'
 import { renderOfficePreviewHtml } from '../services/OfficePreviewService'
 import { OFFICE_DOC_EXTENSIONS, extensionOf } from '@shared/assetTypes'
 import { explainSearchHits } from '../services/searchExplain'
-import { importDirectoryTree, SCAN_LIMIT as FOLDER_SCAN_LIMIT } from '../services/ImportFolderTree'
+import { importDirectoryTree } from '../services/ImportFolderTree'
 import { MAX_FAILURE_LIST, type ImportDeps, type ScanFailure } from '../services/ImportFolderTree'
 import type { ImportAddOptions, ImportDuplicatePolicy, ImportMeta } from '../stores/PhotoDataStore'
 import type { ImportFailure, ImportReport } from '@shared/importTypes'
@@ -99,7 +81,7 @@ const registerPhotoHandlers = (methods: Parameters<typeof registerPrefixedHandle
   registerPrefixedHandlers('photos', methods, PHOTO_IPC_SCHEMAS)
 
 /** C-15：一次导入的计数与失败清单（主进程侧汇总后回给渲染层） */
-interface ImportCounters {
+export interface ImportCounters {
   failures: ImportFailure[]
   skipped: number
   replaced: number
@@ -568,189 +550,7 @@ export function registerPhotoIpcHandlers(
      * - delivery：原图 + manifest.csv/json（交付清单）
      * layout=flat|folder 控制平铺或按素材文件夹分目录；nameMode 控制命名。
      */
-    exportSelected: async (
-      photoIds: string[],
-      opts?: {
-        preset?: 'original' | 'web' | 'delivery' | 'gallery'
-        layout?: 'flat' | 'folder'
-        nameMode?: 'original' | 'sequence' | 'prefix-folder'
-        /** M-08：分享画廊的页面级限制（密码/过期/水印），不是文件加密 */
-        share?: { password?: string; expiresAt?: number; watermark?: string }
-      }
-    ): Promise<{
-      ok: boolean
-      exported: number
-      failed: Array<{ id: string; fileName: string; reason: string }>
-      dir?: string
-      manifest?: string
-      error?: string
-    }> => {
-      if (photoIds.length === 0) {
-        return { ok: true, exported: 0, failed: [] }
-      }
-      const result = await dialog.showOpenDialog({
-        title: '导出到…',
-        properties: ['openDirectory', 'createDirectory']
-      })
-      const dir = result.filePaths?.[0]
-      if (!dir) return { ok: false, exported: 0, failed: [], error: '已取消' }
-
-      const preset = opts?.preset ?? 'original'
-      const layout = opts?.layout ?? 'flat'
-      const nameMode = opts?.nameMode ?? 'original'
-      const photos = photoStore.getPhotosByIds(photoIds)
-      const folderNames = new Map(photoStore.listPhotoFolders().map((f) => [f.id, f.name]))
-      const failed: Array<{ id: string; fileName: string; reason: string }> = []
-      const manifestRows: Array<Record<string, string | number>> = []
-      const galleryItems: GalleryItem[] = []
-      let exported = 0
-      const sharp = preset === 'web' ? (await import('sharp')).default : null
-
-      for (let i = 0; i < photos.length; i++) {
-        const p = photos[i]
-        if (!existsSync(p.filePath)) {
-          failed.push({ id: p.id, fileName: p.fileName, reason: '源文件不存在' })
-          continue
-        }
-        try {
-          const folderName = p.folderId ? (folderNames.get(p.folderId) ?? '') : ''
-          const subDir = layout === 'folder' && folderName ? sanitizeFileNameBase(folderName) : ''
-          const targetDir = subDir ? join(dir, subDir) : dir
-          mkdirSync(targetDir, { recursive: true })
-
-          const ext = extname(p.fileName)
-          const rawBase = basename(p.fileName, ext)
-          let base = sanitizeFileNameBase(rawBase) || 'file'
-          if (nameMode === 'sequence') base = `${String(i + 1).padStart(4, '0')}_${base}`
-          else if (nameMode === 'prefix-folder')
-            base = `${sanitizeFileNameBase(folderName) || '未分类'}_${base}`
-
-          // web 只压图片；GIF/SVG 等走原样拷贝，避免只导出首帧或栅格化失真
-          const compressible =
-            preset === 'web' &&
-            p.kind === 'image' &&
-            /\.(jpe?g|png|webp|avif|heic|heif|bmp|tiff?)$/i.test(ext)
-          const outExt = compressible ? '.webp' : ext
-          const outPath = uniqueFilePath(targetDir, base, outExt)
-
-          if (compressible && sharp) {
-            let pipeline = sharp(p.filePath)
-            const meta = await pipeline.metadata()
-            if (meta.width && meta.width > 2048) {
-              pipeline = pipeline.resize({ width: 2048, withoutEnlargement: true })
-            }
-            await pipeline.webp({ quality: 82 }).toFile(outPath)
-          } else {
-            copyFileSync(p.filePath, outPath)
-          }
-          // M-03/M-05：交付包给每张图写同名 XMP sidecar，Lightroom/Capture One 可带回评分/关键词
-          if (preset === 'delivery') {
-            try {
-              writeXmpSidecar(outPath, {
-                fileName: p.fileName,
-                rating: p.rating,
-                tags: p.tags,
-                description: p.description,
-                takenAt: p.takenAt
-              })
-            } catch (sidecarError) {
-              log.warn('export', `XMP sidecar failed: ${outPath}`, sidecarError)
-            }
-          }
-          exported += 1
-          if (preset === 'gallery') {
-            galleryItems.push({
-              src: relative(dir, outPath).split(sep).join('/'),
-              title: p.fileName,
-              description: p.description,
-              tags: p.tags
-            })
-          }
-          manifestRows.push({
-            id: p.id,
-            fileName: p.fileName,
-            exportedName: subDir ? `${subDir}/${basename(outPath)}` : basename(outPath),
-            folder: folderName,
-            width: p.width ?? '',
-            height: p.height ?? '',
-            fileSize: p.fileSize ?? '',
-            rating: p.rating ?? 0,
-            tags: (p.tags ?? []).join('; '),
-            description: p.description ?? '',
-            capturedAt: p.takenAt ? new Date(p.takenAt).toISOString() : ''
-          })
-        } catch (error) {
-          failed.push({
-            id: p.id,
-            fileName: p.fileName,
-            reason: sanitizeIpcMessage(error)
-          })
-        }
-      }
-
-      let manifest: string | undefined
-      if (preset === 'delivery' && manifestRows.length > 0) {
-        const headers = [
-          'id',
-          'fileName',
-          'exportedName',
-          'folder',
-          'width',
-          'height',
-          'fileSize',
-          'rating',
-          'tags',
-          'description',
-          'capturedAt'
-        ]
-        const esc = (v: unknown): string => `"${String(v ?? '').replace(/"/g, '""')}"`
-        const csv =
-          '\uFEFF' +
-          [headers, ...manifestRows.map((r) => headers.map((h) => r[h] ?? ''))]
-            .map((row) => row.map(esc).join(','))
-            .join('\r\n')
-        const json = JSON.stringify(
-          {
-            exportedAt: new Date().toISOString(),
-            preset,
-            layout,
-            nameMode,
-            total: manifestRows.length,
-            items: manifestRows
-          },
-          null,
-          2
-        )
-        writeFileSync(join(dir, 'manifest.csv'), csv, 'utf8')
-        writeFileSync(join(dir, 'manifest.json'), json, 'utf8')
-        manifest = join(dir, 'manifest.csv')
-      }
-
-      // M-08：静态画廊，index.html + 相对路径图片，整个目录可直接分享
-      if (preset === 'gallery' && galleryItems.length > 0) {
-        const indexPath = join(dir, 'index.html')
-        const share = opts?.share
-        const password = typeof share?.password === 'string' ? share.password.slice(0, 128) : ''
-        const watermark = typeof share?.watermark === 'string' ? share.watermark.slice(0, 80) : ''
-        const expiresAt =
-          typeof share?.expiresAt === 'number' && Number.isFinite(share.expiresAt)
-            ? share.expiresAt
-            : undefined
-        writeFileSync(
-          indexPath,
-          buildShareGalleryHtml(galleryItems, {
-            title: `Leaf 分享 · ${galleryItems.length} 项`,
-            password,
-            expiresAt,
-            watermark
-          }),
-          'utf8'
-        )
-        manifest = indexPath
-      }
-
-      return { ok: true, exported, failed, dir, manifest }
-    },
+    ...createPhotoExportIpc({ getMainWindow, photoStore }),
     getById: (id: string) => photoStore.getPhotoById(id),
     getByPath: (filePath: string) => photoStore.getPhotoByPath(filePath),
     update: (id: string, updates: Partial<Photo>) => photoStore.updatePhoto(id, updates),
@@ -820,11 +620,13 @@ export function registerPhotoIpcHandlers(
         deleted_at: 'deleted_at'
       }
       let sort: PageSortCol = SORT_MAP[req.sort ?? 'imported_at'] ?? 'imported_at'
+      // 回收站排序固定 deleted_at DESC（与旧 getRecycleBinPhotos 行为一致）
+      let forceDesc = false
       switch (req.view) {
         case 'trash':
-          // 排序固定 deleted_at DESC（与旧 getRecycleBinPhotos 行为一致）
           where = 'deleted_at IS NOT NULL'
           sort = 'deleted_at'
+          forceDesc = true
           break
         case 'favorites':
           where = 'deleted_at IS NULL AND is_favorite = 1'
@@ -860,7 +662,8 @@ export function registerPhotoIpcHandlers(
           params: mergedParams,
           query: q,
           limit: req.limit,
-          alias: req.alias
+          alias: req.alias,
+          cursor: req.cursor
         })
         ranked.items = ranked.items.map((p) => ({ ...p, searchHits: explainSearchHits(p, q) }))
         return ranked
@@ -869,7 +672,7 @@ export function registerPhotoIpcHandlers(
         where: mergedWhere,
         params: mergedParams,
         sort,
-        desc: req.desc ?? true,
+        desc: forceDesc ? true : (req.desc ?? true),
         cursor: req.cursor,
         limit: req.limit
       })
@@ -1444,8 +1247,8 @@ export function registerPhotoIpcHandlers(
       }
     },
     /** F-12：恢复原图缩略图 */
-    clearCustomThumbnail: (id: string): { ok: boolean } => {
-      getThumbnailService().clearCustom(id)
+    clearCustomThumbnail: async (id: string): Promise<{ ok: boolean }> => {
+      await getThumbnailService().clearCustom(id)
       return { ok: true }
     },
     /** F-12：非破坏裁切封面（归一化框 0–1，写 crop sidecar + 重出 custom.jpg） */
@@ -1465,8 +1268,8 @@ export function registerPhotoIpcHandlers(
     /** F-12：读取裁切 sidecar；没有就返回 null */
     getCropThumbnail: (id: string): unknown => readCropSidecar(id),
     /** F-12：恢复原图 + 删除 crop sidecar */
-    clearCropThumbnail: (id: string): { ok: boolean } => {
-      clearCropThumbnailFile(id)
+    clearCropThumbnail: async (id: string): Promise<{ ok: boolean }> => {
+      await clearCropThumbnailFile(id)
       return { ok: true }
     },
     /** E-22：外部 AI 编辑器是否安装（rembg / Real-ESRGAN / IOPaint） */
@@ -1543,233 +1346,6 @@ export function registerPhotoIpcHandlers(
     /** 置顶/取消置顶（004，视图内置顶优先） */
     setPinned: (id: string, pinned: boolean) => photoRepository.setPinned(id, pinned),
     /** 导出文件夹内全部素材到所选目录（R4 导出文件夹） */
-    exportFolder: async (folderId: string): Promise<number> => {
-      const photos = photoStore.getFolderPhotos(folderId)
-      if (photos.length === 0) return 0
-      const result = await dialog.showOpenDialog({
-        title: '导出文件夹到…',
-        properties: ['openDirectory', 'createDirectory']
-      })
-      const dir = result.filePaths?.[0]
-      if (!dir) return 0
-      let n = 0
-      for (const p of photos) {
-        if (existsSync(p.filePath)) {
-          try {
-            // 重名不覆盖：自动追加序号（file (1).ext），防止覆盖用户目录里的既有文件
-            copyFileSync(
-              p.filePath,
-              uniqueFilePath(dir, basename(p.fileName, extname(p.fileName)), extname(p.fileName))
-            )
-            n++
-          } catch {
-            /* 跳过不可读文件 */
-          }
-        }
-      }
-      return n
-    },
-    /**
-     * round20：导出选中素材的元数据为 CSV（UTF-8 BOM，Excel 中文兼容）。
-     * 列：文件名、标签、评分、描述、注释、来源URL、格式、尺寸、文件大小、添加日期、文件夹
-     */
-    exportCsv: async (
-      photoIds: string[]
-    ): Promise<{ ok: boolean; error?: string; count?: number }> => {
-      if (photoIds.length === 0) return { ok: false, error: '没有选中素材' }
-      const photos = photoIds
-        .map((id) => photoStore.getPhotoById(id))
-        .filter((p): p is NonNullable<typeof p> => !!p)
-      if (photos.length === 0) return { ok: false, error: '素材不存在' }
-      const win = getMainWindow()
-      const result = await showSaveDialogFor(win, {
-        title: '导出 CSV',
-        defaultPath: 'leaf-export.csv',
-        filters: [{ name: 'CSV', extensions: ['csv'] }]
-      })
-      if (result.canceled || !result.filePath) return { ok: false, error: '已取消' }
-      try {
-        const escape = (v: string): string => {
-          if (v.includes(',') || v.includes('"') || v.includes('\n')) {
-            return '"' + v.replace(/"/g, '""') + '"'
-          }
-          return v
-        }
-        const fmtDate = (ts?: number): string =>
-          ts ? new Date(ts).toISOString().slice(0, 19).replace('T', ' ') : ''
-        const folderName = (folderId?: string): string => {
-          if (!folderId) return '未分类'
-          const f = photoFolderRepository.getById(folderId)
-          return f?.name ?? folderId
-        }
-        const header = [
-          '文件名',
-          '标签',
-          '评分',
-          '描述',
-          '来源URL',
-          '格式',
-          '尺寸',
-          '文件大小(字节)',
-          '添加日期',
-          '文件夹'
-        ]
-        const rows = photos.map((p) => {
-          const ext = p.fileName.includes('.') ? (p.fileName.split('.').pop() ?? '') : ''
-          const dims = p.width && p.height ? `${p.width}x${p.height}` : ''
-          return [
-            escape(p.fileName),
-            escape(p.tags.join('; ')),
-            String(p.rating),
-            escape(p.description ?? ''),
-            escape(p.sourceUrl ?? ''),
-            ext,
-            dims,
-            String(p.fileSize),
-            fmtDate(p.importedAt),
-            escape(folderName(p.folderId))
-          ].join(',')
-        })
-        // UTF-8 BOM + 表头 + 数据行
-        const csv = '\uFEFF' + header.join(',') + '\n' + rows.join('\n') + '\n'
-        writeFileSync(result.filePath, csv, 'utf-8')
-        return { ok: true, count: photos.length }
-      } catch (err) {
-        return { ok: false, error: sanitizeIpcMessage(err) }
-      }
-    },
-
-    // —— M-04：元数据清单导出/导入（不搬文件，只搬可匹配元数据） ——
-    exportMetadata: async (opts?: {
-      format?: MetadataFormat
-      scope?: 'all' | 'selected'
-      ids?: string[]
-    }): Promise<{ ok: boolean; count?: number; path?: string; error?: string }> => {
-      const format = opts?.format === 'json' ? 'json' : 'csv'
-      const scope = opts?.scope === 'selected' ? 'selected' : 'all'
-      const photos =
-        scope === 'selected' ? photoStore.getPhotosByIds(opts?.ids ?? []) : photoStore.getPhotos()
-      if (photos.length === 0) return { ok: false, error: '没有可导出的素材' }
-      const win = getMainWindow()
-      const stamp = new Date().toISOString().slice(0, 10)
-      const result = await showSaveDialogFor(win, {
-        title: `导出元数据清单（${format.toUpperCase()}）`,
-        defaultPath: `leaf-metadata-${stamp}.${format}`,
-        filters: [
-          {
-            name: format === 'json' ? 'JSON' : 'CSV',
-            extensions: [format]
-          }
-        ]
-      })
-      if (result.canceled || !result.filePath) return { ok: false, error: '已取消' }
-      try {
-        const folders = new Map(photoStore.listPhotoFolders().map((f) => [f.id, f.name]))
-        const rows = buildMetadataRows(photos, folders)
-        writeFileSync(result.filePath, serializeMetadata(rows, format), 'utf8')
-        return { ok: true, count: rows.length, path: result.filePath }
-      } catch (err) {
-        return { ok: false, error: sanitizeIpcMessage(err) }
-      }
-    },
-
-    importMetadata: async (): Promise<{
-      ok: boolean
-      canceled?: boolean
-      error?: string
-      strategy?: MetadataImportStrategy
-      summary?: {
-        total: number
-        updated: number
-        unmatched: number
-        ambiguous: number
-        invalid: number
-        fieldErrors: number
-        failed: Array<{ row: number; reason: string }>
-      }
-    }> => {
-      const win = getMainWindow()
-      const picked = await showOpenDialogFor(win, {
-        title: '导入元数据清单',
-        properties: ['openFile'],
-        filters: [{ name: '元数据清单', extensions: ['csv', 'json'] }]
-      })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: false, canceled: true }
-      const filePath = picked.filePaths[0]
-      const format: MetadataFormat = filePath.toLowerCase().endsWith('.json') ? 'json' : 'csv'
-      let rows
-      try {
-        rows = parseMetadata(readFileSync(filePath, 'utf8'), format)
-      } catch (err) {
-        return { ok: false, error: `清单解析失败：${sanitizeIpcMessage(err)}` }
-      }
-      if (rows.length === 0) return { ok: false, error: '清单没有数据行' }
-
-      const photos = photoStore.getPhotos()
-      const overwritePlan = planMetadataImport(rows, photos, 'overwrite')
-      const fillPlan = planMetadataImport(rows, photos, 'fill-empty')
-      const confirm = await (win
-        ? dialog.showMessageBox(win, {
-            type: 'question',
-            message: '导入元数据清单',
-            detail:
-              `共 ${rows.length} 行，可匹配 ${overwritePlan.items.length} 个素材` +
-              `（其中仅补空值会改 ${fillPlan.items.length} 个）。` +
-              `\n未匹配 ${overwritePlan.unmatched.length} 行，同名歧义 ${overwritePlan.ambiguous.length} 行，` +
-              `无效 ${overwritePlan.invalid.length} 行。` +
-              `\n\n只更新评分/收藏/描述/标签，不新建素材、不移动文件夹。`,
-            buttons: ['覆盖清单值', '只补空值', '取消'],
-            defaultId: 0,
-            cancelId: 2,
-            noLink: true
-          })
-        : dialog.showMessageBox({
-            type: 'question',
-            message: '导入元数据清单',
-            detail: `共 ${rows.length} 行，可匹配 ${overwritePlan.items.length} 个素材。`,
-            buttons: ['覆盖清单值', '只补空值', '取消'],
-            defaultId: 0,
-            cancelId: 2,
-            noLink: true
-          }))
-      if (confirm.response === 2) return { ok: false, canceled: true }
-      const strategy: MetadataImportStrategy = confirm.response === 1 ? 'fill-empty' : 'overwrite'
-      const plan = strategy === 'fill-empty' ? fillPlan : overwritePlan
-
-      let updated = 0
-      const failed: Array<{ row: number; reason: string }> = []
-      for (const item of plan.items) {
-        try {
-          const updates: Partial<Photo> = {}
-          if (item.patch.rating !== undefined) updates.rating = item.patch.rating
-          if (item.patch.isFavorite !== undefined) updates.isFavorite = item.patch.isFavorite
-          if (item.patch.description !== undefined) updates.description = item.patch.description
-          if (Object.keys(updates).length > 0) photoStore.updatePhotos([item.photo.id], updates)
-          if (item.patch.tags !== undefined) photoRepository.setTags(item.photo.id, item.patch.tags)
-          updated += 1
-        } catch (err) {
-          failed.push({ row: updated + failed.length + 1, reason: sanitizeIpcMessage(err) })
-        }
-      }
-      log.info(
-        'photos',
-        `metadata import ${filePath}: ${updated}/${rows.length} updated (${strategy})`
-      )
-      return {
-        ok: true,
-        strategy,
-        summary: {
-          total: rows.length,
-          updated,
-          unmatched: plan.unmatched.length,
-          ambiguous: plan.ambiguous.length,
-          invalid: plan.invalid.length,
-          fieldErrors: plan.fieldErrors.length,
-          failed
-        }
-      }
-    },
-
     // —— 字体元数据（fontkit 读 name 表）——
     /** F-05：系统已安装字体族；首次调用扫常见字体目录，之后缓存 10 分钟 */
     installedFontFamilies: () => listInstalledFontFamilies(),
@@ -1831,218 +1407,12 @@ export function registerPhotoIpcHandlers(
     }
   })
 
-  // C-02：批量收藏（独立通道：需要逐条进度与取消，不走 registerPhotoHandlers 的一元映射）
-  let bookmarkBatchCancelled = false
-  ipcMain.handle('photos:addBookmarksBatch', async (event, raw: unknown) => {
-    bookmarkBatchCancelled = false
-    const text = String(raw ?? '')
-    return addBookmarksBatch(
-      text,
-      (p) => {
-        if (!event.sender.isDestroyed()) event.sender.send('photos:bookmarkBatchProgress', p)
-      },
-      () => bookmarkBatchCancelled
-    )
+  registerPhotoFileIpc({
+    getMainWindow,
+    photoStore,
+    resolveParentFolder,
+    importDeps,
+    newImportCounters,
+    buildImportReport
   })
-  ipcMain.handle('photos:cancelBookmarkBatch', () => {
-    bookmarkBatchCancelled = true
-    return true
-  })
-
-  /**
-   * B-24：原生文件拖出（Alt+拖动）。HTML5 `text/uri-list` 在部分应用（微信/Figma）不认，
-   * 这里用 Electron `webContents.startDrag` 交 CF_HDROP / macOS promise 给系统。
-   * 只放行库内已登记文件，避免渲染层借拖拽读任意路径。
-   */
-  ipcMain.removeHandler('photos:startDrag')
-  ipcMain.handle('photos:startDrag', (event, filePaths: unknown): boolean => {
-    const paths = sanitizeDragPaths(
-      filePaths,
-      existsSync,
-      (p) => !!photoStore.getPhotoByPath(p),
-      20
-    )
-    if (paths.length === 0) return false
-    const first = photoStore.getPhotoByPath(paths[0])
-    let icon = nativeImage.createEmpty()
-    if (first) {
-      const thumb = getThumbnailService()?.getCachedPath(first.id, 256)
-      if (thumb) {
-        const img = nativeImage.createFromPath(thumb)
-        if (!img.isEmpty()) icon = img.resize({ width: 64, height: 64 })
-      }
-    }
-    try {
-      event.sender.startDrag({ file: paths[0], files: paths, icon })
-      return true
-    } catch (err) {
-      log.warn('photos', `startDrag failed: ${sanitizeIpcMessage(err)}`)
-      return false
-    }
-  })
-
-  // 选择文件夹
-  ipcMain.handle('photos:selectFolder', async () => {
-    const win = getMainWindow()
-    const options: OpenDialogOptions = {
-      properties: ['openDirectory']
-    }
-    const result = await showOpenDialogFor(win, options)
-    if (result.canceled) {
-      return []
-    }
-    // 登记进目录扫描白名单：后续 importFolderTree / watched:add 只放行
-    // 用户在对话框里选过的目录（审查 P2-2）
-    for (const dir of result.filePaths) grantScanDir(dir)
-    return result.filePaths
-  })
-
-  // 选择 Eagle pack（M-02）
-  ipcMain.handle('photos:selectEaglePack', async () => {
-    const win = getMainWindow()
-    const result = await showOpenDialogFor(win, {
-      properties: ['openFile'],
-      filters: [{ name: 'Eagle Pack', extensions: ['eaglepack'] }]
-    })
-    return result.canceled ? [] : result.filePaths
-  })
-
-  // 选择多个图片文件
-  ipcMain.handle('photos:selectFiles', async () => {
-    const win = getMainWindow()
-    const options: OpenDialogOptions = {
-      properties: ['openFile', 'multiSelections'],
-      filters: [
-        {
-          name: 'Images',
-          extensions: [
-            'jpg',
-            'jpeg',
-            'png',
-            'gif',
-            'bmp',
-            'webp',
-            'svg',
-            'heic',
-            'heif',
-            'avif',
-            'psd',
-            'ai',
-            'tif',
-            'tiff',
-            'pdf',
-            'mp4',
-            'mov',
-            'webm',
-            'm4v',
-            'mkv',
-            'avi',
-            'mp3',
-            'wav',
-            'aac',
-            'flac',
-            'm4a',
-            'ogg',
-            'ttf',
-            'otf',
-            'woff',
-            'woff2',
-            'ttc'
-          ]
-        }
-      ]
-    }
-    const result = await showOpenDialogFor(win, options)
-    if (result.canceled) {
-      return []
-    }
-    return result.filePaths
-  })
-
-  /** 「导入文件夹」：镜像磁盘层级建夹入库（Eagle 口径）。
-   *  目录白名单：只放行用户对话框选过的目录 / userData / 已登记库根 */
-  ipcMain.handle(
-    'photos:importFolderTree',
-    async (
-      _event,
-      folderPath: string,
-      parentId?: string | null,
-      duplicatePolicy: ImportDuplicatePolicy = 'skip'
-    ) => {
-      if (typeof folderPath !== 'string' || !folderPath || !isScanDirAllowed(folderPath)) {
-        throw new Error('目录不在允许扫描的白名单内（请通过「选择文件夹」对话框选取）')
-      }
-      const counters = newImportCounters()
-      const r = await importDirectoryTree(
-        folderPath,
-        resolveParentFolder(parentId),
-        importDeps(duplicatePolicy, counters)
-      )
-      if (r.truncated) {
-        console.warn(
-          `[photos:importFolderTree] 扫描达到上限 ${FOLDER_SCAN_LIMIT}，已截断（目录可能远大于此）`
-        )
-      }
-      if (r.failedDirs > 0) {
-        console.warn(`[photos:importFolderTree] ${r.failedDirs} 个子目录读取失败（可能未授权）`)
-      }
-      return {
-        ...buildImportReport(r.photos, counters, {
-          truncated: r.truncated,
-          failedPaths: r.failedPaths,
-          failedDirs: r.failedDirs,
-          fileCount: r.fileCount
-        }),
-        folders: r.folders
-      }
-    }
-  )
-
-  /**
-   * M-02：导入 Eagle `.library` 或 `.eaglepack`。
-   * 路径由渲染层通过系统对话框取得（也允许测试直接传临时目录）；目录会登记
-   * 扫描白名单，后续缩略图/正文抽取才能读到它。
-   */
-  ipcMain.handle(
-    'photos:importEagle',
-    async (
-      _event,
-      eaglePath: string,
-      parentId?: string | null,
-      conflict: 'skip' | 'update' = 'skip'
-    ) => {
-      if (typeof eaglePath !== 'string' || !eaglePath) throw new Error('缺少 Eagle 库路径')
-      const granted = eaglePath.toLowerCase().endsWith('.eaglepack')
-        ? eaglePath
-        : (() => {
-            grantScanDir(eaglePath)
-            return eaglePath
-          })()
-      const result = await importEagleIntoLibrary(
-        granted,
-        resolveParentFolder(parentId),
-        conflict === 'update' ? 'update' : 'skip'
-      )
-      return result
-    }
-  )
-
-  /** M-01：导出整库为 `.eaglepack`。includeOriginals=false 只出清单。 */
-  ipcMain.handle(
-    'photos:exportEagle',
-    async (_event, opts?: { includeOriginals?: boolean; photoIds?: string[] }) => {
-      const win = getMainWindow()
-      const picked = await showSaveDialogFor(win, {
-        title: '导出 Eagle 包',
-        defaultPath: `leaf-${new Date().toISOString().slice(0, 10)}.eaglepack`,
-        filters: [{ name: 'Eagle Pack', extensions: ['eaglepack'] }]
-      })
-      if (picked.canceled || !picked.filePath) return { canceled: true as const }
-      const stats = await exportLibraryToEaglePack(picked.filePath, {
-        includeOriginals: opts?.includeOriginals !== false,
-        photoIds: Array.isArray(opts?.photoIds) ? opts.photoIds : undefined
-      })
-      return { canceled: false as const, path: picked.filePath, ...stats }
-    }
-  )
 }

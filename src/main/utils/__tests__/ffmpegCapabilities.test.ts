@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  getFfmpegPath,
-  parseFfmpegCapabilities,
-  resetFfmpegCacheForTests
-} from '../ffmpeg'
+import { getFfmpegPath, parseFfmpegCapabilities, resetFfmpegCacheForTests } from '../ffmpeg'
 
 const ORIGINAL = process.env.LEAF_FFMPEG_PATH
 afterEach(() => {

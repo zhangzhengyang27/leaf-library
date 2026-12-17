@@ -342,6 +342,31 @@ describe('PluginService · .leafplugin 导入', () => {
     expect(existsSync(join(base, 'evil.txt'))).toBe(false)
   })
 
+  it('声明的解压体积超过上限整包拒绝（zip bomb 防线，审查 2026-12-17）', async () => {
+    const s = svc()
+    const zip = join(base, 'bomb.leafplugin')
+    // yazl 写一个 deflate 条目（方法 8，不做 comp==uncomp 校验），再把 local/central 两处
+    // uncompressedSize 改成 300MB：解包侧应在开流前就按声明体积拒绝
+    const z = new yazl.ZipFile()
+    z.addBuffer(Buffer.from('<html></html>'), 'index.html')
+    z.end()
+    await new Promise<void>((res, rej) => {
+      const out = createWriteStream(zip)
+      out.on('close', () => res())
+      out.on('error', rej)
+      ;(z as unknown as { outputStream: NodeJS.ReadableStream }).outputStream.pipe(out)
+    })
+    const buf = readFileSync(zip)
+    const centralStart = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
+    expect(centralStart).toBeGreaterThan(0)
+    buf.writeUInt32LE(300 * 1024 * 1024, 22)
+    buf.writeUInt32LE(300 * 1024 * 1024, centralStart + 24)
+    writeFileSync(zip, buf)
+    const res = await s.importPlugin(zip, undefined, true)
+    expect(res.ok).toBe(false)
+    expect(res.error).toContain('体积超过上限')
+  })
+
   it('id 路径穿越（../../../ 逃逸）整包拒绝且不写盘（终审 C1）', async () => {
     const s = svc()
     const zip = join(base, 'idslip.leafplugin')

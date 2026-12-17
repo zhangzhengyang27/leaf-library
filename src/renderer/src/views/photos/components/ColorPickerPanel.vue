@@ -439,7 +439,10 @@ function onNativePick(e: Event): void {
           :key="c"
           class="inline-flex items-center gap-0.5 rounded-full border border-line-strong py-0.5 pl-1 pr-0.5 text-[10px] text-fg-secondary"
         >
-          <span class="size-2.5 rounded-full border border-black/10" :style="{ backgroundColor: c }" />
+          <span
+            class="size-2.5 rounded-full border border-black/10"
+            :style="{ backgroundColor: c }"
+          />
           {{ c }}
           <button
             type="button"
@@ -458,7 +461,10 @@ function onNativePick(e: Event): void {
           class="inline-flex items-center gap-0.5 rounded-full border border-red-400/40 py-0.5 pl-1 pr-1.5 text-[10px] text-red-500"
           title="排除色"
         >
-          <span class="size-2.5 rounded-full border border-black/10" :style="{ backgroundColor: c }" />
+          <span
+            class="size-2.5 rounded-full border border-black/10"
+            :style="{ backgroundColor: c }"
+          />
           {{ c }}
         </span>
       </div>

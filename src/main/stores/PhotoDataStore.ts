@@ -32,7 +32,8 @@ import {
   utimesSync
 } from 'fs'
 import { hashFileStreaming } from '../utils/fileHash'
-import { basename, isAbsolute, join, relative } from 'path'
+import { basename, isAbsolute, join } from 'path'
+import { isInsideOrEqual } from '../utils/pathContainment'
 import { sanitizeFileNameBase } from '@shared/filename'
 import { uniqueFilePath } from '../utils/screenshotFile'
 import { planLibraryMoveRepair } from '../utils/libraryMoveRepair'
@@ -47,6 +48,12 @@ export interface ImportMeta {
   width?: number
   height?: number
   fileSize?: number
+  createdAt?: number
+  modifiedAt?: number
+  source?: string
+  kind?: import('@shared/assetTypes').AssetKind
+  sourceUrl?: string
+  description?: string
   /** copy 模式：这条素材的原文件路径 */
   sourcePath?: string
   /** copy 模式：原文件的出生时间。副本的 birthtime 是导入那一刻，不带就会改掉「创建日期」 */
@@ -246,7 +253,12 @@ export class PhotoDataStore {
         mapped.push(copied)
         copiedTargets.push(copied)
         anyCopied = true
-        remappedMeta.set(copied, { ...origMeta, sourcePath: p, fsCreatedAt: originBirth })
+        remappedMeta.set(copied, {
+          ...origMeta,
+          sourcePath: p,
+          // 调用方显式带来的出生时间优先（Eagle btime 等），否则取原文件 stat
+          fsCreatedAt: origMeta?.fsCreatedAt ?? originBirth
+        })
       } else {
         // C-15：拷贝失败不再回退成库外引用行——那会让「导入成功」的条目一点开就断链。
         console.warn('[PhotoDataStore] 拷贝入库失败，跳过:', p)
@@ -314,8 +326,7 @@ export class PhotoDataStore {
    *  /var↔/private/var 那类别名），按字面判会把用户自己的文件算成"库内"，
    *  而「清空回收站」只删判成库内的文件 */
   isInsideLibrary(p: string): boolean {
-    const rel = relative(this.realpath(activeRoot()), this.realpath(p))
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
+    return isInsideOrEqual(this.realpath(p), this.realpath(activeRoot()))
   }
 
   /** 解析软链/别名段；路径不存在时按原样比（新副本本来就还不存在） */

@@ -106,7 +106,11 @@ export async function pullOllamaModel(
     })
     if (!res.ok) {
       const text = await res.text().catch(() => '')
-      return { ok: false, model: name, error: `HTTP ${res.status}${text ? `：${text.slice(0, 200)}` : ''}` }
+      return {
+        ok: false,
+        model: name,
+        error: `HTTP ${res.status}${text ? `：${text.slice(0, 200)}` : ''}`
+      }
     }
     const body = (await res.json().catch(() => ({}))) as { status?: string }
     return { ok: true, model: name, status: body.status ?? 'success' }

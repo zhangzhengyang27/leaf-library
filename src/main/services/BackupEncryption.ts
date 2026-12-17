@@ -17,10 +17,23 @@
  * 换机/换用户请用「导出数据库」的明文 .db。
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  writeFileSync
+} from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { gzipSync, gunzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { gzip, gunzip } from 'node:zlib'
 import { app, safeStorage } from 'electron'
+
+const gzipAsync = promisify(gzip)
+const gunzipAsync = promisify(gunzip)
 
 const MAGIC_V1 = Buffer.from('LEAFBK1', 'ascii')
 const MAGIC_V2 = Buffer.from('LEAFBK2', 'ascii')
@@ -69,23 +82,23 @@ export function loadOrCreateBackupKey(): Buffer {
   return key
 }
 
-/** 加密 src → dest；返回 dest 的 SHA256（用于 manifest）。v2 先 gzip 再 AES-GCM。 */
-export function encryptBackupFile(src: string, dest: string): string {
+/** 加密 src → dest；返回 dest 的 SHA256（用于 manifest）。v2 先 gzip 再 AES-GCM。异步 IO，避免阻塞主进程。 */
+export async function encryptBackupFile(src: string, dest: string): Promise<string> {
   const key = loadOrCreateBackupKey()
   const iv = randomBytes(IV_BYTES)
   const cipher = createCipheriv('aes-256-gcm', key, iv)
-  const plain = gzipSync(readFileSync(src), { level: 6 })
+  const plain = await gzipAsync(await readFile(src), { level: 6 })
   const ciphertext = Buffer.concat([cipher.update(plain), cipher.final()])
   const tag = cipher.getAuthTag()
   const payload = Buffer.concat([MAGIC_V2, iv, tag, ciphertext])
-  writeFileSync(dest, payload, { mode: 0o600 })
+  await writeFile(dest, payload, { mode: 0o600 })
   return sha256Buffer(payload)
 }
 
-/** 解密 src → dest；v2 自动 gunzip，v1 旧备份兼容；magic/tag 不对或密钥不匹配时抛错。 */
-export function decryptBackupFile(src: string, dest: string): void {
+/** 解密 src → dest；v2 自动 gunzip，v1 旧备份兼容；magic/tag 不对或密钥不匹配时抛错。异步 IO。 */
+export async function decryptBackupFile(src: string, dest: string): Promise<void> {
   const key = loadOrCreateBackupKey()
-  const payload = readFileSync(src)
+  const payload = await readFile(src)
   if (payload.length < MAGIC_V1.length + IV_BYTES + TAG_BYTES) {
     throw new Error('不是 Leaf 加密备份（文件过短）')
   }
@@ -101,16 +114,22 @@ export function decryptBackupFile(src: string, dest: string): void {
   const decipher = createDecipheriv('aes-256-gcm', key, iv)
   decipher.setAuthTag(tag)
   let plain = Buffer.concat([decipher.update(ciphertext), decipher.final()])
-  if (isV2) plain = gunzipSync(plain)
-  writeFileSync(dest, plain)
+  if (isV2) plain = await gunzipAsync(plain)
+  await writeFile(dest, plain)
 }
 
 export function isEncryptedBackupFile(path: string): boolean {
+  let fd: number | null = null
   try {
-    const head = readFileSync(path).subarray(0, MAGIC_V1.length)
+    fd = openSync(path, 'r')
+    const head = Buffer.alloc(MAGIC_V1.length)
+    const n = readSync(fd, head, 0, head.length, 0)
+    if (n < head.length) return false
     return head.equals(MAGIC_V1) || head.equals(MAGIC_V2)
   } catch {
     return false
+  } finally {
+    if (fd !== null) closeSync(fd)
   }
 }
 

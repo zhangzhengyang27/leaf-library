@@ -198,7 +198,9 @@ const vEditFocus = {
               : 'bg-brand-500/15 text-brand-500'
         "
       >
-        {{ dragOverKind === 'copy' ? '复制到' : dragOverKind === 'forbidden' ? '不可放置' : '移动到' }}
+        {{
+          dragOverKind === 'copy' ? '复制到' : dragOverKind === 'forbidden' ? '不可放置' : '移动到'
+        }}
       </span>
       <span
         v-if="(count ?? item.count) !== undefined && (count ?? item.count)! > 0"

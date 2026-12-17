@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { BrowserWindow, dialog } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { SHORTCUT_DEFS } from '../../shared/shortcut'
 import {
@@ -9,6 +9,7 @@ import {
 } from '../modules/shortcutConfig'
 import { installAppMenu } from '../modules/appMenu'
 
+import { safeHandle } from '../ipc/utils'
 function broadcastChanged(): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) win.webContents.send('shortcuts:changed')
@@ -17,12 +18,12 @@ function broadcastChanged(): void {
 
 /** G-02：设置页快捷键面板的读写 / 导入导出 */
 export function registerShortcutIpcHandlers(): void {
-  ipcMain.handle('shortcuts:getConfig', () => ({
+  safeHandle('shortcuts:getConfig', () => ({
     defs: SHORTCUT_DEFS,
     values: getShortcutMap()
   }))
 
-  ipcMain.handle('shortcuts:setConfig', (_event, map: unknown) => {
+  safeHandle('shortcuts:setConfig', (_event, map: unknown) => {
     const result = setShortcutMap(map)
     if (result.ok) {
       installAppMenu()
@@ -31,14 +32,14 @@ export function registerShortcutIpcHandlers(): void {
     return result
   })
 
-  ipcMain.handle('shortcuts:resetConfig', () => {
+  safeHandle('shortcuts:resetConfig', () => {
     const values = resetShortcutMap()
     installAppMenu()
     broadcastChanged()
     return { defs: SHORTCUT_DEFS, values }
   })
 
-  ipcMain.handle('shortcuts:exportConfig', async () => {
+  safeHandle('shortcuts:exportConfig', async () => {
     const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     const { canceled, filePath } = await dialog.showSaveDialog(win!, {
       title: '导出快捷键配置',
@@ -50,7 +51,7 @@ export function registerShortcutIpcHandlers(): void {
     return { ok: true as const, path: filePath }
   })
 
-  ipcMain.handle('shortcuts:importConfig', async () => {
+  safeHandle('shortcuts:importConfig', async () => {
     const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
     const { canceled, filePaths } = await dialog.showOpenDialog(win!, {
       title: '导入快捷键配置',

@@ -11,7 +11,8 @@
  */
 
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'fs'
-import { dirname, isAbsolute, join, relative } from 'path'
+import { dirname, join } from 'path'
+import { isStrictlyInside } from './pathContainment'
 import sharp, { type Sharp } from 'sharp'
 import type {
   FitAssessment,
@@ -208,8 +209,7 @@ export function wallpaperCachePath(
     throw new Error(`非法壁纸策略: ${String(strategy)}`)
   }
   const out = join(rootDir, photoId, `${targetTag(target)}-${strategy}.jpg`)
-  const rel = relative(rootDir, out)
-  if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+  if (!isStrictlyInside(out, rootDir)) {
     throw new Error('壁纸缓存路径越出缓存目录')
   }
   return out

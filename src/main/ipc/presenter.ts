@@ -8,13 +8,12 @@ import {
   updatePresenter
 } from '../services/PresenterService'
 
+import { safeHandle } from '../ipc/utils'
 export function registerPresenterIpcHandlers(): void {
-  ipcMain.handle('presenter:open', (event, payload: unknown) =>
-    openPresenter(payload, event.sender)
-  )
-  ipcMain.handle('presenter:update', (_event, payload: unknown) => updatePresenter(payload))
-  ipcMain.handle('presenter:getState', () => getPresenterState())
-  ipcMain.handle('presenter:close', () => closePresenter())
+  safeHandle('presenter:open', (event, payload: unknown) => openPresenter(payload, event.sender))
+  safeHandle('presenter:update', (_event, payload: unknown) => updatePresenter(payload))
+  safeHandle('presenter:getState', () => getPresenterState())
+  safeHandle('presenter:close', () => closePresenter())
   ipcMain.on('presenter:command', (_event, cmd: unknown) => {
     forwardPresenterCommand(cmd)
   })

@@ -9,17 +9,18 @@
  * remote 模式在 1.0 不实现，仅占位。
  */
 
-import { app, dialog, ipcMain, shell } from 'electron'
+import { app, dialog, shell } from 'electron'
 import { join } from 'node:path'
 import { log } from '../services/LogService'
 import type { TelemetryMode } from '../../shared/types'
 
+import { safeHandle } from '../ipc/utils'
 export function registerLogIpcHandlers(): void {
-  ipcMain.handle('log:preview', () => log.preview())
+  safeHandle('log:preview', () => log.preview())
 
   // J-09：渲染层未捕获错误/未处理 Promise 统一落主进程日志。
   // 只收字符串并截断，不接收任意对象，避免把 DOM/大对象带进来。
-  ipcMain.handle('log:renderer', (_e, payload: unknown): boolean => {
+  safeHandle('log:renderer', (_e, payload: unknown): boolean => {
     const p = payload as { level?: unknown; message?: unknown; stack?: unknown } | null
     if (!p || (p.level !== 'warn' && p.level !== 'error')) return false
     const message = typeof p.message === 'string' ? p.message.slice(0, 1000) : ''
@@ -30,7 +31,7 @@ export function registerLogIpcHandlers(): void {
     return true
   })
 
-  ipcMain.handle(
+  safeHandle(
     'log:export',
     async (_e, options?: { onlyErrors?: boolean }): Promise<string | null> => {
       const onlyErrors = options?.onlyErrors === true
@@ -51,7 +52,7 @@ export function registerLogIpcHandlers(): void {
     }
   )
 
-  ipcMain.handle('log:exportDiagnostics', async (): Promise<string | null> => {
+  safeHandle('log:exportDiagnostics', async (): Promise<string | null> => {
     const filePath = await log.exportDiagnostics()
     const result = await dialog.showMessageBox({
       type: 'info',
@@ -67,20 +68,20 @@ export function registerLogIpcHandlers(): void {
     return filePath
   })
 
-  ipcMain.handle('log:getCrashReporting', (): boolean => log.getCrashReportingEnabled())
-  ipcMain.handle('log:setCrashReporting', (_e, enabled: boolean): boolean => {
+  safeHandle('log:getCrashReporting', (): boolean => log.getCrashReportingEnabled())
+  safeHandle('log:setCrashReporting', (_e, enabled: boolean): boolean => {
     if (typeof enabled !== 'boolean') throw new TypeError('enabled 需为 boolean')
     log.setCrashReportingEnabled(enabled)
     return log.getCrashReportingEnabled()
   })
-  ipcMain.handle('log:listCrashes', () => log.listCrashes())
-  ipcMain.handle('log:openCrashDir', async (): Promise<string> => {
+  safeHandle('log:listCrashes', () => log.listCrashes())
+  safeHandle('log:openCrashDir', async (): Promise<string> => {
     const dir = join(app.getPath('userData'), 'crashes')
     return shell.openPath(dir)
   })
 
-  ipcMain.handle('log:getMode', (): TelemetryMode => log.getMode())
-  ipcMain.handle('log:setMode', (_e, mode: TelemetryMode): TelemetryMode => {
+  safeHandle('log:getMode', (): TelemetryMode => log.getMode())
+  safeHandle('log:setMode', (_e, mode: TelemetryMode): TelemetryMode => {
     log.setMode(mode)
     return log.getMode()
   })

@@ -10,10 +10,11 @@
  * 只接受真实存在的**文件**，目录/开关参数/应用自身路径一律忽略，避免从终端
  * `leaf .` 把整个工作目录导进库。
  */
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { existsSync, statSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 
+import { safeHandle } from '../ipc/utils'
 let pending: string[] = []
 let getWindow: (() => BrowserWindow | null) | null = null
 
@@ -87,7 +88,7 @@ export function takePendingOpenFiles(): string[] {
 
 export function registerFileOpenHandlers(windowGetter: () => BrowserWindow | null): void {
   getWindow = windowGetter
-  ipcMain.handle('app:takeOpenFiles', () => takePendingOpenFiles())
+  safeHandle('app:takeOpenFiles', () => takePendingOpenFiles())
 
   app.on('open-file', (event, path) => {
     event.preventDefault()

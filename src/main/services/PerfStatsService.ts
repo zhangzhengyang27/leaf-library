@@ -19,10 +19,7 @@ export interface PerfStats {
   photoCount: number
 }
 
-export async function collectPerfStats(
-  db: Database.Database,
-  dbPath: string
-): Promise<PerfStats> {
+export async function collectPerfStats(db: Database.Database, dbPath: string): Promise<PerfStats> {
   const mem = await process.getProcessMemoryInfo()
   const heap = process.memoryUsage()
   const cpu = process.getCPUUsage()

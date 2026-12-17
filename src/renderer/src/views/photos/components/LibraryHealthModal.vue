@@ -414,7 +414,9 @@ async function ignoreFailure(item: {
                     v-if="issue.action"
                     type="button"
                     class="shrink-0 rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
-                    :disabled="busyAction === issue.action || (issue.action === 'pruneOrphans' && cacheBusy)"
+                    :disabled="
+                      busyAction === issue.action || (issue.action === 'pruneOrphans' && cacheBusy)
+                    "
                     @click="runAction(issue.action)"
                   >
                     {{

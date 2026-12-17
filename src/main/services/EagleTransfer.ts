@@ -11,6 +11,7 @@
  */
 import { createReadStream, createWriteStream, promises as fsp } from 'fs'
 import { dirname, extname, join, resolve, sep } from 'path'
+import { isInsideOrEqual } from '../utils/pathContainment'
 import { tmpdir } from 'os'
 import yauzl from 'yauzl'
 import type { Photo } from '../db/repos/PhotoRepository'
@@ -144,12 +145,17 @@ export function flattenEagleFolders(raw: unknown): EagleFolder[] {
   return out
 }
 
+/** 目标必须落在 base 目录内（防止 metadata 里的 name/ext 带 ../ 逃出 .info 目录） */
+function isInsideDir(base: string, target: string): boolean {
+  return isInsideOrEqual(target, base)
+}
+
 function findAssetFile(infoDir: string, name: string, ext: string): Promise<string | null> {
   return (async () => {
     const candidates = [
       join(infoDir, ext ? `${name}.${ext}` : name),
       join(infoDir, `${name}${ext ? `.${ext}` : ''}`)
-    ]
+    ].filter((c) => isInsideDir(infoDir, c))
     for (const c of candidates) {
       try {
         const st = await fsp.stat(c)
@@ -307,46 +313,52 @@ export async function extractEaglePack(zipPath: string): Promise<{
   cleanup: () => Promise<void>
 }> {
   const dir = await fsp.mkdtemp(join(tmpdir(), 'leaf-eagle-'))
-  await new Promise<void>((resolvePromise, reject) => {
-    yauzl.open(zipPath, { lazyEntries: true }, (err, zip) => {
-      if (err || !zip) return reject(err ?? new Error('无法打开 eaglepack'))
-      zip.readEntry()
-      zip.on('entry', (entry: yauzl.Entry) => {
-        const rel = entry.fileName.replace(/\\/g, '/')
-        const dest = resolve(dir, rel)
-        if (dest !== dir && !dest.startsWith(dir + sep)) {
-          zip.close()
-          return reject(new Error(`eaglepack 含非法路径：${entry.fileName}`))
-        }
-        if (/\/$/.test(rel)) {
+  try {
+    await new Promise<void>((resolvePromise, reject) => {
+      yauzl.open(zipPath, { lazyEntries: true }, (err, zip) => {
+        if (err || !zip) return reject(err ?? new Error('无法打开 eaglepack'))
+        zip.readEntry()
+        zip.on('entry', (entry: yauzl.Entry) => {
+          const rel = entry.fileName.replace(/\\/g, '/')
+          const dest = resolve(dir, rel)
+          if (dest !== dir && !dest.startsWith(dir + sep)) {
+            zip.close()
+            return reject(new Error(`eaglepack 含非法路径：${entry.fileName}`))
+          }
+          if (/\/$/.test(rel)) {
+            void fsp
+              .mkdir(dest, { recursive: true })
+              .then(() => zip.readEntry())
+              .catch(reject)
+            return
+          }
           void fsp
-            .mkdir(dest, { recursive: true })
+            .mkdir(dirname(dest), { recursive: true })
+            .then(
+              () =>
+                new Promise<void>((res, rej) => {
+                  zip.openReadStream(entry, (e, stream) => {
+                    if (e || !stream) return rej(e ?? new Error('读取 zip 条目失败'))
+                    const out = createWriteStream(dest)
+                    stream.pipe(out)
+                    out.on('close', () => res())
+                    out.on('error', rej)
+                    stream.on('error', rej)
+                  })
+                })
+            )
             .then(() => zip.readEntry())
             .catch(reject)
-          return
-        }
-        void fsp
-          .mkdir(dirname(dest), { recursive: true })
-          .then(
-            () =>
-              new Promise<void>((res, rej) => {
-                zip.openReadStream(entry, (e, stream) => {
-                  if (e || !stream) return rej(e ?? new Error('读取 zip 条目失败'))
-                  const out = createWriteStream(dest)
-                  stream.pipe(out)
-                  out.on('close', () => res())
-                  out.on('error', rej)
-                  stream.on('error', rej)
-                })
-              })
-          )
-          .then(() => zip.readEntry())
-          .catch(reject)
+        })
+        zip.on('end', () => resolvePromise())
+        zip.on('error', reject)
       })
-      zip.on('end', () => resolvePromise())
-      zip.on('error', reject)
     })
-  })
+  } catch (err) {
+    // 解包中途失败（非法路径/坏条目/IO 错误）：清掉已写出的半成品临时目录
+    await fsp.rm(dir, { recursive: true, force: true }).catch(() => undefined)
+    throw err
+  }
   return {
     dir,
     cleanup: async () => {
@@ -437,15 +449,27 @@ export async function importEagleLibrary(
     }
     const description =
       [item.description, item.annotation].filter(Boolean).join('\n\n') || undefined
-    const { photo, isNew } = deps.addPhoto(item.assetPath, {
-      width: item.width,
-      height: item.height,
-      createdAt: item.btime,
-      modifiedAt: item.mtime,
-      source: 'eagle',
-      sourceUrl: item.sourceUrl,
-      description
-    })
+    let added: { photo: Photo; isNew: boolean }
+    try {
+      added = deps.addPhoto(item.assetPath, {
+        width: item.width,
+        height: item.height,
+        createdAt: item.btime,
+        modifiedAt: item.mtime,
+        source: 'eagle',
+        sourceUrl: item.sourceUrl,
+        description
+      })
+    } catch (err) {
+      // 单条复制/入库失败不阻断整库（坏包/权限/磁盘问题记入 invalid）
+      lib.invalid.push({
+        path: item.assetPath,
+        reason: err instanceof Error ? err.message : String(err)
+      })
+      stats.invalid += 1
+      continue
+    }
+    const { photo, isNew } = added
     if (!isNew && conflict === 'skip') {
       stats.skipped += 1
       continue

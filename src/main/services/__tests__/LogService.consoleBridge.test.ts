@@ -36,9 +36,9 @@ describe('J-09 console bridge', () => {
     console.error('legacy boom', new Error('kaboom'))
 
     const preview = log.preview(20)
-    expect(preview.sample.some((e) => e.scope === 'console' && e.msg.includes('legacy warning'))).toBe(
-      true
-    )
+    expect(
+      preview.sample.some((e) => e.scope === 'console' && e.msg.includes('legacy warning'))
+    ).toBe(true)
     const boom = preview.sample.find((e) => e.msg.includes('legacy boom'))
     expect(boom?.level).toBe('error')
     expect(boom?.msg).toContain('kaboom')

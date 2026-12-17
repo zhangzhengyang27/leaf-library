@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 // 数据存储实例
 import { tagStore, preferencesStore, photoStore } from './stores'
@@ -54,6 +54,7 @@ import { dbPathOf, ensureRegistry, getActiveLibrary } from './modules/libraryReg
 // dev 下 dock 显示 Electron 默认图标（打包态由 build/icon.icns 提供），这里补设
 import dockIconPath from '../../resources/icon.png?asset'
 import { assetPath } from './utils/assetPath'
+import { isValidWindowRoute } from './utils/windowRoute'
 // SQLite 单例
 import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
 import { openDatabaseWithRecovery } from './db/startupRecovery'
@@ -72,6 +73,7 @@ import { screenshotService } from './services/ScreenshotService'
 import { photoRepository } from './db/repos/PhotoRepository'
 import { join } from 'node:path'
 
+import { safeHandle } from './ipc/utils'
 // K-09：electron-builder portable 目标会注入 PORTABLE_EXECUTABLE_DIR。
 // 便携版把 userData（DB/缩略图/备份/密钥）放到 exe 同目录的 LeafData，随 U 盘一起带走；
 // 安装版不受影响。必须在 app ready 前设置，且早于任何 app.getPath('userData') 调用。
@@ -241,9 +243,9 @@ if (!gotTheLock) {
     registerNotificationIpcHandlers()
     registerShortcutIpcHandlers()
     registerVideoIpcHandlers()
-registerPresenterIpcHandlers()
-registerLibraryMigrationIpcHandlers()
-registerTaskIpcHandlers()
+    registerPresenterIpcHandlers()
+    registerLibraryMigrationIpcHandlers()
+    registerTaskIpcHandlers()
     registerTagIpcHandlers(tagStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(
@@ -326,7 +328,8 @@ registerTaskIpcHandlers()
 
     // 创建新窗口 IPC 处理
     markStartup('ipc-ready')
-    ipcMain.handle('create-new-window', (_event, route: string) => {
+    safeHandle('create-new-window', (_event, route: unknown) => {
+      if (!isValidWindowRoute(route)) throw new Error('无效的窗口路由')
       createAppWindow(route)
       return true
     })

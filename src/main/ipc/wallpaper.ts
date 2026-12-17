@@ -40,6 +40,7 @@ import type {
   WallpaperStrategy
 } from '@shared/wallpaper'
 
+import { safeHandle } from '../ipc/utils'
 interface ScreenTarget extends PixelSize {
   label: string
 }
@@ -179,7 +180,7 @@ function findAsset(filePath: string): Photo | { rejected: WallpaperSetResult } {
 
 export function registerWallpaperIpcHandlers(): void {
   ipcMain.removeHandler('wallpaper:set')
-  ipcMain.handle(
+  safeHandle(
     'wallpaper:set',
     async (
       _e,
@@ -203,26 +204,23 @@ export function registerWallpaperIpcHandlers(): void {
 
   // 渲染层展开「设为壁纸」菜单时的预检：不写缓存、不改桌面，只回判定结果
   ipcMain.removeHandler('wallpaper:assess')
-  ipcMain.handle(
-    'wallpaper:assess',
-    async (_e, filePath: string): Promise<WallpaperAssessResult> => {
-      try {
-        const found = findAsset(filePath)
-        if ('rejected' in found) return found.rejected
-        const info = await probeAsset(found)
-        const source = { width: info.width, height: info.height }
-        const assessments: FitAssessment[] = displayTargets().map((display) => {
-          const target = clampTarget(display)
-          return evaluateFit(
-            { source, hasAlpha: info.hasAlpha, alphaWide: info.alphaWide },
-            { ...target, label: display.label }
-          )
-        })
-        return { ok: true, assessments }
-      } catch (error) {
-        log.warn('wallpaper', `assess failed: ${String(error)}`)
-        return { ok: false, error: error instanceof Error ? error.message : String(error) }
-      }
+  safeHandle('wallpaper:assess', async (_e, filePath: string): Promise<WallpaperAssessResult> => {
+    try {
+      const found = findAsset(filePath)
+      if ('rejected' in found) return found.rejected
+      const info = await probeAsset(found)
+      const source = { width: info.width, height: info.height }
+      const assessments: FitAssessment[] = displayTargets().map((display) => {
+        const target = clampTarget(display)
+        return evaluateFit(
+          { source, hasAlpha: info.hasAlpha, alphaWide: info.alphaWide },
+          { ...target, label: display.label }
+        )
+      })
+      return { ok: true, assessments }
+    } catch (error) {
+      log.warn('wallpaper', `assess failed: ${String(error)}`)
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
-  )
+  })
 }

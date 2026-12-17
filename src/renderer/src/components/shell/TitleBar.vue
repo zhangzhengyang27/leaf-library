@@ -486,13 +486,14 @@ const iconBtn =
       </button>
 
       <nav
-        class="LeafTitleBar-nodrag ml-1 flex min-w-0 items-center gap-1 text-[15px]"
+        class="LeafTitleBar-nodrag mr-1.5 ml-1 flex min-w-0 items-center gap-1 text-[15px]"
         aria-label="视图名称"
       >
         <template v-for="(seg, i) in breadcrumb" :key="`${seg.label}-${i}`">
           <span v-if="i > 0" class="shrink-0 text-fg-muted">/</span>
           <span
             class="truncate"
+            :title="seg.label"
             :class="
               i === breadcrumb.length - 1 ? 'font-medium text-fg-primary' : 'text-fg-secondary'
             "
@@ -510,7 +511,7 @@ const iconBtn =
       <!-- 居中缩放滑块（Eagle：主区域中央 − ● +） -->
       <div
         v-if="inLibrary"
-        class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        class="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 min-[1360px]:block"
       >
         <div class="LeafTitleBar-nodrag pointer-events-auto mr-1 flex items-center gap-0.5">
           <button
@@ -672,7 +673,7 @@ const iconBtn =
       <div
         v-if="inLibrary"
         ref="searchDropEl"
-        class="LeafTitleBar-nodrag relative ml-1 flex w-[180px] shrink-0 items-center"
+        class="LeafTitleBar-nodrag relative ml-1 flex w-[clamp(150px,16vw,180px)] shrink-0 items-center"
       >
         <span class="absolute left-2 flex items-center gap-0.5 text-fg-muted">
           <AppIcon icon="ic_search" :size="14" />

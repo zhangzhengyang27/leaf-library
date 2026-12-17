@@ -1,3 +1,4 @@
+import { csvCell } from '@shared/csv'
 import type { Photo } from '../db/repos/PhotoRepository'
 
 /**
@@ -97,11 +98,6 @@ const HEADER_ALIASES: Record<string, keyof MetadataRow> = {
 
 function fmtDate(ts?: number): string {
   return ts ? new Date(ts).toISOString().slice(0, 19).replace('T', ' ') : ''
-}
-
-function csvCell(value: unknown): string {
-  const s = String(value ?? '')
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 export function buildMetadataRows(

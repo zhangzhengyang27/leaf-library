@@ -110,8 +110,8 @@ export function clearCropSidecar(photoId: string): void {
   rmSync(cropSidecarPath(photoId), { force: true })
 }
 
-export function clearCropThumbnail(photoId: string): void {
+export async function clearCropThumbnail(photoId: string): Promise<void> {
   // 先清 custom 再删 sidecar：custom 清理失败时保留参数，避免出现「有封面但无记录」
-  getThumbnailService().clearCustom(photoId)
+  await getThumbnailService().clearCustom(photoId)
   clearCropSidecar(photoId)
 }

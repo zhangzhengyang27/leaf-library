@@ -33,11 +33,19 @@
         </div>
         <div class="flex shrink-0 items-center gap-2">
           <button class="pv-btn" title="上一张（←）" @click="send('prev')">←</button>
-          <button class="pv-btn w-16" :title="state?.playing ? '暂停（空格）' : '播放（空格）'" @click="send('toggle')">
+          <button
+            class="pv-btn w-16"
+            :title="state?.playing ? '暂停（空格）' : '播放（空格）'"
+            @click="send('toggle')"
+          >
             {{ state?.playing ? '暂停' : '播放' }}
           </button>
           <button class="pv-btn" title="下一张（→）" @click="send('next')">→</button>
-          <button class="pv-btn ml-2 text-white/60" title="退出演示者视图（Esc）" @click="send('close')">
+          <button
+            class="pv-btn ml-2 text-white/60"
+            title="退出演示者视图（Esc）"
+            @click="send('close')"
+          >
             退出
           </button>
         </div>
@@ -51,7 +59,11 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { presenterProgressText, type PresenterCommand, type PresenterState } from '@shared/presenter'
+import {
+  presenterProgressText,
+  type PresenterCommand,
+  type PresenterState
+} from '@shared/presenter'
 
 const state = ref<PresenterState | null>(null)
 const startedAt = ref(Date.now())
