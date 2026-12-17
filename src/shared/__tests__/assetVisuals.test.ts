@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  bookmarkTitleOf,
   getAssetFileVisual,
   isAnimatedCoverAsset,
   isBitmapImageAsset,
@@ -56,6 +57,15 @@ describe('assetVisuals · 文件类型图标映射', () => {
     for (const [fileName, category, icon] of cases) {
       expect(getAssetFileVisual({ kind: 'file', fileName })).toMatchObject({ category, icon })
     }
+  })
+})
+
+describe('assetVisuals · 书签标题', () => {
+  it('去掉扩展名、抓取时间戳与随机短哈希前缀', () => {
+    expect(bookmarkTitleOf('1797478210370_fd899206_示例书签.png')).toBe('示例书签')
+    expect(bookmarkTitleOf('1797478210370_纯标题.jpg')).toBe('纯标题')
+    expect(bookmarkTitleOf('普通标题.png')).toBe('普通标题')
+    expect(bookmarkTitleOf('')).toBe('')
   })
 })
 

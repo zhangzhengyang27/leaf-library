@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, watch } from 'vue'
 import { useToast } from '@composables/useToast'
+import { bookmarkTitleOf } from '@shared/assetVisuals'
 import type { CropRect } from '@shared/cropRect'
 
 export function usePhotoPreviewBookmark(ctx: Record<string, any>) {
@@ -102,9 +103,7 @@ export function usePhotoPreviewBookmark(ctx: Record<string, any>) {
       cropBusy.value = false
     }
   }
-  const bookmarkTitle = computed(() =>
-    (props.photo?.fileName ?? '').replace(/\.png$/i, '').replace(/^\d+_/, '')
-  )
+  const bookmarkTitle = computed(() => bookmarkTitleOf(props.photo?.fileName ?? ''))
   function openBookmarkUrl(): void {
     const url = props.photo?.sourceUrl
     if (url) {

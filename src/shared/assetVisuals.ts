@@ -225,6 +225,15 @@ export function isFontAsset(asset: AssetLike): boolean {
   return asset.kind === 'font'
 }
 
+/** 书签展示标题：去掉扩展名、抓取时间戳和随机短哈希前缀（`<ts>_<hash>_<title>.png`）。 */
+export function bookmarkTitleOf(fileName: string): string {
+  const cleaned = fileName
+    .replace(/\.(png|jpe?g|webp)$/i, '')
+    .replace(/^\d+_/, '')
+    .replace(/^[0-9a-f]{8}_/i, '')
+  return cleaned || fileName
+}
+
 /** 书签素材。 */
 export function isBookmarkAsset(asset: AssetLike): boolean {
   return asset.kind === 'bookmark'

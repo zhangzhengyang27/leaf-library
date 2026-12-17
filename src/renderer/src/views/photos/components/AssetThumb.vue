@@ -151,7 +151,7 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch, onUnmounted } from 'vue'
 import { CODE_EXTENSIONS, isFontFile, TEXT_EXTENSIONS } from '@shared/assetTypes'
-import { getAssetFileVisual } from '@shared/assetVisuals'
+import { bookmarkTitleOf, getAssetFileVisual } from '@shared/assetVisuals'
 import AppIcon from '@components/AppIcon.vue'
 import { mediaUrl } from '@renderer/utils/mediaPath'
 import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
@@ -293,9 +293,7 @@ watch(
 )
 
 // —— 六期：书签卡片字段（文件名形如 `${ts}_${title}.png`） ——
-const bookmarkTitle = computed(() =>
-  props.photo.fileName.replace(/\.png$/i, '').replace(/^\d+_/, '')
-)
+const bookmarkTitle = computed(() => bookmarkTitleOf(props.photo.fileName))
 const bookmarkDomain = computed(() => {
   try {
     return new URL(props.photo.sourceUrl ?? '').hostname

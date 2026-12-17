@@ -9,7 +9,7 @@ import { buildItemLink } from '@shared/deepLink'
 import type { MenuItem } from '@composables/useContextMenu'
 import type { WallpaperMode } from '@shared/wallpaper'
 import { buildRecentItems, splitMoreItems } from './constants/contextMenuSections'
-import { selectionCapabilitiesOf } from '@shared/assetVisuals'
+import { bookmarkTitleOf, selectionCapabilitiesOf } from '@shared/assetVisuals'
 import { REVERSE_SEARCH_ENGINES } from '../../../../main/utils/reverseSearch'
 import { MODE_LABEL } from './composables/useWallpaper'
 import { openBlankContextMenuImpl } from './photoContextMenuBlank'
@@ -571,8 +571,7 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
           if (!ok) useToast().error('打开链接失败', { description: photo.sourceUrl })
         }
       } else if (key === 'copy-bookmark-title') {
-        const title =
-          photo.fileName.replace(/\.(png|jpe?g|webp)$/i, '').replace(/^\d+_/, '') || photo.fileName
+        const title = bookmarkTitleOf(photo.fileName)
         await window.api.photos.copyText(title)
         useToast().success('已复制书签标题', { description: title })
       } else if (key === 'copy-doc-text') {
@@ -588,6 +587,36 @@ export function usePhotoContextMenu(ctx: Record<string, any>): PhotoContextMenuA
           await loadAll()
           useToast().success(photo.docText ? '已重新提交正文提取' : '已提交正文提取', {
             description: '提取完成后会自动更新文档正文'
+          })
+        } else if (r.error?.includes('未开启')) {
+          // 内容识别默认关闭：直接给可点击的开启入口，避免用户去设置页翻开关后回来重试
+          useToast().error('文档正文抽取未开启', {
+            description: '开启「内容识别」后即可提取并复制文档正文',
+            duration: 8000,
+            action: {
+              label: '启用并重试',
+              onClick: () => {
+                void (async () => {
+                  try {
+                    await window.api.photos.setDocTextEnabled(true)
+                    const retry = await window.api.photos.retryAnalysis(photo.id, 'doc')
+                    if (retry.ok) {
+                      await loadAll()
+                      useToast().success(
+                        photo.docText ? '已重新提交正文提取' : '已开启并提交正文提取',
+                        { description: '提取完成后会自动更新文档正文' }
+                      )
+                    } else {
+                      useToast().error('提取文档正文失败', { description: retry.error })
+                    }
+                  } catch (error) {
+                    useToast().error('提取文档正文失败', {
+                      description: (error as Error).message
+                    })
+                  }
+                })()
+              }
+            }
           })
         } else {
           useToast().error('提取文档正文失败', { description: r.error })
