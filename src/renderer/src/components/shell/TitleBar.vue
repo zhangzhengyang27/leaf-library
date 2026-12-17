@@ -10,6 +10,9 @@
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useTitleBarSearch } from './useTitleBarSearch'
+import { useTitleBarViewActions } from './useTitleBarViewActions'
+import { useTitleBarAiControls } from './useTitleBarAiControls'
 import AppIcon from '@components/AppIcon.vue'
 import UTooltip from '../ui/UTooltip.vue'
 import LayoutPopover from './LayoutPopover.vue'
@@ -59,47 +62,8 @@ const filters = usePhotoFilters()
 const actions = usePhotoActions()
 const search = usePhotoSearch()
 const aiBatch = useAiBatch()
-/** E-08：标题栏进度 chip 的暂停/继续/取消；批量结束后自动复位 */
-const aiPaused = ref(false)
-/** H-12：后台素材处理队列暂停状态 */
-const processingPaused = ref(false)
-
-async function toggleProcessingPause(): Promise<void> {
-  try {
-    processingPaused.value = await window.api.photos.setProcessingPaused(!processingPaused.value)
-  } catch (e) {
-    useToast().error('后台处理操作失败', { description: (e as Error).message })
-  }
-}
-
-async function toggleAiPause(): Promise<void> {
-  try {
-    const r = aiPaused.value ? await window.api.ai.resumeBatch() : await window.api.ai.pauseBatch()
-    if (!r.ok) {
-      useToast().error(r.error || '操作失败')
-      return
-    }
-    aiPaused.value = !aiPaused.value
-  } catch (e) {
-    useToast().error('AI 批量任务操作失败', { description: (e as Error).message })
-  }
-}
-
-async function cancelAiBatch(): Promise<void> {
-  try {
-    const r = await window.api.ai.cancelBatch()
-    if (!r.ok) useToast().error(r.error || '取消失败')
-  } catch (e) {
-    useToast().error('取消 AI 批量任务失败', { description: (e as Error).message })
-  }
-}
-
-watch(
-  () => aiBatch.progress.value,
-  (p) => {
-    if (!p) aiPaused.value = false
-  }
-)
+const { aiPaused, processingPaused, toggleProcessingPause, toggleAiPause, cancelAiBatch } =
+  useTitleBarAiControls({ aiBatch })
 const runInLib = useRunInLibrary()
 /** 二十七轮：搜索范围勾选集（Eagle ˅ 面板；与 usePhotoFilters 匹配共享单例） */
 const searchScopes = useSearchScopes()
@@ -206,137 +170,28 @@ const LAYOUT_TOOLBAR_ICON = 'ic-toolbar-layout'
 
 // ── 搜索框（D-012 自 FilterBar 移入；⌘F 聚焦 id=library-search）──
 
-const localSearchKeyword = ref(tabs.active.searchKeyword)
+const {
+  localSearchKeyword,
+  handleSearchInput,
+  searchPanelOpen,
+  searchHistory,
+  commitSearchHistory,
+  applyHistoryTerm,
+  clearSearchHistory,
+  clearSearchInput,
+  searchDropEl
+} = useTitleBarSearch({ tabs, search })
 
-watch(
-  () => tabs.active.searchKeyword,
-  (v) => {
-    localSearchKeyword.value = v
+const { thumbStep, thumbDec, thumbInc, goBack, goForward, openImportMenu } = useTitleBarViewActions(
+  {
+    tabs,
+    route,
+    router,
+    menu,
+    actions,
+    runInLib
   }
 )
-
-const handleSearchInput = (): void => {
-  search.handleSearch(localSearchKeyword.value)
-}
-
-// ── 二十七轮：搜索框一比一对齐 Eagle 实测 ──
-// 结构：[🔍][˅] 输入框 [⊗/📷]；˅ 开关「搜索范围」面板（名称/文件夹名/文件夹描述/
-// 扩展名/标签/链接/注释 勾选集，全局记住）；输入即搜（实时过滤）+ ⊗ 清除；
-// 输入右缘 ⊗ 替换相机按钮（Eagle 同形态）。AI 开关与最近搜索收纳在范围面板底部（Leaf 增值区）。
-
-const HISTORY_KEY = 'leaf.search-history'
-const HISTORY_MAX = 20
-const searchPanelOpen = ref(false)
-const searchHistory = ref<string[]>(loadSearchHistory())
-
-function loadSearchHistory(): string[] {
-  try {
-    const raw = localStorage.getItem(HISTORY_KEY)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-/** 回车提交时记入历史（去重、最新在前、截断上限） */
-function commitSearchHistory(): void {
-  const term = localSearchKeyword.value.trim()
-  if (!term) return
-  searchHistory.value = [term, ...searchHistory.value.filter((s) => s !== term)].slice(
-    0,
-    HISTORY_MAX
-  )
-  try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(searchHistory.value))
-  } catch {
-    /* 存储满时静默 */
-  }
-}
-
-function applyHistoryTerm(term: string): void {
-  localSearchKeyword.value = term
-  search.handleSearch(term)
-  searchPanelOpen.value = false
-}
-
-function clearSearchHistory(): void {
-  searchHistory.value = []
-  try {
-    localStorage.removeItem(HISTORY_KEY)
-  } catch {
-    /* 忽略 */
-  }
-}
-
-/** ⊗ 清除：清空关键词并实时恢复视图（Eagle 同款清除按钮） */
-function clearSearchInput(): void {
-  localSearchKeyword.value = ''
-  search.handleSearch('')
-}
-
-const searchDropEl = ref<HTMLDivElement | null>(null)
-function onSearchDropMousedown(e: MouseEvent): void {
-  if (searchDropEl.value && !searchDropEl.value.contains(e.target as Node)) {
-    searchPanelOpen.value = false
-  }
-}
-watch(searchPanelOpen, (open) => {
-  if (open) document.addEventListener('mousedown', onSearchDropMousedown, true)
-  else document.removeEventListener('mousedown', onSearchDropMousedown, true)
-})
-onUnmounted(() => document.removeEventListener('mousedown', onSearchDropMousedown, true))
-
-// ── 缩略图大小三件套（− 滑块 + 数值，4 档）──
-
-const THUMB_STEPS = ['sm', 'md', 'lg', 'xl'] as const
-const thumbStep = computed({
-  get: () => THUMB_STEPS.indexOf(tabs.active.thumbSize),
-  set: (v: number) => {
-    tabs.active.thumbSize = THUMB_STEPS[v] ?? 'md'
-    tabs.persist()
-  }
-})
-function thumbDec(): void {
-  if (thumbStep.value > 0) thumbStep.value = thumbStep.value - 1
-}
-function thumbInc(): void {
-  if (thumbStep.value < THUMB_STEPS.length - 1) thumbStep.value = thumbStep.value + 1
-}
-
-// ── 视图历史 ──
-
-function goBack(): void {
-  tabs.back()
-  if (route.path !== '/photos') router.push('/photos').catch(() => {})
-}
-function goForward(): void {
-  tabs.forward()
-  if (route.path !== '/photos') router.push('/photos').catch(() => {})
-}
-
-// ── ＋ 添加菜单（Eagle：工具栏第二颗按钮）──
-
-function openImportMenu(e: MouseEvent): void {
-  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  menu.open(
-    rect.left,
-    rect.bottom + 4,
-    [
-      { key: 'folder', label: '导入文件夹…', icon: 'context-menu/ic-import-local' },
-      { key: 'files', label: '导入文件…', icon: 'ic_add' },
-      { key: 'd1', divider: true },
-      { key: 'bookmark', label: '收藏网址…', icon: 'context-menu/ic-import-links' }
-    ],
-    (key) => {
-      if (key === 'folder') void actions.handleImportFolder()
-      else if (key === 'files') void actions.handleImportFiles()
-      else if (key === 'bookmark')
-        // 弹窗宿主在 /photos 视图（审查 P2-23）：非 photos 路由先切回
-        runInLib(() => (actions.bookmarkModalOpen.value = true))
-    }
-  )
-}
 
 // ── 十五轮 C14：移除工具栏「⋯更多」按钮（Eagle 工具栏无 ⋯）──
 // 原菜单入口去向：命令面板 ⌘K/标签管理/新增智能文件夹/筛选行开关/设置/关于

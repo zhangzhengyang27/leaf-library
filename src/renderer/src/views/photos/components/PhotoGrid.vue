@@ -491,13 +491,10 @@ import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
 import ErrorState from '@components/ui/ErrorState.vue'
 import { useMarquee } from '../composables/useMarquee'
 import { usePhotoClipboard } from '../composables/usePhotoClipboard'
-import {
-  buildGridRows,
-  estimateGridRowHeight,
-  findVirtualWindow,
-  gridColumnCount,
-  gridColumnWidth
-} from '../composables/virtualGrid'
+import { createPhotoGridModel } from './photoGridModel'
+import { createPhotoGridVirtual } from './photoGridVirtual'
+import { createPhotoGridSentinel } from './photoGridSentinel'
+import { createPhotoGridRename } from './photoGridRename'
 
 const props = withDefaults(
   defineProps<{
@@ -555,6 +552,72 @@ const clipboard = usePhotoClipboard()
 const gridEl = ref<HTMLElement | null>(null)
 const containerW = ref(0)
 let resizeObserver: ResizeObserver | null = null
+
+// —— 布局与卡片文案（实现见 photoGridModel.ts） ——
+const {
+  aspectOf,
+  gridColsClass,
+  masonryMetaH,
+  MASONRY_COL_W,
+  cachedMasonryColumns,
+  cachedJustifiedRows,
+  cutIdsSet,
+  thumbBgClass,
+  summaryText,
+  visibleName,
+  cardTooltip
+} = createPhotoGridModel(props, containerW, clipboard.cutPhotoIds)
+
+// —— D-012 就地重命名（实现见 photoGridRename.ts） ——
+const { renameValue, renamingPhotoId, startRename, flatPhotos, commitRename } =
+  createPhotoGridRename({
+    gridEl,
+    sections: () => props.sections,
+    onCommit: (p, name) => emit('rename-commit', p, name),
+    onCancel: () => emit('rename-cancel')
+  })
+
+// —— 虚拟滚动（实现见 photoGridVirtual.ts） ——
+const {
+  RENDER_STEP,
+  dispose: disposeVirtual,
+  visibleCount,
+  sentinel,
+  totalCount,
+  cappedSections,
+  virtualHost,
+  virtualGridActive,
+  virtualRows,
+  virtualTotalSize,
+  virtualAutoHost,
+  virtualAutoActive,
+  virtualAutoRows,
+  virtualAutoTotalSize,
+  setAutoRowEl,
+  measureAutoVirtualRows,
+  waterfallHost,
+  virtualWaterfallActive,
+  virtualWaterfallSections,
+  virtualWaterfallTotalSize,
+  virtualActive,
+  updateVirtualViewport,
+  setRowEl,
+  measureVirtualRows,
+  requestLoadMore,
+  bindVirtualScroll,
+  scrollToPhoto
+} = createPhotoGridVirtual({
+  props,
+  emit: (e) => emit(e),
+  gridEl,
+  containerW,
+  aspectOf,
+  masonryMetaH,
+  MASONRY_COL_W,
+  cachedMasonryColumns,
+  cachedJustifiedRows
+})
+
 onMounted(() => {
   if (!gridEl.value) return
   resizeObserver = new ResizeObserver((entries) => {
@@ -571,715 +634,21 @@ onMounted(() => {
 })
 onBeforeUnmount(() => resizeObserver?.disconnect())
 
-/** 素材宽高比（缺尺寸按 1:1） */
-function aspectOf(photo: Photo): number {
-  return photo.width && photo.height && photo.height > 0 ? photo.width / photo.height : 1
-}
-
-// —— 网格列（Tailwind JIT 需源码字面量；computed 响应 TitleBar 滑块切档）——
-const GRID_COLS: Record<ThumbSize, string> = {
-  sm: 'grid-cols-[repeat(auto-fill,minmax(110px,1fr))]',
-  md: 'grid-cols-[repeat(auto-fill,minmax(150px,1fr))]',
-  lg: 'grid-cols-[repeat(auto-fill,minmax(200px,1fr))]',
-  xl: 'grid-cols-[repeat(auto-fill,minmax(260px,1fr))]'
-}
-const gridColsClass = computed(() => `grid ${GRID_COLS[props.thumbSize]} gap-1.5`)
-
-// —— 瀑布流 masonry：目标列宽定列数，逐张放入最矮列（Eagle 同形态）——
-const MASONRY_COL_W: Record<ThumbSize, number> = { sm: 110, md: 150, lg: 200, xl: 260 }
-/** 列内卡片纵向估高（缩略图外的名称/简介区），用于「最矮列」判定；名称/简介隐藏时仅剩列间距 */
-function masonryMetaH(): number {
-  return props.display.showName || props.display.showSummary !== 'none' ? 42 : 6
-}
-
-function masonryColumns(photos: Photo[]): Photo[][] {
-  const w = containerW.value
-  if (w <= 0) return [photos]
-  const n = Math.max(1, Math.floor(w / MASONRY_COL_W[props.thumbSize]))
-  const colW = (w - (n - 1) * 6) / n
-  const cols: Photo[][] = Array.from({ length: n }, () => [])
-  const heights = new Array(n).fill(0)
-  for (const p of photos) {
-    let idx = 0
-    for (let i = 1; i < n; i++) if (heights[i] < heights[idx]) idx = i
-    cols[idx].push(p)
-    heights[idx] += colW / aspectOf(p) + masonryMetaH()
-  }
-  return cols
-}
-
-// —— 布局缓存（审查 P2-28）：布局函数在模板内直调，任意选中变化（selectedSet
-// 每次都是新 Set）都会全量重跑 O(N) 布局 + 整树 diff。按「数组身份 + 内容签名 +
-// 布局参数」记忆化，签名含宽高之和以覆盖 replacePhotoLocal 就地替换宽高的场景。
-const masonryCache = new WeakMap<Photo[], { sig: string; value: Photo[][] }>()
-const justifiedCache = new WeakMap<Photo[], { sig: string; value: JustifiedRow[] }>()
-function layoutSig(photos: Photo[]): string {
-  let sum = 0
-  for (const p of photos) sum += (p.width ?? 0) * 31 + (p.height ?? 0)
-  return [
-    containerW.value,
-    props.thumbSize,
-    props.layout,
-    props.display.showName ? 1 : 0,
-    props.display.showSummary,
-    photos.length,
-    photos[0]?.id ?? '',
-    photos[photos.length - 1]?.id ?? '',
-    sum
-  ].join('|')
-}
-
-function cachedMasonryColumns(photos: Photo[]): Photo[][] {
-  const sig = layoutSig(photos)
-  const hit = masonryCache.get(photos)
-  if (hit && hit.sig === sig) return hit.value
-  const value = masonryColumns(photos)
-  masonryCache.set(photos, { sig, value })
-  return value
-}
-
-function cachedJustifiedRows(photos: Photo[]): JustifiedRow[] {
-  const sig = layoutSig(photos)
-  const hit = justifiedCache.get(photos)
-  if (hit && hit.sig === sig) return hit.value
-  const value = justifiedRows(photos)
-  justifiedCache.set(photos, { sig, value })
-  return value
-}
-
-/** 剪切态 Set 化（审查 P2-28）：模板逐卡片 includes 是 O(cut) 线性查找 */
-const cutIdsSet = computed(() => new Set(clipboard.cutPhotoIds.value))
-
-// —— 自适应 justified：贪心成行，行高按填充比缩放（限制放大倍率防稀疏行过高）——
-const JUSTIFY_H: Record<ThumbSize, number> = { sm: 100, md: 140, lg: 180, xl: 240 }
-interface JustifiedRow {
-  photos: Photo[]
-  height: number
-}
-
-function justifiedRows(photos: Photo[]): JustifiedRow[] {
-  const w = containerW.value
-  if (w <= 0) return []
-  const baseH = JUSTIFY_H[props.thumbSize]
-  const rows: JustifiedRow[] = []
-  let cur: Photo[] = []
-  let curW = 0
-  for (const p of photos) {
-    cur.push(p)
-    curW += baseH * aspectOf(p)
-    if (curW >= w) {
-      rows.push({ photos: cur, height: Math.round(Math.min(baseH * (w / curW), baseH * 1.3)) })
-      cur = []
-      curW = 0
-    }
-  }
-  // 末行不强制填满：保持基准行高，左对齐（Eagle 同行为）
-  if (cur.length) rows.push({ photos: cur, height: baseH })
-  return rows
-}
-
-/** 二十三轮 P3：缩略图背景类（Eagle 缩略图背景子菜单）——类名须为源码字面量供 Tailwind JIT 扫描 */
-const THUMB_BG: Record<NonNullable<DisplayOptions['thumbBackground']>, string> = {
-  auto: 'bg-surface-hover',
-  white: 'bg-white',
-  dark: 'bg-[linear-gradient(45deg,#333_25%,transparent_25%),linear-gradient(-45deg,#333_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#333_75%),linear-gradient(-45deg,transparent_75%,#333_75%)] bg-[length:12px_12px] bg-[position:0_0,0_6px,6px_-6px,-6px_0] bg-gray-700',
-  transparent: 'bg-transparent'
-}
-const thumbBgClass = computed(() => THUMB_BG[props.display?.thumbBackground ?? 'auto'])
-
-/** 卡片简介单行（四轮对齐 Eagle：内容随显示开关「简介」切换——尺寸/大小/日期） */
-function fmtCardSize(bytes: number | null | undefined): string {
-  if (!bytes || bytes <= 0) return '—'
-  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${bytes.toFixed(1)} bytes`
-}
-
-function fmtCardDate(ms: number | null | undefined): string {
-  if (!ms) return '—'
-  const d = new Date(ms)
-  const p = (n: number): string => String(n).padStart(2, '0')
-  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())}`
-}
-
-function summaryText(p: Photo): string {
-  switch (props.display.showSummary) {
-    case 'size':
-      return fmtCardSize(p.fileSize)
-    case 'added':
-      return fmtCardDate(p.importedAt)
-    case 'modified':
-      return fmtCardDate(p.fsModifiedAt ?? p.modifiedAt)
-    case 'created':
-      return fmtCardDate(p.fsCreatedAt ?? p.createdAt)
-    case 'dimensions':
-    default:
-      if (p.kind === 'video' || p.kind === 'audio') {
-        if (!p.durationMs) return '—'
-        const total = Math.round(p.durationMs / 1000)
-        return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-      }
-      if (p.kind === 'bookmark') {
-        try {
-          return new URL(p.sourceUrl ?? '').hostname
-        } catch {
-          return '书签'
-        }
-      }
-      if (p.kind === 'font') return '字体'
-      if (p.width && p.height) return `${p.width} × ${p.height}`
-      return fmtCardSize(p.fileSize)
-  }
-}
-
-/** 二十一轮：可见名（显示扩展名开=完整名；关=纯名）；Eagle 卡片名单色渲染，选中整名进蓝条 */
-function visibleName(p: Photo): string {
-  const i = p.fileName.lastIndexOf('.')
-  if (i > 0 && !props.display.showExtension) return p.fileName.slice(0, i)
-  return p.fileName
-}
-
-/** 六轮：原生悬停 tooltip（Eagle：格式/尺寸/文件大小/修改日期/创建日期，无尺寸段则省略） */
-function cardTooltip(p: Photo): string {
-  const rows = [`格式: ${extBadge(p).toLowerCase()}`]
-  if (p.width && p.height) rows.push(`尺寸: ${p.width} × ${p.height}`)
-  rows.push(`文件大小: ${fmtCardSize(p.fileSize)}`)
-  rows.push(`修改日期: ${fmtCardDate(p.fsModifiedAt ?? p.modifiedAt)}`)
-  rows.push(`创建日期: ${fmtCardDate(p.fsCreatedAt ?? p.createdAt)}`)
-  return rows.join('\n')
-}
-
-/** 扩展名标签（Eagle「显示扩展名标签」） */
-function extBadge(p: Photo): string {
-  const i = p.fileName.lastIndexOf('.')
-  if (i >= 0 && i < p.fileName.length - 1) return p.fileName.slice(i + 1).toUpperCase()
-  if (p.kind === 'bookmark') return 'WEB'
-  if (p.kind === 'font') return 'FONT'
-  return 'FILE'
-}
-
-// —— D-012 就地重命名 ——
-
-const renameValue = ref('')
-const renamingPhotoId = ref<string | null>(null)
-
-function startRename(p: Photo): void {
-  renamingPhotoId.value = p.id
-  // 预选主文件名（不含扩展名），与 Finder 习惯一致
-  renameValue.value = p.fileName
-  renameSettled = false
-  void nextTick(() => {
-    const input = gridEl.value?.querySelector<HTMLInputElement>('input[data-rename-input]')
-    if (input) {
-      input.focus()
-      const dot = p.fileName.lastIndexOf('.')
-      input.setSelectionRange(0, dot > 0 ? dot : p.fileName.length)
-    }
-  })
-}
-let renameSettled = false
-
-function flatPhotos(): Photo[] {
-  return props.sections.flatMap((s) => s.photos)
-}
-function commitRename(p: Photo): void {
-  if (renameSettled) return
-  renameSettled = true
-  if (renameValue.value.trim() && renameValue.value !== p.fileName) {
-    emit('rename-commit', p, renameValue.value)
-  } else {
-    emit('rename-cancel')
-  }
-}
-
-// —— ③ 窗口化渲染：大库下只挂载前 N 张，触底经 IntersectionObserver 增量加载，避免万级 DOM 常驻 ——
-const RENDER_STEP = 300
-const visibleCount = ref(RENDER_STEP)
-const sentinel = ref<HTMLElement | null>(null)
-let io: IntersectionObserver | null = null
-
-const totalCount = computed(() => props.sections.reduce((n, s) => n + s.photos.length, 0))
-const cappedSections = computed<PhotoSection[]>(() => {
-  let budget = visibleCount.value
-  const out: PhotoSection[] = []
-  for (const s of props.sections) {
-    if (budget <= 0) break
-    const take = Math.min(s.photos.length, budget)
-    out.push({ dateSection: s.dateSection, photos: s.photos.slice(0, take) })
-    budget -= take
-  }
-  return out
+// —— 触底加载 / 双向渲染窗口（实现见 photoGridSentinel.ts） ——
+const { dispose: disposeSentinel } = createPhotoGridSentinel({
+  sentinel,
+  visibleCount,
+  totalCount,
+  virtualActive,
+  requestLoadMore,
+  emitLoadMore: () => emit('load-more'),
+  hasMore: () => !!props.hasMore,
+  renderStep: RENDER_STEP
 })
-
-// ── H-01：网格布局真虚拟滚动 ──
-// 只渲染视口附近的行；行高先按列宽/元信息估算，渲染后用实测值回填。
-// 瀑布流/自适应仍走上面的 300 张增量窗口（变高布局不适合按固定行虚拟化）。
-const VIRTUAL_GRID_MIN_COL: Record<ThumbSize, number> = {
-  sm: 110,
-  md: 150,
-  lg: 200,
-  xl: 260
-}
-const VIRTUAL_GRID_GAP = 6
-const VIRTUAL_GRID_OVERSCAN = 800
-const virtualGridSwitchOn = (): boolean => {
-  try {
-    return localStorage.getItem('leaf:use-virtual-grid') !== '0'
-  } catch {
-    return true
-  }
-}
-const virtualGridEnabled = computed(() => props.layout === 'grid' && virtualGridSwitchOn())
-const gridColumns = computed(() =>
-  gridColumnCount(containerW.value, VIRTUAL_GRID_MIN_COL[props.thumbSize], VIRTUAL_GRID_GAP)
-)
-const gridColWidth = computed(() =>
-  gridColumnWidth(containerW.value, gridColumns.value, VIRTUAL_GRID_GAP)
-)
-/** 卡片元信息估算高度：名称按常见单行 16 + 根间距 7 + 简介 20；两行名称由实测值修正 */
-const gridMetaHeight = computed(() => {
-  if (!props.display.showName && props.display.showSummary === 'none') return 0
-  return (props.display.showName ? 23 : 0) + (props.display.showSummary !== 'none' ? 20 : 0)
+onUnmounted(() => {
+  disposeSentinel()
+  disposeVirtual()
 })
-const gridRowEstimate = computed(() =>
-  estimateGridRowHeight(gridColWidth.value, gridMetaHeight.value, VIRTUAL_GRID_GAP)
-)
-const gridRows = computed(() => buildGridRows(props.sections, gridColumns.value))
-
-/** 行高缓存：key = 行 key，避免分页追加后行索引变化导致高度错位 */
-const rowHeights = new Map<string, number>()
-const rowHeightRev = ref(0)
-const rowEls = new Map<string, HTMLElement>()
-watch(gridRowEstimate, () => {
-  rowHeights.clear()
-  rowHeightRev.value++
-})
-
-const gridOffsets = computed<number[]>(() => {
-  void rowHeightRev.value
-  const rows = gridRows.value
-  const out = new Array<number>(rows.length + 1)
-  out[0] = 0
-  for (let i = 0; i < rows.length; i++) {
-    out[i + 1] = out[i] + (rowHeights.get(rows[i].key) ?? gridRowEstimate.value)
-  }
-  return out
-})
-const virtualTotalSize = computed(() => gridOffsets.value[gridOffsets.value.length - 1] ?? 0)
-
-const virtualHost = ref<HTMLElement | null>(null)
-const gridScrollTop = ref(0)
-const gridViewportH = ref(0)
-const virtualHostTop = ref(0)
-const virtualGridActive = computed(
-  () => virtualGridEnabled.value && gridRows.value.length > 0 && gridColumns.value > 0
-)
-const virtualWindow = computed(() =>
-  findVirtualWindow(
-    gridOffsets.value,
-    gridScrollTop.value - virtualHostTop.value,
-    gridViewportH.value,
-    VIRTUAL_GRID_OVERSCAN
-  )
-)
-const virtualRows = computed(() => {
-  const { start, end } = virtualWindow.value
-  const offsets = gridOffsets.value
-  return gridRows.value.slice(start, end).map((row, i) => ({
-    ...row,
-    index: start + i,
-    start: offsets[start + i] ?? 0
-  }))
-})
-
-// ── H-01（自适应）：justified 行也是固定行高，同样按行虚拟化 ──
-// 默认布局是 auto/waterfall；auto 的每行高度由 justifiedRows 直接给出，
-// 因此可以精确算总高度，只有名称换行等细节靠实测修正。
-interface AutoVirtualRow {
-  key: string
-  photos: Photo[]
-  height: number
-  sectionStart: boolean
-}
-
-const autoVirtualModel = computed<AutoVirtualRow[]>(() => {
-  if (props.layout !== 'auto' || containerW.value <= 0) return []
-  const rows: AutoVirtualRow[] = []
-  props.sections.forEach((section, sectionIndex) => {
-    const justified = cachedJustifiedRows(section.photos)
-    justified.forEach((row, rowIndex) => {
-      rows.push({
-        key: `${section.dateSection}:${sectionIndex}:${rowIndex}`,
-        photos: row.photos,
-        height: row.height,
-        sectionStart: rowIndex === 0 && sectionIndex > 0
-      })
-    })
-  })
-  return rows
-})
-const autoRowHeights = new Map<string, number>()
-const autoHeightRev = ref(0)
-const autoRowEls = new Map<string, HTMLElement>()
-const autoRowEstimate = (row: AutoVirtualRow): number =>
-  row.height + gridMetaHeight.value + VIRTUAL_GRID_GAP + (row.sectionStart ? 32 : 0)
-const autoOffsets = computed<number[]>(() => {
-  void autoHeightRev.value
-  const rows = autoVirtualModel.value
-  const out = new Array<number>(rows.length + 1)
-  out[0] = 0
-  for (let i = 0; i < rows.length; i++) {
-    out[i + 1] = out[i] + (autoRowHeights.get(rows[i].key) ?? autoRowEstimate(rows[i]))
-  }
-  return out
-})
-const virtualAutoTotalSize = computed(() => autoOffsets.value[autoOffsets.value.length - 1] ?? 0)
-const virtualAutoHost = ref<HTMLElement | null>(null)
-const virtualAutoActive = computed(
-  () =>
-    props.layout === 'auto' &&
-    virtualGridSwitchOn() &&
-    containerW.value > 0 &&
-    autoVirtualModel.value.length > 0
-)
-const virtualAutoWindow = computed(() =>
-  findVirtualWindow(
-    autoOffsets.value,
-    gridScrollTop.value - virtualHostTop.value,
-    gridViewportH.value,
-    VIRTUAL_GRID_OVERSCAN
-  )
-)
-const virtualAutoRows = computed(() => {
-  const { start, end } = virtualAutoWindow.value
-  const offsets = autoOffsets.value
-  return autoVirtualModel.value.slice(start, end).map((row, i) => ({
-    ...row,
-    index: start + i,
-    start: offsets[start + i] ?? 0
-  }))
-})
-
-function measureAutoRow(key: string, el: HTMLElement): void {
-  if (!el.isConnected) return
-  const h = el.getBoundingClientRect().height
-  if (h <= 0) return
-  const old = autoRowHeights.get(key)
-  if (old === undefined || Math.abs(old - h) > 0.5) {
-    autoRowHeights.set(key, h)
-    autoHeightRev.value++
-  }
-}
-
-function setAutoRowEl(key: string, el: HTMLElement | null): void {
-  if (el) {
-    autoRowEls.set(key, el)
-    measureAutoRow(key, el)
-  } else {
-    autoRowEls.delete(key)
-  }
-}
-
-function measureAutoVirtualRows(): void {
-  for (const [key, el] of autoRowEls) {
-    if (!el.isConnected) {
-      autoRowEls.delete(key)
-      continue
-    }
-    measureAutoRow(key, el)
-  }
-}
-
-// ── H-01（瀑布流）：列内绝对定位 + 可视段窗口 ──
-// 瀑布流列高不齐，不能按整行虚拟化；这里先按列累计每张卡的高度，
-// 再把每个可见列切成「视口附近的一段」，上下未挂载部分由段偏移自然留白。
-interface WaterfallItem {
-  photo: Photo
-  top: number
-  height: number
-  thumbHeight: number
-}
-interface WaterfallColumn {
-  key: string
-  total: number
-  offsets: number[]
-  items: WaterfallItem[]
-}
-interface WaterfallSection {
-  key: string
-  top: number
-  height: number
-  columns: WaterfallColumn[]
-}
-
-const virtualWaterfallActive = computed(
-  () =>
-    props.layout === 'waterfall' &&
-    virtualGridSwitchOn() &&
-    containerW.value > 0 &&
-    props.sections.some((s) => s.photos.length > 0)
-)
-
-const waterfallModel = computed<WaterfallSection[]>(() => {
-  if (!virtualWaterfallActive.value) return []
-  const w = containerW.value
-  const n = Math.max(1, Math.floor(w / MASONRY_COL_W[props.thumbSize]))
-  const colW = (w - (n - 1) * 6) / n
-  const sections: WaterfallSection[] = []
-  let top = 0
-  props.sections.forEach((section, sectionIndex) => {
-    const cols = cachedMasonryColumns(section.photos)
-    const columns: WaterfallColumn[] = cols.map((photos, colIndex) => {
-      let offset = 0
-      const items: WaterfallItem[] = []
-      const offsets = [0]
-      for (const photo of photos) {
-        const thumbHeight = colW / aspectOf(photo)
-        const height = thumbHeight + masonryMetaH() + 6
-        items.push({ photo, top: offset, height, thumbHeight })
-        offset += height
-        offsets.push(offset)
-      }
-      return { key: `${sectionIndex}:${colIndex}`, total: offset, offsets, items }
-    })
-    const height = Math.max(0, ...columns.map((c) => c.total))
-    if (sectionIndex > 0) top += 32
-    sections.push({ key: `${section.dateSection}:${sectionIndex}`, top, height, columns })
-    top += height
-  })
-  return sections
-})
-
-const virtualWaterfallTotalSize = computed(() => {
-  const sections = waterfallModel.value
-  if (sections.length === 0) return 0
-  const last = sections[sections.length - 1]
-  return last.top + last.height
-})
-
-const waterfallHost = ref<HTMLElement | null>(null)
-
-const virtualWaterfallSections = computed(() => {
-  const sections = waterfallModel.value
-  if (sections.length === 0 || !virtualWaterfallActive.value) return []
-  const top = gridScrollTop.value - virtualHostTop.value
-  const bottom = top + Math.max(1, gridViewportH.value)
-  // section 起点不重叠，直接线性找可见段（section 数量通常远小于照片数）
-  const visible = sections.filter(
-    (s) =>
-      s.top + s.height >= top - VIRTUAL_GRID_OVERSCAN && s.top <= bottom + VIRTUAL_GRID_OVERSCAN
-  )
-  return visible.map((section) => {
-    const sectionViewportTop = top - section.top
-    return {
-      ...section,
-      columns: section.columns.map((column) => {
-        const win = findVirtualWindow(
-          column.offsets,
-          sectionViewportTop,
-          gridViewportH.value,
-          VIRTUAL_GRID_OVERSCAN
-        )
-        return {
-          ...column,
-          items: column.items.slice(win.start, win.end).map((item, i) => ({
-            ...item,
-            index: win.start + i
-          }))
-        }
-      })
-    }
-  })
-})
-
-const virtualActive = computed(
-  () => virtualGridActive.value || virtualAutoActive.value || virtualWaterfallActive.value
-)
-
-function updateVirtualViewport(): void {
-  const el = gridEl.value
-  if (!el) return
-  gridScrollTop.value = el.scrollTop
-  gridViewportH.value = el.clientHeight
-  // 用 rect 差值而非 offsetTop：space-y-8 的 margin 不计入 offsetTop，会把行整体上移
-  const host = virtualHost.value ?? virtualAutoHost.value ?? waterfallHost.value
-  if (host) {
-    const hostRect = host.getBoundingClientRect()
-    const gridRect = el.getBoundingClientRect()
-    virtualHostTop.value = hostRect.top - gridRect.top + el.scrollTop
-  } else {
-    virtualHostTop.value = 0
-  }
-}
-
-function measureRow(key: string, el: HTMLElement): void {
-  if (!el.isConnected) return
-  const h = el.getBoundingClientRect().height
-  if (h <= 0) return
-  const old = rowHeights.get(key)
-  if (old === undefined || Math.abs(old - h) > 0.5) {
-    rowHeights.set(key, h)
-    rowHeightRev.value++
-  }
-}
-
-function setRowEl(key: string, el: HTMLElement | null): void {
-  if (el) {
-    rowEls.set(key, el)
-    measureRow(key, el)
-  } else {
-    rowEls.delete(key)
-  }
-}
-
-function measureVirtualRows(): void {
-  for (const [key, el] of rowEls) {
-    if (!el.isConnected) {
-      rowEls.delete(key)
-      continue
-    }
-    measureRow(key, el)
-  }
-}
-
-let gridScrollBound: HTMLElement | null = null
-let lastLoadMoreAt = 0
-function requestLoadMore(): void {
-  if (!props.hasMore) return
-  const now = Date.now()
-  if (now - lastLoadMoreAt < 400) return
-  lastLoadMoreAt = now
-  emit('load-more')
-}
-
-function bindVirtualScroll(): void {
-  const el = gridEl.value
-  if (!el || gridScrollBound === el) return
-  gridScrollBound?.removeEventListener('scroll', updateVirtualViewport)
-  gridScrollBound = el
-  el.addEventListener('scroll', updateVirtualViewport, { passive: true })
-  updateVirtualViewport()
-  void nextTick(measureVirtualRows)
-}
-
-watch(virtualHost, (el) => {
-  if (!el) return
-  void nextTick(() => {
-    bindVirtualScroll()
-    updateVirtualViewport()
-    measureVirtualRows()
-  })
-})
-watch(virtualAutoHost, (el) => {
-  if (!el) return
-  void nextTick(() => {
-    bindVirtualScroll()
-    updateVirtualViewport()
-    measureAutoVirtualRows()
-  })
-})
-watch(waterfallHost, (el) => {
-  if (!el) return
-  void nextTick(() => {
-    bindVirtualScroll()
-    updateVirtualViewport()
-  })
-})
-watch(virtualRows, () => void nextTick(measureVirtualRows))
-watch(virtualAutoRows, () => void nextTick(measureAutoVirtualRows))
-watch([gridMetaHeight, containerW, () => props.thumbSize], () => {
-  autoRowHeights.clear()
-  autoHeightRev.value++
-})
-watch(
-  () => props.sections,
-  () => {
-    void nextTick(() => {
-      updateVirtualViewport()
-      measureVirtualRows()
-      measureAutoVirtualRows()
-    })
-  },
-  { flush: 'post' }
-)
-watch(
-  () => props.folders.length,
-  () => {
-    void nextTick(() => {
-      updateVirtualViewport()
-      measureVirtualRows()
-      measureAutoVirtualRows()
-    })
-  },
-  { flush: 'post' }
-)
-
-/** 键盘导航/父层定位：把目标行滚进视口，目标未挂载也可定位 */
-function scrollToPhoto(id: string): void {
-  const el = gridEl.value
-  if (!el) {
-    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
-      block: 'nearest'
-    })
-    return
-  }
-  if (virtualWaterfallActive.value) {
-    for (const section of waterfallModel.value) {
-      for (const column of section.columns) {
-        const item = column.items.find((it) => it.photo.id === id)
-        if (item) {
-          updateVirtualViewport()
-          el.scrollTo({
-            top: Math.max(0, virtualHostTop.value + section.top + item.top - 24),
-            behavior: 'auto'
-          })
-          updateVirtualViewport()
-          void nextTick(() => {
-            el.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
-              block: 'nearest'
-            })
-          })
-          return
-        }
-      }
-    }
-  }
-  const auto = virtualAutoActive.value
-  const rows = auto ? autoVirtualModel.value : gridRows.value
-  const offsets = auto ? autoOffsets.value : gridOffsets.value
-  const rowIndex = rows.findIndex((row) => row.photos.some((p) => p.id === id))
-  if (rowIndex < 0) {
-    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
-      block: 'nearest'
-    })
-    return
-  }
-  if (!virtualActive.value) {
-    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
-      block: 'nearest'
-    })
-    return
-  }
-  updateVirtualViewport()
-  const top = virtualHostTop.value + (offsets[rowIndex] ?? 0)
-  el.scrollTo({ top: Math.max(0, top - 24), behavior: 'auto' })
-  updateVirtualViewport()
-  void nextTick(() => {
-    gridEl.value?.querySelector(`[data-photo-id="${CSS.escape(id)}"]`)?.scrollIntoView({
-      block: 'nearest'
-    })
-  })
-}
-
-function scrollParentOf(el: HTMLElement): HTMLElement | null {
-  let node: HTMLElement | null = el.parentElement
-  while (node) {
-    const overflowY = getComputedStyle(node).overflowY
-    if (overflowY === 'auto' || overflowY === 'scroll') return node
-    node = node.parentElement
-  }
-  return null
-}
 
 watch(totalCount, (n, o) => {
   // 仅收缩时重置渲染窗口：分页追加（阶段 2）会让 count 增长，
@@ -1303,64 +672,6 @@ watch(
   // immediate：布局来回切换时组件重新挂载而 renamingId 仍在，缺它则输入框不再出现
   { immediate: true }
 )
-
-watch(
-  () => sentinel.value,
-  (el) => {
-    io?.disconnect()
-    io = null
-    if (!el) return
-    const scroller = scrollParentOf(el)
-    io = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return
-        if (virtualActive.value) {
-          // 虚拟网格/自适应的总高度已经是整池高度：触底直接请求下一页，不再扩 visibleCount
-          requestLoadMore()
-          return
-        }
-        if (visibleCount.value < totalCount.value) {
-          visibleCount.value += RENDER_STEP
-        } else if (props.hasMore) {
-          // 已渲染完已加载项但数据源还有下一页：请求父级追加
-          emit('load-more')
-        }
-      },
-      { root: scroller, rootMargin: '800px' }
-    )
-    io.observe(el)
-    // 代码审查 S7：双向窗口——滚到底再回顶时收缩窗口，
-    // 避免「只增不减」导致 5 万 DOM 常驻内存
-    if (scroller && scroller !== scrollEl) {
-      scrollEl = scroller
-      const onScroll = (): void => {
-        if (visibleCount.value <= RENDER_STEP) return
-        if (scroller.scrollTop < scroller.clientHeight * 2) {
-          visibleCount.value = RENDER_STEP
-        }
-      }
-      scroller.addEventListener('scroll', onScroll, { passive: true })
-      scrollCleanup = () => {
-        scroller.removeEventListener('scroll', onScroll)
-        scrollCleanup = null
-      }
-    }
-  },
-  { immediate: true }
-)
-
-let scrollEl: HTMLElement | null = null
-let scrollCleanup: (() => void) | null = null
-onUnmounted(() => {
-  io?.disconnect()
-  scrollCleanup?.()
-  gridScrollBound?.removeEventListener('scroll', updateVirtualViewport)
-  gridScrollBound = null
-  rowEls.clear()
-  rowHeights.clear()
-  autoRowEls.clear()
-  autoRowHeights.clear()
-})
 
 const emit = defineEmits<{
   /** G-09：失败态重试 */

@@ -32,6 +32,9 @@ import SettingsAiTab from './settings/SettingsAiTab.vue'
 import SettingsPluginsTab from './settings/SettingsPluginsTab.vue'
 import SettingsClipTab from './settings/SettingsClipTab.vue'
 import SettingsDeveloperTab from './settings/SettingsDeveloperTab.vue'
+import SettingsNav from './settings/SettingsNav.vue'
+import SettingsLogPreviewModal from './settings/SettingsLogPreviewModal.vue'
+import { useSettingsViewLifecycle } from './settings/useSettingsViewLifecycle'
 
 /**
  * 二十八轮：偏好设置一比一复刻 Eagle（窗口卡 840×650：左侧导航 + 右侧卡片 +
@@ -393,70 +396,38 @@ function onSaveSettings(): void {
   useToast().success('设置已保存', { description: 'Leaf 的设置为即改即存' })
 }
 
-onMounted(() => {
-  void loadVectorStatus()
-  void loadDescPolicy()
-  void loadTagPolicy()
-  void loadUpdateChannel()
-  void loadGlobalShortcuts()
-  void loadAppShortcuts()
-  void loadPerfStats()
-  void loadFfmpegInfo()
-  // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
-  // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
-  setUpdateUnsubscriber(
-    window.api.update.onEvent((e: UpdateEvent) => {
-      updateStatus.value = e.status
-      updateError.value = e.error ?? ''
-      if (e.version) updateVersion.value = e.version
-      if (e.progress) updateProgress.value = Math.round(e.progress.percent)
-    })
-  )
-  window.api.update
-    .getStatus()
-    .then((s) => (updateStatus.value = s))
-    .catch(() => {
-      /* ignore */
-    })
-  // 设置页入 Esc 栈（审查 P2-34）：叠加的模态/命令面板在其上层，Esc 先关它们
-  attachSettingsEsc()
-
-  void loadInitialData()
-})
-
-async function loadInitialData(): Promise<void> {
-  await loadClipConfig()
-  await loadWatchedFolders()
-  void loadClipboardWatch()
-  void loadOcrStatus()
-  void loadDocTextStatus()
-  void loadBackupConfig()
-  void loadSnapshotEstimate()
-  void loadScreenshotSettings()
-  void loadCrashSettings()
-  try {
-    appVersion.value = await window.api.update.getCurrentVersion()
-  } catch {
-    /* ignore */
-  }
-  try {
-    systemInfo.value = await window.api.system.info()
-  } catch {
-    /* ignore */
-  }
-  await loadPlugins()
-  await loadAiConfig()
-  try {
-    telemetryMode.value = await window.api.log.getMode()
-  } catch {
-    /* ignore */
-  }
-}
-
-onBeforeUnmount(() => {
-  stopVectorTimer()
-  detachSettingsEsc()
-  disposeUpdateSubscriber()
+const { loadInitialData } = useSettingsViewLifecycle({
+  loadVectorStatus,
+  loadDescPolicy,
+  loadTagPolicy,
+  loadUpdateChannel,
+  loadGlobalShortcuts,
+  loadAppShortcuts,
+  loadPerfStats,
+  loadFfmpegInfo,
+  setUpdateUnsubscriber,
+  updateStatus,
+  updateError,
+  updateVersion,
+  updateProgress,
+  attachSettingsEsc,
+  loadClipConfig,
+  loadWatchedFolders,
+  loadClipboardWatch,
+  loadOcrStatus,
+  loadDocTextStatus,
+  loadBackupConfig,
+  loadSnapshotEstimate,
+  loadScreenshotSettings,
+  loadCrashSettings,
+  loadPlugins,
+  loadAiConfig,
+  appVersion,
+  systemInfo,
+  telemetryMode,
+  stopVectorTimer,
+  detachSettingsEsc,
+  disposeUpdateSubscriber
 })
 
 const ctx = reactive({
@@ -765,87 +736,14 @@ const ctx = reactive({
       class="flex h-[min(650px,100%)] w-[840px] max-w-full overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl"
     >
       <!-- ── 左侧导航 ── -->
-      <aside class="flex w-[180px] shrink-0 flex-col bg-surface-0">
-        <h1 class="px-4 pt-4 text-sm font-semibold text-fg-primary">偏好设置</h1>
-        <div class="px-3 pb-2 pt-3">
-          <div class="relative">
-            <AppIcon
-              icon="ic_search"
-              :size="12"
-              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted"
-            />
-            <input
-              v-model="navQuery"
-              type="text"
-              placeholder="搜索…"
-              class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
-            />
-          </div>
-        </div>
-        <nav class="app-scroll flex-1 overflow-y-auto px-2 pb-3">
-          <!-- A-02：最近使用（搜索时隐藏，避免和结果抢位置） -->
-          <template v-if="!navQuery.trim() && recentNav.length > 0">
-            <p class="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
-              最近使用
-            </p>
-            <button
-              v-for="n in recentNav"
-              :key="`recent-${n.id}`"
-              type="button"
-              class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
-              :class="
-                activeTab === n.id
-                  ? 'bg-surface-active text-fg-primary'
-                  : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary'
-              "
-              @click="gotoTab(n.id)"
-            >
-              <span v-if="n.glyph" class="w-[15px] text-center text-[13px] leading-none">{{
-                n.glyph
-              }}</span>
-              <AppIcon
-                v-else-if="n.icon"
-                :icon="n.icon"
-                :size="15"
-                class="shrink-0 text-fg-secondary"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
-            </button>
-          </template>
-
-          <template v-for="g in navSections" :key="g.id">
-            <p class="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
-              {{ g.label }}
-            </p>
-            <button
-              v-for="n in g.items"
-              :key="n.id"
-              type="button"
-              class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
-              :class="
-                activeTab === n.id
-                  ? 'bg-surface-active text-fg-primary'
-                  : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary'
-              "
-              @click="gotoTab(n.id)"
-            >
-              <span v-if="n.glyph" class="w-[15px] text-center text-[13px] leading-none">{{
-                n.glyph
-              }}</span>
-              <AppIcon
-                v-else-if="n.icon"
-                :icon="n.icon"
-                :size="15"
-                class="shrink-0 text-fg-secondary"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
-            </button>
-          </template>
-          <p v-if="filteredNav.length === 0" class="px-2 py-1 text-[11px] text-fg-muted">
-            无匹配的页签
-          </p>
-        </nav>
-      </aside>
+      <SettingsNav
+        v-model:nav-query="navQuery"
+        :recent-nav="recentNav"
+        :nav-sections="navSections"
+        :active-tab="activeTab"
+        :filtered-nav="filteredNav"
+        @goto-tab="gotoTab"
+      />
 
       <!-- ── 右侧内容 ── -->
       <section class="flex min-w-0 flex-1 flex-col">
@@ -912,39 +810,11 @@ const ctx = reactive({
       </section>
     </div>
 
-    <!-- I-13：导出前预览。条目在写入日志时已脱敏，这里再让用户肉眼确认一次 -->
-    <UModal v-model="logPreviewOpen" title="导出日志前确认" size="md">
-      <div v-if="logPreview" class="space-y-3 text-xs text-fg-secondary">
-        <p>
-          内存中最近 <b class="text-fg-primary">{{ logPreview.total }}</b> 条：错误
-          {{ logPreview.error }} · 警告 {{ logPreview.warn }} · 信息 {{ logPreview.info }}。
-          导出时会自动把 home/userData 路径、URL token、Authorization/Bearer 替换为 ~ /
-          &lt;userData&gt; / &lt;redacted&gt;。
-        </p>
-        <label class="flex items-center gap-2 rounded-md border border-line-subtle px-3 py-2">
-          <input v-model="logOnlyErrors" type="checkbox" />
-          <span>只导出错误（{{ logPreview.error }} 条）</span>
-        </label>
-        <div>
-          <p class="mb-1 text-[11px] text-fg-tertiary">最近 5 条（已脱敏）</p>
-          <ul class="max-h-56 space-y-1 overflow-y-auto rounded-md bg-surface-1 p-2 font-mono">
-            <li v-for="(entry, i) in logPreview.sample" :key="i" class="leading-5">
-              <span class="text-fg-tertiary">{{ new Date(entry.ts).toLocaleTimeString() }}</span>
-              <span
-                class="mx-1"
-                :class="entry.level === 'error' ? 'text-danger' : 'text-fg-secondary'"
-                >{{ entry.level }}</span
-              >
-              <span class="text-fg-tertiary">[{{ entry.scope }}]</span>
-              <span class="break-all text-fg-primary">{{ entry.msg }}</span>
-            </li>
-          </ul>
-        </div>
-      </div>
-      <div class="mt-4 flex justify-end gap-2">
-        <UButton size="sm" variant="secondary" @click="logPreviewOpen = false">取消</UButton>
-        <UButton size="sm" variant="primary" @click="onExportLogs">导出</UButton>
-      </div>
-    </UModal>
+    <SettingsLogPreviewModal
+      v-model="logPreviewOpen"
+      v-model:log-only-errors="logOnlyErrors"
+      :log-preview="logPreview"
+      @export="onExportLogs"
+    />
   </div>
 </template>

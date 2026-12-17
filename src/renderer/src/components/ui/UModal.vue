@@ -134,7 +134,7 @@ const sizeCls: Record<string, string> = {
           role="dialog"
           aria-modal="true"
           tabindex="-1"
-          class="relative w-full overflow-hidden rounded-lg border border-line-default bg-surface-3 shadow-lg focus:outline-none"
+          class="relative flex max-h-[calc(100vh-3rem)] w-full flex-col overflow-hidden rounded-lg border border-line-default bg-surface-3 shadow-lg focus:outline-none"
           :class="sizeCls[size]"
         >
           <!-- 顶部 1px 内高光 -->
@@ -142,7 +142,7 @@ const sizeCls: Record<string, string> = {
             class="pointer-events-none absolute inset-x-0 top-0 h-px bg-glass-highlight"
             aria-hidden="true"
           />
-          <header v-if="title || $slots.title" class="flex items-center px-5 pt-4">
+          <header v-if="title || $slots.title" class="flex shrink-0 items-center px-5 pt-4">
             <slot name="title">
               <h3 class="text-sm font-semibold text-fg-primary">{{ title }}</h3>
             </slot>
@@ -163,12 +163,12 @@ const sizeCls: Record<string, string> = {
               </svg>
             </button>
           </header>
-          <div class="px-5 py-4">
+          <div class="min-h-0 flex-1 overflow-y-auto px-5 py-4">
             <slot />
           </div>
           <footer
             v-if="$slots.footer"
-            class="flex justify-end gap-2 border-t border-line-subtle px-5 py-3.5"
+            class="flex shrink-0 justify-end gap-2 border-t border-line-subtle px-5 py-3.5"
           >
             <slot name="footer" />
           </footer>

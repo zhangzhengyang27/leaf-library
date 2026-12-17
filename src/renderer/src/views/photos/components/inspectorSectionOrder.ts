@@ -22,3 +22,22 @@ export function moveSection(
   next.splice(next.indexOf(target), 0, from)
   return next
 }
+
+export const COLLAPSE_KEY = 'leaf.inspector-collapsed'
+export function loadInspectorCollapsed(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(COLLAPSE_KEY)
+    return raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
+  } catch {
+    return {}
+  }
+}
+export const SECTION_ORDER_KEY = 'leaf.inspector-section-order'
+export function loadSectionOrder(): InspectorSectionId[] {
+  try {
+    const raw = localStorage.getItem(SECTION_ORDER_KEY)
+    return normalizeSectionOrder(raw ? JSON.parse(raw) : null)
+  } catch {
+    return [...INSPECTOR_SECTIONS]
+  }
+}

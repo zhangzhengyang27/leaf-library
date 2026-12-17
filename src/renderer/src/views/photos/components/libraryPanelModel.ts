@@ -190,3 +190,35 @@ export function buildFolderTree(args: {
   walk(null, 0)
   return out
 }
+
+export const FOLDER_COLORS: Array<{ key: string; hex: string }> = [
+  { key: '无颜色', hex: '#e8e8e8' },
+  { key: '红', hex: '#e54545' },
+  { key: '橙', hex: '#f29a3a' },
+  { key: '黄', hex: '#e8c93a' },
+  { key: '绿', hex: '#5bb85d' },
+  { key: '青', hex: '#3ac9d9' },
+  { key: '蓝', hex: '#3a7af2' },
+  { key: '紫', hex: '#9a5bf2' },
+  { key: '粉', hex: '#f25bc8' }
+]
+
+/** 二十四轮：folder-icon 子菜单的 emoji 候选（Eagle 文件夹图标▸） */
+export const FOLDER_ICON_EMOJIS = [
+  '📁',
+  '📂',
+  '🗂️',
+  '📅',
+  '📷',
+  '🎨',
+  '🎬',
+  '🎵',
+  '💼',
+  '🏠',
+  '⭐',
+  '❤️',
+  '🔥',
+  '📚',
+  '💡',
+  '🛠️'
+]

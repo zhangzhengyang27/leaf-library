@@ -1,0 +1,22 @@
+.inspector-action {
+  @apply flex size-7 shrink-0 items-center justify-center rounded text-fg-muted transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary;
+}
+
+/* G-12：可拖拽区块容器；各区块用内联 order 排列 */
+.inspector-sortable {
+  display: flex;
+  flex-direction: column;
+}
+
+.inspector-drag {
+  @apply flex size-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-[11px] leading-none text-fg-muted;
+  letter-spacing: -2px;
+}
+
+.inspector-drag:hover {
+  @apply bg-surface-hover text-fg-primary;
+}
+
+.inspector-drag:active {
+  cursor: grabbing;
+}

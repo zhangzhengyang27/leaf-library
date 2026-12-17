@@ -281,7 +281,7 @@
 
 <script setup lang="ts">
 import { usePhotoContextMenu } from './usePhotoContextMenu'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import UButton from '@components/ui/UButton.vue'
 import UContextMenu from '@components/ui/UContextMenu.vue'
@@ -332,7 +332,14 @@ import { isTextFile } from '@shared/assetTypes'
 import { hasAiWorthyText } from '@shared/ocrText'
 // 引擎清单与主进程同一份（纯模块，两侧不跑偏）；跨层相对路径，保持 main/utils 为唯一出处
 import { useWallpaper } from './composables/useWallpaper'
-import { resolveFolderSelection } from './utils/folderSelection'
+import { createPhotoIndexHandlers, RECENT_MENU_KEY, RECENT_MENU_LIMIT } from './photoIndexHandlers'
+import { createPhotoIndexCommands } from './photoIndexCommands'
+import { bindPhotoIndexKeyboard } from './photoIndexKeyboard'
+import {
+  createFolderCardState,
+  startPhotoIndexLifecycle,
+  type PhotoIndexUnbinds
+} from './photoIndexLifecycle'
 
 const router = useRouter()
 const tabs = useLibraryTabs()
@@ -378,61 +385,6 @@ const { pendingPrompt, requestPrompt } = useDialogs()
 const { selectedIds, isSelectionMode, clearSelection, handleSelectPhoto, selectAll } =
   usePhotoSelection()
 const filterBarRef = ref<InstanceType<typeof FilterBar> | null>(null)
-/** B-12：子文件夹卡片选中集合由页面统一持有（跨网格/列表布局保持，支持⌘/Ctrl 切换与 Shift 连选） */
-const selectedFolderIds = ref<string[]>([])
-/** 连选锚点：Shift 点击时从锚点到当前卡片的可见顺序范围 */
-const selectedFolderAnchorId = ref<string | null>(null)
-/** 检查器展示的主卡片（多选时为最后点击的那张） */
-const selectedFolderCardId = ref<string | null>(null)
-const selectedCardFolder = computed(
-  () =>
-    (selectedFolderCardId.value
-      ? data.childFolders.value.find((f) => f.id === selectedFolderCardId.value)
-      : null) ?? null
-)
-const inspectorFolder = computed(() => selectedCardFolder.value ?? filters.activeFolder.value)
-function clearFolderCardSelection(): void {
-  selectedFolderIds.value = []
-  selectedFolderCardId.value = null
-  selectedFolderAnchorId.value = null
-}
-/** 进入/切换文件夹时，上一层的卡片选中必须失效，避免检查器显示已离开的子夹 */
-watch(
-  () => filters.activeFolderId.value,
-  () => {
-    clearFolderCardSelection()
-  }
-)
-function handleSelectFolder(
-  id: string,
-  modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean } = {}
-): void {
-  clearSelection()
-  const next = resolveFolderSelection({
-    folders: folderCards.value,
-    currentIds: selectedFolderIds.value,
-    currentPrimaryId: selectedFolderCardId.value,
-    anchorId: selectedFolderAnchorId.value,
-    clickedId: id,
-    modifiers
-  })
-  selectedFolderIds.value = next.ids
-  selectedFolderCardId.value = next.primaryId
-  selectedFolderAnchorId.value = next.anchorId
-}
-/** 点素材即退出卡片选中：检查器在素材/文件夹两种上下文间互斥 */
-function handleSelectPhotoOrFolder(photoId: string, selected: boolean): void {
-  if (selected) clearFolderCardSelection()
-  handleSelectPhoto(photoId, selected)
-}
-/** ⌘/Shift 连选同样退出卡片上下文（否则检查器仍停在文件夹） */
-function handleClickSelectOrFolder(
-  photoId: string,
-  modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
-): void {
-  clearFolderCardSelection()
-  keyboard.handleClickSelect(photoId, modifiers)
-}
 
 // ── D-012 自适应布局 + 显示开关 ──
 const contentScrollRef = ref<HTMLElement | null>(null)
@@ -465,28 +417,30 @@ const folderCards = computed(() =>
     ? data.childFolders.value
     : []
 )
+
+// ── 子文件夹卡片选中状态（实现见 photoIndexLifecycle.ts） ──
+const {
+  selectedFolderIds,
+  selectedFolderAnchorId,
+  selectedFolderCardId,
+  clearFolderCardSelection,
+  handleSelectFolder,
+  handleSelectPhotoOrFolder,
+  handleClickSelectOrFolder,
+  replaceSelection
+} = createFolderCardState({ filters, folderCards, clearSelection, handleSelectPhoto, keyboard })
+/** 检查器展示的主卡片（多选时为最后点击的那张） */
+const selectedCardFolder = computed(
+  () =>
+    (selectedFolderCardId.value
+      ? data.childFolders.value.find((f) => f.id === selectedFolderCardId.value)
+      : null) ?? null
+)
+const inspectorFolder = computed(() => selectedCardFolder.value ?? filters.activeFolder.value)
 /** 代码审查 P0-10：选中集 Set 化，网格/列表卡片 O(1) 判定 */
 const selectedSet = computed(() => new Set(selectedIds.value))
 
 // ── 拖拽载荷 ──
-
-function handleDragPhotos({ photo, e }: { photo: Photo; e: DragEvent }): void {
-  const ids = selectedIds.value.includes(photo.id) ? [...selectedIds.value] : [photo.id]
-  const photos = data.byIds(ids)
-  // B-24：Alt+拖动 = 系统原生拖出（微信/Figma/资源管理器认 CF_HDROP）。
-  // 普通拖动保持内部语义（文件夹/标签命中依赖 application/x-leaf-photos）。
-  if (e.altKey && photos.length > 0) {
-    void window.api.photos.startDrag(photos.map((p) => p.filePath))
-    return
-  }
-  e.dataTransfer?.setData('application/x-leaf-photos', JSON.stringify(ids))
-  if (e.dataTransfer) {
-    e.dataTransfer.effectAllowed = 'copyMove'
-    // §2.D 拖出到外部：提供 file:// URI 列表，可直接落入 Finder/资源管理器
-    const uris = photos.map((p) => `file://${p.filePath.replace(/\\/g, '/')}`).join('\r\n')
-    if (uris) e.dataTransfer.setData('text/uri-list', uris)
-  }
-}
 
 // ── 卡片右键菜单 ──
 
@@ -517,27 +471,6 @@ const MORE_MENU_KEYS = [
   'rate-0',
   'remove-from-folder'
 ] as const
-const RECENT_MENU_KEY = 'leaf.context-recent'
-const RECENT_MENU_LIMIT = 5
-
-function loadRecentMenuKeys(): string[] {
-  try {
-    const raw = localStorage.getItem(RECENT_MENU_KEY)
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null
-    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-function rememberMenuKey(key: string): void {
-  try {
-    const next = [key, ...loadRecentMenuKeys().filter((k) => k !== key)].slice(0, RECENT_MENU_LIMIT)
-    localStorage.setItem(RECENT_MENU_KEY, JSON.stringify(next))
-  } catch {
-    /* ignore */
-  }
-}
 
 /** D-012 就地重命名：当前正在重命名的素材 id（F2 / 右键触发） */
 const renamingId = ref<string | null>(null)
@@ -590,64 +523,6 @@ async function onRenameCommit(photo: Photo, newName: string): Promise<void> {
 }
 
 /** G9：网格空白区右键菜单（对齐 Eagle 实测：新建/粘贴/全选/重新加载/文件夹设置） */
-function pagedViewTarget(): 'trash' | 'search' | 'favorites' | 'folder' | 'main' {
-  if (filters.isTrashView.value) return 'trash'
-  if (filters.isSearchMode.value && data.usePagedSearch()) return 'search'
-  if (filters.tab.value.view === 'favorites' && data.usePagedFavorites()) return 'favorites'
-  if (
-    filters.activeFolderId.value &&
-    data.usePagedFolder()
-    // 「显示子文件夹内容」开启时文件夹池改为拍平取数（folderIds 下推），
-    // 翻页目标仍是同一文件夹池，不再排除（排除会把 load-more 错挂到主池）
-  ) {
-    return 'folder'
-  }
-  return 'main'
-}
-const hasMoreForView = computed(() => {
-  // 固定入口视图（未加标签/未分类/最近添加/最近查看）由独立池渲染（审查 P3-35）：
-  // 旧实现 hasMore 落到主池，滚动到底反复加载永不显示的页，纯浪费 IPC/CPU
-  const view = filters.tab.value.view
-  if (!filters.isTrashView.value && ['untagged', 'unsorted', 'recent', 'recents'].includes(view)) {
-    return false
-  }
-  const t = pagedViewTarget()
-  if (t === 'trash') return data.trashHasMore.value
-  if (t === 'search') return data.searchHasMore.value
-  if (t === 'favorites') return data.favoritesHasMore.value
-  if (t === 'folder') return data.folderHasMore.value
-  return data.mainHasMore.value
-})
-function onLoadMore(): void {
-  const t = pagedViewTarget()
-  if (t === 'trash') return data.loadMoreTrash()
-  if (t === 'search') return data.loadMoreSearch()
-  if (t === 'favorites') return data.loadMoreFavorites()
-  if (t === 'folder') return data.loadMoreFolder()
-  data.loadMoreMain()
-}
-
-/**
- * M3 视觉链入口门禁（D-017 教训的看图版）：位图素材只有「视觉模型已配置」才出现
- * AI 入口——未配置就维持不出现，模型看不到图还摆按钮就是在诱导瞎猜。
- * 有文字信号的素材（正文/OCR/纯文本）不受影响，仍走文本链；判定口径与
- * PhotoPreview 的 hasTextSignal 一致，主进程 suggestVisionMeta 里还有第二道闸。
- */
-function aiEntryVisible(ids: string[]): boolean {
-  const photos = byIds(ids)
-  if (!photos.some((p) => p.kind === 'image') || visionReady.value) return true
-  return photos.some(
-    (p) =>
-      p.kind === 'text' ||
-      isTextFile(p.fileName) ||
-      hasAiWorthyText(p.docText) ||
-      hasAiWorthyText(p.ocrText)
-  )
-}
-
-function byIds(ids: string[]): Photo[] {
-  return data.byIds(ids)
-}
 
 /** R3：检查器文件夹归属点击 → 跳到该文件夹视图 */
 function openFolderFromInspector(folderId: string): void {
@@ -656,157 +531,62 @@ function openFolderFromInspector(folderId: string): void {
   router.push('/photos').catch(() => {})
 }
 
+// ── 页面级交互处理器（实现见 photoIndexHandlers.ts） ──
+const {
+  handleDragPhotos,
+  loadRecentMenuKeys,
+  rememberMenuKey,
+  pagedViewTarget,
+  hasMoreForView,
+  onLoadMore,
+  aiEntryVisible,
+  byIds,
+  openFromDeepLink,
+  onPreviewFindSimilar,
+  onPreviewDelete,
+  onPreviewPhoto,
+  onOpenPhotoExternal,
+  onPreviewById,
+  onAddTag
+} = createPhotoIndexHandlers({
+  selectedIds,
+  data,
+  filters,
+  actions,
+  preview,
+  scan,
+  tabs,
+  router,
+  toast,
+  requestPrompt,
+  visionReady,
+  openFolderFromInspector
+})
+
 /** leaf://item/<id> · leaf://folder/<id>：冷启动（argv）与热启动（open-url）都汇到这一个回调。
  *  校验一律在跳之前做——链接是外部可控输入，id 查不到就是不在本库，不能拿它去猜路径 */
 useDeepLink((target) => void openFromDeepLink(target))
 
-async function openFromDeepLink(target: DeepLinkTarget): Promise<void> {
-  if (target.kind === 'folder') {
-    if (!data.folders.value.some((f) => f.id === target.id)) {
-      toast.warning('链接里的文件夹不在当前资源库')
-      return
-    }
-    openFolderFromInspector(target.id)
-    return
-  }
-  const photo = await window.api.photos.getById(target.id)
-  if (!photo) {
-    toast.warning('链接里的素材不在当前资源库')
-    return
-  }
-  router.push('/photos').catch(() => {})
-  onPreviewPhoto(photo)
-}
-
-function onPreviewFindSimilar(photoId: string): void {
-  void scan.handleFindSimilar(photoId)
-}
-
-/** 预览内移除：PhotoPreview 已确认过（文案含文件名），这里不再二次确认，
- *  且必须关掉预览——素材已离开展示池，留着会变成翻页两端都禁用、
- *  信息面板全是死数据的死角 */
-function onPreviewDelete(photoId: string): void {
-  preview.close()
-  actions.deleteIdsConfirmed([photoId])
-}
-
-/** 打开预览并记录「最近查看」（§3 L4 / §2.B 固定入口） */
-function onPreviewPhoto(photo: Photo): void {
-  preview.openPhoto(photo)
-  void data.setLastViewed(photo.id)
-  const query = tabs.active?.searchKeyword ?? ''
-  if (query.trim()) recordSearchClick(query, photo.id)
-}
-
-/** 设置页「操控·双击文件=在默认应用打开」：双击时改用系统默认应用 */
-function onOpenPhotoExternal(photo: Photo): void {
-  void window.api.system.openPath(photo.filePath).then((ok) => {
-    if (!ok) {
-      useToast().error('打开失败', { description: '文件不存在或已被移动' })
-    }
-  })
-}
-
-function onPreviewById(id: string): void {
-  preview.openById(id)
-  void data.setLastViewed(id)
-  const query = tabs.active?.searchKeyword ?? ''
-  if (query.trim()) recordSearchClick(query, id)
-}
-
-/** 网格浮层「添加标签」：仿右键菜单，对单张打开标签 prompt */
-function onAddTag(photo: Photo): void {
-  const ids = [photo.id]
-  requestPrompt({
-    title: '添加标签',
-    label: '标签名称',
-    initialValue: '',
-    confirmLabel: '添加',
-    onSubmit: async (tag) => {
-      await actions.addTagToMany(ids, tag)
-    }
-  })
-}
-
-// ── 键盘上下文 ──
-
-keyboard.bind({
+// ── 键盘上下文（实现见 photoIndexKeyboard.ts） ──
+bindPhotoIndexKeyboard({
+  keyboard,
   selectedIds,
   isSelectionMode,
   anyModalOpen,
-  // D-012：搜索框移入 TitleBar，⌘F/⌘J 直接聚焦其输入框
-  focusSearch: () => document.getElementById('library-search')?.focus(),
-  // 八轮：⌘⇧N 新增文件夹 / ⌘⇧T 标签筛选（Eagle keybinds）
-  createFolder: () => actions.createFolderInline(),
-  openTagFilter: () => filterBarRef.value?.openTagFilter(),
-  beginRename: () => {
-    if (selectedIds.value.length !== 1) return
-    const only = data.byIds(selectedIds.value)[0]
-    if (only) beginInlineRename(only)
-  },
-  toggleAdvancedMode: () => {
-    inspectorExpanded.value = !inspectorExpanded.value
-  },
+  actions,
+  data,
+  filters,
+  filterBarRef,
+  beginInlineRename,
+  inspectorExpanded,
   toggleGrayscale,
-  // 十八轮 P3 F5：简报模式——预览已开则切换；未开则用选中项/导航项打开预览并进入简报
-  isBriefMode: () => briefMode.value,
-  toggleBriefMode: () => {
-    if (previewPhoto.value) {
-      briefMode.value = !briefMode.value
-      return
-    }
-    const targetId =
-      selectedIds.value.length === 1 ? selectedIds.value[0] : keyboard.navActiveId.value
-    if (targetId) {
-      const p = data.byIds([targetId])[0]
-      if (p) {
-        briefMode.value = true
-        onPreviewPhoto(p)
-      }
-    }
-  },
-  duplicateSelected: () => {
-    if (selectedIds.value.length !== 1) return
-    void window.api.photos.duplicate(selectedIds.value[0]).then((created) => {
-      void loadAll()
-      useToast().success('已创建副本', { description: created.fileName })
-    })
-  },
-  copyPath: () => {
-    void window.api.photos
-      .copyText(
-        data
-          .byIds(selectedIds.value)
-          .map((p) => p.filePath)
-          .join('\n')
-      )
-      .then(() => useToast().success('已复制文件路径'))
-  },
-  // 对齐菜单「复制文件 ⌘C」：原文件进系统剪贴板（Finder 可粘贴）
-  copyFiles: () => {
-    void (async () => {
-      const paths = data.byIds(selectedIds.value).map((p) => p.filePath)
-      const ok = await window.api.photos.copyToClipboard(paths)
-      if (ok) {
-        useToast().success(`已复制 ${paths.length} 个文件`, { description: '可在 Finder 粘贴' })
-      } else {
-        useToast().error('复制失败', { description: '文件不存在或已被移动' })
-      }
-    })()
-  },
-  scrollToPhoto: (id) => {
-    // H-01：虚拟网格/列表下目标可能不在 DOM；先交给当前布局滚动到目标行
-    if (photoGridRef.value?.scrollToPhoto) {
-      photoGridRef.value.scrollToPhoto(id)
-      return
-    }
-    if (photoListRef.value?.scrollToPhoto) {
-      photoListRef.value.scrollToPhoto(id)
-      return
-    }
-    document.querySelector(`[data-photo-id="${id}"]`)?.scrollIntoView({ block: 'nearest' })
-  },
-  selectMaybeAll: () => selectAll(filters.flatDisplayPhotos.value.map((p) => p.id))
+  briefMode,
+  previewPhoto,
+  onPreviewPhoto,
+  loadAll: () => loadAll(),
+  photoGridRef,
+  photoListRef,
+  selectAll
 })
 
 function anyModalOpen(): boolean {
@@ -822,51 +602,6 @@ function anyModalOpen(): boolean {
   )
 }
 
-// 视图切换：清空瞬态（选择/预览/键盘高亮）──
-
-watch(
-  () => tabs.activeView,
-  () => {
-    selectedIds.value = []
-    isSelectionMode.value = false
-    preview.close()
-    briefMode.value = false
-    keyboard.clearNav()
-  }
-)
-
-// 预览关闭时重置简报模式
-watch(previewPhoto, (p) => {
-  if (!p) briefMode.value = false
-})
-
-// 视图引用失效时由 store.invalidateViews 兜底回图库；
-// 这里保证当前视图标题随数据（文件夹/智能夹真名）同步
-watch(
-  () => [filters.activeFolder.value?.name, filters.activeSmartAlbum.value?.name],
-  () => {
-    const view = tabs.activeView
-    if (view.startsWith('folder:') && filters.activeFolder.value) {
-      tabs.syncTitle(filters.activeFolder.value.name)
-    } else if (view.startsWith('smart:') && filters.activeSmartAlbum.value) {
-      tabs.syncTitle(filters.activeSmartAlbum.value.name)
-    }
-  }
-)
-
-// ── 生命周期 ──
-
-/** R1：替换式选中（不翻转「选择模式」，对齐 Eagle 单击语义） */
-function replaceSelection(ids: string[]): void {
-  // 空白框选/点击、素材右键都会走到这里：卡片选中态让位于素材选择。
-  clearFolderCardSelection()
-  clearSelection()
-  for (const id of ids) handleSelectPhoto(id, true)
-  // 列表页的单击只走这条（网格走 click-select → 会更新高亮项）。不补上锚点的话，
-  // 刚点的那一行对 Enter / 空格完全不可见，键盘预览只能回到池首
-  keyboard.navActiveId.value = ids.length === 1 ? ids[0] : null
-}
-
 const loadAll = async (): Promise<void> => {
   await Promise.all([
     data.loadPhotos(),
@@ -876,14 +611,15 @@ const loadAll = async (): Promise<void> => {
   ])
 }
 
-let unbindKeyboard: (() => void) | null = null
-let unbindAiBatch: (() => void) | null = null
-let unbindProcessing: (() => void) | null = null
-let unbindViewWatcher: (() => void) | null = null
-let unbindDrag: (() => void) | null = null
-let unbindPaste: (() => void) | null = null
-// 十五轮 A1：存量回填（file_size/尺寸）完成 → 刷新，消除首启「0 KB / —」
-let unbindBackfilled: (() => void) | null = null
+const unbinds: PhotoIndexUnbinds = {
+  keyboard: null,
+  aiBatch: null,
+  processing: null,
+  viewWatcher: null,
+  drag: null,
+  paste: null,
+  backfilled: null
+}
 const refreshHandler = (): void => void data.loadPhotos()
 
 /** 十八轮 P3：已安装的第三方文件管理器（Eagle「打开文件所在的位置▸」等价） */
@@ -903,158 +639,50 @@ function clearSearchAndFilters(): void {
 onMounted(() => window.addEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
 onUnmounted(() => window.removeEventListener('leaf:open-duplicates', openDuplicatesFromHealth))
 
-/** G-01：命令面板的选中素材动作；选中集是页面级状态，只能在 index 里接 */
-/** E-19：命令面板的自然语言“找”只填搜索词，复用现有搜索/语义档 */
-function searchTextFromCommand(e: Event): void {
-  const text = e instanceof CustomEvent ? String(e.detail ?? '').trim() : ''
-  if (!text) return
-  filters.tab.value.searchKeyword = text
-  search.handleSearch(text)
-}
-
-function exportSelectedFromCommand(): void {
-  if (selectedIds.value.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  actions.exportSelected([...selectedIds.value])
-}
-
-function rateSelectedFromCommand(e: Event): void {
-  if (selectedIds.value.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  const rating = Number((e as CustomEvent<number>).detail)
-  if (!Number.isFinite(rating)) return
-  void actions.handleBatchUpdate([...selectedIds.value], { rating: rating > 0 ? rating : 0 })
-}
-
-/** G-01：命令面板批量收藏——全选已收藏则取消，否则统一收藏 */
-function toggleFavoriteSelectedFromCommand(): void {
-  const ids = [...selectedIds.value]
-  if (ids.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  const target = !data.byIds(ids).every((p) => p.isFavorite)
-  void actions.handleBatchUpdate(ids, { isFavorite: target })
-}
-
-/** G-01：命令面板批量加标签 */
-function addTagSelectedFromCommand(e?: Event): void {
-  const ids = [...selectedIds.value]
-  if (ids.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  const preset = e instanceof CustomEvent && typeof e.detail === 'string' ? e.detail.trim() : ''
-  requestPrompt({
-    title: `给 ${ids.length} 项添加标签`,
-    label: '标签名称',
-    initialValue: preset,
-    confirmLabel: '添加',
-    onSubmit: async (tag) => {
-      await actions.addTagToMany(ids, tag)
-    }
-  })
-}
-
-/** G-01：命令面板触发 AI 批量摘要（确认框在 useAiBatch 内） */
-function aiSummarySelectedFromCommand(): void {
-  const ids = [...selectedIds.value]
-  if (ids.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  void aiBatch.run(ids)
-}
-
-function moveSelectedFromCommand(): void {
-  if (selectedIds.value.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  folderModalOpen.value = true
-}
-
-function deleteSelectedFromCommand(): void {
-  if (selectedIds.value.length === 0) {
-    toast.info('先在网格里选中素材')
-    return
-  }
-  actions.handleDeleteIds([...selectedIds.value])
-}
-
-onMounted(() => {
-  window.addEventListener('leaf:search-text', searchTextFromCommand)
-  window.addEventListener('leaf:export-selected', exportSelectedFromCommand)
-  window.addEventListener('leaf:batch-rating', rateSelectedFromCommand)
-  window.addEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
-  window.addEventListener('leaf:batch-tag', addTagSelectedFromCommand)
-  window.addEventListener('leaf:ai-batch-summary', aiSummarySelectedFromCommand)
-  window.addEventListener('leaf:move-selected', moveSelectedFromCommand)
-  window.addEventListener('leaf:delete-selected', deleteSelectedFromCommand)
-})
-onUnmounted(() => {
-  window.removeEventListener('leaf:search-text', searchTextFromCommand)
-  window.removeEventListener('leaf:export-selected', exportSelectedFromCommand)
-  window.removeEventListener('leaf:batch-rating', rateSelectedFromCommand)
-  window.removeEventListener('leaf:toggle-favorite-selected', toggleFavoriteSelectedFromCommand)
-  window.removeEventListener('leaf:batch-tag', addTagSelectedFromCommand)
-  window.removeEventListener('leaf:ai-batch-summary', aiSummarySelectedFromCommand)
-  window.removeEventListener('leaf:move-selected', moveSelectedFromCommand)
-  window.removeEventListener('leaf:delete-selected', deleteSelectedFromCommand)
+// ── 命令面板 / 全局事件动作（实现见 photoIndexCommands.ts） ──
+const {
+  searchTextFromCommand,
+  exportSelectedFromCommand,
+  rateSelectedFromCommand,
+  toggleFavoriteSelectedFromCommand,
+  addTagSelectedFromCommand,
+  aiSummarySelectedFromCommand,
+  moveSelectedFromCommand,
+  deleteSelectedFromCommand
+} = createPhotoIndexCommands({
+  selectedIds,
+  toast,
+  actions,
+  data,
+  requestPrompt,
+  aiBatch,
+  folderModalOpen,
+  search,
+  filters,
+  tabs
 })
 
-onMounted(async () => {
-  unbindKeyboard = keyboard.bindWindow()
-  unbindAiBatch = aiBatch.bind()
-  unbindProcessing = bindProcessingProgress()
-  unbindViewWatcher = bindViewWatcher()
-  unbindDrag = photoImport.bindWindowDrag()
-  unbindPaste = photoImport.bindWindowPaste()
-  unbindBackfilled = window.api.photos.onBackfilled(() => void data.loadPhotos())
-  // 十五轮批6：布局弹层「刷新」按钮
-  window.addEventListener('leaf:refresh-photos', refreshHandler)
-  onUnmounted(() => window.removeEventListener('leaf:refresh-photos', refreshHandler))
-  void actions.refreshLockState()
-  void loadAll()
-  // 十八轮 P3：加载已安装的第三方文件管理器列表
-  try {
-    fileManagers.value = await window.api.system.listFileManagers()
-  } catch {
-    fileManagers.value = []
-  }
-  // M3：视觉打标入口门禁的数据源（失败按未配置处理，不阻塞首屏）
-  try {
-    visionReady.value = (await window.api.ai.config()).vision.configured
-  } catch {
-    visionReady.value = false
-  }
-})
-
-onUnmounted(() => {
-  unbindKeyboard?.()
-  unbindAiBatch?.()
-  unbindProcessing?.()
-  unbindViewWatcher?.()
-  unbindDrag?.()
-  unbindPaste?.()
-  unbindBackfilled?.()
-  search.dispose()
-  // 代码审查 P1：清空模块级单例的选择/弹窗状态，防跨路由残留
-  clearSelection()
-  for (const key of [
-    'tagManagerOpen',
-    'smartAlbumModalOpen',
-    'folderModalOpen',
-    'batchRenameOpen',
-    'bookmarkModalOpen',
-    'lockModalOpen'
-  ] as const) {
-    actions[key].value = false
-  }
+startPhotoIndexLifecycle({
+  unbinds,
+  keyboard,
+  aiBatch,
+  photoImport,
+  data,
+  actions,
+  loadAll,
+  fileManagers,
+  visionReady,
+  search,
+  clearSelection,
+  tabs,
+  selectedIds,
+  isSelectionMode,
+  preview,
+  briefMode,
+  filters,
+  refreshHandler,
+  bindProcessingProgress,
+  bindViewWatcher
 })
 
 const { openBlankContextMenu, openPhotoContextMenu } = usePhotoContextMenu({
@@ -1153,13 +781,13 @@ const { openBlankContextMenu, openPhotoContextMenu } = usePhotoContextMenu({
   toast,
   toggleFavoriteSelectedFromCommand,
   toggleGrayscale,
-  unbindAiBatch,
-  unbindBackfilled,
-  unbindDrag,
-  unbindKeyboard,
-  unbindPaste,
-  unbindProcessing,
-  unbindViewWatcher,
+  unbindAiBatch: unbinds.aiBatch,
+  unbindBackfilled: unbinds.backfilled,
+  unbindDrag: unbinds.drag,
+  unbindKeyboard: unbinds.keyboard,
+  unbindPaste: unbinds.paste,
+  unbindProcessing: unbinds.processing,
+  unbindViewWatcher: unbinds.viewWatcher,
   visionReady,
   wallpaper
 })
