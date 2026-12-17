@@ -10,6 +10,11 @@ import { bookmarkTitleOf, type SelectionCapabilities } from '@shared/assetVisual
 import { useToast } from '@composables/useToast'
 import { getInstalledFontFamilies, isFamilyInstalled } from '../../utils/installedFonts'
 import { fmtDuration } from './components/photoInspectorHelpers'
+import { useDialogs } from './composables/useDialogs'
+
+/** 批量动作单次上限：避免一次打开过多浏览器标签页/系统字体安装窗口。 */
+export const BULK_OPEN_BOOKMARK_LIMIT = 10
+export const BULK_INSTALL_FONT_LIMIT = 5
 
 /** 按选择集能力构建类型专属菜单项（调用方负责在非空时补分隔线）。 */
 export function buildTypeSpecificMenuItems(
@@ -45,16 +50,22 @@ export function buildTypeSpecificMenuItems(
       { key: 'copy-font-info', label: '复制字体信息', icon: 'context-menu/ic-filter-item-note' }
     )
   } else if (multi && caps.allFonts) {
-    items.push({
-      key: 'copy-font-infos',
-      label: `复制字体信息（${photos.length} 项）`,
-      icon: 'context-menu/ic-filter-item-note'
-    })
+    items.push(
+      { key: 'install-fonts', label: `安装字体（${photos.length} 项）`, icon: 'ic_download' },
+      {
+        key: 'copy-font-infos',
+        label: `复制字体信息（${photos.length} 项）`,
+        icon: 'context-menu/ic-filter-item-note'
+      }
+    )
   }
 
   if (caps.singleBookmark && single) {
     if (single.sourceUrl) {
-      items.push({ key: 'open-bookmark', label: '打开来源链接', icon: 'ic_earth' })
+      items.push(
+        { key: 'open-bookmark', label: '打开来源链接', icon: 'ic_earth' },
+        { key: 'copy-bookmark-url', label: '复制来源链接', icon: 'ic-link' }
+      )
     }
     items.push({
       key: 'copy-bookmark-title',
@@ -62,6 +73,14 @@ export function buildTypeSpecificMenuItems(
       icon: 'context-menu/ic-filter-item-note'
     })
   } else if (multi && caps.allBookmarks) {
+    const withUrl = photos.filter((p) => Boolean(p.sourceUrl)).length
+    if (withUrl > 0) {
+      items.push({
+        key: 'open-bookmark-links',
+        label: `打开来源链接（${withUrl} 项）`,
+        icon: 'ic_earth'
+      })
+    }
     items.push({
       key: 'copy-bookmark-titles',
       label: `复制书签标题（${photos.length} 项）`,
@@ -227,6 +246,41 @@ export async function handleTypeSpecificMenuAction(ctx: TypeActionContext): Prom
     if (!ok) toast.error('打开字体文件失败', { description: '文件不存在或已被移动' })
     return true
   }
+  if (key === 'install-fonts') {
+    const targets = photos.slice(0, BULK_INSTALL_FONT_LIMIT)
+    const skipped = photos.length - targets.length
+    const body = [
+      `将依次打开 ${targets.length} 个字体文件，由系统字体查看器/安装器处理。`,
+      skipped > 0
+        ? `已选 ${photos.length} 个字体，为避免一次弹出过多系统窗口，本次最多安装前 ${BULK_INSTALL_FONT_LIMIT} 个（跳过 ${skipped} 个）。`
+        : `单次最多安装 ${BULK_INSTALL_FONT_LIMIT} 个，避免一次弹出过多系统窗口。`
+    ].join('\n\n')
+    useDialogs().requestConfirm(
+      '批量安装字体',
+      body,
+      `安装 ${targets.length} 个`,
+      async () => {
+        let failed = 0
+        for (const target of targets) {
+          const ok = await window.api.system.openPath(target.filePath)
+          if (!ok) failed++
+        }
+        const opened = targets.length - failed
+        if (failed > 0) {
+          toast.warning(`已打开 ${opened} 个字体文件`, {
+            description: `${failed} 个无法打开${skipped > 0 ? `，另有 ${skipped} 个超出单次上限` : ''}`
+          })
+        } else if (skipped > 0) {
+          toast.success(`已打开 ${opened} 个字体文件`, {
+            description: `另有 ${skipped} 个超出单次上限未安装`
+          })
+        } else {
+          toast.success(`已打开 ${opened} 个字体文件`)
+        }
+      }
+    )
+    return true
+  }
   if (key === 'copy-font-info') {
     const families = await getInstalledFontFamilies()
     const lines = await readFontInfoLines(photo, families)
@@ -271,10 +325,54 @@ export async function handleTypeSpecificMenuAction(ctx: TypeActionContext): Prom
     }
     return true
   }
+  if (key === 'copy-bookmark-url') {
+    if (photo.sourceUrl) {
+      await window.api.photos.copyText(photo.sourceUrl)
+      toast.success('已复制来源链接', { description: photo.sourceUrl })
+    } else {
+      toast.warning('暂无来源链接', { description: '该素材没有可复制的来源链接' })
+    }
+    return true
+  }
   if (key === 'copy-bookmark-title') {
     const title = bookmarkTitleOf(photo.fileName)
     await window.api.photos.copyText(title)
     toast.success('已复制书签标题', { description: title })
+    return true
+  }
+  if (key === 'open-bookmark-links') {
+    const targets = photos.filter((p): p is Photo & { sourceUrl: string } => Boolean(p.sourceUrl))
+    if (targets.length === 0) {
+      toast.warning('没有可打开的书签链接', { description: '所选书签均无来源链接' })
+      return true
+    }
+    const opened = targets.slice(0, BULK_OPEN_BOOKMARK_LIMIT)
+    const skipped = targets.length - opened.length
+    const body = [
+      `将依次在默认浏览器打开 ${opened.length} 个书签链接。`,
+      skipped > 0
+        ? `已选 ${targets.length} 个带来源链接的书签，为避免一次打开过多标签页，本次最多打开前 ${BULK_OPEN_BOOKMARK_LIMIT} 个（跳过 ${skipped} 个）。`
+        : `单次最多打开 ${BULK_OPEN_BOOKMARK_LIMIT} 个，避免一次打开过多标签页。`
+    ].join('\n\n')
+    useDialogs().requestConfirm('批量打开书签链接', body, `打开 ${opened.length} 个`, async () => {
+      let failed = 0
+      for (const target of opened) {
+        const ok = await window.api.system.openExternal(target.sourceUrl)
+        if (!ok) failed++
+      }
+      const okCount = opened.length - failed
+      if (failed > 0) {
+        toast.warning(`已打开 ${okCount} 个书签链接`, {
+          description: `${failed} 个打开失败${skipped > 0 ? `，另有 ${skipped} 个超出单次上限` : ''}`
+        })
+      } else if (skipped > 0) {
+        toast.success(`已打开 ${okCount} 个书签链接`, {
+          description: `另有 ${skipped} 个超出单次上限未打开`
+        })
+      } else {
+        toast.success(`已打开 ${okCount} 个书签链接`)
+      }
+    })
     return true
   }
   if (key === 'copy-bookmark-titles') {

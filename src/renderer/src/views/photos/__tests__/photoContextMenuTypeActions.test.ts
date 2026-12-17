@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Photo } from '../../../types/photo'
 import { selectionCapabilitiesOf } from '@shared/assetVisuals'
 import { useToast } from '@composables/useToast'
+import { useDialogs } from '../composables/useDialogs'
 import {
+  BULK_INSTALL_FONT_LIMIT,
+  BULK_OPEN_BOOKMARK_LIMIT,
   buildTypeSpecificMenuItems,
   handleTypeSpecificMenuAction
 } from '../photoContextMenuTypeActions'
@@ -43,7 +46,11 @@ describe('photoContextMenuTypeActions · 菜单构建', () => {
       kind: 'bookmark',
       sourceUrl: 'https://example.com/'
     })
-    expect(itemsFor([bookmark]).map((i) => i.key)).toEqual(['open-bookmark', 'copy-bookmark-title'])
+    expect(itemsFor([bookmark]).map((i) => i.key)).toEqual([
+      'open-bookmark',
+      'copy-bookmark-url',
+      'copy-bookmark-title'
+    ])
 
     const doc = makePhoto({ id: 'd.docx', docText: '正文' })
     expect(itemsFor([doc]).map((i) => i.key)).toEqual(['copy-doc-text', 'extract-doc-text'])
@@ -60,11 +67,15 @@ describe('photoContextMenuTypeActions · 菜单构建', () => {
 
     const f1 = makePhoto({ id: 'f1.ttf', kind: 'font' })
     const f2 = makePhoto({ id: 'f2.ttf', kind: 'font' })
-    expect(itemsFor([f1, f2]).map((i) => i.key)).toEqual(['copy-font-infos'])
+    expect(itemsFor([f1, f2]).map((i) => i.key)).toEqual(['install-fonts', 'copy-font-infos'])
 
     const b1 = makePhoto({ id: 'b1.png', kind: 'bookmark' })
     const b2 = makePhoto({ id: 'b2.png', kind: 'bookmark' })
     expect(itemsFor([b1, b2]).map((i) => i.key)).toEqual(['copy-bookmark-titles'])
+    const b3 = makePhoto({ id: 'b3.png', kind: 'bookmark', sourceUrl: 'https://example.com/' })
+    const withUrl = itemsFor([b3, b2])
+    expect(withUrl.map((i) => i.key)).toEqual(['open-bookmark-links', 'copy-bookmark-titles'])
+    expect(withUrl[0]).toMatchObject({ label: '打开来源链接（1 项）' })
 
     const d1 = makePhoto({ id: 'd1.docx', docText: '一' })
     const d2 = makePhoto({ id: 'd2.docx', docText: '二' })
@@ -84,17 +95,22 @@ describe('photoContextMenuTypeActions · 动作分发', () => {
   const copyText = vi.fn(async () => true)
   const retryAnalysis = vi.fn(async (): Promise<{ ok: boolean; error?: string }> => ({ ok: true }))
   const setDocTextEnabled = vi.fn(async () => ({ enabled: true, pending: 0, pendingTotal: 0 }))
+  const openPath = vi.fn(async () => true)
+  const openExternal = vi.fn(async () => true)
 
   beforeEach(() => {
     copyText.mockClear()
     retryAnalysis.mockClear()
     setDocTextEnabled.mockClear()
+    openPath.mockClear()
+    openExternal.mockClear()
     useToast().items.splice(0)
+    useDialogs().pendingConfirm.value = null
     Object.defineProperty(window, 'api', {
       configurable: true,
       value: {
         photos: { copyText, retryAnalysis, setDocTextEnabled },
-        system: { openPath: vi.fn(async () => true) }
+        system: { openPath, openExternal }
       }
     })
   })
@@ -124,6 +140,72 @@ describe('photoContextMenuTypeActions · 动作分发', () => {
       onPreviewPhoto: vi.fn()
     })
     expect(copyText).toHaveBeenCalledWith('a1.wav\t0:07')
+  })
+
+  it('单选书签可复制来源链接', async () => {
+    const bookmark = makePhoto({
+      id: 'b.png',
+      kind: 'bookmark',
+      sourceUrl: 'https://example.com/'
+    })
+    await handleTypeSpecificMenuAction({
+      key: 'copy-bookmark-url',
+      photos: [bookmark],
+      photo: bookmark,
+      loadAll: vi.fn(),
+      onPreviewPhoto: vi.fn()
+    })
+    expect(copyText).toHaveBeenCalledWith('https://example.com/')
+    expect(useToast().items.some((t) => t.title === '已复制来源链接')).toBe(true)
+  })
+
+  it('多选批量打开书签先确认，并限制单次打开数量', async () => {
+    const bookmarks = Array.from({ length: BULK_OPEN_BOOKMARK_LIMIT + 2 }, (_, i) =>
+      makePhoto({
+        id: `b${i}.png`,
+        kind: 'bookmark',
+        sourceUrl: `https://example.com/${i}`
+      })
+    )
+    const handled = await handleTypeSpecificMenuAction({
+      key: 'open-bookmark-links',
+      photos: bookmarks,
+      photo: bookmarks[0],
+      loadAll: vi.fn(),
+      onPreviewPhoto: vi.fn()
+    })
+    expect(handled).toBe(true)
+    expect(openExternal).not.toHaveBeenCalled()
+    const confirm = useDialogs().pendingConfirm.value
+    expect(confirm?.title).toBe('批量打开书签链接')
+    expect(confirm?.confirmLabel).toBe(`打开 ${BULK_OPEN_BOOKMARK_LIMIT} 个`)
+    expect(confirm?.body).toContain(`打开 ${BULK_OPEN_BOOKMARK_LIMIT} 个书签链接`)
+    expect(confirm?.body).toContain(`最多打开前 ${BULK_OPEN_BOOKMARK_LIMIT} 个`)
+    await useDialogs().runConfirmed()
+    expect(openExternal).toHaveBeenCalledTimes(BULK_OPEN_BOOKMARK_LIMIT)
+    expect(useToast().items.some((t) => t.title.includes('已打开'))).toBe(true)
+  })
+
+  it('多选批量安装字体先确认，并限制单次打开的字体文件数', async () => {
+    const fonts = Array.from({ length: BULK_INSTALL_FONT_LIMIT + 2 }, (_, i) =>
+      makePhoto({ id: `f${i}.ttf`, kind: 'font' })
+    )
+    await handleTypeSpecificMenuAction({
+      key: 'install-fonts',
+      photos: fonts,
+      photo: fonts[0],
+      loadAll: vi.fn(),
+      onPreviewPhoto: vi.fn()
+    })
+    expect(openPath).not.toHaveBeenCalled()
+    const confirm = useDialogs().pendingConfirm.value
+    expect(confirm?.title).toBe('批量安装字体')
+    expect(confirm?.confirmLabel).toBe(`安装 ${BULK_INSTALL_FONT_LIMIT} 个`)
+    expect(confirm?.body).toContain(`打开 ${BULK_INSTALL_FONT_LIMIT} 个字体文件`)
+    expect(confirm?.body).toContain(`最多安装前 ${BULK_INSTALL_FONT_LIMIT} 个`)
+    await useDialogs().runConfirmed()
+    expect(openPath).toHaveBeenCalledTimes(BULK_INSTALL_FONT_LIMIT)
+    expect(useToast().items.some((t) => t.title.includes('已打开'))).toBe(true)
   })
 
   it('批量复制书签标题逐行输出清理后的标题', async () => {

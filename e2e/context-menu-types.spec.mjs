@@ -3,6 +3,7 @@
  *
  * 验证 0d226f4 / d78e0c3 / 78385bc 三条提交构成的完整口径：
  * - 单选音频/字体/书签/Office 只显示自己的专属动作；PDF 不显示 Office 动作；
+ * - 书签支持复制来源链接；多选字体/书签的批量安装与批量打开先走确认框并提示上限；
  * - 文档正文抽取未开启时提供「启用并重试」，开启后正文可复制；
  * - 同类型多选出现批量复制动作（时长/字体信息/书签标题/文档正文）与批量提取；
  * - 混合类型多选不出现任何类型专属一次性动作。
@@ -218,7 +219,11 @@ test('单选类型裁剪、正文启用引导与纯类型多选批量动作', as
     // ── 3. 单选书签：专属动作 + 清理后的标题 ──
     const bookmarkMenu = await rightClickCard(page, '示例书签')
     expect(bookmarkMenu).toContain('打开来源链接')
+    expect(bookmarkMenu).toContain('复制来源链接')
     expect(bookmarkMenu).toContain('复制书签标题')
+    await clickMenuItem(page, '复制来源链接')
+    expect(await clipboardText(page)).toBe('https://example.com/')
+    await rightClickCard(page, '示例书签')
     await clickMenuItem(page, '复制书签标题')
     expect(await clipboardText(page)).toBe('示例书签')
     await closeMenu(page)
@@ -275,7 +280,14 @@ test('单选类型裁剪、正文启用引导与纯类型多选批量动作', as
     if (fontSrc) {
       await selectCards(page, 'ProbeSans.ttf', 'ProbeSerif.ttf')
       const fontMultiMenu = await rightClickCard(page, 'ProbeSerif.ttf')
+      expect(fontMultiMenu).toContain('安装字体（2 项）')
       expect(fontMultiMenu).toContain('复制字体信息（2 项）')
+      await clickMenuItem(page, '安装字体（2 项）')
+      await expect(page.getByText('批量安装字体', { exact: true })).toBeVisible()
+      await expect(page.getByText(/单次最多安装 5 个/)).toBeVisible()
+      await page.getByRole('button', { name: '取消' }).click()
+      await page.waitForTimeout(200)
+      await rightClickCard(page, 'ProbeSerif.ttf')
       await clickMenuItem(page, '复制字体信息（2 项）')
       const fontBlocks = await clipboardText(page)
       expect(fontBlocks).toContain('ProbeSans.ttf')
@@ -286,7 +298,14 @@ test('单选类型裁剪、正文启用引导与纯类型多选批量动作', as
 
     await selectCards(page, '示例书签', '第二书签')
     const bookmarkMultiMenu = await rightClickCard(page, '第二书签')
+    expect(bookmarkMultiMenu).toContain('打开来源链接（2 项）')
     expect(bookmarkMultiMenu).toContain('复制书签标题（2 项）')
+    await clickMenuItem(page, '打开来源链接（2 项）')
+    await expect(page.getByText('批量打开书签链接', { exact: true })).toBeVisible()
+    await expect(page.getByText(/单次最多打开 10 个/)).toBeVisible()
+    await page.getByRole('button', { name: '取消' }).click()
+    await page.waitForTimeout(200)
+    await rightClickCard(page, '第二书签')
     await clickMenuItem(page, '复制书签标题（2 项）')
     expect(await clipboardText(page)).toBe('示例书签\n第二书签')
     await closeMenu(page)
@@ -334,6 +353,7 @@ test('单选类型裁剪、正文启用引导与纯类型多选批量动作', as
       '安装字体',
       '复制字体信息',
       '打开来源链接',
+      '复制来源链接',
       '复制书签标题',
       '复制文档正文',
       '提取文档正文'
