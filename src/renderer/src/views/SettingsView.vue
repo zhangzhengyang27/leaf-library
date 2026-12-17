@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { currentLocale, setLocale, type LocaleCode } from '@renderer/i18n'
 import AppIcon from '@components/AppIcon.vue'
 import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { useToast } from '@composables/useToast'
 import { useTheme } from '../composables/useTheme'
 import { usePhotoActions } from './photos/composables/usePhotoActions'
-import type { UpdateEvent } from '../types/update'
 import { useSettingsNav } from './settings/useSettingsNav'
 import { useSettingsPreferences } from './settings/useSettingsPreferences'
 import { useSettingsStorage } from './settings/useSettingsStorage'
@@ -396,37 +394,15 @@ function onSaveSettings(): void {
   useToast().success('设置已保存', { description: 'Leaf 的设置为即改即存' })
 }
 
+// prettier-ignore
 const { loadInitialData } = useSettingsViewLifecycle({
-  loadVectorStatus,
-  loadDescPolicy,
-  loadTagPolicy,
-  loadUpdateChannel,
-  loadGlobalShortcuts,
-  loadAppShortcuts,
-  loadPerfStats,
-  loadFfmpegInfo,
-  setUpdateUnsubscriber,
-  updateStatus,
-  updateError,
-  updateVersion,
-  updateProgress,
-  attachSettingsEsc,
-  loadClipConfig,
-  loadWatchedFolders,
-  loadClipboardWatch,
-  loadOcrStatus,
-  loadDocTextStatus,
-  loadBackupConfig,
-  loadSnapshotEstimate,
-  loadScreenshotSettings,
-  loadCrashSettings,
-  loadPlugins,
-  loadAiConfig,
-  appVersion,
-  systemInfo,
-  telemetryMode,
-  stopVectorTimer,
-  detachSettingsEsc,
+  loadVectorStatus, loadDescPolicy, loadTagPolicy, loadUpdateChannel,
+  loadGlobalShortcuts, loadAppShortcuts, loadPerfStats, loadFfmpegInfo,
+  setUpdateUnsubscriber, updateStatus, updateError, updateVersion, updateProgress,
+  attachSettingsEsc, loadClipConfig, loadWatchedFolders, loadClipboardWatch,
+  loadOcrStatus, loadDocTextStatus, loadBackupConfig, loadSnapshotEstimate,
+  loadScreenshotSettings, loadCrashSettings, loadPlugins, loadAiConfig,
+  appVersion, systemInfo, telemetryMode, stopVectorTimer, detachSettingsEsc,
   disposeUpdateSubscriber
 })
 
