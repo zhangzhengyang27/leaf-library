@@ -514,11 +514,11 @@ Eagle 的右栏是固定宽度，所以「加宽」本来就不是对齐目标�
 `scripts/_probes/smart-album-regex-bench.mjs` 属一次性不进 git，下表数字为裁决权威，
 场景口径已列全可随时复测）**：
 
-| 场景 | UDF 下推 | 全量取出+JS 过滤 | 结论 |
-| --- | --- | --- | --- |
-| A · 只取 id 纯过滤（5 万行） | 8.7–12.3 ms | 7.2–8.2 ms | 量级相同，纯过滤 JS 略快（内存库转输出便宜） |
-| B · 真实形态：宽行 14 列 + ORDER BY + LIMIT 200（5 万行） | 9.0–13.7 ms | 29.9–30.7 ms | JS 慢 **2.2–3.4 倍** |
-| B 同场景（20 万行） | 36.4–48.6 ms | 191.6–200.8 ms | JS 慢 **3.9–5.4 倍**，随库规模线性恶化 |
+| 场景                                                      | UDF 下推     | 全量取出+JS 过滤 | 结论                                         |
+| --------------------------------------------------------- | ------------ | ---------------- | -------------------------------------------- |
+| A · 只取 id 纯过滤（5 万行）                              | 8.7–12.3 ms  | 7.2–8.2 ms       | 量级相同，纯过滤 JS 略快（内存库转输出便宜） |
+| B · 真实形态：宽行 14 列 + ORDER BY + LIMIT 200（5 万行） | 9.0–13.7 ms  | 29.9–30.7 ms     | JS 慢 **2.2–3.4 倍**                         |
+| B 同场景（20 万行）                                       | 36.4–48.6 ms | 191.6–200.8 ms   | JS 慢 **3.9–5.4 倍**，随库规模线性恶化       |
 
 JS 路径的成本是**固定的全量宽行转输出**（分页/排序被迫整体上移到应用层），库越大越亏；
 UDF 每行回调 ~0.2µs 恒定（约为内建 LIKE 参照 1.8–3ms 的 3–5 倍，绝对值可忽略）。
@@ -731,3 +731,27 @@ MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏�
 `useLibraryPanel.ts`、`useSettingsPreferences.ts`、`SettingsView.vue`、
 `LibraryHealthModal.vue`、`OperationHistoryModal.vue`、`stats/index.vue`、新增
 `views/tools/**`（23 个工具面板）、`docs/TOOLS.md`。
+
+## Decision-031 · 媒体处理工具薄封装既有开源引擎，产物落库内 converted/ 不覆盖原文件
+
+**日期**：2026-12-18
+
+**决策**：工具箱新增「图片处理」「音视频处理」两个分类共 8 个工具（图片压缩、图片尺寸调整、
+隐私与元数据清理、视频压缩、音频转码、视频提取音频、视频截帧、视频转 GIF）。
+不引入新依赖、不自研编解码：图片复用 `sharp`，音视频复用 `@ffmpeg-installer/ffmpeg`。
+主进程新增 `MediaToolService`（纯文件处理 + 可单测参数构造器）与 `photoMediaToolsIpc`；
+IPC 只接收库内 UUID 与严格 zod 参数，产物统一落 `activeSubdir('converted')`、
+`uniqueFilePath` 防重名、`photoRepository.addPhoto` 入库并送 `AssetProcessingService.enqueue`。
+
+- 图片统一先 `rotate()` 烘焙 EXIF 方向再缩放/重编码，Sharp 默认不保留 metadata，从而剥离
+  EXIF/GPS/XMP/IPTC；音视频隐私清理用 `-map_metadata -1 -map_chapters -1 -c copy` 无损重封装。
+- 当前为阻塞式批处理，不提供进度事件/取消；逐条隔离失败，返回 `processed/failed/skipped` 摘要。
+
+**理由**：用户明确要求优先复用 GitHub 开源方案、尽量不自研编解码或基础算法；`sharp` 与
+FFmpeg 已是项目依赖并被缩略图/视频链路使用，薄封装改动面小、无需新增安装包或数据库迁移。
+产物作为新素材入库而非覆盖原文件，避免不可逆破坏并自动进入现有缩略图/元数据处理队列。
+
+**影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolService.ts`、
+`src/main/ipc/photoMediaToolsIpc.ts`、`photosSchemas.ts`、`photos.ts`、preload
+`mediaTools`、`views/tools/toolCatalog.ts`、`useMediaTools.ts`、`ImageToolPanel.vue`、
+`MediaToolPanel.vue`、`ToolPanelHost.vue`、相关单测与 `docs/TOOLS.md`。

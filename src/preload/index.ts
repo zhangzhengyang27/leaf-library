@@ -659,6 +659,18 @@ const api: API = {
     }
   },
   // ── 截图：主流程 API ──
+  // 媒体工具箱：图片压缩/尺寸/隐私清理、音视频压缩/转码/抽帧/GIF（产物入库为新素材）
+  mediaTools: {
+    compressImages: (ids, opts) => ipcRenderer.invoke('photos:compressImages', ids, opts),
+    resizeImages: (ids, opts) => ipcRenderer.invoke('photos:resizeImages', ids, opts),
+    cleanPrivateMetadata: (ids) => ipcRenderer.invoke('photos:cleanPrivateMetadata', ids),
+    compressVideos: (ids, opts) => ipcRenderer.invoke('photos:compressVideos', ids, opts),
+    transcodeAudio: (ids, opts) => ipcRenderer.invoke('photos:transcodeAudio', ids, opts),
+    extractAudioFromVideos: (ids, opts) =>
+      ipcRenderer.invoke('photos:extractAudioFromVideos', ids, opts),
+    extractVideoFrames: (ids, opts) => ipcRenderer.invoke('photos:extractVideoFrames', ids, opts),
+    convertVideosToGif: (ids, opts) => ipcRenderer.invoke('photos:convertVideosToGif', ids, opts)
+  },
   screenshot: {
     save: (req) => ipcRenderer.invoke('screenshot.save', req),
     getSettings: () => ipcRenderer.invoke('screenshot.settings.get'),

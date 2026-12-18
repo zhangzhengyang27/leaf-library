@@ -1,22 +1,27 @@
 /**
  * 工具箱页 (/tools) 真机 e2e：
  * 左侧栏入口 → 深链接面板（体检 / 插件 / 内嵌设置 / 开发脚本）→
- * 收藏与最近使用持久化 → Ctrl+K 命令直达。
+ * 收藏与最近使用持久化 → Ctrl+K 命令直达 → 媒体工具面板与真机执行。
  */
+/* eslint-disable @typescript-eslint/explicit-function-return-type -- .mjs 无法写 TS 返回类型 */
 import { test, expect } from 'playwright/test'
 import { _electron as electron } from 'playwright'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 const ROOT = join(__dirname, '..')
 const MAIN_ENTRY = join(ROOT, 'out/main/index.js')
+const require = createRequire(import.meta.url)
 
 let app = null
 let userDataDir = null
+let sourcesDir = null
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无法写 TS 返回类型
 const getMainWindow = async () => {
@@ -41,6 +46,45 @@ test.beforeAll(async () => {
   userDataDir = mkdtempSync(join(tmpdir(), 'leaf-e2e-tools-'))
   const libraryDir = join(userDataDir, 'lib')
   mkdirSync(join(libraryDir, 'images'), { recursive: true })
+  sourcesDir = join(userDataDir, 'sources')
+  mkdirSync(sourcesDir, { recursive: true })
+  // 生成媒体工具箱真机执行用样本：一张 PNG + 一段 1 秒 MP4（内置 FFmpeg 合成，不依赖外部素材）
+  const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path
+  execFileSync(ffmpegPath, [
+    '-y',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=orange:s=160x120:d=1:r=10',
+    '-frames:v',
+    '1',
+    join(sourcesDir, 'sample.png')
+  ])
+  execFileSync(ffmpegPath, [
+    '-y',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=blue:s=160x120:d=1:r=10',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=440:duration=1',
+    '-shortest',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    join(sourcesDir, 'sample.mp4')
+  ])
   writeFileSync(
     join(userDataDir, 'libraries.json'),
     JSON.stringify({
@@ -148,6 +192,127 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   await expect(win.locator('header h1').first()).toHaveText('标签管理')
   await expect(win.locator('button[title="新建标签"]')).toBeVisible()
   await expect(win.getByText('没有标签')).toBeVisible({ timeout: 10000 })
+
+  // 媒体工具面板：图片处理与音视频处理分类
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=image-compress'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('图片压缩')
+  await expect(win.getByRole('button', { name: '压缩并生成副本' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=image-resize'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('图片尺寸调整')
+  await expect(win.getByRole('button', { name: '调整尺寸并生成副本' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=privacy-clean'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('隐私与元数据清理')
+  await expect(win.getByRole('button', { name: '清理并生成副本' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=video-compress'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('视频压缩')
+  await expect(win.getByRole('button', { name: '压缩并生成副本' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=audio-convert'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('音频转码')
+  await expect(win.getByRole('button', { name: '转码并生成副本' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=extract-audio'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('视频提取音频')
+  await expect(win.getByRole('button', { name: '提取音频', exact: true })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=extract-frame'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('视频截帧')
+  await expect(win.getByRole('button', { name: '截取画面' })).toBeVisible()
+
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=video-to-gif'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('视频转 GIF')
+  await expect(win.getByRole('button', { name: '生成 GIF' })).toBeVisible()
+})
+
+test('工具箱媒体处理：图片压缩与视频截帧真机执行并入库', async () => {
+  test.setTimeout(120_000)
+  const win = await getMainWindow()
+  await win.evaluate(
+    async (paths) => await window.api.photos.importPaths(paths),
+    [join(sourcesDir, 'sample.png'), join(sourcesDir, 'sample.mp4')]
+  )
+  await win.reload()
+  await win.waitForFunction(() => !!document.querySelector('#app .LeafAppShell'), undefined, {
+    timeout: 30000
+  })
+  await win.evaluate(() => {
+    location.hash = '#/photos'
+  })
+  await win.waitForFunction(
+    () => document.querySelectorAll('[data-photo-id]').length >= 2,
+    undefined,
+    {
+      timeout: 20000
+    }
+  )
+
+  const cardByText = (text) => win.locator('[data-photo-id]').filter({ hasText: text }).first()
+
+  // 图片压缩：右键卡片会走 replaceSelection 选中该素材；关闭右键菜单后进入工具页
+  await cardByText('sample.png').click({ button: 'right' })
+  await win.keyboard.press('Escape')
+  await win.waitForTimeout(250)
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=image-compress'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('图片压缩')
+  await expect(win.getByText('可处理 1 项')).toBeVisible({ timeout: 5000 })
+  const compressBtn = win.getByRole('button', { name: '压缩并生成副本' })
+  await expect(compressBtn).toBeEnabled({ timeout: 10000 })
+  await compressBtn.click()
+  const result1 = win.locator('[data-testid="media-tool-result"]')
+  await expect(result1).toContainText('已生成 1 个副本', { timeout: 30000 })
+  await expect(result1).toContainText('sample-compressed.png')
+
+  const convertedDir = join(userDataDir, 'lib', 'converted')
+  expect(existsSync(convertedDir)).toBe(true)
+  expect(readdirSync(convertedDir).some((name) => name.startsWith('sample-compressed'))).toBe(true)
+
+  // 视频截帧
+  await win.evaluate(() => {
+    location.hash = '#/photos'
+  })
+  await win.waitForFunction(
+    () => document.querySelectorAll('[data-photo-id]').length >= 2,
+    undefined,
+    {
+      timeout: 15000
+    }
+  )
+  await cardByText('sample.mp4').click({ button: 'right' })
+  await win.keyboard.press('Escape')
+  await win.waitForTimeout(250)
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=extract-frame'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('视频截帧')
+  await expect(win.getByText('可处理 1 项')).toBeVisible({ timeout: 5000 })
+  const frameBtn = win.getByRole('button', { name: '截取画面' })
+  await expect(frameBtn).toBeEnabled({ timeout: 10000 })
+  await frameBtn.click()
+  const result2 = win.locator('[data-testid="media-tool-result"]')
+  await expect(result2).toContainText('已生成 1 个副本', { timeout: 30000 })
+  await expect(result2).toContainText('sample-frame.jpg')
+  expect(readdirSync(convertedDir).some((name) => name.endsWith('.jpg'))).toBe(true)
 })
 
 test('工具箱：收藏与最近使用持久化、Ctrl+K 直达', async () => {

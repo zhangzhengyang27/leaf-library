@@ -683,7 +683,8 @@ startPhotoIndexLifecycle({
   filters,
   refreshHandler,
   bindProcessingProgress,
-  bindViewWatcher
+  bindViewWatcher,
+  currentRoutePath: () => router.currentRoute.value.path
 })
 
 const { openBlankContextMenu, openPhotoContextMenu } = usePhotoContextMenu({

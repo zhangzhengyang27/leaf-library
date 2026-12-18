@@ -2,6 +2,15 @@ import type { VideoShot, TranscriptResult, AnnotationWriteResult, Photo } from '
 import type { VectorStatus } from '@shared/vectorTypes'
 import type { AnnotationInput } from '@shared/annotations'
 import type { PhotoAnnotation } from '@shared/annotations'
+import type {
+  AudioTranscodeOptions,
+  FrameExtractOptions,
+  ImageCompressOptions,
+  ImageResizeOptions,
+  MediaToolBatchResult,
+  VideoCompressOptions,
+  VideoGifOptions
+} from '@shared/mediaTools'
 
 export interface MediaAPI {
   vectors: {
@@ -70,6 +79,20 @@ export interface MediaAPI {
   search: {
     segmentWords: (query: string) => Promise<string[]>
     segmentStatus: () => Promise<{ active: boolean; engine: string; error: string }>
+  }
+  // 媒体工具箱：产物一律落库内 converted/ 并作为新素材入库，原文件不动
+  mediaTools: {
+    compressImages: (ids: string[], opts: ImageCompressOptions) => Promise<MediaToolBatchResult>
+    resizeImages: (ids: string[], opts: ImageResizeOptions) => Promise<MediaToolBatchResult>
+    cleanPrivateMetadata: (ids: string[]) => Promise<MediaToolBatchResult>
+    compressVideos: (ids: string[], opts: VideoCompressOptions) => Promise<MediaToolBatchResult>
+    transcodeAudio: (ids: string[], opts: AudioTranscodeOptions) => Promise<MediaToolBatchResult>
+    extractAudioFromVideos: (
+      ids: string[],
+      opts: AudioTranscodeOptions
+    ) => Promise<MediaToolBatchResult>
+    extractVideoFrames: (ids: string[], opts: FrameExtractOptions) => Promise<MediaToolBatchResult>
+    convertVideosToGif: (ids: string[], opts: VideoGifOptions) => Promise<MediaToolBatchResult>
   }
   // 通知相关 API
 }

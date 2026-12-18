@@ -14,6 +14,7 @@ import {
 import { createPhotoIpcCore } from './photoIpcCore'
 import { createPhotoIpcManage } from './photoIpcManage'
 import { createPhotoIpcTools } from './photoIpcTools'
+import { createPhotoMediaToolsIpc } from './photoMediaToolsIpc'
 
 export type { ImportCounters }
 
@@ -42,6 +43,7 @@ export function registerPhotoIpcHandlers(
     }),
     ...createPhotoIpcManage({ photoStore, getAssetProcessing }),
     ...createPhotoIpcTools({ photoStore, getAssetProcessing, getMainWindow }),
+    ...createPhotoMediaToolsIpc({ photoStore, getAssetProcessing }),
     ...createPhotoExportIpc({ getMainWindow, photoStore })
   })
 

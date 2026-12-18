@@ -105,6 +105,63 @@ describe('I-07 · IPC schema 校验', () => {
     }
   })
 
+  it('媒体工具箱：只收库内 uuid 与严格参数对象，越界/未知字段/路径拒绝', () => {
+    const validCompress = { format: 'webp', quality: 80, maxEdge: 1920 }
+    expect(
+      validateIpcArgs('photos:compressImages', PHOTO_IPC_SCHEMAS.compressImages, [
+        [id],
+        validCompress
+      ])
+    ).toEqual([[id], validCompress])
+    expect(
+      validateIpcArgs('photos:cleanPrivateMetadata', PHOTO_IPC_SCHEMAS.cleanPrivateMetadata, [[id]])
+    ).toEqual([[id]])
+    expect(
+      validateIpcArgs('photos:convertVideosToGif', PHOTO_IPC_SCHEMAS.convertVideosToGif, [
+        [id],
+        { fps: 12, width: 480, startSeconds: 0, durationSeconds: 5 }
+      ])
+    ).toHaveLength(2)
+
+    // 不接受任意路径 / 非 uuid
+    expect(() =>
+      validateIpcArgs('photos:cleanPrivateMetadata', PHOTO_IPC_SCHEMAS.cleanPrivateMetadata, [
+        ['C:/secret/a.jpg']
+      ])
+    ).toThrow(IpcValidationError)
+    // 越界与未知字段
+    expect(() =>
+      validateIpcArgs('photos:compressImages', PHOTO_IPC_SCHEMAS.compressImages, [
+        [id],
+        { ...validCompress, quality: 101 }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:compressImages', PHOTO_IPC_SCHEMAS.compressImages, [
+        [id],
+        { ...validCompress, outPath: 'x.webp' }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:compressVideos', PHOTO_IPC_SCHEMAS.compressVideos, [
+        [id],
+        { codec: 'av1', crf: 23 }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:extractVideoFrames', PHOTO_IPC_SCHEMAS.extractVideoFrames, [
+        [id],
+        { timeSeconds: -1, format: 'jpg' }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:convertVideosToGif', PHOTO_IPC_SCHEMAS.convertVideosToGif, [
+        [id],
+        { fps: 10, width: 480, durationSeconds: 61 }
+      ])
+    ).toThrow(IpcValidationError)
+  })
+
   it('高危通道覆盖数不少于 10 个', () => {
     expect(Object.keys(PHOTO_IPC_SCHEMAS).length).toBeGreaterThanOrEqual(10)
   })

@@ -114,5 +114,76 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
   lockSetPassword: z.tuple([z.string().min(1).max(256), z.string().max(256).optional()]),
   lockVerify: z.tuple([z.string().max(256)]),
   lockClear: z.tuple([z.string().max(256)]),
-  lockLock: z.tuple([])
+  lockLock: z.tuple([]),
+
+  // 媒体工具箱（图片/音视频处理）：只传库内 id 与结构化参数，产物落库内 converted/
+  compressImages: z.tuple([
+    ids,
+    z
+      .object({
+        format: z.enum(['keep', 'webp', 'avif', 'jpg']),
+        quality: z.number().int().min(1).max(100),
+        maxEdge: z.number().int().min(16).max(20000).optional()
+      })
+      .strict()
+  ]),
+  resizeImages: z.tuple([
+    ids,
+    z
+      .object({
+        mode: z.enum(['max-edge', 'percent']),
+        value: z.number().finite().min(1).max(20000),
+        allowUpscale: z.boolean().optional()
+      })
+      .strict()
+  ]),
+  cleanPrivateMetadata: z.tuple([ids]),
+  compressVideos: z.tuple([
+    ids,
+    z
+      .object({
+        codec: z.enum(['h264', 'hevc', 'vp9']),
+        crf: z.number().int().min(12).max(40),
+        maxHeight: z.number().int().min(120).max(4320).nullable().optional()
+      })
+      .strict()
+  ]),
+  transcodeAudio: z.tuple([
+    ids,
+    z
+      .object({
+        format: z.enum(['mp3', 'm4a', 'flac', 'wav', 'ogg']),
+        bitrateKbps: z.number().int().min(32).max(512).optional()
+      })
+      .strict()
+  ]),
+  extractAudioFromVideos: z.tuple([
+    ids,
+    z
+      .object({
+        format: z.enum(['mp3', 'm4a', 'wav']),
+        bitrateKbps: z.number().int().min(32).max(512).optional()
+      })
+      .strict()
+  ]),
+  extractVideoFrames: z.tuple([
+    ids,
+    z
+      .object({
+        timeSeconds: z.number().finite().min(0).max(86400),
+        format: z.enum(['png', 'jpg'])
+      })
+      .strict()
+  ]),
+  convertVideosToGif: z.tuple([
+    ids,
+    z
+      .object({
+        fps: z.number().int().min(1).max(30),
+        width: z.number().int().min(120).max(1280),
+        startSeconds: z.number().finite().min(0).max(86400).optional(),
+        durationSeconds: z.number().finite().min(0.2).max(60)
+      })
+      .strict()
+  ])
 }

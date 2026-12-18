@@ -4,7 +4,8 @@
  * 工具页内所有能力都从这里注册：左栏导航、搜索、深链接（/tools?tool=...）
  * 与面板挂载共用同一份定义，避免入口和实际面板各维护一份清单。
  */
-export type ToolCategoryId = 'organize' | 'capture' | 'intelligence' | 'system' | 'developer'
+export type ToolCategoryId =
+  'organize' | 'image' | 'media' | 'capture' | 'intelligence' | 'system' | 'developer'
 
 export type ToolId =
   | 'duplicates'
@@ -19,6 +20,14 @@ export type ToolId =
   | 'export'
   | 'metadata'
   | 'backup'
+  | 'image-compress'
+  | 'image-resize'
+  | 'privacy-clean'
+  | 'video-compress'
+  | 'audio-convert'
+  | 'extract-audio'
+  | 'extract-frame'
+  | 'video-to-gif'
   | 'screenshot'
   | 'bookmark'
   | 'clip'
@@ -50,6 +59,8 @@ export interface ToolDefinition {
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: 'organize', label: '整理与维护', description: '查重、体检、批量处理与备份' },
+  { id: 'image', label: '图片处理', description: '压缩、调尺寸与隐私元数据清理' },
+  { id: 'media', label: '音视频处理', description: '视频压缩、音频转码、截帧与 GIF' },
   { id: 'capture', label: '采集与集成', description: '截图、书签、剪藏与自动导入' },
   { id: 'intelligence', label: '智能与扩展', description: 'AI 模型、任务与插件' },
   { id: 'system', label: '数据与系统', description: '统计、迁移与操作历史' },
@@ -145,6 +156,74 @@ export const TOOLS: ToolDefinition[] = [
     category: 'organize',
     icon: 'ic-file-archive',
     keywords: ['备份', '恢复', '快照', '数据库', 'backup']
+  },
+
+  // ── 图片处理 ──
+  {
+    id: 'image-compress',
+    name: '图片压缩',
+    description: '批量压缩选中图片，可转 WebP / AVIF / JPG 并限制最长边，产物入库为新素材',
+    category: 'image',
+    icon: 'ic-plugin-type-image',
+    keywords: ['图片', '压缩', 'webp', 'avif', '质量', 'sharp', 'compress', 'image']
+  },
+  {
+    id: 'image-resize',
+    name: '图片尺寸调整',
+    description: '按最长边或百分比批量缩放图片尺寸，保持宽高比与原格式',
+    category: 'image',
+    icon: 'ic-file-image',
+    keywords: ['图片', '尺寸', '缩放', '分辨率', 'resize', 'scale']
+  },
+  {
+    id: 'privacy-clean',
+    name: '隐私与元数据清理',
+    description: '清除图片 EXIF / GPS 等信息，或无损重封装音视频丢弃容器元数据与章节',
+    category: 'image',
+    icon: 'ic-lock',
+    keywords: ['隐私', 'exif', 'gps', '元数据', 'metadata', '清理', '脱敏', 'privacy']
+  },
+
+  // ── 音视频处理 ──
+  {
+    id: 'video-compress',
+    name: '视频压缩',
+    description: '用 FFmpeg 将选中视频重编码为 H.264 / H.265 / VP9，可调 CRF 与最大高度',
+    category: 'media',
+    icon: 'ic_video',
+    keywords: ['视频', '压缩', 'ffmpeg', 'h264', 'h265', 'vp9', 'crf', 'video', 'compress']
+  },
+  {
+    id: 'audio-convert',
+    name: '音频转码',
+    description: '将选中音频在 MP3 / M4A / FLAC / WAV / OGG 之间互转，可调码率',
+    category: 'media',
+    icon: 'ic-file-audio',
+    keywords: ['音频', '转码', 'mp3', 'flac', 'wav', 'ogg', 'm4a', 'audio', 'convert']
+  },
+  {
+    id: 'extract-audio',
+    name: '视频提取音频',
+    description: '从选中视频提取音轨并输出 MP3 / M4A / WAV 音频素材',
+    category: 'media',
+    icon: 'ic-file-audio',
+    keywords: ['提取', '音频', '音轨', '视频', 'mp3', 'extract', 'audio']
+  },
+  {
+    id: 'extract-frame',
+    name: '视频截帧',
+    description: '在指定时间点从视频截取一帧，输出 PNG / JPG 图片素材',
+    category: 'media',
+    icon: 'ic-file-image',
+    keywords: ['视频', '截帧', '封面', '截图', 'frame', 'thumbnail']
+  },
+  {
+    id: 'video-to-gif',
+    name: '视频转 GIF',
+    description: '截取视频片段并转换为 GIF 动图，可调帧率、宽度与时长',
+    category: 'media',
+    icon: 'ic-file-video',
+    keywords: ['视频', 'gif', '动图', '转换', 'ffmpeg']
   },
 
   // ── 采集与集成 ──

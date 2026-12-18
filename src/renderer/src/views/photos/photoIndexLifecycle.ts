@@ -46,6 +46,8 @@ export interface PhotoIndexLifecycleDeps {
   refreshHandler: () => void
   bindProcessingProgress: () => () => void
   bindViewWatcher: () => () => void
+  /** 卸载时当前路由路径；进入 /tools 时保留选择，供工具箱「依赖当前选择」的工具使用 */
+  currentRoutePath?: () => string
 }
 
 export function startPhotoIndexLifecycle(deps: PhotoIndexLifecycleDeps): void {
@@ -69,7 +71,8 @@ export function startPhotoIndexLifecycle(deps: PhotoIndexLifecycleDeps): void {
     filters,
     refreshHandler,
     bindProcessingProgress,
-    bindViewWatcher
+    bindViewWatcher,
+    currentRoutePath
   } = deps
 
   // 视图切换：清空瞬态（选择/预览/键盘高亮）
@@ -135,7 +138,9 @@ export function startPhotoIndexLifecycle(deps: PhotoIndexLifecycleDeps): void {
     unbinds.paste?.()
     unbinds.backfilled?.()
     search.dispose()
-    clearSelection()
+    // 进入工具箱时保留选中素材（批量重命名/格式转换/媒体处理等工具依赖当前选择）；
+    // 离开素材视图到其它页面仍按原口径清理瞬态。
+    if (!currentRoutePath?.().startsWith('/tools')) clearSelection()
     for (const key of [
       'tagManagerOpen',
       'smartAlbumModalOpen',

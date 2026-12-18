@@ -18,6 +18,8 @@ import BookmarkToolPanel from './BookmarkToolPanel.vue'
 import DeveloperScriptsPanel from './DeveloperScriptsPanel.vue'
 import DuplicateToolPanel from './DuplicateToolPanel.vue'
 import EagleToolPanel from './EagleToolPanel.vue'
+import ImageToolPanel from './ImageToolPanel.vue'
+import MediaToolPanel from './MediaToolPanel.vue'
 import MetadataToolPanel from './MetadataToolPanel.vue'
 import MigrationToolPanel from './MigrationToolPanel.vue'
 import SelectionActionPanel from './SelectionActionPanel.vue'
@@ -49,7 +51,15 @@ const CUSTOM_PANELS: Partial<Record<ToolId, Component>> = {
   bookmark: BookmarkToolPanel,
   eagle: EagleToolPanel,
   migration: MigrationToolPanel,
-  scripts: DeveloperScriptsPanel
+  scripts: DeveloperScriptsPanel,
+  'image-compress': ImageToolPanel,
+  'image-resize': ImageToolPanel,
+  'privacy-clean': ImageToolPanel,
+  'video-compress': MediaToolPanel,
+  'audio-convert': MediaToolPanel,
+  'extract-audio': MediaToolPanel,
+  'extract-frame': MediaToolPanel,
+  'video-to-gif': MediaToolPanel
 }
 
 const customPanel = computed<Component | null>(() => {
@@ -61,7 +71,15 @@ const customPanelProps = computed<Record<string, unknown>>(() => {
   if (
     props.tool.id === 'batch-rename' ||
     props.tool.id === 'convert' ||
-    props.tool.id === 'export'
+    props.tool.id === 'export' ||
+    props.tool.id === 'image-compress' ||
+    props.tool.id === 'image-resize' ||
+    props.tool.id === 'privacy-clean' ||
+    props.tool.id === 'video-compress' ||
+    props.tool.id === 'audio-convert' ||
+    props.tool.id === 'extract-audio' ||
+    props.tool.id === 'extract-frame' ||
+    props.tool.id === 'video-to-gif'
   ) {
     return { kind: props.tool.id }
   }
