@@ -34,7 +34,7 @@
             @click="preset = p.value"
           >
             <span class="block text-xs font-medium text-fg-primary">{{ p.label }}</span>
-            <span class="mt-0.5 block text-[10px] leading-4 text-fg-tertiary">{{ p.hint }}</span>
+            <span class="mt-0.5 block text-3xs leading-4 text-fg-tertiary">{{ p.hint }}</span>
           </NButton>
         </div>
       </div>
@@ -46,13 +46,13 @@
         <p class="text-xs font-medium text-fg-primary">分享页保护（可选）</p>
 
         <div>
-          <label class="mb-1 block text-[11px] text-fg-muted" for="share-password">访问密码</label>
+          <label class="mb-1 block text-2xs text-fg-muted" for="share-password">访问密码</label>
           <div class="flex gap-2">
             <NInput
               v-model:value="sharePassword"
               :type="sharePasswordVisible ? 'text' : 'password'"
               placeholder="留空则不设密码"
-              class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+              class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
               :input-props="{
                 id: 'share-password',
                 autocomplete: 'new-password',
@@ -60,17 +60,17 @@
               }"
             />
             <NButton
-              class="rounded-md border border-line-default px-2 text-[11px] text-fg-secondary hover:bg-surface-hover"
+              class="rounded-md border border-line-default px-2 text-2xs text-fg-secondary hover:bg-surface-hover"
               @click="sharePasswordVisible = !sharePasswordVisible"
             >
               {{ sharePasswordVisible ? '隐藏' : '显示' }}
             </NButton>
           </div>
-          <p v-if="passwordError" class="mt-1 text-[10px] text-danger">密码至少 4 位，或留空。</p>
+          <p v-if="passwordError" class="mt-1 text-3xs text-danger">密码至少 4 位，或留空。</p>
         </div>
 
         <div>
-          <label class="mb-1 block text-[11px] text-fg-muted" for="share-expiry">有效期</label>
+          <label class="mb-1 block text-2xs text-fg-muted" for="share-expiry">有效期</label>
           <NSelect
             id="share-expiry"
             v-model:value="shareExpiryDays"
@@ -86,7 +86,7 @@
         </div>
 
         <div>
-          <label class="mb-1 block text-[11px] text-fg-muted" for="share-watermark">图片水印</label>
+          <label class="mb-1 block text-2xs text-fg-muted" for="share-watermark">图片水印</label>
           <NInput
             v-model:value="shareWatermark"
             placeholder="如：客户预览 · 请勿外传"
@@ -95,7 +95,7 @@
           />
         </div>
 
-        <p class="text-[10px] leading-4 text-fg-tertiary">
+        <p class="text-3xs leading-4 text-fg-tertiary">
           密码、有效期和水印只限制分享页展示，图片文件本身未加密；需要真正的访问控制请用服务端。
         </p>
       </div>
@@ -128,7 +128,7 @@
         </div>
       </div>
 
-      <p class="rounded-md bg-surface-hover px-3 py-2 text-[11px] leading-5 text-fg-tertiary">
+      <p class="rounded-md bg-surface-hover px-3 py-2 text-2xs leading-5 text-fg-tertiary">
         <template v-if="preset === 'delivery'">
           交付包会额外写入 <code>manifest.csv</code> 与 <code>manifest.json</code>
           （文件名、尺寸、标签、评分、备注、拍摄时间），客户拿到即可对账。

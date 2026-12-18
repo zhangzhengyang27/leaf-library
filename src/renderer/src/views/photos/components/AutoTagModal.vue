@@ -23,7 +23,7 @@
         <label class="mb-1 block text-xs text-fg-muted">文件夹名称</label>
         <NInput
           v-model:value="name"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary"
           @keyup.enter="save"
         />
       </div>
@@ -54,7 +54,7 @@
               ref="inputRef"
               v-model:value="query"
               placeholder="添加标签"
-              class="h-6 min-w-[120px] flex-1 bg-transparent text-sm text-fg-primary placeholder:text-fg-muted focus:outline-none"
+              class="h-6 min-w-[120px] flex-1 bg-transparent text-sm text-fg-primary"
               @keydown.enter.prevent="commitQuery"
               @keydown.backspace="onBackspace"
             />
@@ -83,7 +83,7 @@
             </NButton>
           </div>
         </div>
-        <p class="mt-1 text-[11px] leading-relaxed text-fg-muted">
+        <p class="mt-1 text-2xs leading-relaxed text-fg-muted">
           归入此文件夹的素材将自动打上这些标签；保存时也会应用到文件夹内现有素材。
         </p>
       </div>

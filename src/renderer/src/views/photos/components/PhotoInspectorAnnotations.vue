@@ -6,7 +6,7 @@
       <span class="flex-1" />
       <NButton
         v-if="annotations.length"
-        class="text-[11px] text-fg-muted hover:text-fg-primary"
+        class="text-2xs text-fg-muted hover:text-fg-primary"
         title="导出当前素材标注 JSON"
         @click="exportAnnotations('json')"
       >
@@ -14,7 +14,7 @@
       </NButton>
       <NButton
         v-if="annotations.length"
-        class="text-[11px] text-fg-muted hover:text-fg-primary"
+        class="text-2xs text-fg-muted hover:text-fg-primary"
         title="导出当前素材标注 CSV"
         @click="exportAnnotations('csv')"
       >
@@ -30,7 +30,7 @@
         v-for="a in annotations"
         :key="a.id"
         :data-annotation-id="a.id"
-        class="flex items-start gap-1.5 rounded px-0.5 py-0.5 text-[11px] text-fg-secondary transition-colors duration-fast"
+        class="flex items-start gap-1.5 rounded px-0.5 py-0.5 text-2xs text-fg-secondary transition-colors duration-fast"
         :class="focusedAnnotationId === a.id ? 'bg-surface-hover text-fg-primary' : ''"
         @mouseenter="setAnnotationFocus(a.id)"
         @mouseleave="clearAnnotationFocus()"
@@ -38,7 +38,7 @@
       >
         <span
           v-if="annotationStamp(a)"
-          class="shrink-0 rounded bg-surface-hover px-1 font-mono text-[10px]"
+          class="shrink-0 rounded bg-surface-hover px-1 font-mono text-3xs"
           >{{ annotationStamp(a) }}</span
         >
         <span class="min-w-0 flex-1 break-words">{{ a.body }}</span>
@@ -54,10 +54,10 @@
     <NInput
       v-model:value="annotationDraft"
       placeholder="写一条标注，回车保存"
-      class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
+      class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary dark:bg-surface-0"
       @keyup.enter="addAnnotation"
     />
-    <p v-if="annotationError" class="mt-1 text-[11px] text-danger">{{ annotationError }}</p>
+    <p v-if="annotationError" class="mt-1 text-2xs text-danger">{{ annotationError }}</p>
   </div>
 </template>
 

@@ -350,7 +350,7 @@ function onNativePick(e: Event): void {
       <NInput
         v-model:value="hexInput"
         placeholder="#FF0000"
-        class="min-w-0 flex-1 bg-transparent text-xs text-fg-primary uppercase placeholder:text-fg-muted focus:outline-none"
+        class="min-w-0 flex-1 bg-transparent text-xs text-fg-primary uppercase"
         :input-props="{ 'aria-label': 'HEX 颜色值', spellcheck: 'false' }"
       />
       <NButton
@@ -371,7 +371,7 @@ function onNativePick(e: Event): void {
       <NButton
         v-for="m in MATCH_MODES"
         :key="m.key"
-        class="rounded px-2 py-0.5 text-[11px] transition-colors"
+        class="rounded px-2 py-0.5 text-2xs transition-colors"
         :class="
           matchMode === m.key
             ? 'bg-brand-500 text-white'
@@ -383,7 +383,7 @@ function onNativePick(e: Event): void {
       </NButton>
     </div>
     <label v-if="matchMode === 'close'" class="mt-1.5 block">
-      <span class="flex items-center justify-between text-[10px] text-fg-muted">
+      <span class="flex items-center justify-between text-3xs text-fg-muted">
         <span>准确度</span>
         <span>色差 ≤ {{ accuracyToMaxDelta(accuracy) }}</span>
       </span>
@@ -401,14 +401,14 @@ function onNativePick(e: Event): void {
     <div v-if="matchMode === 'close'" class="mt-1.5 rounded-md bg-surface-1 px-1.5 py-1">
       <div class="flex items-center gap-1">
         <NButton
-          class="rounded px-1.5 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-2"
+          class="rounded px-1.5 py-0.5 text-3xs text-fg-secondary hover:bg-surface-2"
           title="把当前取色加入辅色，最多 8 色"
           @click="addCurrentColor"
         >
           ＋ 辅色
         </NButton>
         <NButton
-          class="rounded px-1.5 py-0.5 text-[10px] hover:bg-surface-2"
+          class="rounded px-1.5 py-0.5 text-3xs hover:bg-surface-2"
           :class="
             excludeColors.some((c) => c.toUpperCase() === currentHex.toUpperCase())
               ? 'text-red-500'
@@ -421,7 +421,7 @@ function onNativePick(e: Event): void {
         </NButton>
         <label
           v-if="extraColors.length > 0"
-          class="ml-auto flex items-center gap-1 text-[10px] text-fg-muted"
+          class="ml-auto flex items-center gap-1 text-3xs text-fg-muted"
         >
           <NCheckbox v-model:checked="matchAll" />
           全部命中
@@ -431,7 +431,7 @@ function onNativePick(e: Event): void {
         <span
           v-for="c in extraColors"
           :key="c"
-          class="inline-flex items-center gap-0.5 rounded-full border border-line-strong py-0.5 pl-1 pr-0.5 text-[10px] text-fg-secondary"
+          class="inline-flex items-center gap-0.5 rounded-full border border-line-strong py-0.5 pl-1 pr-0.5 text-3xs text-fg-secondary"
         >
           <span
             class="size-2.5 rounded-full border border-black/10"
@@ -451,7 +451,7 @@ function onNativePick(e: Event): void {
         <span
           v-for="c in excludeColors"
           :key="`ex-${c}`"
-          class="inline-flex items-center gap-0.5 rounded-full border border-red-400/40 py-0.5 pl-1 pr-1.5 text-[10px] text-red-500"
+          class="inline-flex items-center gap-0.5 rounded-full border border-red-400/40 py-0.5 pl-1 pr-1.5 text-3xs text-red-500"
           title="排除色"
         >
           <span
@@ -464,7 +464,7 @@ function onNativePick(e: Event): void {
     </div>
 
     <!-- 当前生效条件 -->
-    <p class="mt-1.5 px-0.5 text-[10px] text-fg-muted">
+    <p class="mt-1.5 px-0.5 text-3xs text-fg-muted">
       {{
         tabs.active.colorClose
           ? `按近似色筛选：主色 ${tabs.active.colorClose.hex}${

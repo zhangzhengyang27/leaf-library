@@ -23,7 +23,7 @@
         <NInput
           v-model:value="name"
           placeholder="例如：大尺寸截图、五星级照片..."
-          class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+          class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
         />
       </div>
 
@@ -45,7 +45,7 @@
           class="w-full"
           @update:value="(v: string) => (parentAlbumId = v === '__root__' ? null : v)"
         />
-        <p v-if="parentAlbumId" class="mt-1 text-[11px] text-fg-muted">
+        <p v-if="parentAlbumId" class="mt-1 text-2xs text-fg-muted">
           该夹将嵌套在父级之下：需要同时满足父级（及其全部上级）的规则才会命中。
         </p>
       </div>
@@ -219,7 +219,7 @@
       />
       <!-- ── D-022 条件组（形状 v2），实现见 SmartAlbumGroupEditor.vue ── -->
       <SmartAlbumGroupEditor :groups="groups" :row-regex-error="rowRegexError" />
-      <p v-if="unownedLabels.length > 0" class="mb-2 text-[11px] text-warning-500">
+      <p v-if="unownedLabels.length > 0" class="mb-2 text-2xs text-warning-500">
         这条还带着编辑器暂不支持编辑的条件，将原样保留：{{ unownedLabels.join('、') }}
       </p>
 

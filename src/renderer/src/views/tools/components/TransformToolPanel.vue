@@ -135,16 +135,16 @@ function runAction(action: TransformAction): void {
         </NButton>
       </div>
 
-      <p v-if="processing" class="mt-3 text-[11px] text-fg-secondary">
+      <p v-if="processing" class="mt-3 text-2xs text-fg-secondary">
         正在处理 {{ progress }} / {{ editablePhotos.length }} 张…
       </p>
-      <p v-else-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+      <p v-else-if="selectedCount === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
         该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中图片，再回到工具箱执行。
       </p>
-      <p v-else-if="editablePhotos.length === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+      <p v-else-if="editablePhotos.length === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
         当前选中的素材都不支持就地旋转 / 翻转；可先用「格式转换」转成 JPG / PNG / WebP 再处理。
       </p>
-      <p v-else class="mt-3 text-[11px] leading-5 text-fg-tertiary">
+      <p v-else class="mt-3 text-2xs leading-5 text-fg-tertiary">
         将处理 {{ editablePhotos.length }} 张图片；每张执行前会确认作用范围。
       </p>
     </section>

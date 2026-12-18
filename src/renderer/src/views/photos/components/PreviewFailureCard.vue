@@ -4,7 +4,7 @@
   >
     <div class="text-sm font-medium text-fg-primary">{{ title }}</div>
     <p class="mt-1 text-xs leading-5 text-fg-secondary">{{ reason }}</p>
-    <p class="mt-1 truncate text-[11px] text-fg-muted" :title="filePath">
+    <p class="mt-1 truncate text-2xs text-fg-muted" :title="filePath">
       {{ fileName ? `${fileName} · ` : '' }}{{ filePath }}
     </p>
     <div class="mt-3 flex flex-wrap gap-2">

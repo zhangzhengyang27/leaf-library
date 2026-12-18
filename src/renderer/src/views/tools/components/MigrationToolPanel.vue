@@ -46,7 +46,7 @@ const PHASE_LABEL: Record<string, string> = {
           <span class="w-20 shrink-0 text-xs text-fg-muted">新库名称</span>
           <NInput
             v-model:value="migrationName"
-            class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+            class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary"
             :input-props="{ 'aria-label': '新库名称' }"
           />
         </div>
@@ -67,17 +67,17 @@ const PHASE_LABEL: Record<string, string> = {
       </div>
 
       <div v-if="migrationProgress" class="mt-4">
-        <div class="mb-1 flex items-center justify-between text-[11px] text-fg-secondary">
+        <div class="mb-1 flex items-center justify-between text-2xs text-fg-secondary">
           <span>{{ PHASE_LABEL[migrationProgress.phase] ?? migrationProgress.phase }}</span>
           <span>{{ migrationPercent() }}%</span>
         </div>
         <NProgress type="line" :percentage="migrationPercent()" />
-        <p v-if="migrationProgress.file" class="mt-1 truncate text-[10px] text-fg-muted">
+        <p v-if="migrationProgress.file" class="mt-1 truncate text-3xs text-fg-muted">
           {{ migrationProgress.file }}
         </p>
       </div>
 
-      <p v-if="migrationMsg" class="mt-4 whitespace-pre-wrap text-[11px] text-fg-secondary">
+      <p v-if="migrationMsg" class="mt-4 whitespace-pre-wrap text-2xs text-fg-secondary">
         {{ migrationMsg }}
       </p>
     </section>

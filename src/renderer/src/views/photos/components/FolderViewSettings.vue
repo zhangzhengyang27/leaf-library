@@ -106,7 +106,7 @@ const selCls =
           <NButton
             v-for="st in TRI_STATES"
             :key="st.value"
-            class="px-2 py-0.5 text-[11px] transition-colors"
+            class="px-2 py-0.5 text-2xs transition-colors"
             :class="
               (v.display[d.key] ?? 0) === st.value
                 ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400'

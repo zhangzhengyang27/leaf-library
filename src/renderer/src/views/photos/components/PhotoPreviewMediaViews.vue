@@ -49,7 +49,7 @@
         />
         <span
           v-else
-          class="flex h-12 w-20 items-center justify-center bg-white/10 text-[10px] text-white/60"
+          class="flex h-12 w-20 items-center justify-center bg-white/10 text-3xs text-white/60"
           >{{ shot.idx + 1 }}</span
         >
         <span
@@ -58,7 +58,7 @@
         >
       </NButton>
     </div>
-    <div v-else class="flex items-center gap-2 text-[11px] text-white/60">
+    <div v-else class="flex items-center gap-2 text-2xs text-white/60">
       <NButton
         class="rounded bg-white/10 px-2 py-1 hover:bg-white/20 disabled:cursor-wait disabled:opacity-50"
         :disabled="ctx.videoShotsBusy"
@@ -157,7 +157,7 @@
       "
       v-model:value="ctx.videoNoteDraft"
       data-video-note-editor
-      class="h-7 w-56 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
+      class="h-7 w-56 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none"
       placeholder="这条时间点记什么？"
       @keydown.enter.prevent="ctx.commitVideoNote"
       @keydown.esc.stop.prevent="ctx.videoNoteOpen = false"
@@ -216,7 +216,7 @@
         "
         v-model:value="ctx.audioNoteDraft"
         data-audio-note-editor
-        class="h-7 min-w-0 flex-1 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
+        class="h-7 min-w-0 flex-1 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none"
         placeholder="这条时间点记什么？"
         @keydown.enter.prevent="ctx.commitAudioNote"
         @keydown.esc.stop.prevent="ctx.audioNoteOpen = false"
@@ -241,17 +241,17 @@
       <p class="text-sm text-gray-300">{{ ctx.fontRealName ?? ctx.photo.fileName }}</p>
       <span
         v-if="ctx.fontInstalled === true"
-        class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300"
+        class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-3xs text-emerald-300"
         >已安装</span
       >
       <span
         v-else-if="ctx.fontInstalled === false"
-        class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300"
+        class="rounded-full bg-amber-500/15 px-2 py-0.5 text-3xs text-amber-300"
         >未安装</span
       >
       <NButton
         v-if="ctx.fontInstalled === false"
-        class="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-gray-300 hover:bg-white/10"
+        class="rounded-full border border-white/20 px-2 py-0.5 text-3xs text-gray-300 hover:bg-white/10"
         @click.stop="ctx.installFont"
       >
         安装字体
@@ -262,7 +262,7 @@
       <label
         v-for="axis in ctx.fontAxes"
         :key="axis.tag"
-        class="flex min-w-[180px] flex-1 items-center gap-2 text-[11px] text-gray-400"
+        class="flex min-w-[180px] flex-1 items-center gap-2 text-2xs text-gray-400"
       >
         <span class="w-16 shrink-0 truncate" :title="`${axis.name} (${axis.tag})`">
           {{ axis.name }}
@@ -280,13 +280,13 @@
         </span>
       </label>
       <NButton
-        class="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-gray-300 hover:bg-white/10"
+        class="rounded-full border border-white/20 px-2 py-0.5 text-3xs text-gray-300 hover:bg-white/10"
         @click.stop="ctx.resetFontAxes"
       >
         重置轴
       </NButton>
     </div>
-    <div class="mb-5 flex flex-wrap items-center gap-2 text-[11px]">
+    <div class="mb-5 flex flex-wrap items-center gap-2 text-2xs">
       <NInput
         v-model:value="ctx.fontSampleText"
         class="min-w-[220px] flex-1"
@@ -325,7 +325,7 @@
       <NButton
         v-for="preset in ctx.FONT_SAMPLE_PRESETS"
         :key="preset.label"
-        class="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-gray-300 hover:border-white/30 hover:bg-white/10"
+        class="rounded-full border border-white/10 px-2.5 py-1 text-2xs text-gray-300 hover:border-white/30 hover:bg-white/10"
         @click="ctx.fontSampleText = preset.text"
       >
         {{ preset.label }}
@@ -346,7 +346,7 @@
       {{ ctx.glyphGridOpen ? '收起字形表' : '字形表（查缺失字）' }}
     </NButton>
     <div v-if="ctx.glyphGridOpen" class="mt-3">
-      <p class="mb-2 text-[11px] text-gray-400">
+      <p class="mb-2 text-2xs text-gray-400">
         {{
           ctx.glyphScanning
             ? '检测中…'
@@ -445,10 +445,10 @@
           <span class="min-w-0 flex-1 truncate">{{ e.name }}</span>
           <span
             v-if="e.encrypted"
-            class="shrink-0 rounded bg-amber-500/20 px-1 text-[10px] text-amber-300"
+            class="shrink-0 rounded bg-amber-500/20 px-1 text-3xs text-amber-300"
             >加密</span
           >
-          <span class="shrink-0 text-[10px] text-gray-500">{{ ctx.fmtZipSize(e.size) }}</span>
+          <span class="shrink-0 text-3xs text-gray-500">{{ ctx.fmtZipSize(e.size) }}</span>
         </NButton>
       </div>
       <div class="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-black/40 p-3">
@@ -555,16 +555,16 @@
         class="w-full max-w-sm rounded-lg bg-black/70 p-4 text-center text-white"
       >
         <p class="text-sm font-medium">此 PDF 已加密</p>
-        <p class="mt-1 text-[11px] text-white/60">输入打开密码后继续预览，密码不会保存。</p>
+        <p class="mt-1 text-2xs text-white/60">输入打开密码后继续预览，密码不会保存。</p>
         <NInput
           v-model:value="ctx.pdfPassword"
           type="password"
-          class="mt-3 h-8 w-full rounded-md border border-white/15 bg-white/10 px-2 text-sm text-white focus:border-white/40 focus:outline-none"
+          class="mt-3 h-8 w-full rounded-md border border-white/15 bg-white/10 px-2 text-sm text-white"
           placeholder="PDF 密码"
           @keyup.enter="ctx.submitPdfPassword"
           :input-props="{ autocomplete: 'off' }"
         />
-        <p v-if="ctx.pdfPasswordError" class="mt-1 text-[11px] text-red-300">
+        <p v-if="ctx.pdfPasswordError" class="mt-1 text-2xs text-red-300">
           {{ ctx.pdfPasswordError }}
         </p>
         <NButton
@@ -593,7 +593,7 @@
       <NInput
         v-model:value="ctx.pdfQuery"
         placeholder="搜索 PDF 文本…"
-        class="h-7 w-48 rounded border border-white/15 bg-white/10 px-2 text-xs text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
+        class="h-7 w-48 rounded border border-white/15 bg-white/10 px-2 text-xs text-white"
         @keyup.enter="ctx.searchPdf"
       />
       <NButton
@@ -610,7 +610,7 @@
         >
           ↑
         </NButton>
-        <span class="text-[11px] tabular-nums text-white/70">
+        <span class="text-2xs tabular-nums text-white/70">
           {{ ctx.pdfMatchIndex + 1 }} / {{ ctx.pdfMatches.length }}
         </span>
         <NButton
@@ -621,7 +621,7 @@
           ↓
         </NButton>
       </template>
-      <span v-else-if="ctx.pdfSearched && ctx.pdfQuery.trim()" class="text-[11px] text-white/50">
+      <span v-else-if="ctx.pdfSearched && ctx.pdfQuery.trim()" class="text-2xs text-white/50">
         无匹配
       </span>
       <NButton
@@ -636,7 +636,7 @@
       class="max-h-32 w-full overflow-auto rounded-lg bg-black/40 p-2 text-left"
     >
       <pre
-        class="select-text whitespace-pre-wrap break-words font-sans text-[11px] leading-relaxed text-white/80"
+        class="select-text whitespace-pre-wrap break-words font-sans text-2xs leading-relaxed text-white/80"
         >{{ ctx.pdfPageText || '当前页没有可提取文本' }}</pre>
     </div>
     <div v-if="ctx.pdfPageCount > 0 && !ctx.pdfError" class="flex items-center gap-4 text-white">

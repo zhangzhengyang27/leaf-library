@@ -375,7 +375,7 @@ const ctx = reactive({
           </div>
 
           <div class="mt-2.5 border-t border-white/10 pt-2">
-            <p class="mb-1.5 text-[11px] text-white/40">EXIF</p>
+            <p class="mb-1.5 text-2xs text-white/40">EXIF</p>
             <div v-if="hasExif" class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
               <div v-if="photo.cameraModel">
                 <span class="text-white/40">相机 </span>{{ photo.cameraModel }}
@@ -399,10 +399,10 @@ const ctx = reactive({
               </div>
               <div v-if="cityLabel">
                 <span class="text-white/40">位置 </span>{{ cityLabel }}
-                <span class="text-[10px] text-white/30">© OpenStreetMap</span>
+                <span class="text-3xs text-white/30">© OpenStreetMap</span>
               </div>
             </div>
-            <p v-else class="text-[11px] text-white/35">
+            <p v-else class="text-2xs text-white/35">
               {{
                 photo.thumbStatus === 0
                   ? '元数据处理中，EXIF 稍后自动出现在这里。'
@@ -442,7 +442,7 @@ const ctx = reactive({
             <span
               v-for="tag in photo.tags"
               :key="tag"
-              class="flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/80"
+              class="flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-2xs text-white/80"
             >
               {{ tag }}
               <NButton
@@ -457,7 +457,7 @@ const ctx = reactive({
               v-model:value="newTag"
               list="photo-tag-suggestions"
               placeholder="添加标签"
-              class="h-6 w-28 shrink-0 rounded-md bg-white/10 px-2 text-[11px] text-white placeholder-white/30 outline-none focus:bg-white/15"
+              class="h-6 w-28 shrink-0 rounded-md bg-white/10 px-2 text-2xs text-white placeholder-white/30 outline-none"
               @keyup.enter="handleAddTag"
             />
             <datalist id="photo-tag-suggestions">
@@ -474,9 +474,9 @@ const ctx = reactive({
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5">
-            <span class="text-[11px] tabular-nums text-white/35">{{ metaLine }}</span>
+            <span class="text-2xs tabular-nums text-white/35">{{ metaLine }}</span>
             <NButton
-              class="h-6 shrink-0 rounded px-1.5 text-[11px] transition-colors"
+              class="h-6 shrink-0 rounded px-1.5 text-2xs transition-colors"
               :class="
                 metaOpen
                   ? 'bg-white/15 text-white'

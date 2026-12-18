@@ -122,7 +122,7 @@
       </NButton>
       <NButton
         v-if="ctx.isRasterImage && ctx.props.photos.length > 1"
-        class="pv-icon text-[10px] font-semibold tracking-tight"
+        class="pv-icon text-3xs font-semibold tracking-tight"
         :class="ctx.compareOn ? 'is-on' : ''"
         title="A/B 对比（并排 / 叠加）"
         @click="ctx.toggleCompare"

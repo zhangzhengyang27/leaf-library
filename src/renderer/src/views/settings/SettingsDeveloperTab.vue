@@ -60,7 +60,7 @@ const {
     <div class="flex items-center justify-between py-1.5">
       <div class="min-w-0">
         <span class="text-xs text-fg-secondary">诊断包</span>
-        <p class="mt-0.5 text-[11px] text-fg-tertiary">
+        <p class="mt-0.5 text-2xs text-fg-tertiary">
           运行环境 + 脱敏日志 + 数据库体量与 quick_check
         </p>
       </div>
@@ -69,7 +69,7 @@ const {
     <div class="flex items-start justify-between gap-4 border-t border-line-subtle py-2">
       <div class="min-w-0">
         <span class="text-xs text-fg-secondary">本地崩溃报告</span>
-        <p class="mt-0.5 text-[11px] leading-5 text-fg-tertiary">
+        <p class="mt-0.5 text-2xs leading-5 text-fg-tertiary">
           默认关闭。开启后主进程崩溃只写本地 JSON（错误栈 + 最近 100 条脱敏日志， 保留 10
           份），不上传；可在诊断时随包提供。
         </p>
@@ -92,7 +92,7 @@ const {
     <div class="flex items-center justify-between gap-4 py-1.5">
       <div class="min-w-0">
         <p class="text-xs text-fg-primary">库文件</p>
-        <p class="mt-0.5 truncate text-[11px] text-fg-tertiary" :title="systemInfo?.dbPath">
+        <p class="mt-0.5 truncate text-2xs text-fg-tertiary" :title="systemInfo?.dbPath">
           {{ systemInfo?.dbPath || '…' }}
         </p>
       </div>
@@ -107,7 +107,7 @@ const {
         刷新
       </NButton>
     </div>
-    <div v-if="perfStats" class="grid grid-cols-2 gap-2 text-[11px] text-fg-secondary">
+    <div v-if="perfStats" class="grid grid-cols-2 gap-2 text-2xs text-fg-secondary">
       <div class="rounded-md bg-surface-1 px-3 py-2">
         <span class="block text-fg-tertiary">主进程内存</span>
         {{ formatBytes(perfStats.rssBytes) }}（堆 {{ formatBytes(perfStats.heapUsedBytes) }}）
@@ -126,13 +126,13 @@ const {
         {{ perfStats.photoCount.toLocaleString() }}
       </div>
     </div>
-    <p v-else class="text-[11px] text-fg-tertiary">点「刷新」采样当前进程与库体积。</p>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p v-else class="text-2xs text-fg-tertiary">点「刷新」采样当前进程与库体积。</p>
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       10 万条搜索基准在 CI 的 bench job 跑（p95 / 插入吞吐 / 堆增量超阈值即红）；
       这里只反映当前会话，不写入磁盘。
     </p>
     <div
-      class="mt-3 rounded-md border border-line-subtle bg-surface-1 px-3 py-2 text-[11px] text-fg-secondary"
+      class="mt-3 rounded-md border border-line-subtle bg-surface-1 px-3 py-2 text-2xs text-fg-secondary"
     >
       <div class="mb-1 flex items-center justify-between">
         <span class="text-fg-tertiary">视频引擎（FFmpeg）</span>
@@ -152,7 +152,5 @@ const {
     </div>
   </section>
 
-  <p class="pb-1 text-center text-[11px] text-fg-muted">
-    Leaf · v{{ appVersion }} · 本地优先 / 开源
-  </p>
+  <p class="pb-1 text-center text-2xs text-fg-muted">Leaf · v{{ appVersion }} · 本地优先 / 开源</p>
 </template>

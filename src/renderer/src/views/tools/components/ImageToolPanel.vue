@@ -180,7 +180,7 @@ async function runTool(): Promise<void> {
         <div>
           <div class="mb-1.5 flex items-center justify-between">
             <p class="text-xs text-fg-secondary">预设</p>
-            <span class="text-[10px] text-fg-muted">{{
+            <span class="text-3xs text-fg-muted">{{
               activeImagePreset ? '已选预设' : '自定义参数'
             }}</span>
           </div>
@@ -202,7 +202,7 @@ async function runTool(): Promise<void> {
               {{ preset.label }}
             </NButton>
           </div>
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p class="mt-1 text-3xs text-fg-muted">
             {{
               activeImagePresetInfo ? activeImagePresetInfo.summary : '手动调整下方参数即为自定义'
             }}
@@ -246,7 +246,7 @@ async function runTool(): Promise<void> {
             :max="100"
             class="w-full"
           />
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p class="mt-1 text-3xs text-fg-muted">
             保持原格式时 PNG 走无损压缩（忽略质量值），JPG / WebP / AVIF 使用该质量。
           </p>
         </div>
@@ -261,14 +261,14 @@ async function runTool(): Promise<void> {
             :max="20000"
             :input-props="{ id: 'image-compress-max-edge' }"
             placeholder="例如 2560"
-            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
             :class="
               maxEdgeInvalid
                 ? 'border-danger focus:border-danger'
                 : 'border-line-default focus:border-brand-500'
             "
           />
-          <p v-if="maxEdgeInvalid" class="mt-1 text-[10px] text-danger">
+          <p v-if="maxEdgeInvalid" class="mt-1 text-3xs text-danger">
             最长边需在 16–20000 像素之间，或留空保持原尺寸。
           </p>
         </div>
@@ -308,14 +308,14 @@ async function runTool(): Promise<void> {
             :input-props="{ id: 'image-resize-value' }"
             :min="resizeMode === 'max-edge' ? 16 : 1"
             :max="resizeMode === 'max-edge' ? 20000 : 500"
-            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
             :class="
               resizeValueInvalid
                 ? 'border-danger focus:border-danger'
                 : 'border-line-default focus:border-brand-500'
             "
           />
-          <p v-if="resizeValueInvalid" class="mt-1 text-[10px] text-danger">
+          <p v-if="resizeValueInvalid" class="mt-1 text-3xs text-danger">
             {{
               resizeMode === 'max-edge'
                 ? '最长边需在 16–20000 像素之间。'
@@ -335,13 +335,13 @@ async function runTool(): Promise<void> {
 
       <!-- 隐私清理说明 -->
       <div v-else class="mt-5 rounded-md border border-line-subtle bg-surface-1 p-3">
-        <p class="text-[11px] leading-5 text-fg-secondary">
+        <p class="text-2xs leading-5 text-fg-secondary">
           处理项：图片（EXIF / GPS / XMP / IPTC / 内嵌缩略图）、视频（容器元数据 / GPS /
           章节）、音频（ID3 等标签）。产物会放到当前资源库 converted/ 并作为新素材入库。
         </p>
         <p
           v-if="capabilities"
-          class="mt-2 text-[11px] leading-5"
+          class="mt-2 text-2xs leading-5"
           :class="capabilities.exiftoolAvailable ? 'text-success' : 'text-fg-tertiary'"
           data-testid="privacy-clean-capability"
         >
@@ -351,7 +351,7 @@ async function runTool(): Promise<void> {
               : '未检测到 ExifTool：图片将走 Sharp 重编码清理并烘焙 EXIF 方向（JPEG/WebP 质量 95、AVIF 75）。安装 ExifTool 后会自动启用无损模式。'
           }}
         </p>
-        <p v-else class="mt-2 text-[11px] leading-5 text-fg-muted">正在检测 ExifTool…</p>
+        <p v-else class="mt-2 text-2xs leading-5 text-fg-muted">正在检测 ExifTool…</p>
       </div>
 
       <div class="mt-5 flex flex-wrap items-center gap-2">
@@ -366,22 +366,22 @@ async function runTool(): Promise<void> {
               : meta.actionLabel
           }}
         </NButton>
-        <span v-if="activeJob" class="text-[11px] text-fg-tertiary">
+        <span v-if="activeJob" class="text-2xs text-fg-tertiary">
           任务在后台队列中运行，切换工具页不会中断。
         </span>
       </div>
 
       <MediaToolProgressPanel :job="activeJob" @cancel="cancel" />
 
-      <p v-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+      <p v-if="selectedCount === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
         该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中素材，再回到工具箱执行。{{
           meta.emptyHint
         }}
       </p>
-      <p v-else-if="eligiblePhotos.length === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+      <p v-else-if="eligiblePhotos.length === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
         当前选中的素材都不在支持范围内：{{ meta.emptyHint }}
       </p>
-      <p v-else class="mt-3 text-[11px] leading-5 text-fg-tertiary">
+      <p v-else class="mt-3 text-2xs leading-5 text-fg-tertiary">
         将处理 {{ eligiblePhotos.length }} 项；产物作为新素材入库，原文件保持不动。
       </p>
 

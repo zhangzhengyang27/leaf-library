@@ -78,7 +78,7 @@ function toggleHelp(): void {
       <NInput
         :value="tabs.active.title"
         readonly
-        class="h-8 w-full cursor-default rounded-md border border-line-default bg-surface-0 px-3 text-xs text-fg-primary focus:outline-none"
+        class="h-8 w-full cursor-default rounded-md border border-line-default bg-surface-0 px-3 text-xs text-fg-primary"
         :input-props="{ 'aria-label': '视图名称' }"
       />
     </div>
@@ -117,7 +117,7 @@ function toggleHelp(): void {
       v-if="helpOpen"
       class="absolute bottom-10 right-2 z-50 w-56 rounded-md border border-line-default bg-surface-1 py-1 shadow-lg"
     >
-      <p class="px-3 py-1.5 text-[10px] font-medium tracking-wider text-fg-tertiary uppercase">
+      <p class="px-3 py-1.5 text-3xs font-medium tracking-wider text-fg-tertiary uppercase">
         快捷键速查
       </p>
       <div class="max-h-64 overflow-y-auto">
@@ -127,7 +127,7 @@ function toggleHelp(): void {
           class="flex items-center justify-between px-3 py-1 text-xs"
         >
           <span class="text-fg-secondary">{{ sc.label }}</span>
-          <kbd class="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-primary">{{
+          <kbd class="rounded bg-surface-2 px-1.5 py-0.5 text-3xs text-fg-primary">{{
             sc.keys
           }}</kbd>
         </div>

@@ -224,7 +224,7 @@ function onKeydown(e: KeyboardEvent): void {
       <NInput
         v-model:value="keyword"
         placeholder="搜索（支持拼音、模糊关键字）"
-        class="h-10 w-full border-0 border-b border-line-default bg-transparent px-3 text-sm text-fg-primary placeholder:text-fg-muted focus:outline-none"
+        class="h-10 w-full border-0 border-b border-line-default bg-transparent px-3 text-sm text-fg-primary"
         :input-props="{ id: 'quick-switcher-input' }"
       />
       <!-- 分类页签 -->
@@ -270,12 +270,12 @@ function onKeydown(e: KeyboardEvent): void {
             class="shrink-0 text-fg-muted"
           />
           <span class="flex-1 truncate">{{ e.title }}</span>
-          <span class="shrink-0 text-[10px] text-fg-tertiary">{{ e.hint }}</span>
+          <span class="shrink-0 text-3xs text-fg-tertiary">{{ e.hint }}</span>
         </NButton>
       </div>
       <!-- 底部快捷键提示条（Eagle 同款） -->
       <div
-        class="flex items-center gap-3 border-t border-line-default px-3 py-1.5 text-[10px] text-fg-tertiary"
+        class="flex items-center gap-3 border-t border-line-default px-3 py-1.5 text-3xs text-fg-tertiary"
       >
         <span>切换 <b class="text-fg-secondary">Tab</b></span>
         <span>移动 <b class="text-fg-secondary">↑ ↓</b></span>

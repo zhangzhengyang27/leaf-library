@@ -255,7 +255,7 @@
           placeholder="如 红色日落的海边"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
-        <p v-if="semanticQuery.trim() && !semanticReady" class="mt-1 text-[11px] text-warning-600">
+        <p v-if="semanticQuery.trim() && !semanticReady" class="mt-1 text-2xs text-warning-600">
           向量模型未下载：这条条件现在会判定为「无匹配」（相册显示空）， 到 设置 › 内容识别
           下载后自动生效。
         </p>
@@ -384,7 +384,7 @@
             topLevelRegexError ? 'border-danger' : 'border-line-default'
           ]"
         />
-        <p v-if="topLevelRegexError" class="mt-1 text-[11px] text-danger-500">
+        <p v-if="topLevelRegexError" class="mt-1 text-2xs text-danger-500">
           {{ topLevelRegexError }}
         </p>
       </div>

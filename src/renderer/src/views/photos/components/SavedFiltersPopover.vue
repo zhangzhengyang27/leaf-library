@@ -102,7 +102,7 @@ onBeforeUnmount(close)
         <NInput
           v-model:value="nameInput"
           placeholder="把当前筛选存为预设…"
-          class="min-w-0 flex-1 rounded border border-line-default bg-surface-1 px-2 py-1 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="min-w-0 flex-1 rounded border border-line-default bg-surface-1 px-2 py-1 text-xs text-fg-primary"
           @keydown.enter.prevent="saveCurrent"
         />
         <NButton
@@ -113,9 +113,9 @@ onBeforeUnmount(close)
           保存
         </NButton>
       </div>
-      <p v-if="error" class="mt-1 text-[10px] text-danger-500">{{ error }}</p>
+      <p v-if="error" class="mt-1 text-3xs text-danger-500">{{ error }}</p>
 
-      <p v-if="list.length === 0" class="mt-2 px-0.5 text-[11px] text-fg-muted">
+      <p v-if="list.length === 0" class="mt-2 px-0.5 text-2xs text-fg-muted">
         还没有预设。设好筛选后在上面起个名字保存。
       </p>
       <ul v-else class="mt-1.5 max-h-64 overflow-y-auto">
@@ -130,7 +130,7 @@ onBeforeUnmount(close)
             @click="applyFilter(f)"
           >
             <span class="block truncate text-xs text-fg-primary">{{ f.name }}</span>
-            <span class="block truncate text-[10px] text-fg-muted">
+            <span class="block truncate text-3xs text-fg-muted">
               {{ summarizeFilter(f.rules) }}
             </span>
           </NButton>

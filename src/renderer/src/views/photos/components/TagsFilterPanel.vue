@@ -117,9 +117,9 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
       <NInput
         v-model:value="search"
         placeholder="搜索标签"
-        class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
+        class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary"
       />
-      <span class="shrink-0 text-[11px] text-fg-muted">逻辑:</span>
+      <span class="shrink-0 text-2xs text-fg-muted">逻辑:</span>
       <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
@@ -162,7 +162,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
     <div class="grid h-72 grid-cols-[168px_1fr] divide-x divide-line-subtle">
       <!-- 左栏：已选定 -->
       <div class="overflow-y-auto py-1.5 app-scroll">
-        <p class="px-3 pb-1 text-[11px] font-medium text-fg-secondary">已选定</p>
+        <p class="px-3 pb-1 text-2xs font-medium text-fg-secondary">已选定</p>
         <p v-if="!hasSelection" class="px-3 py-1 text-xs text-fg-muted">全部</p>
         <NButton
           v-if="tabs.active.untaggedOnly"
@@ -201,7 +201,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
           <span v-else class="leaf-checkbox" />
           <AppIcon icon="context-menu/ic-tag-undefined" :size="13" class="text-fg-secondary" />
           <span class="min-w-0 flex-1 truncate text-fg-primary">未标签</span>
-          <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{ untaggedCount }}</span>
+          <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ untaggedCount }}</span>
         </NButton>
         <NButton
           v-for="t in visibleTags"
@@ -233,11 +233,9 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
           >
             {{ t.name }}
           </span>
-          <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{
-            tagCount(t.name)
-          }}</span>
+          <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ tagCount(t.name) }}</span>
         </NButton>
-        <p v-if="visibleTags.length === 0" class="px-3 py-2 text-[11px] text-fg-muted">
+        <p v-if="visibleTags.length === 0" class="px-3 py-2 text-2xs text-fg-muted">
           没有匹配的标签
         </p>
       </div>

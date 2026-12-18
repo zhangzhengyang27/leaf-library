@@ -27,7 +27,7 @@ function pick(key: HueBucket): void {
   <div class="flex flex-wrap items-center gap-1.5">
     <NButton
       v-if="showClear"
-      class="flex size-5 items-center justify-center rounded-full border text-[10px] transition-transform duration-fast hover:scale-110"
+      class="flex size-5 items-center justify-center rounded-full border text-3xs transition-transform duration-fast hover:scale-110"
       :class="
         !modelValue
           ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'

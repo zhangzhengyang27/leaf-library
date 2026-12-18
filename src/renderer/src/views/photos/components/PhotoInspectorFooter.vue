@@ -42,7 +42,7 @@
     <NButton class="inspector-action" title="批量重命名" @click="renameBatch()">
       <AppIcon icon="context-menu/ic-rename" />
     </NButton>
-    <span class="ml-auto truncate text-[10px] text-fg-tertiary"> {{ photosCount }} 项 </span>
+    <span class="ml-auto truncate text-3xs text-fg-tertiary"> {{ photosCount }} 项 </span>
   </footer>
 
   <!-- 十五轮 B9：右下角帮助圆钮（Eagle 检查器形态） -->

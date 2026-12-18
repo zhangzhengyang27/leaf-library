@@ -631,25 +631,25 @@ defineExpose({ scrollToPhoto })
               </span>
 
               <span
-                class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
+                class="hidden w-20 shrink-0 items-center gap-1 text-2xs text-fg-muted md:flex"
                 :title="assetVisual(block.photo).label"
               >
                 <AppIcon :icon="assetVisual(block.photo).icon" :size="13" />
                 {{ assetVisual(block.photo).label }}
               </span>
 
-              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+              <span class="hidden w-24 shrink-0 text-2xs tabular-nums text-fg-muted sm:block">
                 {{ formatDims(block.photo) }}
               </span>
-              <span class="hidden w-20 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+              <span class="hidden w-20 shrink-0 text-2xs tabular-nums text-fg-muted sm:block">
                 {{ formatSize(block.photo.fileSize) }}
               </span>
-              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted md:block">
+              <span class="hidden w-24 shrink-0 text-2xs tabular-nums text-fg-muted md:block">
                 {{ formatDate(block.photo) }}
               </span>
               <span
                 v-if="block.photo.rating > 0"
-                class="w-10 shrink-0 text-right text-[11px] text-amber-500"
+                class="w-10 shrink-0 text-right text-2xs text-amber-500"
               >
                 ★{{ block.photo.rating }}
               </span>
@@ -657,7 +657,7 @@ defineExpose({ scrollToPhoto })
 
               <NButton
                 v-if="mode === 'trash'"
-                class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
+                class="shrink-0 rounded-sm px-1.5 py-0.5 text-2xs text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
                 @click.stop="emit('restore-photo', block.photo.id)"
               >
                 恢复
@@ -728,25 +728,25 @@ defineExpose({ scrollToPhoto })
               </span>
 
               <span
-                class="hidden w-20 shrink-0 items-center gap-1 text-[11px] text-fg-muted md:flex"
+                class="hidden w-20 shrink-0 items-center gap-1 text-2xs text-fg-muted md:flex"
                 :title="assetVisual(photo).label"
               >
                 <AppIcon :icon="assetVisual(photo).icon" :size="13" />
                 {{ assetVisual(photo).label }}
               </span>
 
-              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+              <span class="hidden w-24 shrink-0 text-2xs tabular-nums text-fg-muted sm:block">
                 {{ formatDims(photo) }}
               </span>
-              <span class="hidden w-20 shrink-0 text-[11px] tabular-nums text-fg-muted sm:block">
+              <span class="hidden w-20 shrink-0 text-2xs tabular-nums text-fg-muted sm:block">
                 {{ formatSize(photo.fileSize) }}
               </span>
-              <span class="hidden w-24 shrink-0 text-[11px] tabular-nums text-fg-muted md:block">
+              <span class="hidden w-24 shrink-0 text-2xs tabular-nums text-fg-muted md:block">
                 {{ formatDate(photo) }}
               </span>
               <span
                 v-if="photo.rating > 0"
-                class="w-10 shrink-0 text-right text-[11px] text-amber-500"
+                class="w-10 shrink-0 text-right text-2xs text-amber-500"
               >
                 ★{{ photo.rating }}
               </span>
@@ -754,7 +754,7 @@ defineExpose({ scrollToPhoto })
 
               <NButton
                 v-if="mode === 'trash'"
-                class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
+                class="shrink-0 rounded-sm px-1.5 py-0.5 text-2xs text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
                 @click.stop="emit('restore-photo', photo.id)"
               >
                 恢复

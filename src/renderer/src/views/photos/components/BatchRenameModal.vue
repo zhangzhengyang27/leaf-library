@@ -26,14 +26,14 @@
           ref="patternInput"
           v-model:value="pattern"
           placeholder="例如：旅行-{date}-{n}"
-          class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+          class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
         />
         <!-- F2（Eagle 一键带入命名规则）：token 面板，点击插入光标处 -->
         <div class="mt-1.5 flex flex-wrap items-center gap-1">
           <NButton
             v-for="t in TOKENS"
             :key="t.token"
-            class="rounded border border-line-subtle bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
+            class="rounded border border-line-subtle bg-surface-1 px-1.5 py-0.5 font-mono text-2xs text-fg-secondary transition-colors hover:border-brand-400 hover:text-brand-600"
             :title="t.hint"
             @click="insertToken(t.token)"
           >
@@ -52,17 +52,17 @@
           <NInput
             v-model:value="findPattern"
             placeholder="查找，如 ^IMG_"
-            class="h-8 min-w-0 flex-1 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="h-8 min-w-0 flex-1 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
             :class="findError ? 'border-danger' : ''"
           />
-          <span class="text-[11px] text-fg-tertiary">→</span>
+          <span class="text-2xs text-fg-tertiary">→</span>
           <NInput
             v-model:value="findReplacement"
             placeholder="替换为，留空即删除"
-            class="h-8 min-w-0 flex-1 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="h-8 min-w-0 flex-1 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
           />
         </div>
-        <p v-if="findError" class="mt-1 text-[11px] text-danger">正则不合法：{{ findError }}</p>
+        <p v-if="findError" class="mt-1 text-2xs text-danger">正则不合法：{{ findError }}</p>
       </div>
 
       <div class="mt-2">
@@ -71,7 +71,7 @@
           <NButton
             v-for="m in CASE_MODES"
             :key="m.id"
-            class="rounded border px-2 py-0.5 text-[11px] transition-colors"
+            class="rounded border px-2 py-0.5 text-2xs transition-colors"
             :class="
               caseMode === m.id
                 ? 'border-brand-400 bg-brand-50 text-brand-700 dark:text-brand-300'
@@ -91,7 +91,7 @@
         <NInput
           v-model:value="aiAsk"
           placeholder="用一句话说规则，例如「前面加文件夹名，按导入日期编号 3 位」"
-          class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-3 text-sm text-fg-primary"
           @keyup.enter="handleAiPattern"
         />
         <NButton size="small" :loading="aiBusy" :disabled="!aiAsk.trim()" @click="handleAiPattern"

@@ -35,11 +35,11 @@ const {
         @update:value="toggleWatchedEnabled"
       />
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       “自动导入”功能可监控指定的文件夹，发现新文件后自动导入素材库。设置之后，只需将文件放入被监控的文件夹，Leaf
       便会自动将这些文件导入到素材库中。
     </p>
-    <p class="mt-1 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-1 text-2xs leading-5 text-fg-tertiary">
       C-06 语义说明：这是“只增不改”的导入模式——库里已有素材不会被删除、重命名或跟随源文件夹变化；
       需要反向同步请手动处理。
     </p>
@@ -56,7 +56,7 @@ const {
         class="w-full"
         @update:value="(v: ImportDuplicatePolicy) => setImportPolicy(v)"
       />
-      <p class="mt-1.5 text-[11px] leading-5 text-fg-tertiary">
+      <p class="mt-1.5 text-2xs leading-5 text-fg-tertiary">
         {{ IMPORT_POLICY_OPTIONS.find((o) => o.value === importPolicy)?.description }}
       </p>
     </div>
@@ -86,7 +86,7 @@ const {
           停止监控
         </NButton>
       </div>
-      <p v-if="watchedFolders.length === 0" class="mt-1 px-1 text-[11px] text-fg-tertiary">
+      <p v-if="watchedFolders.length === 0" class="mt-1 px-1 text-2xs text-fg-tertiary">
         还没有监控文件夹，点击上方「添加监视的文件夹...」开始。
       </p>
     </template>
@@ -103,7 +103,7 @@ const {
         @update:value="toggleClipboardWatch"
       />
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       开启后，复制到剪贴板的文件路径或图片会自动导入素材库（系统通知提醒）。应用内复制素材操作不会被重复导入。
     </p>
     <div
@@ -112,7 +112,7 @@ const {
     >
       <div>
         <p class="text-xs text-fg-primary">暂停导入</p>
-        <p class="mt-0.5 text-[11px] text-fg-tertiary">
+        <p class="mt-0.5 text-2xs text-fg-tertiary">
           暂停期间复制的内容不会补导入；托盘菜单也可切换。
         </p>
       </div>
@@ -125,7 +125,7 @@ const {
     </div>
     <div v-if="clipboardWatchEnabled" class="mt-3 border-t border-line-subtle pt-3">
       <p class="text-xs text-fg-primary">排除应用</p>
-      <p class="mt-0.5 text-[11px] text-fg-tertiary">
+      <p class="mt-0.5 text-2xs text-fg-tertiary">
         前台是这些应用时不自动导入（如密码管理器、聊天工具）。填进程名，每行一个，例如
         <code class="rounded bg-surface-0 px-1">KeePassXC</code>；Windows 可不带
         <code class="rounded bg-surface-0 px-1">.exe</code>。

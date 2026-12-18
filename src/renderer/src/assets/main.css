@@ -166,7 +166,6 @@ html.theme-anim *::after {
     box-shadow 240ms ease !important;
 }
 
-
 /* 统一滚动条样式（颜色走 tokens.css --scrollbar-*，亮/暗自适应） */
 * {
   scrollbar-width: thin;
@@ -248,42 +247,6 @@ html.theme-anim *::after {
 
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
-}
-
-/* ── Eagle 式 CSS 画控制态（Eagle 空勾选框/单选圆即 CSS 绘制，图标集无空盒图形）── */
-
-/* 未勾选复选框 */
-.leaf-checkbox {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 3px;
-  background: transparent;
-}
-
-/* 未选中单选圆 */
-.leaf-radio {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 50%;
-  background: transparent;
-}
-
-/* 选中单选圆（外环 + 中心点） */
-.leaf-radio-checked {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--brand-500);
-  border-radius: 50%;
-  background: var(--brand-500);
-  box-shadow: inset 0 0 0 2.5px var(--surface-1);
 }
 
 /* ── Eagle 式 CSS 画控制态（Eagle 空勾选框/单选圆即 CSS 绘制，图标集无空盒图形）── */

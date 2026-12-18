@@ -34,13 +34,13 @@ const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle
         <NButton size="small" :loading="eagleBusy === 'export'" @click="onExportEagle">
           导出 eaglepack…
         </NButton>
-        <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
+        <label class="flex items-center gap-1.5 text-2xs text-fg-secondary">
           <NCheckbox v-model:checked="eagleIncludeOriginals" />
           打包原图（关闭则只出清单，体积小、不可直接回导）
         </label>
       </div>
 
-      <p v-if="eagleMsg" class="mt-3 whitespace-pre-wrap text-[11px] text-fg-secondary">
+      <p v-if="eagleMsg" class="mt-3 whitespace-pre-wrap text-2xs text-fg-secondary">
         {{ eagleMsg }}
       </p>
     </section>

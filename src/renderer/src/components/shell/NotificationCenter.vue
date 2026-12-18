@@ -171,7 +171,7 @@ const iconBtn =
         <span class="text-xs font-semibold text-fg-primary">通知</span>
         <div class="flex items-center gap-2">
           <NButton
-            class="text-[10px] text-fg-muted transition-colors hover:text-fg-primary"
+            class="text-3xs text-fg-muted transition-colors hover:text-fg-primary"
             :disabled="notif.items.value.length === 0"
             @click="notif.clearAll"
           >
@@ -182,16 +182,16 @@ const iconBtn =
 
       <div v-if="tasks.length > 0" class="border-b border-line-subtle px-3 py-2">
         <div class="flex items-center justify-between">
-          <span class="text-[11px] font-medium text-fg-primary">任务中心</span>
-          <span class="text-[10px] text-fg-muted">{{ tasks.length }} 个任务</span>
+          <span class="text-2xs font-medium text-fg-primary">任务中心</span>
+          <span class="text-3xs text-fg-muted">{{ tasks.length }} 个任务</span>
         </div>
         <ul class="mt-2 flex flex-col gap-2">
           <li v-for="task in tasks" :key="task.id" class="rounded-md bg-surface-2/60 px-2 py-1.5">
             <div class="flex items-center justify-between gap-2">
-              <span class="truncate text-[11px] font-medium text-fg-primary">
+              <span class="truncate text-2xs font-medium text-fg-primary">
                 {{ task.title }}
               </span>
-              <span class="shrink-0 text-[10px] text-fg-muted">{{ taskMeta(task) }}</span>
+              <span class="shrink-0 text-3xs text-fg-muted">{{ taskMeta(task) }}</span>
             </div>
             <div class="mt-1 h-1 overflow-hidden rounded-full bg-surface-hover">
               <div
@@ -208,19 +208,19 @@ const iconBtn =
             >
               <NButton
                 v-if="task.pausable"
-                class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
+                class="rounded border border-line-default px-2 py-0.5 text-3xs text-fg-secondary hover:bg-surface-hover"
                 @click="toggleTaskPaused(task)"
               >
                 {{ task.status === 'paused' ? '继续' : '暂停' }}
               </NButton>
               <NButton
                 v-if="task.cancellable"
-                class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
+                class="rounded border border-line-default px-2 py-0.5 text-3xs text-fg-secondary hover:bg-surface-hover"
                 @click="cancelTask(task)"
               >
                 取消
               </NButton>
-              <span v-if="task.failedItems.length > 0" class="text-[10px] text-danger">
+              <span v-if="task.failedItems.length > 0" class="text-3xs text-danger">
                 {{ task.failedItems.length }} 个失败项
               </span>
             </div>
@@ -251,17 +251,17 @@ const iconBtn =
                 </span>
                 <span
                   v-if="item.description"
-                  class="mt-0.5 block truncate text-[11px] text-fg-tertiary"
+                  class="mt-0.5 block truncate text-2xs text-fg-tertiary"
                   :title="item.description"
                 >
                   {{ item.description }}
                 </span>
               </span>
-              <span class="shrink-0 text-[10px] text-fg-muted">{{ fmtTime(item.ts) }}</span>
+              <span class="shrink-0 text-3xs text-fg-muted">{{ fmtTime(item.ts) }}</span>
             </NButton>
             <div v-if="item.action === 'retry-update'" class="px-3 pb-2">
               <NButton
-                class="rounded-md border border-line-default px-2 py-1 text-[10px] text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary disabled:opacity-50"
+                class="rounded-md border border-line-default px-2 py-1 text-3xs text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary disabled:opacity-50"
                 :disabled="retrying"
                 @click.stop="retryUpdate(item)"
               >

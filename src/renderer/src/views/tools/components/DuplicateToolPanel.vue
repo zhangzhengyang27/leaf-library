@@ -36,7 +36,7 @@ function previewPhoto(photo: Photo): void {
         相同文件扫描
       </NButton>
       <NButton size="small" quaternary @click="scan.openDuplicateScan()"> 扫描设置… </NButton>
-      <span class="ml-auto text-[11px] text-fg-muted">
+      <span class="ml-auto text-2xs text-fg-muted">
         全部素材 · pHash 阈值 {{ scan.SIMILARITY_THRESHOLD }}
       </span>
     </div>

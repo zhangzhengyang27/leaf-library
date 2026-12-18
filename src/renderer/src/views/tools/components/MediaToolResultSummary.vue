@@ -19,7 +19,7 @@ const cancelled = computed(() => props.job?.state === 'cancelled')
 <template>
   <div
     v-if="stats"
-    class="mt-4 rounded-md border border-line-subtle bg-surface-1 p-3 text-[11px] leading-5"
+    class="mt-4 rounded-md border border-line-subtle bg-surface-1 p-3 text-2xs leading-5"
     data-testid="media-tool-result"
   >
     <p class="font-medium text-fg-primary">

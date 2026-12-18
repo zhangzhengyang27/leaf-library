@@ -36,7 +36,7 @@ const {
       <NTag v-if="clipRunning" type="success" size="small">运行中</NTag>
       <NTag v-else type="default" size="small">未运行</NTag>
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       在 Chrome 扩展（开发者模式加载 extension/ 目录）中填入以下信息，即可右键存图入素材库。
     </p>
 
@@ -86,17 +86,17 @@ const {
         <AppIcon icon="preferences/ic-copy" :size="14" />
       </NButton>
     </div>
-    <p class="mt-2 text-[11px] text-fg-tertiary">
+    <p class="mt-2 text-2xs text-fg-tertiary">
       服务端口：{{ clipPort ?? '—' }} · Token 是访问凭据，重新生成后需在扩展中同步更新
     </p>
 
     <!-- I-10：MCP 最小权限 Token -->
     <div class="mt-3 rounded-md border border-line-subtle bg-surface-0 p-3">
       <div class="flex items-center justify-between gap-2">
-        <h4 class="text-[11px] font-medium text-fg-primary">MCP 最小权限 Token</h4>
-        <span class="text-[10px] text-fg-tertiary">主 Token 拥有全部权限</span>
+        <h4 class="text-2xs font-medium text-fg-primary">MCP 最小权限 Token</h4>
+        <span class="text-3xs text-fg-tertiary">主 Token 拥有全部权限</span>
       </div>
-      <p class="mt-1 text-[10px] leading-4 text-fg-tertiary">
+      <p class="mt-1 text-3xs leading-4 text-fg-tertiary">
         给不同 Agent 发放只读/写标签/导入/整理权限，可设过期时间并随时撤销；明文只在创建时显示一次。
       </p>
 
@@ -104,10 +104,10 @@ const {
         <NInput
           v-model:value="clipTokenName"
           placeholder="Token 名称（如 Claude 只读）"
-          class="h-8 min-w-40 flex-1 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary outline-none focus:border-brand-400"
+          class="h-8 min-w-40 flex-1 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary outline-none"
           :input-props="{ maxlength: '40' }"
         />
-        <div class="flex items-center gap-1 text-[11px] text-fg-secondary">
+        <div class="flex items-center gap-1 text-2xs text-fg-secondary">
           <span>有效期</span>
           <NSelect
             :value="clipTokenDays ?? 0"
@@ -129,7 +129,7 @@ const {
         <label
           v-for="scope in clipScopeOptions"
           :key="scope.id"
-          class="flex items-center gap-1.5 text-[11px]"
+          class="flex items-center gap-1.5 text-2xs"
           :class="scope.id === 'read' ? 'text-fg-tertiary' : 'text-fg-secondary'"
         >
           <NCheckbox
@@ -142,13 +142,11 @@ const {
       </div>
 
       <div v-if="clipNewToken" class="mt-2 rounded border border-green-500/30 bg-green-500/5 p-2">
-        <p class="text-[10px] text-green-600">新 Token（只显示这一次）：</p>
+        <p class="text-3xs text-green-600">新 Token（只显示这一次）：</p>
         <div class="mt-1 flex items-center gap-2">
-          <code class="min-w-0 flex-1 truncate text-[11px] text-fg-primary">{{
-            clipNewToken
-          }}</code>
+          <code class="min-w-0 flex-1 truncate text-2xs text-fg-primary">{{ clipNewToken }}</code>
           <NButton
-            class="rounded px-2 py-1 text-[10px] text-brand-600 hover:bg-surface-hover"
+            class="rounded px-2 py-1 text-3xs text-brand-600 hover:bg-surface-hover"
             @click="copyClipField(clipNewToken ?? '', 'Token')"
           >
             复制
@@ -160,7 +158,7 @@ const {
         <li
           v-for="tok in clipTokens"
           :key="tok.id"
-          class="flex items-center justify-between gap-2 rounded border border-line-subtle px-2 py-1 text-[11px]"
+          class="flex items-center justify-between gap-2 rounded border border-line-subtle px-2 py-1 text-2xs"
         >
           <div class="min-w-0">
             <span class="font-medium text-fg-primary">{{ tok.name }}</span>
@@ -173,7 +171,7 @@ const {
           </div>
           <NButton
             v-if="!tok.revokedAt"
-            class="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-red-500 hover:bg-red-500/10"
+            class="shrink-0 rounded px-1.5 py-0.5 text-3xs text-red-500 hover:bg-red-500/10"
             @click="onRevokeClipToken(tok.id)"
           >
             撤销
@@ -185,21 +183,21 @@ const {
     <!-- I-11：鉴权失败与来源（内存审计，重启清空） -->
     <div class="mt-3 rounded-md border border-line-subtle bg-surface-0 p-3">
       <div class="flex items-center justify-between gap-2">
-        <h4 class="text-[11px] font-medium text-fg-primary">鉴权与来源</h4>
-        <span class="text-[10px] text-fg-tertiary">
+        <h4 class="text-2xs font-medium text-fg-primary">鉴权与来源</h4>
+        <span class="text-3xs text-fg-tertiary">
           成功 {{ clipAudit.clients.length }} 个来源 · 失败/封禁 {{ clipAudit.events.length }} 次
         </span>
       </div>
-      <p v-if="clipAudit.clients.length === 0" class="mt-1 text-[11px] text-fg-tertiary">
+      <p v-if="clipAudit.clients.length === 0" class="mt-1 text-2xs text-fg-tertiary">
         还没有带正确 Token 的请求。扩展首次连接后会显示在这里。
       </p>
-      <ul v-else class="mt-1 space-y-0.5 text-[11px] text-fg-secondary">
+      <ul v-else class="mt-1 space-y-0.5 text-2xs text-fg-secondary">
         <li v-for="c in clipAudit.clients.slice(0, 3)" :key="c.remote">
           <span class="text-fg-primary">{{ c.remote }}</span>
           · {{ c.count }} 次 · 最近 {{ new Date(c.lastSeen).toLocaleTimeString() }}
         </li>
       </ul>
-      <p v-if="clipRecentEvents.length > 0" class="mt-2 text-[10px] leading-4 text-fg-tertiary">
+      <p v-if="clipRecentEvents.length > 0" class="mt-2 text-3xs leading-4 text-fg-tertiary">
         最近失败：
         <span v-for="(e, i) in clipRecentEvents" :key="i">
           {{ new Date(e.at).toLocaleTimeString() }} {{ e.remote }} {{ e.path

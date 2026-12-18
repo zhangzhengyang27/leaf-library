@@ -82,10 +82,10 @@ function finish(): void {
               <h2 id="onboarding-title" class="text-sm font-semibold text-fg-primary">
                 欢迎使用 Leaf
               </h2>
-              <p class="mt-0.5 text-[11px] text-fg-muted">三步把散落的素材收成一册</p>
+              <p class="mt-0.5 text-2xs text-fg-muted">三步把散落的素材收成一册</p>
             </div>
           </div>
-          <span class="text-[11px] tabular-nums text-fg-muted">{{ progress }}</span>
+          <span class="text-2xs tabular-nums text-fg-muted">{{ progress }}</span>
         </header>
 
         <div class="px-6 py-5">
@@ -93,7 +93,7 @@ function finish(): void {
           <section v-if="step === 1">
             <div class="mb-3 flex items-center gap-2 text-xs font-medium text-fg-primary">
               <span
-                class="flex size-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] text-brand-600"
+                class="flex size-5 items-center justify-center rounded-full bg-brand-500/15 text-2xs text-brand-600"
                 >1</span
               >
               先放进第一份素材
@@ -102,7 +102,7 @@ function finish(): void {
               图片、视频、音频、字体、PDF、书签都能收。原文件留在你的磁盘上，Leaf
               只记录路径与元数据；也可以选择「复制到库内」。
             </p>
-            <div class="mt-4 grid grid-cols-2 gap-2 text-[11px] text-fg-secondary">
+            <div class="mt-4 grid grid-cols-2 gap-2 text-2xs text-fg-secondary">
               <div class="rounded-lg border border-line-subtle bg-surface-2 px-3 py-2">
                 🔒 本地优先，不上传云端
               </div>
@@ -110,7 +110,7 @@ function finish(): void {
                 🗂️ 文件夹 / 标签 / 智能夹三种整理
               </div>
             </div>
-            <p v-if="importHint" class="mt-3 text-[11px] leading-relaxed text-fg-muted">
+            <p v-if="importHint" class="mt-3 text-2xs leading-relaxed text-fg-muted">
               {{ importHint }}
             </p>
           </section>
@@ -119,7 +119,7 @@ function finish(): void {
           <section v-else-if="step === 2">
             <div class="mb-3 flex items-center gap-2 text-xs font-medium text-fg-primary">
               <span
-                class="flex size-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] text-brand-600"
+                class="flex size-5 items-center justify-center rounded-full bg-brand-500/15 text-2xs text-brand-600"
                 >2</span
               >
               建第一个智能文件夹
@@ -127,7 +127,7 @@ function finish(): void {
             <p class="text-xs leading-relaxed text-fg-secondary">
               智能文件夹按规则自动归集，不用手动拖：新素材入库时会自动出现在符合条件的夹子里。
             </p>
-            <ol class="mt-4 space-y-2 text-[11px] leading-relaxed text-fg-secondary">
+            <ol class="mt-4 space-y-2 text-2xs leading-relaxed text-fg-secondary">
               <li class="flex gap-2">
                 <span class="mt-0.5 text-brand-600">①</span>
                 选一个条件，例如「类型 = 图片」「颜色接近蓝」「最近 7 天」。
@@ -142,7 +142,7 @@ function finish(): void {
               </li>
             </ol>
             <div
-              class="mt-4 rounded-lg border border-dashed border-line-default bg-surface-2 px-3 py-2 text-[11px] text-fg-muted"
+              class="mt-4 rounded-lg border border-dashed border-line-default bg-surface-2 px-3 py-2 text-2xs text-fg-muted"
             >
               5 分钟整理演示：先导入 → 再打 2 个标签 → 最后用智能夹把「未标签」清空。
             </div>
@@ -152,7 +152,7 @@ function finish(): void {
           <section v-else>
             <div class="mb-3 flex items-center gap-2 text-xs font-medium text-fg-primary">
               <span
-                class="flex size-5 items-center justify-center rounded-full bg-brand-500/15 text-[11px] text-brand-600"
+                class="flex size-5 items-center justify-center rounded-full bg-brand-500/15 text-2xs text-brand-600"
                 >3</span
               >
               AI 是可选增强，不配也能用
@@ -161,7 +161,7 @@ function finish(): void {
               语义搜图、自动打标、AI 摘要需要本地模型或你自己的 API Key。没配时其余功能不受影响；
               随时可以在「偏好设置 → 内容识别 / AI 助手」打开。
             </p>
-            <div class="mt-4 space-y-2 text-[11px] text-fg-secondary">
+            <div class="mt-4 space-y-2 text-2xs text-fg-secondary">
               <div
                 class="flex items-center justify-between rounded-lg border border-line-subtle bg-surface-2 px-3 py-2"
               >

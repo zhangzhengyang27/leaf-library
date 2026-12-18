@@ -145,6 +145,9 @@ export default {
         'gradient-primary': 'var(--gradient-primary)'
       },
       fontSize: {
+        // 密集界面字号（D-034 收敛 text-[11px] / text-[10px] 任意值）
+        '2xs': ['11px'],
+        '3xs': ['10px'],
         'timer-display': [
           '120px',
           { lineHeight: '120px', letterSpacing: '-0.05em', fontWeight: '300' }

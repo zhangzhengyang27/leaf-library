@@ -165,7 +165,7 @@
   font-size: 12px;
   margin-left: auto;
   background: var(--brand-500);
-  color: rgb(255 255 255);
+  color: var(--text-on-accent);
   display: inline-block;
   height: 20px;
   line-height: 20px;
@@ -443,7 +443,7 @@
 }
 .pc-btn.danger:hover {
   background-color: var(--color-danger);
-  color: rgb(255 255 255);
+  color: var(--text-on-accent);
 }
 .pc-btn.block {
   width: 100%;

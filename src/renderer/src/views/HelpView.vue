@@ -134,7 +134,7 @@ function go(path: string): void {
       <NInput
         v-model:value="query"
         placeholder="搜索问题，如：备份、标签、AI、打不开…"
-        class="h-9 w-full rounded-md border border-line-default bg-surface-1 px-3 text-sm focus:border-brand-500 focus:outline-none"
+        class="h-9 w-full rounded-md border border-line-default bg-surface-1 px-3 text-sm"
       />
     </div>
 
@@ -145,7 +145,7 @@ function go(path: string): void {
         class="group rounded-lg border border-line-subtle bg-surface-1 px-4 py-3"
       >
         <summary class="cursor-pointer list-none text-sm font-medium marker:hidden">
-          <span class="mr-2 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">{{
+          <span class="mr-2 rounded bg-surface-2 px-1.5 py-0.5 text-3xs text-fg-muted">{{
             f.tag
           }}</span>
           {{ f.q }}

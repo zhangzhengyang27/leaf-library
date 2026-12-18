@@ -2,7 +2,7 @@
   <!-- 处理中角标（右上方；缩略图生成期间的唯一常驻指示） -->
   <div
     v-if="photo.thumbStatus === 0"
-    class="absolute right-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-[10px] text-white"
+    class="absolute right-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-3xs text-white"
     title="正在生成缩略图与元数据"
   >
     处理中
@@ -11,7 +11,7 @@
   <!-- F11：断链角标（原文件丢失；右键「重新定位文件…」可修复） -->
   <div
     v-else-if="photo.missingAt"
-    class="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-amber-500/90 px-2 py-0.5 text-[10px] font-medium text-white"
+    class="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-amber-500/90 px-2 py-0.5 text-3xs font-medium text-white"
     title="原文件丢失：可在右键菜单重新定位"
   >
     ⚠ 丢失

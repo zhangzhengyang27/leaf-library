@@ -47,7 +47,7 @@
         v-for="hit in photo.searchHits"
         :key="hit.field"
         :title="hit.snippet"
-        class="rounded-sm bg-brand-500/10 px-1 py-px text-[10px] leading-4 text-brand-600"
+        class="rounded-sm bg-brand-500/10 px-1 py-px text-3xs leading-4 text-brand-600"
       >
         {{ hit.label }}
       </span>

@@ -251,17 +251,17 @@ defineExpose({ openTagFilter })
                   v-model:value="customW"
                   :min="1"
                   placeholder="宽"
-                  class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-2xs text-fg-primary"
                 />
                 <span class="text-fg-muted">:</span>
                 <NInputNumber
                   v-model:value="customH"
                   :min="1"
                   placeholder="高"
-                  class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-2xs text-fg-primary"
                 />
                 <NButton
-                  class="h-5 rounded-sm border border-line-default px-1.5 text-[10px] text-fg-secondary transition-colors duration-fast hover:border-brand-400 hover:text-fg-primary"
+                  class="h-5 rounded-sm border border-line-default px-1.5 text-3xs text-fg-secondary transition-colors duration-fast hover:border-brand-400 hover:text-fg-primary"
                   :title="customW && customH ? '应用自定义比例' : '清除比例筛选'"
                   @click="applyCustomRatio"
                 >
@@ -315,7 +315,7 @@ defineExpose({ openTagFilter })
                 <NInput
                   v-model:value="formatSearch"
                   placeholder="搜索..."
-                  class="h-5 min-w-0 flex-1 bg-transparent text-[11px] text-fg-primary placeholder:text-fg-muted focus:outline-none"
+                  class="h-5 min-w-0 flex-1 bg-transparent text-2xs text-fg-primary"
                 />
               </div>
               <div class="max-h-64 overflow-y-auto py-1 app-scroll">
@@ -330,7 +330,7 @@ defineExpose({ openTagFilter })
                   @pick="toggleFormatInclude(f)"
                   @exclude="toggleFormatExclude(f)"
                 />
-                <p v-if="visibleFormats.length === 0" class="px-3 py-2 text-[11px] text-fg-muted">
+                <p v-if="visibleFormats.length === 0" class="px-3 py-2 text-2xs text-fg-muted">
                   暂无格式
                 </p>
               </div>
@@ -409,7 +409,7 @@ defineExpose({ openTagFilter })
               </div>
               <NButton
                 v-if="tab.customTime"
-                class="mx-2 mt-0.5 text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
+                class="mx-2 mt-0.5 text-left text-3xs text-fg-muted transition-colors duration-fast hover:text-danger"
                 @click="clearCustomTime"
               >
                 清除自定义区间
@@ -443,7 +443,7 @@ defineExpose({ openTagFilter })
                   :min="0"
                   :value="minKb"
                   placeholder="最小 KB"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-3xs text-fg-primary"
                   @update:value="onMinKb"
                 />
                 <span class="text-fg-muted">~</span>
@@ -451,7 +451,7 @@ defineExpose({ openTagFilter })
                   :min="0"
                   :value="maxKb"
                   placeholder="最大 KB"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-3xs text-fg-primary"
                   @update:value="onMaxKb"
                 />
               </div>
@@ -499,10 +499,10 @@ defineExpose({ openTagFilter })
               <NInput
                 v-model:value="tab.noteKeyword"
                 placeholder="描述包含…"
-                class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+                class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-2xs text-fg-primary"
               />
               <label
-                class="flex cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary"
+                class="flex cursor-pointer items-center gap-1.5 text-2xs text-fg-secondary"
                 title="开：描述与关键词完全一致才算命中（Eagle「完全相等」）"
               >
                 <NCheckbox v-model:checked="tab.noteKeywordExact" />
@@ -510,7 +510,7 @@ defineExpose({ openTagFilter })
               </label>
               <NButton
                 v-if="tab.noteKeyword"
-                class="text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
+                class="text-left text-3xs text-fg-muted transition-colors duration-fast hover:text-danger"
                 @click="clearNoteKeyword"
               >
                 清除
@@ -563,10 +563,10 @@ defineExpose({ openTagFilter })
               <NInput
                 v-model:value="tab.urlKeyword"
                 placeholder="来源 URL 包含…"
-                class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+                class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-2xs text-fg-primary"
               />
               <label
-                class="flex cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary"
+                class="flex cursor-pointer items-center gap-1.5 text-2xs text-fg-secondary"
                 title="开：URL 与关键词完全一致才算命中（Eagle「完全相等」）"
               >
                 <NCheckbox v-model:checked="tab.urlKeywordExact" />
@@ -574,7 +574,7 @@ defineExpose({ openTagFilter })
               </label>
               <NButton
                 v-if="tab.urlKeyword"
-                class="text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
+                class="text-left text-3xs text-fg-muted transition-colors duration-fast hover:text-danger"
                 @click="clearUrlKeyword"
               >
                 清除
@@ -636,7 +636,7 @@ defineExpose({ openTagFilter })
              激活态 = semantic.enabled 单例（TitleBar 语义开关同一状态源），翻档联动重跑查询 -->
         <NButton
           v-else-if="dimId === 'aiSemantic'"
-          class="flex h-6 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors duration-fast"
+          class="flex h-6 items-center gap-1 rounded-sm border px-1.5 text-2xs transition-colors duration-fast"
           :class="
             semanticEnabled
               ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'
@@ -654,7 +654,7 @@ defineExpose({ openTagFilter })
         </NButton>
         <NButton
           v-else-if="dimId === 'aiImage'"
-          class="flex h-6 items-center gap-1 rounded-sm border border-transparent px-1.5 text-[11px] text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
+          class="flex h-6 items-center gap-1 rounded-sm border border-transparent px-1.5 text-2xs text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
           title="以图找图（选择外部图片，搜索引擎搜图）"
           @click="actions.reverseImageSearch()"
         >
@@ -676,7 +676,7 @@ defineExpose({ openTagFilter })
       >
         <template #default="{ toggle }">
           <NButton
-            class="flex h-6 items-center gap-1 rounded-sm border border-line-default px-1.5 text-[11px] text-fg-secondary transition-colors duration-fast hover:border-brand-400"
+            class="flex h-6 items-center gap-1 rounded-sm border border-line-default px-1.5 text-2xs text-fg-secondary transition-colors duration-fast hover:border-brand-400"
             title="添加筛选维度"
             @click="toggle"
           >
@@ -689,7 +689,7 @@ defineExpose({ openTagFilter })
       <NButton
         v-for="id in unpinnedActive"
         :key="`active-${id}`"
-        class="flex h-6 items-center gap-1 rounded-full border border-brand-500 bg-brand-500/10 px-2 text-[11px] text-brand-600 dark:text-brand-400"
+        class="flex h-6 items-center gap-1 rounded-full border border-brand-500 bg-brand-500/10 px-2 text-2xs text-brand-600 dark:text-brand-400"
         :title="`${DIMENSION_LABEL[id]}筛选生效，点击清除`"
         @click="clearDim(id)"
       >

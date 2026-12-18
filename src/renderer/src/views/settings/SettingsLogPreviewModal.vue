@@ -37,7 +37,7 @@ const logOnlyErrorsModel = defineModel<boolean>('logOnlyErrors', { required: tru
         <span>只导出错误（{{ logPreview.error }} 条）</span>
       </label>
       <div>
-        <p class="mb-1 text-[11px] text-fg-tertiary">最近 5 条（已脱敏）</p>
+        <p class="mb-1 text-2xs text-fg-tertiary">最近 5 条（已脱敏）</p>
         <ul class="max-h-56 space-y-1 overflow-y-auto rounded-md bg-surface-1 p-2 font-mono">
           <li v-for="(entry, i) in logPreview.sample" :key="i" class="leading-5">
             <span class="text-fg-tertiary">{{ new Date(entry.ts).toLocaleTimeString() }}</span>

@@ -119,7 +119,7 @@
             draggable="false"
           />
           <span
-            class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+            class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-3xs text-white/80"
           >
             A · {{ ctx.photo.fileName }}
           </span>
@@ -132,7 +132,7 @@
             draggable="false"
           />
           <span
-            class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+            class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-3xs text-white/80"
           >
             B · {{ ctx.comparePhoto.fileName }}
           </span>
@@ -154,7 +154,7 @@
           draggable="false"
         />
         <span
-          class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white/80"
+          class="absolute bottom-2 left-2 rounded bg-black/60 px-1.5 py-0.5 text-3xs text-white/80"
         >
           A + B 叠加 · 拖动滑杆调整 B 的透明度
         </span>
@@ -183,7 +183,7 @@
     <!-- F-15：超大图先降采样，给明确入口再加载原图 -->
     <div
       v-if="ctx.oversizeImage && !ctx.fullResRequested && !ctx.briefMode"
-      class="absolute right-3 top-3 z-10 flex items-center gap-2 rounded-lg bg-black/65 px-2.5 py-1.5 text-[11px] text-white/85 backdrop-blur-sm"
+      class="absolute right-3 top-3 z-10 flex items-center gap-2 rounded-lg bg-black/65 px-2.5 py-1.5 text-2xs text-white/85 backdrop-blur-sm"
       @click.stop
     >
       <span>大图已降采样（{{ ctx.photo.width }}×{{ ctx.photo.height }}）</span>

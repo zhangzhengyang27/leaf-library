@@ -91,9 +91,9 @@ function setMatchAll(v: boolean): void {
       <NInput
         v-model:value="search"
         placeholder="搜索..."
-        class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
+        class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary"
       />
-      <span class="shrink-0 text-[11px] text-fg-muted">逻辑:</span>
+      <span class="shrink-0 text-2xs text-fg-muted">逻辑:</span>
       <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
@@ -143,9 +143,7 @@ function setMatchAll(v: boolean): void {
         />
         <span v-else class="leaf-checkbox" />
         <span class="min-w-0 flex-1 truncate text-fg-primary">未分类</span>
-        <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{
-          folderCount('none')
-        }}</span>
+        <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ folderCount('none') }}</span>
       </NButton>
       <NButton
         v-for="f in visibleFolders"
@@ -174,11 +172,11 @@ function setMatchAll(v: boolean): void {
         >
           {{ f.name }}
         </span>
-        <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{ folderCount(f.id) }}</span>
+        <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ folderCount(f.id) }}</span>
       </NButton>
       <p
         v-if="visibleFolders.length === 0 && !showUntaggedRow"
-        class="px-3 py-2 text-[11px] text-fg-muted"
+        class="px-3 py-2 text-2xs text-fg-muted"
       >
         没有匹配的文件夹
       </p>

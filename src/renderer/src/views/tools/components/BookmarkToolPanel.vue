@@ -21,7 +21,7 @@ function onSaved(): void {
       </p>
       <div class="mt-4 flex flex-wrap items-center gap-2">
         <NButton size="small" type="primary" @click="bookmarkOpen = true"> 新建书签… </NButton>
-        <span class="text-[11px] text-fg-muted">支持单条收藏与批量导入网址</span>
+        <span class="text-2xs text-fg-muted">支持单条收藏与批量导入网址</span>
       </div>
     </section>
 

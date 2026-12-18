@@ -92,7 +92,7 @@ const {
   <!-- A-02：新用户最常见的三个去处，避免在 13 个页签里翻 -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="mb-2 text-xs font-medium text-fg-primary">推荐设置</h3>
-    <p class="mb-3 text-[11px] leading-relaxed text-fg-muted">
+    <p class="mb-3 text-2xs leading-relaxed text-fg-muted">
       第一次使用？先看这三项；其余设置都可以保持默认。
     </p>
     <div class="grid grid-cols-3 gap-2">
@@ -100,22 +100,22 @@ const {
         class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
         @click="gotoTab('autoimport')"
       >
-        <span class="block text-[11px] font-medium text-fg-primary">导入与监控</span>
-        <span class="mt-0.5 block text-[10px] text-fg-muted">自动导入文件夹</span>
+        <span class="block text-2xs font-medium text-fg-primary">导入与监控</span>
+        <span class="mt-0.5 block text-3xs text-fg-muted">自动导入文件夹</span>
       </NButton>
       <NButton
         class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
         @click="gotoTab('ai')"
       >
-        <span class="block text-[11px] font-medium text-fg-primary">AI 与语义搜索</span>
-        <span class="mt-0.5 block text-[10px] text-fg-muted">模型 / 自动打标</span>
+        <span class="block text-2xs font-medium text-fg-primary">AI 与语义搜索</span>
+        <span class="mt-0.5 block text-3xs text-fg-muted">模型 / 自动打标</span>
       </NButton>
       <NButton
         class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
         @click="gotoAnchor('general', 'settings-backup')"
       >
-        <span class="block text-[11px] font-medium text-fg-primary">自动备份</span>
-        <span class="mt-0.5 block text-[10px] text-fg-muted">数据库定期备份</span>
+        <span class="block text-2xs font-medium text-fg-primary">自动备份</span>
+        <span class="mt-0.5 block text-3xs text-fg-muted">数据库定期备份</span>
       </NButton>
     </div>
   </section>
@@ -176,11 +176,8 @@ const {
     <div class="flex items-center justify-between gap-4 py-1.5">
       <div class="min-w-0">
         <p class="text-xs text-fg-primary">自动更新 · Leaf v{{ appVersion }}</p>
-        <p class="mt-0.5 text-[11px] text-fg-tertiary">{{ statusText(updateStatus) }}</p>
-        <p
-          v-if="updateStatus === 'error' && updateError"
-          class="mt-0.5 text-[11px] text-danger-600"
-        >
+        <p class="mt-0.5 text-2xs text-fg-tertiary">{{ statusText(updateStatus) }}</p>
+        <p v-if="updateStatus === 'error' && updateError" class="mt-0.5 text-2xs text-danger-600">
           {{ updateError }}
         </p>
         <NProgress
@@ -220,7 +217,7 @@ const {
   <!-- D-020：资源库存储（入库即拷贝，对齐 Eagle「拷贝进资源库」模型） -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">资源库存储</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       导入即复制一份进资源库 images/ 目录，原文件不动；此后编辑、重命名、
       清空回收站都只作用于库内副本。更早以「引用」方式入库的素材可用下方
       「迁移引用文件入库…」批量拷入（会先给出条数与体积）。
@@ -251,7 +248,7 @@ const {
         迁移引用文件入库…
       </NButton>
     </div>
-    <p v-if="storageMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+    <p v-if="storageMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
       {{ storageMsg }}
     </p>
   </section>
@@ -259,7 +256,7 @@ const {
   <!-- K-09：整库迁移向导（U 盘 / 移动硬盘） -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">迁移到 U 盘 / 移动硬盘</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       把当前库的数据库、素材、缩略图、标注与裁切参数完整复制到移动磁盘，并注册成新库。
       数据库用一致性快照导出并做 integrity_check；迁移完成后需手动确认再重启切换， 原库不会被删除。
     </p>
@@ -282,7 +279,7 @@ const {
       </NButton>
     </div>
     <div v-if="migrationProgress" class="mt-3">
-      <div class="flex justify-between text-[11px] text-fg-tertiary">
+      <div class="flex justify-between text-2xs text-fg-tertiary">
         <span>
           {{
             migrationProgress.phase === 'scan'
@@ -303,7 +300,7 @@ const {
         />
       </div>
     </div>
-    <p v-if="migrationMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+    <p v-if="migrationMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
       {{ migrationMsg }}
     </p>
   </section>
@@ -311,7 +308,7 @@ const {
   <!-- B-13：回收站保留期 -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">回收站保留期</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       超过保留期的回收站素材会在下次启动/修改设置时自动清理（库内副本字节一起删）。
       默认永久保留；清理前可随时恢复。
     </p>
@@ -335,7 +332,7 @@ const {
         @update:value="setBackupEnabled"
       />
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       定期把数据库备份到资源库 backups/
       目录（素材引用模式下的原文件不在备份范围内）。备份在后台静默进行，不阻塞素材操作。
       有系统密钥环时自动 AES-256-GCM 加密（仅当前系统用户可恢复）；同时写 SHA256
@@ -367,7 +364,7 @@ const {
         />
         <span class="text-xs text-fg-muted">份</span>
       </div>
-      <p v-if="backupCfg.lastAt" class="mt-2 text-[11px] text-fg-tertiary">
+      <p v-if="backupCfg.lastAt" class="mt-2 text-2xs text-fg-tertiary">
         上次备份：{{ new Date(backupCfg.lastAt).toLocaleString() }}
       </p>
     </template>
@@ -376,7 +373,7 @@ const {
       <NButton size="small" quaternary @click="onOpenBackupDir">打开备份目录</NButton>
     </div>
     <div class="mt-3 border-t border-line-subtle pt-3">
-      <p class="text-[11px] leading-5 text-fg-tertiary">
+      <p class="text-2xs leading-5 text-fg-tertiary">
         整库迁移：导出单个 .db（明文，换机用）；导入支持 .db / 加密 .leafbak，导入前校验 SHA256
         并二次确认。恢复出厂会清空数据库后重启。
       </p>
@@ -397,12 +394,12 @@ const {
           恢复出厂…
         </NButton>
       </div>
-      <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+      <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
         {{ dbMsg }}
       </p>
     </div>
     <div class="mt-3 border-t border-line-subtle pt-3">
-      <p class="text-[11px] leading-5 text-fg-tertiary">
+      <p class="text-2xs leading-5 text-fg-tertiary">
         库快照：连同原文件、缩略图与附属目录一起备份，换机/误删可完整恢复。
         <span v-if="snapshotEstimate">
           当前约 {{ (snapshotEstimate.bytes / 1024 / 1024).toFixed(1) }} MB /
@@ -419,7 +416,7 @@ const {
         </NButton>
       </div>
     </div>
-    <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+    <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
       {{ backupMsg }}
     </p>
   </section>
@@ -427,7 +424,7 @@ const {
   <!-- M-04：元数据清单（CSV/JSON 导出 + 回填） -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">元数据清单</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       导出全库清单（id、路径、评分、收藏、描述、标签等）供 Excel/脚本审计或迁移； 导入时按 id →
       绝对路径 → 唯一文件名匹配已有素材，只回填评分/收藏/描述/标签， 不新建素材、不搬文件夹。CSV
       支持中文表头，字段按列名识别。
@@ -443,7 +440,7 @@ const {
         导入并回填…
       </NButton>
     </div>
-    <p v-if="metadataMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+    <p v-if="metadataMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
       {{ metadataMsg }}
     </p>
   </section>
@@ -451,7 +448,7 @@ const {
   <!-- M-01 / M-02：Eagle 互操作 -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">Eagle 迁移</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       直接读取 Eagle 的 <code>.library</code> 文件夹或
       <code>.eaglepack</code> 包：保留文件夹层级、标签、评分、来源 URL、描述与 标注（Eagle
       只存纯文本，Leaf 额外保留区域框/时间点）；同名路径默认跳过， 也可只回填元数据。导出为
@@ -473,12 +470,12 @@ const {
       <NButton size="small" :loading="eagleBusy === 'export'" @click="onExportEagle">
         导出 eaglepack…
       </NButton>
-      <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
+      <label class="flex items-center gap-1.5 text-2xs text-fg-secondary">
         <NCheckbox v-model:checked="eagleIncludeOriginals" />
         打包原图（关闭则只出清单，体积小、不可直接回导）
       </label>
     </div>
-    <p v-if="eagleMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+    <p v-if="eagleMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
       {{ eagleMsg }}
     </p>
   </section>

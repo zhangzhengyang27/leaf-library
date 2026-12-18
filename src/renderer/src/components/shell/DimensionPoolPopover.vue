@@ -117,12 +117,12 @@ defineExpose({ close })
       <NInput
         v-model:value="search"
         placeholder="搜索..."
-        class="mb-2 h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
+        class="mb-2 h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-2xs text-fg-primary"
       />
       <div
         v-for="d in results"
         :key="d.id"
-        class="flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-[11px] text-fg-primary transition-colors duration-fast hover:bg-surface-hover"
+        class="flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-2xs text-fg-primary transition-colors duration-fast hover:bg-surface-hover"
         :class="[
           draggingId === d.id ? 'opacity-40' : '',
           dragOverId === d.id ? 'ring-1 ring-brand-400' : ''
@@ -158,7 +158,7 @@ defineExpose({ close })
           />
         </NButton>
       </div>
-      <p v-if="results.length === 0" class="px-1 py-2 text-[11px] text-fg-muted">无匹配维度</p>
+      <p v-if="results.length === 0" class="px-1 py-2 text-2xs text-fg-muted">无匹配维度</p>
     </div>
     <slot :toggle="toggleOpen" :open="open" />
   </div>

@@ -9,7 +9,7 @@
       :title="photo.thumbError ? `缩略图生成失败：${photo.thumbError}` : '缩略图生成失败'"
     >
       <AppIcon :icon="fileVisual.icon" :size="32" class="text-fg-muted" />
-      <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
+      <span class="mt-1 max-w-[90%] truncate px-1 text-3xs text-gray-500">
         {{ fileExtension.toUpperCase() }}
       </span>
     </div>
@@ -63,7 +63,7 @@
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-100 dark:from-gray-800 dark:to-teal-900/60"
     >
       <AppIcon icon="ic-file-audio" :size="32" class="text-fg-muted" />
-      <span v-if="durationLabel" class="mt-1 text-[10px] text-gray-500 dark:text-gray-300">
+      <span v-if="durationLabel" class="mt-1 text-3xs text-gray-500 dark:text-gray-300">
         {{ durationLabel }}
       </span>
     </div>
@@ -74,7 +74,7 @@
       class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-800 dark:to-gray-900"
     >
       <span class="text-4xl font-serif text-gray-700 dark:text-gray-200">Aa</span>
-      <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
+      <span class="mt-1 max-w-[90%] truncate px-1 text-3xs text-gray-500">
         {{ fontDisplayName }}
       </span>
       <span
@@ -95,12 +95,10 @@
       class="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-sky-50 to-indigo-100 dark:from-gray-800 dark:to-indigo-900/60"
     >
       <AppIcon icon="ic-bookmark" :size="32" class="text-fg-muted" />
-      <span
-        class="max-w-[90%] truncate px-1 text-[11px] font-medium text-gray-600 dark:text-gray-200"
-      >
+      <span class="max-w-[90%] truncate px-1 text-2xs font-medium text-gray-600 dark:text-gray-200">
         {{ bookmarkTitle }}
       </span>
-      <span class="max-w-[90%] truncate px-1 text-[10px] text-gray-400">{{ bookmarkDomain }}</span>
+      <span class="max-w-[90%] truncate px-1 text-3xs text-gray-400">{{ bookmarkDomain }}</span>
     </div>
 
     <!-- 十五轮 D16 + 二十一轮：文本内容预览卡（Eagle：暗色面板底 + 加粗标题 + 正文预览） -->
@@ -117,7 +115,7 @@
         </p>
       </div>
       <pre
-        class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-[11px] leading-snug text-gray-600 dark:text-gray-300"
+        class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-2xs leading-snug text-gray-600 dark:text-gray-300"
         >{{ textContent }}</pre>
     </div>
 
@@ -128,7 +126,7 @@
     >
       <AppIcon :icon="fileVisual.icon" :size="32" class="text-fg-muted" />
       <span
-        class="mt-1 rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600 dark:text-gray-300"
+        class="mt-1 rounded bg-black/10 px-1.5 py-0.5 text-3xs font-medium uppercase text-gray-600 dark:text-gray-300"
       >
         {{ fileExtension }}
       </span>
@@ -140,7 +138,7 @@
     <span
       v-if="showAnnotationBadge"
       data-test="annotation-count-badge"
-      class="absolute bottom-1.5 left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 font-mono text-[10px] leading-none text-white"
+      class="absolute bottom-1.5 left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 font-mono text-3xs leading-none text-white"
       :title="`${annotationCount} 条标注`"
     >
       {{ annotationCount }}

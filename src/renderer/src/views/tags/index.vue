@@ -50,7 +50,7 @@
             <NInput
               v-model:value="m.keyword.value"
               placeholder="搜索"
-              class="h-7 w-44 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+              class="h-7 w-44 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary"
             />
           </div>
 
@@ -558,7 +558,7 @@ function jumpToTagFilter(tag: TagSummary): void {
   padding: 0 6px;
   border-radius: 48px;
   background-color: var(--color-danger);
-  color: rgb(255 255 255);
+  color: var(--text-on-accent);
   font-size: 13px;
   font-weight: 700;
   line-height: 20px;

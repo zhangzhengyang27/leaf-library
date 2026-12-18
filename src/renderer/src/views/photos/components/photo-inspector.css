@@ -9,7 +9,7 @@
 }
 
 .inspector-drag {
-  @apply flex size-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-[11px] leading-none text-fg-muted;
+  @apply flex size-5 shrink-0 cursor-grab select-none items-center justify-center rounded text-2xs leading-none text-fg-muted;
   letter-spacing: -2px;
 }
 

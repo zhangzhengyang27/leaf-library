@@ -52,13 +52,13 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
         <NInput
           v-model:value="searchText"
           placeholder="搜索工具…"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-0 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-0 pl-7 pr-2 text-xs text-fg-primary"
           :input-props="{ 'aria-label': '搜索工具' }"
         />
       </div>
       <div class="mt-2 flex flex-wrap gap-1">
         <NButton
-          class="rounded-md px-2 py-1 text-[11px] transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
+          class="rounded-md px-2 py-1 text-2xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
           :class="
             category === 'all'
               ? 'bg-brand-500/10 font-medium text-brand-600'
@@ -72,7 +72,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
         <NButton
           v-for="cat in TOOL_CATEGORIES"
           :key="cat.id"
-          class="rounded-md px-2 py-1 text-[11px] transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
+          class="rounded-md px-2 py-1 text-2xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
           :class="
             category === cat.id
               ? 'bg-brand-500/10 font-medium text-brand-600'
@@ -94,7 +94,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
 
       <section v-if="favoriteTools.length > 0" class="mb-2" data-section="favorites">
         <h2
-          class="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-fg-muted"
+          class="px-2 pb-1 pt-2 text-3xs font-semibold tracking-wider text-fg-muted"
           aria-label="收藏"
         >
           收藏
@@ -112,7 +112,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
 
       <section v-if="recentTools.length > 0" class="mb-2" data-section="recent">
         <h2
-          class="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-fg-muted"
+          class="px-2 pb-1 pt-2 text-3xs font-semibold tracking-wider text-fg-muted"
           aria-label="最近使用"
         >
           最近使用
@@ -130,7 +130,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
 
       <section v-for="group in groups" :key="group.id" class="mb-2">
         <h2
-          class="px-2 pb-1 pt-2 text-[10px] font-semibold tracking-wider text-fg-muted"
+          class="px-2 pb-1 pt-2 text-3xs font-semibold tracking-wider text-fg-muted"
           :aria-label="group.label"
         >
           {{ group.label }}

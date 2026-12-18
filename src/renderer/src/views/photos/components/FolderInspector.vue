@@ -178,7 +178,7 @@ async function handleExport(): Promise<void> {
       <label class="mb-1 block text-xs text-fg-muted">名称</label>
       <NInput
         v-model:value="name"
-        class="mb-2 h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+        class="mb-2 h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary"
         @keyup.enter="saveName"
         @blur="saveName"
       />
@@ -195,7 +195,7 @@ async function handleExport(): Promise<void> {
       />
 
       <!-- 基本信息（二十四轮对齐 Eagle：占用空间 + 密码保护并入本组，右侧「设置」链接） -->
-      <p class="mb-1 mt-3 text-[11px] font-medium text-fg-secondary">基本信息</p>
+      <p class="mb-1 mt-3 text-2xs font-medium text-fg-secondary">基本信息</p>
       <dl class="space-y-1.5 text-xs">
         <div class="flex justify-between gap-2">
           <dt class="text-fg-tertiary">文件数</dt>
@@ -230,7 +230,7 @@ async function handleExport(): Promise<void> {
           v-model:value="passwordInput"
           type="password"
           placeholder="输入文件夹密码"
-          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
           @keyup.enter="setPassword"
         />
         <NButton size="small" type="primary" @click="setPassword">保存</NButton>
@@ -240,7 +240,7 @@ async function handleExport(): Promise<void> {
           v-model:value="removeInput"
           type="password"
           placeholder="输入原密码以移除"
-          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
           @keyup.enter="removePassword"
         />
         <NButton size="small" type="error" ghost @click="removePassword">移除</NButton>

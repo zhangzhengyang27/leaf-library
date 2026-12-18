@@ -41,7 +41,7 @@ const emit = defineEmits<{ pick: []; exclude: [] }>()
 
 <template>
   <NButton
-    class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-[11px] transition-colors duration-fast"
+    class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-2xs transition-colors duration-fast"
     :class="disabled ? 'text-fg-muted' : 'text-fg-primary hover:bg-surface-hover'"
     :disabled="disabled"
     @click="emit('pick')"
@@ -74,7 +74,7 @@ const emit = defineEmits<{ pick: []; exclude: [] }>()
     >
       {{ label }}
     </span>
-    <span v-if="count !== undefined" class="shrink-0 text-[11px] tabular-nums text-fg-muted">
+    <span v-if="count !== undefined" class="shrink-0 text-2xs tabular-nums text-fg-muted">
       {{ count }}
     </span>
   </NButton>

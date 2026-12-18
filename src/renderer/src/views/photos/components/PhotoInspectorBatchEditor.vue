@@ -1,6 +1,6 @@
 <template>
   <div
-    class="mb-3 rounded-md border border-line-default bg-surface-0 p-2 text-[11px] text-fg-tertiary"
+    class="mb-3 rounded-md border border-line-default bg-surface-0 p-2 text-2xs text-fg-tertiary"
   >
     已选中
     <span class="text-fg-primary">{{ photosCount }}</span>
@@ -8,7 +8,7 @@
   </div>
 
   <div class="mb-3">
-    <p class="mb-1 text-[11px] font-medium text-fg-secondary">统一评分</p>
+    <p class="mb-1 text-2xs font-medium text-fg-secondary">统一评分</p>
     <div class="flex items-center gap-1">
       <NButton
         v-for="r in 5"
@@ -21,7 +21,7 @@
       </NButton>
       <NButton
         v-if="batchRating > 0"
-        class="ml-1 text-[11px] text-fg-muted hover:text-danger"
+        class="ml-1 text-2xs text-fg-muted hover:text-danger"
         @click="applyBatchRating(0)"
       >
         清除
@@ -30,17 +30,17 @@
   </div>
 
   <div class="mb-3">
-    <p class="mb-1 text-[11px] font-medium text-fg-secondary">添加标签</p>
+    <p class="mb-1 text-2xs font-medium text-fg-secondary">添加标签</p>
     <NInput
       v-model:value="newBatchTag"
       placeholder="回车应用到全部"
-      class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary focus:outline-none focus:border-brand-500"
+      class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-2xs text-fg-primary"
       @keyup.enter="applyBatchTag"
     />
   </div>
 
   <div class="mb-3">
-    <p class="mb-1 text-[11px] font-medium text-fg-secondary">统一备注</p>
+    <p class="mb-1 text-2xs font-medium text-fg-secondary">统一备注</p>
     <NInput
       v-model:value="batchDesc"
       type="textarea"
@@ -49,7 +49,7 @@
       class="w-full"
     />
     <NButton
-      class="mt-1 w-full rounded-md bg-brand-500 py-1 text-[11px] text-white transition-colors hover:bg-brand-600"
+      class="mt-1 w-full rounded-md bg-brand-500 py-1 text-2xs text-white transition-colors hover:bg-brand-600"
       @click="applyBatchDescription"
     >
       应用备注

@@ -137,10 +137,10 @@ async function run(m: AssetMacro): Promise<void> {
     <NInput
       v-model:value="nameDraft"
       placeholder="动作名称"
-      class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-sm text-fg-primary focus:border-brand-500 focus:outline-none"
+      class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-sm text-fg-primary"
     />
     <div class="space-y-1.5">
-      <p class="text-[11px] font-medium text-fg-secondary">步骤（按序执行）</p>
+      <p class="text-2xs font-medium text-fg-secondary">步骤（按序执行）</p>
       <div
         v-for="(s, i) in stepsDraft"
         :key="i"
@@ -150,31 +150,31 @@ async function run(m: AssetMacro): Promise<void> {
         @dragover.prevent
         @drop="onDrop(i)"
       >
-        <span class="shrink-0 text-[10px] text-fg-muted" title="拖拽排序">⋮⋮</span>
-        <span class="w-28 shrink-0 text-[11px] text-fg-secondary">{{ STEP_LABELS[s.type] }}</span>
+        <span class="shrink-0 text-3xs text-fg-muted" title="拖拽排序">⋮⋮</span>
+        <span class="w-28 shrink-0 text-2xs text-fg-secondary">{{ STEP_LABELS[s.type] }}</span>
         <NInput
           v-if="s.type === 'rename'"
           v-model:value="s.pattern"
           placeholder="模式，{n} 为序号"
-          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
+          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-2xs text-fg-primary"
         />
         <NInput
           v-else-if="s.type === 'addTags'"
           v-model:value="s.tags"
           placeholder="标签，逗号分隔"
-          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
+          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-2xs text-fg-primary"
         />
         <NInput
           v-else-if="s.type === 'description'"
           v-model:value="s.text"
           placeholder="备注文本"
-          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
+          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-2xs text-fg-primary"
         />
         <NInput
           v-else-if="s.type === 'aiRename'"
           v-model:value="s.instruction"
           placeholder="命名要求，如：项目名-序号"
-          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
+          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-2xs text-fg-primary"
         />
         <NSelect
           v-else-if="s.type === 'rating'"
@@ -190,7 +190,7 @@ async function run(m: AssetMacro): Promise<void> {
           :options="data.folders.value.map((f) => ({ label: f.name, value: f.id }))"
           class="flex-1"
         />
-        <span v-else class="flex-1 text-[11px] text-fg-muted">无需参数</span>
+        <span v-else class="flex-1 text-2xs text-fg-muted">无需参数</span>
         <NButton
           class="shrink-0 text-fg-muted hover:text-danger"
           aria-label="删除步骤"
@@ -226,7 +226,7 @@ async function run(m: AssetMacro): Promise<void> {
     <div v-if="macros.length === 0" class="flex flex-col items-center gap-2 py-6 text-center">
       <span class="text-3xl">✦</span>
       <p class="text-sm font-medium text-fg-primary">建立动作</p>
-      <p class="max-w-[16rem] text-[11px] text-fg-tertiary">
+      <p class="max-w-[16rem] text-2xs text-fg-tertiary">
         把常用的整理流程（重命名、打标签、评分、转格式、归组）串成动作，对选中素材一键执行。
       </p>
       <NButton class="mt-1" @click="startCreate">建立动作</NButton>
@@ -239,7 +239,7 @@ async function run(m: AssetMacro): Promise<void> {
       >
         <div class="min-w-0 flex-1">
           <p class="truncate text-xs font-medium text-fg-primary">{{ m.name }}</p>
-          <p class="truncate text-[10px] text-fg-tertiary">
+          <p class="truncate text-3xs text-fg-tertiary">
             {{ m.steps.map(stepSummary).join(' → ') }}
           </p>
         </div>
@@ -247,7 +247,7 @@ async function run(m: AssetMacro): Promise<void> {
           运行{{ selectedIds.length ? `(${selectedIds.length})` : '' }}
         </NButton>
         <NButton
-          class="shrink-0 text-[10px] text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"
+          class="shrink-0 text-3xs text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"
           title="克隆"
           @click="cloneMacro(m)"
         >
@@ -270,7 +270,7 @@ async function run(m: AssetMacro): Promise<void> {
       </div>
       <NButton quaternary class="w-full" @click="startCreate">+ 新建动作</NButton>
     </div>
-    <p class="mt-2 text-[10px] text-fg-tertiary">
+    <p class="mt-2 text-3xs text-fg-tertiary">
       运行对象 = 当前选中的 {{ selectedIds.length }} 项素材；步骤按序执行，失败即中断。
     </p>
   </div>

@@ -136,7 +136,7 @@ function onRowDragLeave(e: DragEvent): void {
       <NInput
         ref="editorInputRef"
         v-model:value="draft"
-        class="h-5 min-w-0 flex-1 rounded-[3px] border border-[#3478f6] bg-white px-1.5 text-[13px] leading-none text-[#111] caret-[#3478f6] focus:outline-none"
+        class="h-5 min-w-0 flex-1 rounded-[3px] border border-brand-500 bg-surface-1 px-1.5 text-[13px] leading-none text-fg-primary caret-brand-500"
         :input-props="renameInputProps"
         @click.stop
         @contextmenu.stop
@@ -196,7 +196,7 @@ function onRowDragLeave(e: DragEvent): void {
       <span class="min-w-0 flex-1 truncate text-[13px] leading-none">{{ item.title }}</span>
       <span
         v-if="dragOver && dragOverKind"
-        class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none"
+        class="shrink-0 rounded-full px-1.5 py-0.5 text-3xs leading-none"
         :class="
           dragOverKind === 'copy'
             ? 'bg-emerald-500/15 text-emerald-500'

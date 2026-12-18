@@ -100,13 +100,13 @@ defineExpose({
       @pointerdown.stop="overlay.onBoxPointerDown(a, $event)"
     >
       <span
-        class="pointer-events-none absolute bottom-full left-0 mb-1 hidden max-w-[220px] truncate rounded bg-black/85 px-1.5 py-0.5 text-[11px] text-white group-hover:block"
+        class="pointer-events-none absolute bottom-full left-0 mb-1 hidden max-w-[220px] truncate rounded bg-black/85 px-1.5 py-0.5 text-2xs text-white group-hover:block"
         >{{ a.body }}</span
       >
       <!-- 删除键只在选中时出现；pointerdown.stop 防止触发选框/拖拽 -->
       <NButton
         v-if="overlay.selectedId.value === a.id"
-        class="absolute -right-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-red-500/90 text-[11px] leading-none text-white hover:bg-red-500"
+        class="absolute -right-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-red-500/90 text-2xs leading-none text-white hover:bg-red-500"
         :aria-label="`删除标注：${a.body}`"
         @pointerdown.stop
         @click.stop="overlay.removeAnnotation(a.id)"
@@ -133,7 +133,7 @@ defineExpose({
         ref="editorInputRef"
         v-model:value="overlay.editor.value.body"
         :input-props="annotationInputProps"
-        class="h-7 w-52 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
+        class="h-7 w-52 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none"
         :placeholder="
           overlay.editor.value.mode === 'create' ? '给这个区域写点什么' : '修改批注内容'
         "
@@ -141,7 +141,7 @@ defineExpose({
         @keydown.esc.stop.prevent="overlay.closeEditor"
       />
       <NButton
-        class="shrink-0 rounded bg-white/10 px-1.5 py-1 text-[11px] text-white/80 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-1 text-2xs text-white/80 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="overlay.busy.value"
         @click="overlay.commitEditor"
       >

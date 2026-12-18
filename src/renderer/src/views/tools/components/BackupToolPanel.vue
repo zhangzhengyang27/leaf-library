@@ -44,7 +44,7 @@ onMounted(() => {
             @update:value="setBackupEnabled"
           />
         </div>
-        <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+        <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
           定期把数据库备份到资源库 backups/
           目录（素材引用模式下的原文件不在备份范围内）。备份在后台静默进行；有系统密钥环时自动
           AES-256-GCM 加密，并写 SHA256 manifest。
@@ -77,7 +77,7 @@ onMounted(() => {
             />
             <span class="text-xs text-fg-muted">份</span>
           </div>
-          <p v-if="backupCfg.lastAt" class="mt-2 text-[11px] text-fg-tertiary">
+          <p v-if="backupCfg.lastAt" class="mt-2 text-2xs text-fg-tertiary">
             上次备份：{{ new Date(backupCfg.lastAt).toLocaleString() }}
           </p>
         </template>
@@ -86,14 +86,14 @@ onMounted(() => {
           <NButton size="small" :loading="backupRunning" @click="onBackupNow"> 立即备份 </NButton>
           <NButton size="small" quaternary @click="onOpenBackupDir">打开备份目录</NButton>
         </div>
-        <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+        <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
           {{ backupMsg }}
         </p>
       </section>
 
       <section class="rounded-lg border border-line-subtle bg-surface-2 p-4">
         <h3 class="text-xs font-medium text-fg-primary">数据库与恢复出厂</h3>
-        <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+        <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
           导出单个 .db（明文，换机用）；导入支持 .db / 加密 .leafbak，导入前校验 SHA256
           并二次确认。恢复出厂会清空数据库后重启。
         </p>
@@ -114,14 +114,14 @@ onMounted(() => {
             恢复出厂…
           </NButton>
         </div>
-        <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
+        <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-2xs text-fg-secondary">
           {{ dbMsg }}
         </p>
       </section>
 
       <section class="rounded-lg border border-line-subtle bg-surface-2 p-4">
         <h3 class="text-xs font-medium text-fg-primary">库快照</h3>
-        <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+        <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
           连同原文件、缩略图与附属目录一起备份，换机/误删可完整恢复。
           <span v-if="snapshotEstimate">
             当前约 {{ (snapshotEstimate.bytes / 1024 / 1024).toFixed(1) }} MB /

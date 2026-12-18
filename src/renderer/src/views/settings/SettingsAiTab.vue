@@ -84,7 +84,7 @@ const {
   <!-- E-01/E-03：一页看清三条任务链各自走哪个模型 -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">任务路由</h3>
-    <div class="mt-2 grid gap-1.5 text-[11px] text-fg-tertiary sm:grid-cols-3">
+    <div class="mt-2 grid gap-1.5 text-2xs text-fg-tertiary sm:grid-cols-3">
       <div class="rounded-md bg-surface-0 px-2 py-1.5">
         <span class="text-fg-secondary">文本</span>
         <span class="ml-1">
@@ -103,7 +103,7 @@ const {
         <span class="ml-1">本地 CLIP · 512 维</span>
       </div>
     </div>
-    <p class="mt-2 text-[10px] leading-4 text-fg-muted">
+    <p class="mt-2 text-3xs leading-4 text-fg-muted">
       三条链各自独立：切换文本模型不会影响视觉打标与向量索引；视觉端点留空时走 DeepSeek 主端点。
     </p>
   </section>
@@ -118,16 +118,16 @@ const {
         @update:value="toggleOcr"
       />
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       开启后自动识别图片中的文字（首次使用需下载语言包），识别完成后可直接按图片内文字搜索，检查器中可查看与复制。语言包越多、首次下载越久。
     </p>
     <div v-if="ocrStatus?.enabled" class="mt-3">
-      <div class="mb-1 text-[10px] text-fg-muted">识别语言</div>
+      <div class="mb-1 text-3xs text-fg-muted">识别语言</div>
       <div class="flex flex-wrap gap-1.5">
         <NButton
           v-for="lang in OCR_LANGUAGE_OPTIONS"
           :key="lang.id"
-          class="rounded-full border px-2 py-0.5 text-[10px] transition"
+          class="rounded-full border px-2 py-0.5 text-3xs transition"
           :class="
             ocrStatus.languages.includes(lang.id)
               ? 'border-accent bg-accent/10 text-accent'
@@ -139,7 +139,7 @@ const {
           {{ lang.label }}
         </NButton>
       </div>
-      <label class="mt-2 flex items-center gap-2 text-[10px] text-fg-muted">
+      <label class="mt-2 flex items-center gap-2 text-3xs text-fg-muted">
         低置信提示阈值
         <NSelect
           size="tiny"
@@ -156,10 +156,7 @@ const {
         <span>低于阈值时检查器标“建议核对”</span>
       </label>
     </div>
-    <div
-      v-if="ocrStatus?.enabled"
-      class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"
-    >
+    <div v-if="ocrStatus?.enabled" class="mt-3 flex items-center gap-2 text-2xs text-fg-secondary">
       <span>待识别 {{ ocrStatus.pendingTotal }} 张</span>
       <NButton size="small" :loading="ocrBusy" @click="runOcrAll"> 识别全部缺失 </NButton>
     </div>
@@ -175,14 +172,14 @@ const {
         @update:value="toggleDocText"
       />
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       开启后自动抽取 docx / xlsx / pptx / odf / rtf / epub / pdf 以及 txt / md / csv
       等文本类素材的正文，抽取后可直接按文档内容搜索（旧版 .doc / .xls / .ppt
       不支持，需要外部转换器）。
     </p>
     <div
       v-if="docTextStatus?.enabled"
-      class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"
+      class="mt-3 flex items-center gap-2 text-2xs text-fg-secondary"
     >
       <span>待抽取 {{ docTextStatus.pendingTotal }} 个</span>
       <NButton size="small" :loading="docTextBusy" @click="runDocTextAll"> 抽取全部缺失 </NButton>
@@ -199,12 +196,12 @@ const {
       <NTag v-else-if="vecStatus?.installed" type="warning" size="small">模型未通过自检</NTag>
       <NTag v-else type="default" size="small">未下载模型</NTag>
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       在素材本机跑一个中文图文模型（Chinese-CLIP ViT-B/16，约
       {{ vecMb(vecStatus?.approxBytes ?? 0) }}
       MB，首次需要联网下载；推理全程本地，不上传任何图片）。建好索引后多出两档：
     </p>
-    <ul class="mt-1 space-y-0.5 text-[11px] leading-5 text-fg-tertiary">
+    <ul class="mt-1 space-y-0.5 text-2xs leading-5 text-fg-tertiary">
       <li>
         · 搜索框开
         <span class="text-fg-secondary">AI 语义</span>
@@ -215,20 +212,20 @@ const {
         这一档认改过一版、换过封面、构图相似的那类
       </li>
     </ul>
-    <p class="mt-1 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-1 text-2xs leading-5 text-fg-tertiary">
       实测口径（48 张真图池）：中文查询 top-1 命中 18/18；「池子里确实没有」的查询最高分 低于阈值
       {{ (vecStatus?.minScore?.text ?? 0.4).toFixed(2) }}
       时宁可返回空结果，也不给一张不相干的图充数。
     </p>
 
-    <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-secondary">
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-2xs text-fg-secondary">
       <template v-if="!vecStatus">
         <span>读不到向量服务状态（主进程未就绪？）</span>
       </template>
       <template v-else>
         <NButton
           v-if="!vecStatus.ready"
-          class="rounded bg-brand-500 px-2 py-1 text-[11px] text-white disabled:opacity-50"
+          class="rounded bg-brand-500 px-2 py-1 text-2xs text-white disabled:opacity-50"
           :disabled="vecBusy === 'download'"
           @click="downloadVectorModel"
         >
@@ -258,7 +255,7 @@ const {
         </span>
         <span v-else>模型文件 {{ vecMb(vecStatus.bytesOnDisk) }} MB</span>
         <NButton
-          class="text-[11px] text-fg-muted underline disabled:opacity-0"
+          class="text-2xs text-fg-muted underline disabled:opacity-0"
           :disabled="!vecStatus.lastError"
           :title="vecStatus.lastError ?? ''"
           @click="loadVectorStatus"
@@ -276,7 +273,7 @@ const {
       </NTag>
       <NTag v-else type="default" size="small">未配置</NTag>
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       只处理文字：给「有正文或 OCR 文字」的素材生成摘要与标签建议，结果由你确认后写入。 DeepSeek /
       OpenAI 走云端 Key，Ollama / LM Studio 走本机端点；Key
       经系统密钥环加密存本机，界面拿不到明文。每个 provider 单独保存端点、模型、单价与 Key。
@@ -285,7 +282,7 @@ const {
       <NButton
         v-for="p in aiCfg?.textProviders ?? []"
         :key="p.provider"
-        class="rounded-md border px-2 py-1 text-[11px] transition-colors"
+        class="rounded-md border px-2 py-1 text-2xs transition-colors"
         :class="
           textProvider === p.provider
             ? 'border-brand-500 bg-brand-500/10 text-brand-600'
@@ -299,37 +296,37 @@ const {
     </div>
     <div class="mt-3 grid gap-2 md:grid-cols-2">
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">端点（OpenAI 兼容）</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">端点（OpenAI 兼容）</span>
         <NInput
           v-model:value="textEndpointInput"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
           :input-props="{ autocomplete: 'off' }"
         />
       </label>
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">模型名</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">模型名</span>
         <NInput
           v-model:value="textModelInput"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
           :input-props="{ autocomplete: 'off' }"
         />
       </label>
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">输入价 ¥/百万 token</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">输入价 ¥/百万 token</span>
         <NInputNumber
           v-model:value="textPriceIn"
           :min="0"
           :step="0.01"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         />
       </label>
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">输出价 ¥/百万 token</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">输出价 ¥/百万 token</span>
         <NInputNumber
           v-model:value="textPriceOut"
           :min="0"
           :step="0.01"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         />
       </label>
     </div>
@@ -337,7 +334,7 @@ const {
       <NButton size="small" :loading="textProviderBusy" @click="onSaveTextProvider"
         >保存 provider 配置</NButton
       >
-      <span class="text-[10px] text-fg-tertiary">
+      <span class="text-3xs text-fg-tertiary">
         {{ aiCfg?.text.requiresKey ? '云端 Key 与端点可分别配置' : '本地 provider 不需要 API Key' }}
       </span>
     </div>
@@ -346,7 +343,7 @@ const {
         v-model:value="aiKeyInput"
         type="password"
         :placeholder="`${aiCfg?.text.label ?? 'Provider'} API Key`"
-        class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         :input-props="{ autocomplete: 'off' }"
       />
       <NButton size="small" :loading="aiBusy" :disabled="!aiKeyInput.trim()" @click="onSaveAiKey"
@@ -360,7 +357,7 @@ const {
       <NButton size="small" :loading="aiBusy" :disabled="!aiCfg?.configured" @click="onTestAi"
         >测试连接</NButton
       >
-      <span v-if="aiTest" class="min-w-0 flex-1 truncate text-[11px] text-fg-tertiary">
+      <span v-if="aiTest" class="min-w-0 flex-1 truncate text-2xs text-fg-tertiary">
         {{ aiTest }}
       </span>
     </div>
@@ -369,7 +366,7 @@ const {
   <!-- E-12：AI 生成描述写入策略 -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">AI 描述写入策略</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       控制「AI 摘要与标签」生成的描述如何落库；标签始终按同名复用追加，不受此设置影响。
     </p>
     <div class="mt-3 flex items-center gap-2">
@@ -397,13 +394,13 @@ const {
   <!-- E-11：AI 标签归一化/同义/黑名单 -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="text-xs font-medium text-fg-primary">AI 标签净化</h3>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       模型返回的标签会先做 NFC/空白归一化、大小写去重，再按下面的黑名单、同义词、
       置信度与每张上限筛选后写入；只影响新生成的标签，不改已有标签。
     </p>
     <div class="mt-3 grid gap-3 md:grid-cols-2">
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">黑名单（每行/逗号分隔）</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">黑名单（每行/逗号分隔）</span>
         <NInput
           v-model:value="tagBlacklistText"
           type="textarea"
@@ -413,7 +410,7 @@ const {
         />
       </label>
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">
+        <span class="mb-1 block text-2xs text-fg-secondary">
           同义词（一行一条「旧名=保留名」）
         </span>
         <NInput
@@ -427,23 +424,23 @@ const {
     </div>
     <div class="mt-3 flex flex-wrap items-end gap-4">
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">最低置信度（0–1）</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">最低置信度（0–1）</span>
         <NInputNumber
           v-model:value="tagMinConfidence"
           :min="0"
           :max="1"
           :step="0.05"
-          class="h-8 w-28 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="h-8 w-28 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         />
       </label>
       <label class="block">
-        <span class="mb-1 block text-[11px] text-fg-secondary">每张最多标签数</span>
+        <span class="mb-1 block text-2xs text-fg-secondary">每张最多标签数</span>
         <NInputNumber
           v-model:value="tagMaxPerPhoto"
           :min="1"
           :max="20"
           :step="1"
-          class="h-8 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="h-8 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         />
       </label>
       <NButton
@@ -454,7 +451,7 @@ const {
         {{ tagPolicyBusy ? '保存中…' : '保存标签策略' }}
       </NButton>
     </div>
-    <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
+    <p class="mt-2 text-3xs leading-4 text-fg-tertiary">
       模型未返回置信度时按 1 处理；旧模型返回字符串数组仍兼容。置信度过滤只在模型
       返回对象标签时生效。
     </p>
@@ -466,7 +463,7 @@ const {
       <NTag v-if="aiCfg?.vision.configured" type="success" size="small">已配置</NTag>
       <NTag v-else type="default" size="small">未配置</NTag>
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       让模型看图生成摘要与标签（右键「AI 摘要与标签」）。DeepSeek 4.1
       起官方模型支持视觉，默认模型名已填好，沿用上方同一把 API Key 开箱即用；用托管平台（如
       SiliconFlow 跑开源 VL 权重）时改模型名/ 端点即可。图片只以库内缩略图出库（重编码 ≤768px /
@@ -476,19 +473,19 @@ const {
       <span class="text-xs text-fg-secondary">启用</span>
       <div class="flex items-center gap-2">
         <NSwitch v-model:value="visionEnabledInput" />
-        <span class="text-[11px] text-fg-tertiary">开启后位图素材出现看图打标入口</span>
+        <span class="text-2xs text-fg-tertiary">开启后位图素材出现看图打标入口</span>
       </div>
     </div>
     <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
       <span class="text-xs text-fg-secondary">入库自动</span>
       <div class="flex items-center gap-2">
         <NSwitch v-model:value="autoVisionInput" :disabled="!visionEnabledInput" />
-        <span class="text-[11px] text-fg-tertiary">
+        <span class="text-2xs text-fg-tertiary">
           新导入的位图完成后自动打标；每张 1 次视觉调用，按模型实际 token 计费
         </span>
       </div>
     </div>
-    <p class="col-start-2 text-[11px] leading-relaxed text-fg-tertiary">
+    <p class="col-start-2 text-2xs leading-relaxed text-fg-tertiary">
       默认关闭，开启前建议先用小批量手动试跑；关闭视觉档会同时关闭自动打标。
     </p>
     <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
@@ -496,7 +493,7 @@ const {
       <NInput
         v-model:value="visionModelInput"
         placeholder="默认 deepseek-4.1（留空 = 未配置视觉）"
-        class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         :input-props="{ autocomplete: 'off' }"
       />
     </div>
@@ -505,11 +502,11 @@ const {
       <NInput
         v-model:value="visionEndpointInput"
         placeholder="留空用 DeepSeek 主端点；托管平台填 base URL（如 https://api.siliconflow.cn/v1）"
-        class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
         :input-props="{ autocomplete: 'off' }"
       />
     </div>
-    <p class="col-start-2 text-[11px] leading-relaxed text-fg-tertiary">
+    <p class="col-start-2 text-2xs leading-relaxed text-fg-tertiary">
       非 localhost 端点必须使用 HTTPS；http 仅允许 127.0.0.1 / localhost / [::1]（本机 Ollama、LM
       Studio 等）。
     </p>
@@ -522,7 +519,7 @@ const {
         @click="onTestVision"
         >测试连接</NButton
       >
-      <span v-if="visionTest" class="min-w-0 flex-1 truncate text-[11px] text-fg-tertiary">
+      <span v-if="visionTest" class="min-w-0 flex-1 truncate text-2xs text-fg-tertiary">
         {{ visionTest }}
       </span>
     </div>
@@ -537,7 +534,7 @@ const {
       </NTag>
       <NTag v-if="aiUsage?.budgetExceeded" type="warning" size="small">预算已用完</NTag>
     </div>
-    <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
       按库记录最近 1,000 次文本/视觉调用（只记 token、耗时、成功与否，不记正文和路径）。
       填入模型单价后估算金额；单价因厂商/模型而异，请以账单为准。
     </p>
@@ -546,29 +543,27 @@ const {
         <div class="text-sm font-medium text-fg-primary">
           {{ aiUsage?.promptTokens ?? 0 }}
         </div>
-        <div class="text-[10px] text-fg-tertiary">输入 token</div>
+        <div class="text-3xs text-fg-tertiary">输入 token</div>
       </div>
       <div class="rounded-md bg-surface-0 px-2 py-2">
         <div class="text-sm font-medium text-fg-primary">
           {{ aiUsage?.completionTokens ?? 0 }}
         </div>
-        <div class="text-[10px] text-fg-tertiary">输出 token</div>
+        <div class="text-3xs text-fg-tertiary">输出 token</div>
       </div>
       <div class="rounded-md bg-surface-0 px-2 py-2">
         <div class="text-sm font-medium text-fg-primary">{{ aiUsage?.avgLatencyMs ?? 0 }}ms</div>
-        <div class="text-[10px] text-fg-tertiary">平均延迟</div>
+        <div class="text-3xs text-fg-tertiary">平均延迟</div>
       </div>
       <div class="rounded-md bg-surface-0 px-2 py-2">
         <div class="text-sm font-medium text-fg-primary">
           ¥{{ (aiUsage?.estimatedCost ?? 0).toFixed(4) }}
         </div>
-        <div class="text-[10px] text-fg-tertiary">估算成本</div>
+        <div class="text-3xs text-fg-tertiary">估算成本</div>
       </div>
     </div>
     <div class="mt-2 grid grid-cols-2 gap-2">
-      <div
-        class="flex items-center justify-between rounded-md bg-surface-0 px-2 py-1.5 text-[11px]"
-      >
+      <div class="flex items-center justify-between rounded-md bg-surface-0 px-2 py-1.5 text-2xs">
         <span class="text-fg-secondary">文本任务</span>
         <span class="text-fg-tertiary">
           {{ aiUsage?.byTask?.text.calls ?? 0 }} 次 · ¥{{
@@ -576,9 +571,7 @@ const {
           }}
         </span>
       </div>
-      <div
-        class="flex items-center justify-between rounded-md bg-surface-0 px-2 py-1.5 text-[11px]"
-      >
+      <div class="flex items-center justify-between rounded-md bg-surface-0 px-2 py-1.5 text-2xs">
         <span class="text-fg-secondary">视觉任务</span>
         <span class="text-fg-tertiary">
           {{ aiUsage?.byTask?.vision.calls ?? 0 }} 次 · ¥{{
@@ -591,15 +584,15 @@ const {
       <span
         v-for="m in aiUsage.byModel"
         :key="m.model"
-        class="rounded bg-surface-0 px-2 py-0.5 text-[10px] text-fg-tertiary"
+        class="rounded bg-surface-0 px-2 py-0.5 text-3xs text-fg-tertiary"
       >
         {{ m.model }} · {{ m.calls }} 次 · ¥{{ m.estimatedCost.toFixed(4) }}
       </span>
     </div>
     <div class="mt-3 flex items-center justify-between gap-3 rounded-md bg-surface-0 px-3 py-2">
       <div>
-        <div class="text-[11px] font-medium text-fg-primary">仅本地处理</div>
-        <div class="text-[10px] text-fg-tertiary">
+        <div class="text-2xs font-medium text-fg-primary">仅本地处理</div>
+        <div class="text-3xs text-fg-tertiary">
           开启后停用所有远程文本/视觉请求；OCR、向量索引等本机能力不受影响
         </div>
       </div>
@@ -608,11 +601,11 @@ const {
     <div class="mt-3 rounded-md bg-surface-0 px-3 py-2">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <div class="text-[11px] font-medium text-fg-primary">本地模型检测</div>
-          <div class="text-[10px] text-fg-tertiary">
+          <div class="text-2xs font-medium text-fg-primary">本地模型检测</div>
+          <div class="text-3xs text-fg-tertiary">
             探测 Ollama / LM Studio / llama.cpp；可填入视觉 endpoint，或把文本任务切到本地
           </div>
-          <div class="mt-1 text-[10px] text-fg-tertiary">
+          <div class="mt-1 text-3xs text-fg-tertiary">
             当前文本模型：{{ aiCfg?.text.label ?? 'DeepSeek' }} ·
             {{ aiCfg?.text.model ?? 'deepseek-chat' }}
             <NButton
@@ -625,7 +618,7 @@ const {
           </div>
           <label
             v-if="textProvider !== 'deepseek'"
-            class="mt-1 flex items-center gap-1.5 text-[10px] text-fg-tertiary"
+            class="mt-1 flex items-center gap-1.5 text-3xs text-fg-tertiary"
           >
             <NCheckbox
               :checked="textFallback"
@@ -642,7 +635,7 @@ const {
         <div
           v-for="p in localModels.filter((x) => x.available)"
           :key="p.id"
-          class="flex items-center justify-between gap-2 rounded bg-surface-1 px-2 py-1 text-[10px]"
+          class="flex items-center justify-between gap-2 rounded bg-surface-1 px-2 py-1 text-3xs"
         >
           <span class="text-fg-secondary">
             {{ p.name }} ·
@@ -675,40 +668,40 @@ const {
       </div>
       <div
         v-else-if="probedLocalModels && !probingLocalModels"
-        class="mt-2 text-[10px] text-fg-tertiary"
+        class="mt-2 text-3xs text-fg-tertiary"
       >
         未检测到本地服务；启动后再点“检测”。
       </div>
     </div>
-    <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
+    <p class="mt-2 text-3xs leading-4 text-fg-tertiary">
       数据去向：文本与视觉请求只发往你在本页配置的 endpoint；向量索引在本地 CLIP
       模型完成，不上传图片。
     </p>
-    <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
+    <div class="mt-3 flex flex-wrap items-center gap-2 text-2xs text-fg-tertiary">
       <span>预算上限 ¥</span>
       <NInputNumber
         v-model:value="aiBudget"
         :min="0"
         :step="1"
-        class="h-7 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        class="h-7 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
       />
       <NButton size="small" :loading="usageBusy" @click="onSaveAiBudget">保存预算</NButton>
       <span>0 = 不限额；达到上限后 AI 调用会被拦下</span>
     </div>
-    <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-2xs text-fg-tertiary">
       <span>输入价 ¥/百万 token</span>
       <NInputNumber
         v-model:value="priceIn"
         :min="0"
         :step="0.01"
-        class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
       />
       <span>输出价 ¥/百万 token</span>
       <NInputNumber
         v-model:value="priceOut"
         :min="0"
         :step="0.01"
-        class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary"
       />
       <NButton size="small" :loading="usageBusy" @click="onSaveAiPricing">保存单价</NButton>
       <NButton size="small" :loading="usageBusy" @click="loadAiUsage">刷新</NButton>
@@ -718,7 +711,7 @@ const {
       <div
         v-for="e in aiUsage.recent.slice(0, 8)"
         :key="e.at"
-        class="flex items-center gap-2 rounded-md bg-surface-0 px-2 py-1 text-[11px]"
+        class="flex items-center gap-2 rounded-md bg-surface-0 px-2 py-1 text-2xs"
       >
         <span class="w-12 shrink-0 text-fg-tertiary">
           {{ e.task === 'vision' ? '视觉' : '文本' }}
@@ -731,6 +724,6 @@ const {
         </span>
       </div>
     </div>
-    <p v-else class="mt-3 text-[11px] text-fg-tertiary">还没有调用记录。</p>
+    <p v-else class="mt-3 text-2xs text-fg-tertiary">还没有调用记录。</p>
   </section>
 </template>

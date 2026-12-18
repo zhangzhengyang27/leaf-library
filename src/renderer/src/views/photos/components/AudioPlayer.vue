@@ -483,14 +483,14 @@ defineExpose({
       </span>
       <span
         v-if="bpm"
-        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-gray-300"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-2xs text-gray-300"
         :title="`节拍估计 ${bpm} BPM（${peaks ? '按前 120 秒起拍算' : '未做波形分析，按全长算'}）`"
       >
         ≈ {{ bpm }} BPM
       </span>
-      <span v-if="!peaks" class="shrink-0 text-[11px] text-gray-500">无波形数据</span>
+      <span v-if="!peaks" class="shrink-0 text-2xs text-gray-500">无波形数据</span>
       <NButton
-        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-gray-300 hover:bg-white/20 disabled:opacity-40"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-2xs text-gray-300 hover:bg-white/20 disabled:opacity-40"
         :disabled="spectrumError"
         :title="spectrumError ? '当前音频无法接入 WebAudio 频谱' : '实时频谱（F-09）'"
         @click="toggleSpectrum"
@@ -498,17 +498,17 @@ defineExpose({
         {{ spectrumOn ? '关频谱' : '频谱' }}
       </NButton>
       <NButton
-        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-gray-300 hover:bg-white/20"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-2xs text-gray-300 hover:bg-white/20"
         :title="transcriptOpen ? '收起转写' : '本地 Whisper 转写（D-14）'"
         @click="toggleTranscript"
       >
         {{ transcriptOpen ? '收转写' : '转写' }}
       </NButton>
-      <span v-if="failed" class="flex min-w-0 items-center gap-2 text-[11px] text-amber-300">
+      <span v-if="failed" class="flex min-w-0 items-center gap-2 text-2xs text-amber-300">
         应用内播放失败
         <NButton
           v-if="filePath"
-          class="rounded bg-white/10 px-2 py-0.5 text-[11px] hover:bg-white/20"
+          class="rounded bg-white/10 px-2 py-0.5 text-2xs hover:bg-white/20"
           @click="openExternally"
         >
           用系统播放器打开
@@ -535,7 +535,7 @@ defineExpose({
       <div v-else class="flex flex-col gap-2">
         <p class="text-gray-400">本机未生成转写。安装本地 Whisper 后点下面按钮，音频不会上传。</p>
         <NButton
-          class="self-start rounded bg-white/10 px-2 py-1 text-[11px] hover:bg-white/20 disabled:opacity-40"
+          class="self-start rounded bg-white/10 px-2 py-1 text-2xs hover:bg-white/20 disabled:opacity-40"
           :disabled="transcribing"
           @click="runTranscribe"
         >

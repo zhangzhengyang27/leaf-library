@@ -125,7 +125,7 @@ async function addTags(): Promise<void> {
             <NInput
               v-model:value="tagInput"
               placeholder="输入标签，多个用逗号或空格分隔"
-              class="h-8 min-w-[220px] flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+              class="h-8 min-w-[220px] flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary"
               :disabled="selectedCount === 0 || tagging"
               @keydown.enter.prevent="addTags"
               :input-props="{ 'aria-label': '批量添加标签' }"
@@ -143,10 +143,10 @@ async function addTags(): Promise<void> {
         </div>
       </div>
 
-      <p v-if="selectedCount === 0" class="mt-4 text-[11px] leading-5 text-fg-muted">
+      <p v-if="selectedCount === 0" class="mt-4 text-2xs leading-5 text-fg-muted">
         该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中素材，再回到工具箱执行。
       </p>
-      <p v-else class="mt-4 text-[11px] leading-5 text-fg-tertiary">
+      <p v-else class="mt-4 text-2xs leading-5 text-fg-tertiary">
         选择状态与素材库实时同步；需要调整时可回素材库重新选择。
       </p>
     </section>

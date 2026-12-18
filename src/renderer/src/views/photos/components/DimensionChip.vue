@@ -72,7 +72,7 @@ defineExpose({ close, show })
 <template>
   <div ref="rootEl" class="relative">
     <NButton
-      class="flex h-6 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors duration-fast"
+      class="flex h-6 items-center gap-1 rounded-sm border px-1.5 text-2xs transition-colors duration-fast"
       :class="
         active || open
           ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'

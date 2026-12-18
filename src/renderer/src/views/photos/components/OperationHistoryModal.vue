@@ -86,7 +86,7 @@ function clearAll(): void {
             <h2 id="operation-history-title" class="text-sm font-semibold text-fg-primary">
               操作历史
             </h2>
-            <span class="text-[11px] text-fg-muted">{{ entries.length }} 条</span>
+            <span class="text-2xs text-fg-muted">{{ entries.length }} 条</span>
           </div>
           <NButton
             v-if="!embedded"
@@ -108,7 +108,7 @@ function clearAll(): void {
             <NInput
               v-model:value="query"
               placeholder="搜索动作、标签或数量…"
-              class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+              class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary"
             />
           </div>
           <NButton quaternary size="small" :disabled="entries.length === 0" @click="clearAll">
@@ -134,25 +134,25 @@ function clearAll(): void {
             <div class="min-w-0 flex-1">
               <div class="flex items-baseline gap-2">
                 <span class="text-xs font-medium text-fg-primary">{{ e.label }}</span>
-                <span class="text-[10px] tabular-nums text-fg-muted">{{ fmtTime(e.at) }}</span>
-                <span v-if="e.undoneAt" class="text-[10px] text-fg-muted">已撤销</span>
+                <span class="text-3xs tabular-nums text-fg-muted">{{ fmtTime(e.at) }}</span>
+                <span v-if="e.undoneAt" class="text-3xs text-fg-muted">已撤销</span>
               </div>
-              <p class="mt-0.5 break-words text-[11px] leading-relaxed text-fg-secondary">
+              <p class="mt-0.5 break-words text-2xs leading-relaxed text-fg-secondary">
                 {{ e.detail }}
               </p>
-              <p class="mt-0.5 text-[10px] text-fg-muted">影响 {{ e.affected }} 项</p>
+              <p class="mt-0.5 text-3xs text-fg-muted">影响 {{ e.affected }} 项</p>
             </div>
             <NButton v-if="canUndo(e)" size="small" :loading="undoing === e.id" @click="undo(e)">
               撤销
             </NButton>
-            <span v-else class="mt-1 shrink-0 text-[10px] text-fg-muted">
+            <span v-else class="mt-1 shrink-0 text-3xs text-fg-muted">
               {{ e.undoneAt ? '已撤销' : '不可撤销' }}
             </span>
           </div>
         </div>
 
         <footer
-          class="border-t border-line-subtle px-5 py-2.5 text-[10px] leading-relaxed text-fg-muted"
+          class="border-t border-line-subtle px-5 py-2.5 text-3xs leading-relaxed text-fg-muted"
         >
           记录只在本机保存（最多200条）。删除↔恢复、标签增删、移动文件夹、批量重命名/评分/收藏/描述、AI批量摘要可撤销；彻底删除、清空回收站、删除标签、转换格式只记录、不可撤销。
         </footer>

@@ -183,7 +183,7 @@ const {
         >
           <span
             v-if="kindBadge"
-            class="absolute left-0 top-0 z-10 rounded-br-md rounded-tl-lg bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white"
+            class="absolute left-0 top-0 z-10 rounded-br-md rounded-tl-lg bg-black/80 px-1.5 py-0.5 text-3xs font-semibold tracking-wide text-white"
           >
             {{ kindBadge }}
           </span>
@@ -220,7 +220,7 @@ const {
         <!-- 名称就地编辑（Eagle：内嵌深底圆角输入框，实测高 32px） -->
         <NInput
           v-model:value="nameDraft"
-          class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-sm font-medium text-fg-primary focus:outline-none focus:border-brand-500 dark:bg-surface-0"
+          class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-sm font-medium text-fg-primary dark:bg-surface-0"
           @keyup.enter="commitName"
           @blur="commitName"
           :input-props="{ 'aria-label': '名称' }"
@@ -240,7 +240,7 @@ const {
         <NInput
           v-model:value="urlDraft"
           placeholder="http://"
-          class="mt-2 h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
+          class="mt-2 h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary dark:bg-surface-0"
           @keyup.enter="saveSourceUrl"
           @blur="saveSourceUrl"
           :input-props="{ spellcheck: 'false' }"
@@ -260,11 +260,11 @@ const {
         <!-- leaf:// 深链：贴进笔记/终端，点了就回到这条素材 -->
         <div class="mt-2 flex items-center gap-2">
           <span
-            class="min-w-0 flex-1 truncate rounded-[10px] bg-surface-hover px-3 py-1.5 font-mono text-[11px] text-fg-secondary"
+            class="min-w-0 flex-1 truncate rounded-[10px] bg-surface-hover px-3 py-1.5 font-mono text-2xs text-fg-secondary"
             :title="deepLink"
             >{{ deepLink }}</span
           >
-          <NButton class="shrink-0 text-[11px] text-fg-brand hover:underline" @click="copyDeepLink">
+          <NButton class="shrink-0 text-2xs text-fg-brand hover:underline" @click="copyDeepLink">
             复制
           </NButton>
         </div>
@@ -276,7 +276,7 @@ const {
             <span
               v-for="t in single.tags"
               :key="t"
-              class="group flex items-center gap-1 rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] text-brand-600 dark:text-brand-400"
+              class="group flex items-center gap-1 rounded-full bg-brand-500/15 px-2 py-0.5 text-2xs text-brand-600 dark:text-brand-400"
             >
               {{ t }}
               <NButton class="hover:text-danger" @click="removeSingleTag(t)">
@@ -289,7 +289,7 @@ const {
             ref="tagInputEl"
             v-model:value="newSingleTag"
             placeholder="输入标签，回车添加"
-            class="h-8 w-full rounded-[10px] border border-line-default bg-surface-hover px-3 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
+            class="h-8 w-full rounded-[10px] border border-line-default bg-surface-hover px-3 text-xs text-fg-primary"
             @keyup.enter="addSingleTag"
             @blur="tagInputOpen = false"
           />
@@ -323,7 +323,7 @@ const {
             </span>
             <NButton
               v-if="single.folderId"
-              class="flex items-center gap-0.5 rounded-sm px-1 py-0.5 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+              class="flex items-center gap-0.5 rounded-sm px-1 py-0.5 text-2xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
               title="前往所属文件夹"
               @click="$emit('open-folder', single.folderId)"
             >
@@ -365,7 +365,7 @@ const {
                 @click="toggleInspectorSection('info')"
               >
                 <span>基本信息</span>
-                <span class="text-[10px]">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
+                <span class="text-3xs">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
               </NButton>
             </div>
             <!-- F11 收尾：原文件丢失警示 + 就地重新定位 -->
@@ -373,11 +373,11 @@ const {
               v-if="single.missingAt"
               class="mb-2.5 flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5"
             >
-              <span class="flex-1 text-[11px] text-amber-600 dark:text-amber-400">
+              <span class="flex-1 text-2xs text-amber-600 dark:text-amber-400">
                 原文件丢失（路径不可访问）
               </span>
               <NButton
-                class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                class="shrink-0 text-2xs text-fg-brand hover:underline"
                 @click="relinkFromInspector"
               >
                 重新定位…
@@ -459,7 +459,7 @@ const {
                   <span class="min-w-0 flex-1">{{ row.value }}</span>
                   <NButton
                     v-if="row.reveal"
-                    class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                    class="shrink-0 text-2xs text-fg-brand hover:underline"
                     @click="revealSourcePath(row.value)"
                   >
                     显示
@@ -492,7 +492,7 @@ const {
                 @click="toggleInspectorSection('exif')"
               >
                 <span>EXIF</span>
-                <span class="text-[10px]">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
+                <span class="text-3xs">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
               </NButton>
             </div>
             <dl
@@ -516,14 +516,14 @@ const {
               <div class="relative h-28 overflow-hidden rounded-md border border-line-default">
                 <div ref="miniMapEl" class="absolute inset-0" />
                 <NButton
-                  class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-[10px] text-white"
+                  class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-3xs text-white"
                   title="在地图视图中查看"
                   @click="openInMapView"
                 >
                   <span class="truncate">{{ cityLabel || '在地图中查看' }}</span>
                 </NButton>
               </div>
-              <p class="mt-1 text-[10px] text-fg-tertiary">© OpenStreetMap © CARTO</p>
+              <p class="mt-1 text-3xs text-fg-tertiary">© OpenStreetMap © CARTO</p>
             </div>
           </div>
 
@@ -550,14 +550,14 @@ const {
                   class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
                   @click="toggleInspectorSection('ocr')"
                 >
-                  <span class="text-[10px]">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
+                  <span class="text-3xs">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
                   <span>图片文字</span>
                 </NButton>
               </div>
               <div class="flex shrink-0 items-center gap-2">
                 <span
                   v-if="single.ocrConfidence !== undefined"
-                  class="text-[10px]"
+                  class="text-3xs"
                   :class="single.ocrConfidence < ocrThreshold ? 'text-warning' : 'text-fg-muted'"
                   :title="`OCR 置信度 ${single.ocrConfidence}%（设置页阈值 ${ocrThreshold}%）`"
                 >
@@ -566,7 +566,7 @@ const {
                   }}
                 </span>
                 <NButton
-                  class="shrink-0 text-[11px] text-fg-brand hover:underline"
+                  class="shrink-0 text-2xs text-fg-brand hover:underline"
                   @click="copyOcrText"
                 >
                   复制
@@ -575,7 +575,7 @@ const {
             </div>
             <p
               v-show="!inspectorCollapsed.ocr"
-              class="overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-fg-secondary"
+              class="overflow-y-auto whitespace-pre-wrap break-words text-2xs leading-5 text-fg-secondary"
               :class="expanded ? 'max-h-72' : 'max-h-32'"
             >
               {{ single.ocrText }}
@@ -605,20 +605,17 @@ const {
                   class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
                   @click="toggleInspectorSection('docText')"
                 >
-                  <span class="text-[10px]">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
+                  <span class="text-3xs">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
                   <span>文档正文</span>
                 </NButton>
               </div>
-              <NButton
-                class="shrink-0 text-[11px] text-fg-brand hover:underline"
-                @click="copyDocText"
-              >
+              <NButton class="shrink-0 text-2xs text-fg-brand hover:underline" @click="copyDocText">
                 复制
               </NButton>
             </div>
             <p
               v-show="!inspectorCollapsed.docText"
-              class="overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-fg-secondary"
+              class="overflow-y-auto whitespace-pre-wrap break-words text-2xs leading-5 text-fg-secondary"
               :class="expanded ? 'max-h-72' : 'max-h-32'"
             >
               {{ single.docText }}
@@ -647,7 +644,7 @@ const {
                 class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
                 @click="toggleInspectorSection('analysis')"
               >
-                <span class="text-[10px]">{{ inspectorCollapsed.analysis ? '▸' : '▾' }}</span>
+                <span class="text-3xs">{{ inspectorCollapsed.analysis ? '▸' : '▾' }}</span>
                 <span>分析状态</span>
               </NButton>
             </div>
@@ -658,14 +655,14 @@ const {
                 class="rounded-sm border border-line-default px-2 py-1.5"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] text-fg-secondary">{{ row.label }}</span>
-                  <span class="text-[11px]" :class="analysisStateClass(row.state)">
+                  <span class="text-2xs text-fg-secondary">{{ row.label }}</span>
+                  <span class="text-2xs" :class="analysisStateClass(row.state)">
                     {{ ANALYSIS_STATE_LABELS[row.state] }}
                   </span>
                 </div>
                 <p
                   v-if="row.error"
-                  class="mt-0.5 break-words text-[10px] leading-4 text-danger"
+                  class="mt-0.5 break-words text-3xs leading-4 text-danger"
                   :title="row.error"
                 >
                   {{ row.error }}
@@ -675,7 +672,7 @@ const {
                   class="mt-1 flex items-center gap-2"
                 >
                   <NButton
-                    class="text-[11px] text-fg-brand hover:underline disabled:opacity-50"
+                    class="text-2xs text-fg-brand hover:underline disabled:opacity-50"
                     :disabled="analysisBusy[row.stage]"
                     @click="retryAnalysis(row.stage)"
                   >
@@ -683,7 +680,7 @@ const {
                   </NButton>
                   <NButton
                     v-if="row.state === 'failed'"
-                    class="text-[11px] text-fg-tertiary hover:text-fg-secondary disabled:opacity-50"
+                    class="text-2xs text-fg-tertiary hover:text-fg-secondary disabled:opacity-50"
                     :disabled="analysisBusy[row.stage]"
                     @click="ignoreAnalysis(row.stage)"
                   >
@@ -717,7 +714,7 @@ const {
         v-model:batch-desc="batchDesc"
       />
 
-      <p v-else class="text-[11px] text-fg-muted">未选中素材。</p>
+      <p v-else class="text-2xs text-fg-muted">未选中素材。</p>
     </div>
 
     <PhotoInspectorFooter

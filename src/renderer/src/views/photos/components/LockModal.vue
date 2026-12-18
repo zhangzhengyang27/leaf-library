@@ -25,7 +25,7 @@
             v-model:value="password"
             type="password"
             placeholder="下次打开素材库需输入"
-            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
           />
         </div>
         <div>
@@ -33,7 +33,7 @@
           <NInput
             v-model:value="confirm"
             type="password"
-            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
             @keyup.enter="handleSet"
           />
         </div>
@@ -48,7 +48,7 @@
           <NInput
             v-model:value="current"
             type="password"
-            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
             @keyup.enter="handleRemove"
           />
         </div>

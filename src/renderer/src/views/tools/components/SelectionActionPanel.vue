@@ -85,10 +85,10 @@ function goLibrary(): void {
           <NButton size="small" quaternary @click="goLibrary">去素材库选择</NButton>
         </div>
 
-        <p v-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+        <p v-if="selectedCount === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
           该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中素材，再回到工具箱执行。
         </p>
-        <p v-else class="mt-3 text-[11px] leading-5 text-fg-tertiary">
+        <p v-else class="mt-3 text-2xs leading-5 text-fg-tertiary">
           已选素材与素材库的选择状态实时同步；需要调整时可回素材库重新选择。
         </p>
       </section>

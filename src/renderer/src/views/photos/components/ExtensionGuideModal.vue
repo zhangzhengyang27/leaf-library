@@ -113,7 +113,7 @@ async function copyToken(): Promise<void> {
   justify-content: center;
   border-radius: 9999px;
   background: var(--brand-500);
-  color: rgb(255 255 255);
+  color: var(--text-on-accent);
   font-size: 11px;
   font-weight: 600;
 }

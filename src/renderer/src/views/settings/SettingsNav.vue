@@ -49,14 +49,14 @@ const navQueryModel = computed({
         <NInput
           v-model:value="navQueryModel"
           placeholder="搜索…"
-          class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
+          class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary"
         />
       </div>
     </div>
     <nav class="app-scroll flex-1 overflow-y-auto px-2 pb-3">
       <!-- A-02：最近使用（搜索时隐藏，避免和结果抢位置） -->
       <template v-if="!navQuery.trim() && recentNav.length > 0">
-        <p class="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
+        <p class="px-2 pb-1 pt-1 text-3xs font-medium uppercase tracking-wide text-fg-muted">
           最近使用
         </p>
         <NButton
@@ -84,7 +84,7 @@ const navQueryModel = computed({
       </template>
 
       <template v-for="g in navSections" :key="g.id">
-        <p class="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
+        <p class="px-2 pb-1 pt-2 text-3xs font-medium uppercase tracking-wide text-fg-muted">
           {{ g.label }}
         </p>
         <NButton
@@ -110,9 +110,7 @@ const navQueryModel = computed({
           <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
         </NButton>
       </template>
-      <p v-if="filteredNav.length === 0" class="px-2 py-1 text-[11px] text-fg-muted">
-        无匹配的页签
-      </p>
+      <p v-if="filteredNav.length === 0" class="px-2 py-1 text-2xs text-fg-muted">无匹配的页签</p>
     </nav>
   </aside>
 </template>

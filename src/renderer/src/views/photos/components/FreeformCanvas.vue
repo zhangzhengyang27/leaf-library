@@ -53,7 +53,7 @@
         height: `${marquee.marqueeRect.value.h}px`
       }"
     />
-    <p class="pb-4 pt-1 text-center text-[11px] text-fg-muted">
+    <p class="pb-4 pt-1 text-center text-2xs text-fg-muted">
       自由网格：拖拽摆放 · 角部圆点缩放 · Alt 拖拽关闭吸附 · 双击预览（仅文件夹视图）
     </p>
   </div>

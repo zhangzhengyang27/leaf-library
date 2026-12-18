@@ -110,14 +110,14 @@ function onDrop(e: DragEvent): void {
         v-else
         icon="ic_folder-close"
         :size="44"
-        :color="folder.color ?? '#64748b'"
+        :color="folder.color ?? 'var(--text-muted)'"
         class="absolute inset-0 m-auto"
       />
     </div>
     <div class="mt-1.5 flex items-center gap-1.5 px-0.5">
       <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{ folder.name }}</span>
       <!-- 素材计数徽标（口径见 usePhotoData.childFolders 注释） -->
-      <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{ folder.photoCount }}</span>
+      <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ folder.photoCount }}</span>
     </div>
   </div>
 
@@ -152,7 +152,12 @@ function onDrop(e: DragEvent): void {
         draggable="false"
       />
       <span v-else-if="folder.icon" class="text-[15px] leading-none">{{ folder.icon }}</span>
-      <AppIcon v-else icon="ic_folder-close" :size="18" :color="folder.color ?? '#64748b'" />
+      <AppIcon
+        v-else
+        icon="ic_folder-close"
+        :size="18"
+        :color="folder.color ?? 'var(--text-muted)'"
+      />
     </span>
     <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{ folder.name }}</span>
     <span class="shrink-0 text-[12px] tabular-nums text-fg-muted">{{ folder.photoCount }}</span>

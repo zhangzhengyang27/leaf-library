@@ -17,7 +17,7 @@
         @dragend="onDragEnd"
         >⠿</span
       >
-      <p class="text-[11px] font-medium text-fg-secondary">插件</p>
+      <p class="text-2xs font-medium text-fg-secondary">插件</p>
     </div>
     <PluginSandbox v-for="p in inspectorPlugins" :key="p.id" :plugin="p" :payload="pluginPayload" />
   </div>

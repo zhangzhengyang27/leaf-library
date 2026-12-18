@@ -62,7 +62,7 @@
           v-model:value="maxWidth"
           :min="0"
           placeholder="不限制"
-          class="h-8 w-40 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-8 w-40 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
         />
       </div>
 

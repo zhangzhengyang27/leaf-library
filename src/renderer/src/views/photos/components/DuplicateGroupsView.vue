@@ -110,17 +110,17 @@
             </div>
             <div
               v-if="photo.id === group.keepId"
-              class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-green-500 text-white text-[10px] font-medium"
+              class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-green-500 text-white text-3xs font-medium"
             >
               保留
             </div>
             <p class="mt-1 text-xs text-fg-secondary truncate" :title="photo.fileName">
               {{ photo.fileName }}
             </p>
-            <p class="text-[10px] text-fg-muted">{{ formatSize(photo.fileSize) }}</p>
+            <p class="text-3xs text-fg-muted">{{ formatSize(photo.fileSize) }}</p>
             <NButton
               v-if="photo.id !== group.keepId"
-              class="mt-1 w-full rounded border border-line-subtle px-1 py-0.5 text-[10px] text-fg-muted transition-colors hover:border-brand-400 hover:text-brand-600"
+              class="mt-1 w-full rounded border border-line-subtle px-1 py-0.5 text-3xs text-fg-muted transition-colors hover:border-brand-400 hover:text-brand-600"
               @click="$emit('set-keep', group, photo.id)"
             >
               设为保留

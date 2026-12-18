@@ -311,7 +311,7 @@ async function ignoreFailure(item: {
         >
           <div>
             <div class="text-base font-medium text-fg-primary">库体检与存储分析</div>
-            <div v-if="report" class="mt-0.5 text-[11px] text-fg-muted">
+            <div v-if="report" class="mt-0.5 text-2xs text-fg-muted">
               {{ report.libraryName }} · {{ report.root }}
             </div>
           </div>
@@ -343,39 +343,39 @@ async function ignoreFailure(item: {
           <!-- 总览 -->
           <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
             <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
-              <div class="text-[11px] text-fg-muted">素材总数</div>
+              <div class="text-2xs text-fg-muted">素材总数</div>
               <div class="mt-1 text-xl font-medium text-fg-primary">
                 {{ report.totals.photos.toLocaleString() }}
               </div>
-              <div class="text-[11px] text-fg-secondary">
+              <div class="text-2xs text-fg-secondary">
                 {{ formatBytes(report.totals.bytes) }}
               </div>
             </div>
             <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
-              <div class="text-[11px] text-fg-muted">回收站</div>
+              <div class="text-2xs text-fg-muted">回收站</div>
               <div class="mt-1 text-xl font-medium text-fg-primary">
                 {{ report.totals.trashPhotos.toLocaleString() }}
               </div>
-              <div class="text-[11px] text-fg-secondary">
+              <div class="text-2xs text-fg-secondary">
                 {{ formatBytes(report.totals.trashBytes) }} · 可清理
               </div>
             </div>
             <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
-              <div class="text-[11px] text-fg-muted">数据库 + 备份</div>
+              <div class="text-2xs text-fg-muted">数据库 + 备份</div>
               <div class="mt-1 text-xl font-medium text-fg-primary">
                 {{ formatBytes(report.totals.dbBytes + report.totals.backupBytes) }}
               </div>
-              <div class="text-[11px] text-fg-secondary">
+              <div class="text-2xs text-fg-secondary">
                 库 {{ formatBytes(report.totals.dbBytes) }} / 备份
                 {{ formatBytes(report.totals.backupBytes) }}
               </div>
             </div>
             <div class="rounded-lg border border-line-subtle bg-surface-2 p-3">
-              <div class="text-[11px] text-fg-muted">缩略图缓存</div>
+              <div class="text-2xs text-fg-muted">缩略图缓存</div>
               <div class="mt-1 text-xl font-medium text-fg-primary">
                 {{ formatBytes(report.storage.thumbBytes) }}
               </div>
-              <div class="text-[11px] text-fg-secondary">
+              <div class="text-2xs text-fg-secondary">
                 {{ report.storage.thumbFiles.toLocaleString() }} 个文件
               </div>
             </div>
@@ -406,7 +406,7 @@ async function ignoreFailure(item: {
                     {{ issue.label }}
                     <span class="ml-1 font-medium text-amber-600">{{ issue.count }}</span>
                   </div>
-                  <div class="mt-0.5 text-[11px] leading-5 text-fg-muted">{{ issue.hint }}</div>
+                  <div class="mt-0.5 text-2xs leading-5 text-fg-muted">{{ issue.hint }}</div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
                   <NButton
@@ -459,7 +459,7 @@ async function ignoreFailure(item: {
                   ]"
                   class="w-36"
                 />
-                <span class="text-[11px] text-fg-muted">
+                <span class="text-2xs text-fg-muted">
                   {{ filteredAnalysisFailures.length }} / {{ report.analysisFailures.length }} 条
                 </span>
               </div>
@@ -472,26 +472,26 @@ async function ignoreFailure(item: {
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="truncate text-xs text-fg-primary">{{ item.fileName }}</span>
-                  <span class="shrink-0 text-[11px] text-danger">
+                  <span class="shrink-0 text-2xs text-danger">
                     {{ ANALYSIS_STAGE_LABELS[item.stage as AnalysisStage] ?? item.stage }}
                   </span>
                 </div>
-                <p class="mt-0.5 line-clamp-2 break-words text-[11px] leading-4 text-fg-muted">
+                <p class="mt-0.5 line-clamp-2 break-words text-2xs leading-4 text-fg-muted">
                   {{ item.error || '未记录原因' }}
                 </p>
-                <p class="mt-0.5 truncate text-[10px] text-fg-tertiary" :title="item.filePath">
+                <p class="mt-0.5 truncate text-3xs text-fg-tertiary" :title="item.filePath">
                   {{ item.filePath }}
                 </p>
                 <div class="mt-1.5 flex gap-2">
                   <NButton
-                    class="rounded-md border border-line-default px-2 py-0.5 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                    class="rounded-md border border-line-default px-2 py-0.5 text-2xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                     :disabled="analysisBusy === `${item.photoId}:${item.stage}`"
                     @click="retryFailure(item)"
                   >
                     重试
                   </NButton>
                   <NButton
-                    class="rounded-md border border-line-default px-2 py-0.5 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                    class="rounded-md border border-line-default px-2 py-0.5 text-2xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                     :disabled="analysisBusy === `${item.photoId}:${item.stage}`"
                     @click="ignoreFailure(item)"
                   >
@@ -499,7 +499,7 @@ async function ignoreFailure(item: {
                   </NButton>
                 </div>
               </div>
-              <p v-if="filteredAnalysisFailures.length === 0" class="text-[11px] text-fg-muted">
+              <p v-if="filteredAnalysisFailures.length === 0" class="text-2xs text-fg-muted">
                 该阶段没有失败项。
               </p>
             </div>
@@ -511,7 +511,7 @@ async function ignoreFailure(item: {
               <h3 class="mb-2 text-sm font-medium text-fg-primary">按类型</h3>
               <div class="space-y-2">
                 <div v-for="b in report.storage.byKind" :key="b.label">
-                  <div class="flex justify-between text-[11px] text-fg-secondary">
+                  <div class="flex justify-between text-2xs text-fg-secondary">
                     <span>{{ kindLabel[b.label] ?? b.label }} · {{ b.count }}</span>
                     <span>{{ formatBytes(b.bytes) }}</span>
                   </div>
@@ -531,7 +531,7 @@ async function ignoreFailure(item: {
               <h3 class="mb-2 text-sm font-medium text-fg-primary">按文件夹</h3>
               <div class="space-y-2">
                 <div v-for="b in report.storage.byFolder" :key="b.label">
-                  <div class="flex justify-between text-[11px] text-fg-secondary">
+                  <div class="flex justify-between text-2xs text-fg-secondary">
                     <span class="truncate pr-2">{{ b.label }} · {{ b.count }}</span>
                     <span>{{ formatBytes(b.bytes) }}</span>
                   </div>
@@ -551,7 +551,7 @@ async function ignoreFailure(item: {
               <h3 class="mb-2 text-sm font-medium text-fg-primary">按格式</h3>
               <div class="space-y-2">
                 <div v-for="b in report.storage.byExt" :key="b.label">
-                  <div class="flex justify-between text-[11px] text-fg-secondary">
+                  <div class="flex justify-between text-2xs text-fg-secondary">
                     <span>{{ b.label }} · {{ b.count }}</span>
                     <span>{{ formatBytes(b.bytes) }}</span>
                   </div>
@@ -573,7 +573,7 @@ async function ignoreFailure(item: {
           <section>
             <div class="mb-2 flex items-center justify-between">
               <h3 class="text-sm font-medium text-fg-primary">占用最大的 20 个文件</h3>
-              <span class="text-[11px] text-fg-muted">点击可复制路径</span>
+              <span class="text-2xs text-fg-muted">点击可复制路径</span>
             </div>
             <div class="overflow-hidden rounded-lg border border-line-subtle">
               <NButton
@@ -586,9 +586,7 @@ async function ignoreFailure(item: {
                 <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{
                   f.fileName
                 }}</span>
-                <span class="shrink-0 text-[11px] text-fg-secondary">{{
-                  formatBytes(f.size)
-                }}</span>
+                <span class="shrink-0 text-2xs text-fg-secondary">{{ formatBytes(f.size) }}</span>
               </NButton>
               <div v-if="report.storage.topFiles.length === 0" class="p-4 text-xs text-fg-muted">
                 暂无素材
@@ -621,23 +619,23 @@ async function ignoreFailure(item: {
                 {{ formatBytes(report.storage.orphanThumbBytes) }}
               </div>
               <div class="mt-2 flex flex-wrap items-center gap-2">
-                <label class="text-[11px] text-fg-muted">上限</label>
+                <label class="text-2xs text-fg-muted">上限</label>
                 <NInputNumber
                   v-model:value="thumbLimitMb"
                   :min="128"
                   :max="10240"
-                  class="h-7 w-20 rounded-md border border-line-default bg-surface-1 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-7 w-20 rounded-md border border-line-default bg-surface-1 px-2 text-2xs text-fg-primary"
                 />
-                <span class="text-[11px] text-fg-muted">MB</span>
+                <span class="text-2xs text-fg-muted">MB</span>
                 <NButton
-                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  class="rounded-md border border-line-default px-2 py-1 text-2xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="cacheBusy"
                   @click="saveThumbLimit"
                 >
                   保存并整理
                 </NButton>
                 <NButton
-                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  class="rounded-md border border-line-default px-2 py-1 text-2xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="cacheBusy || rebuildBusy"
                   @click="rebuildThumbs"
                 >
@@ -646,18 +644,18 @@ async function ignoreFailure(item: {
               </div>
               <div class="mt-2 flex flex-wrap gap-2">
                 <NButton
-                  class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
+                  class="rounded-md border border-line-default px-2 py-1 text-2xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="cacheBusy"
                   @click="runPruneCache()"
                 >
                   {{ cacheBusy ? '清理中…' : '清理孤儿缩略图' }}
                 </NButton>
               </div>
-              <p class="mt-1 text-[11px] text-fg-muted">
+              <p class="mt-1 text-2xs text-fg-muted">
                 自动整理：启动 90 秒后首次，之后每 6 小时检查、24 小时内最多一次（上次
                 {{ formatDate(thumbLastAutoAt || null) }}）
               </p>
-              <p v-if="cacheMsg" class="mt-1 text-[11px] text-fg-secondary">{{ cacheMsg }}</p>
+              <p v-if="cacheMsg" class="mt-1 text-2xs text-fg-secondary">{{ cacheMsg }}</p>
             </div>
           </section>
 
@@ -666,7 +664,7 @@ async function ignoreFailure(item: {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-medium text-fg-primary">数据库维护</h3>
-                <p class="mt-0.5 text-[11px] text-fg-muted">
+                <p class="mt-0.5 text-2xs text-fg-muted">
                   integrity_check + 外键检查；整理会执行 optimize 并合并 WAL，不删除素材。
                 </p>
               </div>
@@ -694,7 +692,7 @@ async function ignoreFailure(item: {
                 </NButton>
               </div>
             </div>
-            <p v-if="autoCheck" class="mt-1 text-[11px] text-fg-muted">
+            <p v-if="autoCheck" class="mt-1 text-2xs text-fg-muted">
               自动体检：每 {{ autoCheck.intervalDays }} 天一次 · 上次
               {{ formatDate(autoCheck.lastAt) }}
               <template v-if="autoCheck.ok === false">
@@ -704,12 +702,12 @@ async function ignoreFailure(item: {
             </p>
             <p
               v-if="dbMsg"
-              class="mt-2 text-[11px]"
+              class="mt-2 text-2xs"
               :class="dbCheck && !dbCheck.ok ? 'text-danger-600' : 'text-fg-secondary'"
             >
               {{ dbMsg }}
             </p>
-            <div v-if="dbCheck" class="mt-2 grid gap-1 text-[11px] text-fg-muted md:grid-cols-3">
+            <div v-if="dbCheck" class="mt-2 grid gap-1 text-2xs text-fg-muted md:grid-cols-3">
               <span>完整性：{{ dbCheck.integrity.join(' / ') }}</span>
               <span>外键冲突：{{ dbCheck.foreignKeyViolations.length }}</span>
               <span>可回收空间：{{ formatBytes(dbCheck.reclaimableBytes) }}</span>
@@ -719,7 +717,7 @@ async function ignoreFailure(item: {
             </div>
             <div
               v-if="dbCheck && dbCheck.foreignKeyViolations.length > 0"
-              class="mt-2 max-h-24 overflow-y-auto rounded bg-danger-500/10 p-2 text-[11px] text-danger-700"
+              class="mt-2 max-h-24 overflow-y-auto rounded bg-danger-500/10 p-2 text-2xs text-danger-700"
             >
               <div
                 v-for="v in dbCheck.foreignKeyViolations"

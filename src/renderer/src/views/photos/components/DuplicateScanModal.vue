@@ -36,7 +36,7 @@
             {{ m.label }}
           </NButton>
         </div>
-        <p class="mt-1 text-[11px] text-fg-muted">{{ modeHint }}</p>
+        <p class="mt-1 text-2xs text-fg-muted">{{ modeHint }}</p>
       </div>
 
       <!-- 范围（Eagle 4：全部 / 当前列表 / 已选） -->

@@ -122,7 +122,7 @@
             删除
           </NButton>
           <!-- D-023：正则行即时校验，行内报错（禁保存在 handleSave / 保存按钮双兜底） -->
-          <p v-if="rowRegexError(row)" class="w-full text-[11px] text-danger-500">
+          <p v-if="rowRegexError(row)" class="w-full text-2xs text-danger-500">
             {{ rowRegexError(row) }}
           </p>
         </div>
@@ -135,7 +135,7 @@
       >
         + 添加条件
       </NButton>
-      <p v-if="groupExtraKeys(g).length > 0" class="mt-1 text-[11px] text-warning-500">
+      <p v-if="groupExtraKeys(g).length > 0" class="mt-1 text-2xs text-warning-500">
         组内还有暂不支持编辑的条件，将原样保留：{{ groupExtraKeys(g).join('、') }}
       </p>
     </fieldset>

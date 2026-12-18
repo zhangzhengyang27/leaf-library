@@ -439,7 +439,7 @@ const iconBtn =
       <!-- 进度 pill（处理中提示；Eagle 走通知中心，Leaf 双通道暂留） -->
       <div
         v-if="data.processing.value"
-        class="LeafTitleBar-nodrag ml-auto mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-[11px] text-brand-600 dark:text-brand-400"
+        class="LeafTitleBar-nodrag ml-auto mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-2xs text-brand-600 dark:text-brand-400"
         title="后台正在生成缩略图、解析 EXIF 与感知哈希"
       >
         <svg
@@ -461,7 +461,7 @@ const iconBtn =
         >
         <span v-else>{{ data.processing.value.done }}/{{ data.processing.value.total }}</span>
         <NButton
-          class="rounded px-1 text-[10px] hover:bg-brand-500/15"
+          class="rounded px-1 text-3xs hover:bg-brand-500/15"
           :title="processingPaused ? '继续后台处理' : '暂停后台处理（当前任务会跑完）'"
           @click.stop="toggleProcessingPause"
         >
@@ -471,7 +471,7 @@ const iconBtn =
       <!-- AI 批量摘要进度：与处理管线 chip 同形态，跑完即隐 -->
       <div
         v-if="aiBatch.progress.value"
-        class="LeafTitleBar-nodrag ml-1 mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-[11px] text-brand-600 dark:text-brand-400"
+        class="LeafTitleBar-nodrag ml-1 mr-1 flex shrink-0 items-center gap-1.5 rounded-full bg-brand-500/10 px-2.5 py-1 text-2xs text-brand-600 dark:text-brand-400"
         title="AI 正在逐个生成摘要与标签"
       >
         <svg class="size-3 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -485,14 +485,14 @@ const iconBtn =
         </svg>
         AI {{ aiBatch.progress.value.done }}/{{ aiBatch.progress.value.total }}
         <NButton
-          class="rounded px-1 text-[11px] text-brand-600 hover:bg-brand-500/15 dark:text-brand-400"
+          class="rounded px-1 text-2xs text-brand-600 hover:bg-brand-500/15 dark:text-brand-400"
           :title="aiPaused ? '继续批量任务' : '暂停批量任务（当前条完成后停）'"
           @click.stop="toggleAiPause"
         >
           {{ aiPaused ? '继续' : '暂停' }}
         </NButton>
         <NButton
-          class="rounded px-1 text-[11px] text-danger-600 hover:bg-danger-500/15"
+          class="rounded px-1 text-2xs text-danger-600 hover:bg-danger-500/15"
           title="取消剩余条目（已完成保留）"
           @click.stop="cancelAiBatch"
         >
@@ -597,7 +597,7 @@ const iconBtn =
         <NInput
           v-model:value="localSearchKeyword"
           placeholder="搜索"
-          class="h-8 w-full rounded-lg border border-line-default bg-surface-1 pr-7 text-[13px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
+          class="h-8 w-full rounded-lg border border-line-default bg-surface-1 pr-7 text-[13px] text-fg-primary"
           :class="semanticEnabled ? 'pl-[64px]' : 'pl-[46px]'"
           @input="handleSearchInput"
           @keydown.enter="commitSearchHistory"
@@ -630,14 +630,14 @@ const iconBtn =
           v-if="searchPanelOpen"
           class="absolute right-0 top-9 z-50 max-h-[70vh] w-[150px] overflow-y-auto rounded-md border border-line-default bg-surface-1 py-1 shadow-lg app-scroll"
         >
-          <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索位置:</p>
+          <p class="px-3 pb-0.5 pt-0.5 text-3xs leading-4 text-fg-tertiary">搜索位置:</p>
           <NButton
             v-for="loc in [
               { id: 'library' as const, label: '全库' },
               { id: 'current' as const, label: '当前视图与筛选' }
             ]"
             :key="loc.id"
-            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
+            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-2xs text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
             :title="
               loc.id === 'library'
                 ? '在主进程搜索全库，支持分页与高级语法'
@@ -653,11 +653,11 @@ const iconBtn =
             />
           </NButton>
           <div class="my-1 border-t border-line-default" />
-          <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索范围:</p>
+          <p class="px-3 pb-0.5 pt-0.5 text-3xs leading-4 text-fg-tertiary">搜索范围:</p>
           <NButton
             v-for="scope in SEARCH_SCOPES"
             :key="scope.id"
-            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
+            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-2xs text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
             :title="searchScopes.includes(scope.id) ? '点击取消该范围' : '点击搜索该范围'"
             @click="toggleSearchScope(scope.id)"
           >
@@ -678,7 +678,7 @@ const iconBtn =
                所以输入框左缘另给一个亮起的 ✨ 标记回显状态） -->
           <div class="my-1 border-t border-line-default" />
           <NButton
-            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-2xs transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             :disabled="!semanticState.ready"
             :title="semanticHint"
             @click="onSemanticToggle"
@@ -699,7 +699,7 @@ const iconBtn =
           <!-- 以图搜库内：选一张外部图走本地图像向量档。相机那颗键仍是"跳百度搜图"
                （Eagle 的语义，不改它），库内这一档单独放，两者结果形态完全不同 -->
           <NButton
-            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
+            class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-2xs transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             :disabled="!semanticState.ready || semanticState.loading"
             :title="
               semanticState.ready
@@ -714,20 +714,20 @@ const iconBtn =
 
           <!-- round20：高级搜索语法提示 -->
           <div class="px-3 py-1.5">
-            <p class="text-[10px] text-fg-tertiary">高级搜索</p>
-            <p class="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+            <p class="text-3xs text-fg-tertiary">高级搜索</p>
+            <p class="mt-0.5 text-2xs leading-relaxed text-fg-muted">
               <code class="rounded bg-surface-hover px-1">cat OR dog</code> 任一匹配
             </p>
-            <p class="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+            <p class="mt-0.5 text-2xs leading-relaxed text-fg-muted">
               <code class="rounded bg-surface-hover px-1">(a || b) -c</code> 分组+排除
             </p>
-            <p class="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
+            <p class="mt-0.5 text-2xs leading-relaxed text-fg-muted">
               <code class="rounded bg-surface-hover px-1">"cat food"</code> 精确短语
             </p>
           </div>
           <template v-if="searchHistory.length > 0">
             <div class="my-1 border-t border-line-default" />
-            <p class="px-3 py-0.5 text-[10px] text-fg-tertiary">最近搜索</p>
+            <p class="px-3 py-0.5 text-3xs text-fg-tertiary">最近搜索</p>
             <NButton
               v-for="term in searchHistory"
               :key="term"
@@ -739,7 +739,7 @@ const iconBtn =
             </NButton>
             <div class="my-1 border-t border-line-default" />
             <NButton
-              class="w-full px-3 py-1 text-left text-[11px] text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-danger"
+              class="w-full px-3 py-1 text-left text-2xs text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-danger"
               @click="clearSearchHistory"
             >
               清除搜索历史

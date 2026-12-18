@@ -64,7 +64,7 @@ function openSettings(): void {
               <h1 class="truncate text-sm font-semibold text-fg-primary">
                 {{ activeTool.name }}
               </h1>
-              <p class="truncate text-[11px] text-fg-muted">{{ activeTool.description }}</p>
+              <p class="truncate text-2xs text-fg-muted">{{ activeTool.description }}</p>
             </div>
             <NTag type="default" class="shrink-0" size="small">{{ activeCategoryLabel }}</NTag>
           </header>

@@ -17,7 +17,7 @@ const { screenshotSettings, patchScreenshot, onPickScreenshotDir } = toRefs(prop
           :value="screenshotSettings?.shortcutEnabled ?? true"
           @update:value="(v: boolean) => patchScreenshot({ shortcutEnabled: v })"
         />
-        <span class="text-[11px] text-fg-tertiary">⌘⇧A 全局唤起截图</span>
+        <span class="text-2xs text-fg-tertiary">⌘⇧A 全局唤起截图</span>
       </div>
     </div>
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
@@ -63,7 +63,7 @@ const { screenshotSettings, patchScreenshot, onPickScreenshotDir } = toRefs(prop
           :value="screenshotSettings?.autoTag ?? true"
           @update:value="(v: boolean) => patchScreenshot({ autoTag: v })"
         />
-        <span class="text-[11px] text-fg-tertiary">入库时自动添加「截图」标签</span>
+        <span class="text-2xs text-fg-tertiary">入库时自动添加「截图」标签</span>
       </div>
     </div>
   </section>

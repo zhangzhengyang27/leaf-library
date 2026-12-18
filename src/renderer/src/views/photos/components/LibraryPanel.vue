@@ -268,7 +268,7 @@ const {
         <NInput
           v-model:value="sideFilter"
           placeholder="筛选"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-1 pl-7 pr-2 text-xs text-fg-primary"
         />
       </div>
     </div>
@@ -278,7 +278,7 @@ const {
       v-if="mergeProgress"
       class="mx-2 mb-2 rounded-lg border border-line-default bg-surface-1 p-2 shadow-sm"
     >
-      <div class="mb-1 flex items-center justify-between text-[11px] text-fg-secondary">
+      <div class="mb-1 flex items-center justify-between text-2xs text-fg-secondary">
         <span>
           {{
             mergeProgress.phase === 'tags'
@@ -289,7 +289,7 @@ const {
           }}
         </span>
         <NButton
-          class="rounded px-1 text-[11px] text-fg-muted hover:text-danger-600"
+          class="rounded px-1 text-2xs text-fg-muted hover:text-danger-600"
           @click="cancelMerge()"
         >
           取消
@@ -353,7 +353,7 @@ const {
             />
           </svg>
           <p class="text-sm font-medium text-fg-primary">正在切换到「{{ switchingTo }}」</p>
-          <p class="mt-2 text-[11px] leading-relaxed text-fg-muted">
+          <p class="mt-2 text-2xs leading-relaxed text-fg-muted">
             正在保存并重新加载应用。应用会自动重新打开，不需要手动启动。
           </p>
         </div>
@@ -363,7 +363,7 @@ const {
     <!-- C-13：拖动时明确落点语义与取消方式（不遮挡列表，Esc 由 onDragEscape 处理） -->
     <div
       v-if="dragOverKey && dragOverKind"
-      class="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-md border border-line-default bg-surface-3/95 px-2 py-1.5 text-center text-[11px] text-fg-secondary shadow-sm backdrop-blur"
+      class="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-md border border-line-default bg-surface-3/95 px-2 py-1.5 text-center text-2xs text-fg-secondary shadow-sm backdrop-blur"
     >
       {{
         dragOverKind === 'forbidden'

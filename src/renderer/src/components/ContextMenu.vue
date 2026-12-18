@@ -61,9 +61,7 @@ const visibleMenuItems = computed<MenuItem[]>(() => {
   const matches = (it: MenuItem): boolean =>
     !it.divider &&
     ((it.label ?? '').toLowerCase().includes(q) ||
-      (it.children ?? []).some(
-        (c) => !c.divider && (c.label ?? '').toLowerCase().includes(q)
-      ))
+      (it.children ?? []).some((c) => !c.divider && (c.label ?? '').toLowerCase().includes(q)))
   const visible: MenuItem[] = []
   s.items.forEach((item, index) => {
     if (item.divider) {
@@ -221,7 +219,7 @@ function renderLabel(option: DropdownOption): VNode {
         : null,
       h('span', { class: 'min-w-0 flex-1 truncate' }, item.label),
       item.shortcut
-        ? h('span', { class: 'text-[11px] tabular-nums text-fg-muted' }, item.shortcut)
+        ? h('span', { class: 'text-2xs tabular-nums text-fg-muted' }, item.shortcut)
         : null,
       item.checked ? h(AppIcon, { icon: 'ic-check', class: 'text-brand-500' }) : null
     ]

@@ -20,7 +20,7 @@ import { DEV_SCRIPT_GROUPS } from '../devScripts'
       >
         <div class="flex flex-wrap items-baseline gap-x-2">
           <h3 class="text-xs font-medium text-fg-primary">{{ group.label }}</h3>
-          <p class="text-[11px] text-fg-muted">{{ group.hint }}</p>
+          <p class="text-2xs text-fg-muted">{{ group.hint }}</p>
         </div>
         <ul class="mt-3 divide-y divide-line-subtle">
           <li
@@ -29,10 +29,10 @@ import { DEV_SCRIPT_GROUPS } from '../devScripts'
             class="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 md:flex-row md:items-start md:gap-4"
           >
             <div class="min-w-0 md:w-56 md:shrink-0">
-              <code class="text-[11px] font-medium text-fg-primary">{{ item.name }}</code>
-              <p class="mt-0.5 break-all text-[10px] text-fg-muted">{{ item.command }}</p>
+              <code class="text-2xs font-medium text-fg-primary">{{ item.name }}</code>
+              <p class="mt-0.5 break-all text-3xs text-fg-muted">{{ item.command }}</p>
             </div>
-            <p class="min-w-0 flex-1 text-[11px] leading-5 text-fg-secondary">
+            <p class="min-w-0 flex-1 text-2xs leading-5 text-fg-secondary">
               {{ item.description }}
             </p>
           </li>

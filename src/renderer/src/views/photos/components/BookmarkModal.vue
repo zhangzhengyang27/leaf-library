@@ -41,7 +41,7 @@
             ref="urlInput"
             v-model:value="url"
             placeholder="https://example.com/article..."
-            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
             @keyup.enter="handleSave"
           />
         </div>
@@ -50,7 +50,7 @@
           <NInput
             v-model:value="title"
             placeholder="留空自动抓取"
-            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
             @keyup.enter="handleSave"
           />
         </div>
@@ -85,7 +85,7 @@
               @click="previewLoaded = true"
             >
               <span>加载网页预览</span>
-              <span class="text-[10px]">会向该站点发起请求并暴露你的 IP</span>
+              <span class="text-3xs">会向该站点发起请求并暴露你的 IP</span>
             </NButton>
           </div>
         </div>
@@ -104,13 +104,13 @@
             class="w-full"
             placeholder="https://www.pinterest.com/pin/…&#10;https://huaban.com/pins/…&#10;https://www.artstation.com/artwork/…"
           />
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p class="mt-1 text-3xs text-fg-muted">
             Pinterest / 花瓣 / ArtStation 的作品页可直接粘贴；也接受任意 http(s)
             页面。重复链接会自动去重，失败项可单独重试。
           </p>
         </div>
         <div v-if="batchRunning || batchTotal > 0" class="rounded-md bg-surface-0 p-2">
-          <div class="flex items-center justify-between text-[11px] text-fg-secondary">
+          <div class="flex items-center justify-between text-2xs text-fg-secondary">
             <span>{{ batchDone }} / {{ batchTotal }}</span>
             <span v-if="batchCurrent" class="max-w-[60%] truncate text-fg-muted">{{
               batchCurrent
@@ -123,11 +123,11 @@
             />
           </div>
           <div v-if="batchFailures.length" class="mt-2 space-y-1">
-            <p class="text-[10px] text-danger-600">{{ batchFailures.length }} 条失败：</p>
+            <p class="text-3xs text-danger-600">{{ batchFailures.length }} 条失败：</p>
             <p
               v-for="f in batchFailures"
               :key="f.url"
-              class="truncate text-[10px] text-fg-muted"
+              class="truncate text-3xs text-fg-muted"
               :title="`${f.url} — ${f.error}`"
             >
               {{ f.url }} — {{ f.error }}
@@ -182,7 +182,7 @@
           为生成书签封面，Leaf 会用独立无头会话加载该网页并截图。已禁第三方脚本、跨域 XHR
           与常见广告/追踪域，不会读取或上传你的本地素材；但目标站点仍会看到你的 IP。
         </p>
-        <label class="mt-3 flex items-center gap-2 text-[11px] text-fg-muted">
+        <label class="mt-3 flex items-center gap-2 text-2xs text-fg-muted">
           <NCheckbox v-model:checked="noticeRemember" />
           以后不再提示
         </label>

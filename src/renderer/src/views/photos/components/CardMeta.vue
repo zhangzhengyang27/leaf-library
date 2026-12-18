@@ -37,7 +37,7 @@ defineEmits<{
       <NInput
         v-if="renaming"
         :value="renameValue"
-        class="w-full rounded-sm border border-brand-400 bg-surface-1 px-1 text-center text-[12px] leading-[14px] text-fg-primary focus:outline-none focus:border-brand-500"
+        class="w-full rounded-sm border border-brand-400 bg-surface-1 px-1 text-center text-[12px] leading-[14px] text-fg-primary"
         @click.stop
         @update:value="$emit('update:renameValue', $event)"
         @keydown.enter.prevent="$emit('rename-commit')"
@@ -56,7 +56,7 @@ defineEmits<{
     </div>
     <div
       v-if="showSummary"
-      class="h-5 truncate pt-[5px] pb-0.5 text-[11px] leading-[13px] text-fg-muted"
+      class="h-5 truncate pt-[5px] pb-0.5 text-2xs leading-[13px] text-fg-muted"
     >
       {{ summary }}
     </div>

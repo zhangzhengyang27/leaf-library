@@ -215,7 +215,7 @@ const maxRating = computed(() =>
                 :style="{ height: pct(item.count, maxTrend) }"
               />
               <span
-                class="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-surface-3 px-1.5 py-0.5 text-[10px] text-fg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                class="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-surface-3 px-1.5 py-0.5 text-3xs text-fg-primary opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
               >
                 {{ item.month }} · {{ item.count }}
               </span>

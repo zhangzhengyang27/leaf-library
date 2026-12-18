@@ -261,7 +261,7 @@ async function runTool(): Promise<void> {
         <div>
           <div class="mb-1.5 flex items-center justify-between">
             <p class="text-xs text-fg-secondary">预设</p>
-            <span class="text-[10px] text-fg-muted">{{
+            <span class="text-3xs text-fg-muted">{{
               activeVideoPreset ? '已选预设' : '自定义参数'
             }}</span>
           </div>
@@ -283,7 +283,7 @@ async function runTool(): Promise<void> {
               {{ preset.label }}
             </NButton>
           </div>
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p class="mt-1 text-3xs text-fg-muted">
             {{
               activeVideoPresetInfo ? activeVideoPresetInfo.summary : '手动调整下方参数即为自定义'
             }}
@@ -312,7 +312,7 @@ async function runTool(): Promise<void> {
               {{ item[1] }}
             </NButton>
           </div>
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p class="mt-1 text-3xs text-fg-muted">
             H.265 与 VP9 体积更小，但部分播放器/旧设备兼容性不如 H.264。
           </p>
         </div>
@@ -329,7 +329,7 @@ async function runTool(): Promise<void> {
             :max="32"
             class="w-full"
           />
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p class="mt-1 text-3xs text-fg-muted">
             18 = 高画质大体积，23 = 均衡，32 = 高压缩小体积。
           </p>
         </div>
@@ -344,14 +344,14 @@ async function runTool(): Promise<void> {
             :max="4320"
             :input-props="{ id: 'video-compress-max-height' }"
             placeholder="例如 1080"
-            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
             :class="
               maxHeightInvalid
                 ? 'border-danger focus:border-danger'
                 : 'border-line-default focus:border-brand-500'
             "
           />
-          <p v-if="maxHeightInvalid" class="mt-1 text-[10px] text-danger">
+          <p v-if="maxHeightInvalid" class="mt-1 text-3xs text-danger">
             最大高度需在 120–4320 像素之间，或留空保持原尺寸。
           </p>
         </div>
@@ -388,21 +388,19 @@ async function runTool(): Promise<void> {
             :min="32"
             :max="512"
             :input-props="{ id: 'audio-bitrate' }"
-            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+            class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
             :class="
               bitrateInvalid
                 ? 'border-danger focus:border-danger'
                 : 'border-line-default focus:border-brand-500'
             "
           />
-          <p v-if="bitrateInvalid" class="mt-1 text-[10px] text-danger">
-            码率需在 32–512 kbps 之间。
-          </p>
-          <p class="mt-1 text-[10px] text-fg-muted">
+          <p v-if="bitrateInvalid" class="mt-1 text-3xs text-danger">码率需在 32–512 kbps 之间。</p>
+          <p class="mt-1 text-3xs text-fg-muted">
             默认 192 kbps；FLAC / WAV 为无损输出，不使用码率。
           </p>
         </div>
-        <p v-else class="text-[11px] text-fg-muted">当前选择无损格式，将保持原始采样率输出。</p>
+        <p v-else class="text-2xs text-fg-muted">当前选择无损格式，将保持原始采样率输出。</p>
       </div>
 
       <!-- 视频截帧选项 -->
@@ -414,7 +412,7 @@ async function runTool(): Promise<void> {
           <NInput
             v-model:value="frameTimeInput"
             placeholder="例如 3、00:03 或 00:00:03"
-            class="h-8 w-64 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+            class="h-8 w-64 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
             :class="
               frameTimeInvalid
                 ? 'border-danger focus:border-danger'
@@ -422,7 +420,7 @@ async function runTool(): Promise<void> {
             "
             :input-props="{ id: 'frame-time-input' }"
           />
-          <p v-if="frameTimeInvalid" class="mt-1 text-[10px] text-danger">
+          <p v-if="frameTimeInvalid" class="mt-1 text-3xs text-danger">
             时间格式无效；请输入非负秒数，或 mm:ss / hh:mm:ss（秒部分需小于 60）。
           </p>
         </div>
@@ -457,7 +455,7 @@ async function runTool(): Promise<void> {
             </label>
             <NInput
               v-model:value="gifStartInput"
-              class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+              class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
               :class="
                 gifStartInvalid
                   ? 'border-danger focus:border-danger'
@@ -476,7 +474,7 @@ async function runTool(): Promise<void> {
               :min="0.2"
               :max="60"
               :step="0.5"
-              class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+              class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
               :class="
                 gifDurationInvalid
                   ? 'border-danger focus:border-danger'
@@ -494,7 +492,7 @@ async function runTool(): Promise<void> {
               :min="120"
               :max="1280"
               :step="10"
-              class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
+              class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary"
               :class="
                 gifWidthInvalid
                   ? 'border-danger focus:border-danger'
@@ -518,14 +516,14 @@ async function runTool(): Promise<void> {
         </div>
         <p
           v-if="gifStartInvalid || gifDurationInvalid || gifWidthInvalid || gifFpsInvalid"
-          class="text-[10px] text-danger"
+          class="text-3xs text-danger"
         >
           {{ gifStartInvalid ? '起始时间格式无效。' : '' }}
           {{ gifDurationInvalid ? '持续时长需在 0.2–60 秒之间。' : '' }}
           {{ gifWidthInvalid ? '输出宽度需在 120–1280 像素之间。' : '' }}
           {{ gifFpsInvalid ? '帧率需在 1–30 fps 之间。' : '' }}
         </p>
-        <p class="text-[11px] leading-5 text-fg-muted">
+        <p class="text-2xs leading-5 text-fg-muted">
           生成 GIF 需要全帧重新调色板编码，长片段速度较慢且体积较大；建议 5 秒以内、宽度 480 左右。
         </p>
       </div>
@@ -542,22 +540,22 @@ async function runTool(): Promise<void> {
               : meta.actionLabel
           }}
         </NButton>
-        <span v-if="activeJob" class="text-[11px] text-fg-tertiary">
+        <span v-if="activeJob" class="text-2xs text-fg-tertiary">
           任务在后台队列中运行，切换工具页不会中断。
         </span>
       </div>
 
       <MediaToolProgressPanel :job="activeJob" @cancel="cancel" />
 
-      <p v-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+      <p v-if="selectedCount === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
         该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中素材，再回到工具箱执行。{{
           meta.emptyHint
         }}
       </p>
-      <p v-else-if="eligiblePhotos.length === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
+      <p v-else-if="eligiblePhotos.length === 0" class="mt-3 text-2xs leading-5 text-fg-muted">
         当前选中的素材都不在支持范围内：{{ meta.emptyHint }}
       </p>
-      <p v-else class="mt-3 text-[11px] leading-5 text-fg-tertiary">
+      <p v-else class="mt-3 text-2xs leading-5 text-fg-tertiary">
         将处理 {{ eligiblePhotos.length }} 项；产物作为新素材入库，原文件保持不动。
       </p>
 

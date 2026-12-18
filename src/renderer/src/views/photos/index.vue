@@ -12,7 +12,7 @@
           v-model:value="unlockPassword"
           type="password"
           placeholder="输入密码解锁"
-          class="w-56 rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+          class="w-56 rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary"
           @keyup.enter="actions.handleUnlock"
         />
         <NButton type="primary" @click="actions.handleUnlock">解锁</NButton>

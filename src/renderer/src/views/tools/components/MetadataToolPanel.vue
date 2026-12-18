@@ -25,7 +25,7 @@ const { metadataBusy, metadataMsg, onExportMetadata, onImportMetadata } = useSet
           导入并回填…
         </NButton>
       </div>
-      <p v-if="metadataMsg" class="mt-3 whitespace-pre-wrap text-[11px] text-fg-secondary">
+      <p v-if="metadataMsg" class="mt-3 whitespace-pre-wrap text-2xs text-fg-secondary">
         {{ metadataMsg }}
       </p>
     </section>
