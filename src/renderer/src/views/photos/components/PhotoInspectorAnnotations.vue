@@ -4,24 +4,22 @@
     <div class="mb-2 flex items-center gap-2">
       <p class="text-xs text-fg-tertiary">标注（{{ annotations.length }}）</p>
       <span class="flex-1" />
-      <button
+      <NButton
         v-if="annotations.length"
-        type="button"
         class="text-[11px] text-fg-muted hover:text-fg-primary"
         title="导出当前素材标注 JSON"
         @click="exportAnnotations('json')"
       >
         JSON
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="annotations.length"
-        type="button"
         class="text-[11px] text-fg-muted hover:text-fg-primary"
         title="导出当前素材标注 CSV"
         @click="exportAnnotations('csv')"
       >
         CSV
-      </button>
+      </NButton>
     </div>
     <ul
       v-if="annotations.length"
@@ -44,19 +42,17 @@
           >{{ annotationStamp(a) }}</span
         >
         <span class="min-w-0 flex-1 break-words">{{ a.body }}</span>
-        <button
-          type="button"
+        <NButton
           class="shrink-0 text-fg-muted hover:text-danger"
           title="删除这条标注"
           @click="removeAnnotation(a.id)"
         >
           ×
-        </button>
+        </NButton>
       </li>
     </ul>
-    <input
-      v-model="annotationDraft"
-      type="text"
+    <NInput
+      v-model:value="annotationDraft"
       placeholder="写一条标注，回车保存"
       class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
       @keyup.enter="addAnnotation"
@@ -66,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 import { computed } from 'vue'
 import type { PhotoAnnotation } from '@shared/annotations'
 import { useAnnotationFocus } from '../composables/useAnnotationFocus'

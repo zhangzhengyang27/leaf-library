@@ -1,6 +1,7 @@
 /** * A-05 / A-06：库体检与存储分析弹窗。 *
 只读展示；唯一写动作是复用现有“重新扫描断链”，不在这里删文件。 */
 <script setup lang="ts">
+import { NButton, NInputNumber, NSelect } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import { useToast } from '@composables/useToast'
 import { ANALYSIS_STAGE_LABELS, type AnalysisStage } from '@shared/analysis'
@@ -315,23 +316,21 @@ async function ignoreFailure(item: {
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button
-              type="button"
+            <NButton
               class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
               :disabled="loading"
               @click="load"
             >
               {{ loading ? '扫描中…' : '重新体检' }}
-            </button>
-            <button
+            </NButton>
+            <NButton
               v-if="!embedded"
-              type="button"
               class="rounded-md px-2 py-1 text-lg leading-none text-fg-muted hover:bg-surface-hover hover:text-fg-primary"
               title="关闭"
               @click="emit('close')"
             >
               ×
-            </button>
+            </NButton>
           </div>
         </div>
 
@@ -410,18 +409,16 @@ async function ignoreFailure(item: {
                   <div class="mt-0.5 text-[11px] leading-5 text-fg-muted">{{ issue.hint }}</div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
-                  <button
+                  <NButton
                     v-if="issue.view"
-                    type="button"
                     class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
                     title="打开预置条件的智能夹编辑器，可先看匹配数量再决定是否保存"
                     @click="openIssueView(issue)"
                   >
                     筛选
-                  </button>
-                  <button
+                  </NButton>
+                  <NButton
                     v-if="issue.action"
-                    type="button"
                     class="shrink-0 rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                     :disabled="
                       busyAction === issue.action || (issue.action === 'pruneOrphans' && cacheBusy)
@@ -439,7 +436,7 @@ async function ignoreFailure(item: {
                             ? '处理中…'
                             : '重新扫描'
                     }}
-                  </button>
+                  </NButton>
                 </div>
               </div>
             </div>
@@ -450,19 +447,18 @@ async function ignoreFailure(item: {
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-medium text-fg-primary">分析失败明细</h3>
               <div class="flex items-center gap-2">
-                <select
-                  v-model="analysisStageFilter"
-                  class="h-7 rounded-md border border-line-subtle bg-surface-1 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                >
-                  <option value="all">全部阶段</option>
-                  <option
-                    v-for="(label, stage) in ANALYSIS_STAGE_LABELS"
-                    :key="stage"
-                    :value="stage"
-                  >
-                    {{ label }}
-                  </option>
-                </select>
+                <NSelect
+                  v-model:value="analysisStageFilter"
+                  size="small"
+                  :options="[
+                    { label: '全部阶段', value: 'all' },
+                    ...Object.entries(ANALYSIS_STAGE_LABELS).map(([stage, label]) => ({
+                      label,
+                      value: stage
+                    }))
+                  ]"
+                  class="w-36"
+                />
                 <span class="text-[11px] text-fg-muted">
                   {{ filteredAnalysisFailures.length }} / {{ report.analysisFailures.length }} 条
                 </span>
@@ -487,22 +483,20 @@ async function ignoreFailure(item: {
                   {{ item.filePath }}
                 </p>
                 <div class="mt-1.5 flex gap-2">
-                  <button
-                    type="button"
+                  <NButton
                     class="rounded-md border border-line-default px-2 py-0.5 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                     :disabled="analysisBusy === `${item.photoId}:${item.stage}`"
                     @click="retryFailure(item)"
                   >
                     重试
-                  </button>
-                  <button
-                    type="button"
+                  </NButton>
+                  <NButton
                     class="rounded-md border border-line-default px-2 py-0.5 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                     :disabled="analysisBusy === `${item.photoId}:${item.stage}`"
                     @click="ignoreFailure(item)"
                   >
                     忽略
-                  </button>
+                  </NButton>
                 </div>
               </div>
               <p v-if="filteredAnalysisFailures.length === 0" class="text-[11px] text-fg-muted">
@@ -582,10 +576,9 @@ async function ignoreFailure(item: {
               <span class="text-[11px] text-fg-muted">点击可复制路径</span>
             </div>
             <div class="overflow-hidden rounded-lg border border-line-subtle">
-              <button
+              <NButton
                 v-for="f in report.storage.topFiles"
                 :key="f.id"
-                type="button"
                 class="flex w-full items-center justify-between gap-3 border-b border-line-subtle px-3 py-2 text-left last:border-b-0 hover:bg-surface-hover"
                 :title="f.filePath"
                 @click="copyPath(f.filePath)"
@@ -596,7 +589,7 @@ async function ignoreFailure(item: {
                 <span class="shrink-0 text-[11px] text-fg-secondary">{{
                   formatBytes(f.size)
                 }}</span>
-              </button>
+              </NButton>
               <div v-if="report.storage.topFiles.length === 0" class="p-4 text-xs text-fg-muted">
                 暂无素材
               </div>
@@ -629,40 +622,36 @@ async function ignoreFailure(item: {
               </div>
               <div class="mt-2 flex flex-wrap items-center gap-2">
                 <label class="text-[11px] text-fg-muted">上限</label>
-                <input
-                  v-model.number="thumbLimitMb"
-                  type="number"
-                  min="128"
-                  max="10240"
+                <NInputNumber
+                  v-model:value="thumbLimitMb"
+                  :min="128"
+                  :max="10240"
                   class="h-7 w-20 rounded-md border border-line-default bg-surface-1 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
                 <span class="text-[11px] text-fg-muted">MB</span>
-                <button
-                  type="button"
+                <NButton
                   class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="cacheBusy"
                   @click="saveThumbLimit"
                 >
                   保存并整理
-                </button>
-                <button
-                  type="button"
+                </NButton>
+                <NButton
                   class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="cacheBusy || rebuildBusy"
                   @click="rebuildThumbs"
                 >
                   {{ rebuildBusy ? '重建中…' : '重建缺失缩略图' }}
-                </button>
+                </NButton>
               </div>
               <div class="mt-2 flex flex-wrap gap-2">
-                <button
-                  type="button"
+                <NButton
                   class="rounded-md border border-line-default px-2 py-1 text-[11px] text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="cacheBusy"
                   @click="runPruneCache()"
                 >
                   {{ cacheBusy ? '清理中…' : '清理孤儿缩略图' }}
-                </button>
+                </NButton>
               </div>
               <p class="mt-1 text-[11px] text-fg-muted">
                 自动整理：启动 90 秒后首次，之后每 6 小时检查、24 小时内最多一次（上次
@@ -682,30 +671,27 @@ async function ignoreFailure(item: {
                 </p>
               </div>
               <div class="flex gap-2">
-                <button
-                  type="button"
+                <NButton
                   class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="!!dbBusy"
                   @click="runDbCheck"
                 >
                   {{ dbBusy === 'check' ? '检查中…' : '完整性检查' }}
-                </button>
-                <button
-                  type="button"
+                </NButton>
+                <NButton
                   class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="!!dbBusy"
                   @click="runOptimize"
                 >
                   {{ dbBusy === 'optimize' ? '整理中…' : '整理数据库' }}
-                </button>
-                <button
-                  type="button"
+                </NButton>
+                <NButton
                   class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
                   :disabled="!!dbBusy"
                   @click="runVacuum"
                 >
                   {{ dbBusy === 'vacuum' ? '压缩中…' : '压缩数据库' }}
-                </button>
+                </NButton>
               </div>
             </div>
             <p v-if="autoCheck" class="mt-1 text-[11px] text-fg-muted">

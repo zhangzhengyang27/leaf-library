@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NTag } from 'naive-ui'
+import { NTag, NButton } from 'naive-ui'
 /**
  * StatsView · 素材库统计面板（阶段 4.5）
  *
@@ -103,15 +103,14 @@ const maxRating = computed(() =>
         : 'StatsView mx-auto w-full max-w-[820px] px-10 py-12'
     "
   >
-    <button
+    <NButton
       v-if="!props.embedded"
-      type="button"
       class="mb-6 flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none"
       @click="goBack"
     >
       <AppIcon icon="ic-modal-back" />
       <span>返回素材库</span>
-    </button>
+    </NButton>
 
     <div v-if="!props.embedded" class="mb-6 flex items-center gap-2">
       <h1 class="text-lg font-semibold text-fg-primary">素材库统计</h1>

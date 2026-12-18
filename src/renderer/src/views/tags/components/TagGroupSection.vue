@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * TagGroupSection · 群组分节（028，Eagle .group-header 形态）
  *
@@ -117,23 +118,21 @@ function onGroupContextMenu(e: MouseEvent): void {
         >组 · 含 {{ section.count }} 个标签</span
       >
       <span v-else class="group-count">({{ section.count }})</span>
-      <button
+      <NButton
         v-if="section.kind === 'group'"
-        type="button"
         class="add-btn"
         title="向此群组添加标签"
         @click="emit('addTags', section.groupId!)"
       >
         <AppIcon icon="ic-sidebar-add" :size="14" />
-      </button>
+      </NButton>
     </div>
 
     <!-- 描述行（Eagle .group-description：点击即编辑，placeholder 添加描述...） -->
-    <input
+    <NInput
       v-if="section.kind === 'group' && editingDesc"
       ref="descInput"
-      v-model="descDraft"
-      type="text"
+      v-model:value="descDraft"
       class="group-desc-input"
       placeholder="添加描述..."
       @blur="commitDesc"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * ColorPalette · 色相桶色票面板（§3 L3）
  *
@@ -24,9 +25,8 @@ function pick(key: HueBucket): void {
 
 <template>
   <div class="flex flex-wrap items-center gap-1.5">
-    <button
+    <NButton
       v-if="showClear"
-      type="button"
       class="flex size-5 items-center justify-center rounded-full border text-[10px] transition-transform duration-fast hover:scale-110"
       :class="
         !modelValue
@@ -37,11 +37,10 @@ function pick(key: HueBucket): void {
       @click="emit('update:modelValue', null)"
     >
       ✕
-    </button>
-    <button
+    </NButton>
+    <NButton
       v-for="bucket in HUE_BUCKETS"
       :key="bucket.key"
-      type="button"
       class="size-5 rounded-full border transition-transform duration-fast hover:scale-125"
       :class="
         modelValue === bucket.key

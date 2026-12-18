@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * SavedFiltersPopover · 筛选预设（Eagle「保存的筛选器」形态）
  *
@@ -83,8 +84,7 @@ onBeforeUnmount(close)
 
 <template>
   <div ref="rootEl" class="relative">
-    <button
-      type="button"
+    <NButton
       class="flex size-6 items-center justify-center rounded text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary"
       :class="open ? 'bg-surface-hover text-fg-primary' : ''"
       title="筛选预设"
@@ -92,28 +92,26 @@ onBeforeUnmount(close)
       @click="toggleOpen"
     >
       <AppIcon icon="context-menu/ic-saved-filter-create" :size="14" />
-    </button>
+    </NButton>
 
     <div
       v-if="open"
       class="absolute right-0 top-7 z-50 w-72 rounded-lg border border-line-default bg-surface-3 p-2 shadow-lg"
     >
       <div class="flex items-center gap-1.5">
-        <input
-          v-model="nameInput"
-          type="text"
+        <NInput
+          v-model:value="nameInput"
           placeholder="把当前筛选存为预设…"
           class="min-w-0 flex-1 rounded border border-line-default bg-surface-1 px-2 py-1 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
           @keydown.enter.prevent="saveCurrent"
         />
-        <button
-          type="button"
+        <NButton
           class="shrink-0 rounded bg-brand-500 px-2 py-1 text-xs text-white disabled:opacity-40"
           :disabled="!nameInput.trim()"
           @click="saveCurrent"
         >
           保存
-        </button>
+        </NButton>
       </div>
       <p v-if="error" class="mt-1 text-[10px] text-danger-500">{{ error }}</p>
 
@@ -126,8 +124,7 @@ onBeforeUnmount(close)
           :key="f.id"
           class="group flex items-start gap-1 rounded px-1 py-1 hover:bg-surface-hover"
         >
-          <button
-            type="button"
+          <NButton
             class="min-w-0 flex-1 text-left"
             :title="`应用：${f.name}`"
             @click="applyFilter(f)"
@@ -136,15 +133,14 @@ onBeforeUnmount(close)
             <span class="block truncate text-[10px] text-fg-muted">
               {{ summarizeFilter(f.rules) }}
             </span>
-          </button>
-          <button
-            type="button"
+          </NButton>
+          <NButton
             class="mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:text-danger-500 group-hover:flex"
             title="删除预设"
             @click="drop(f.id)"
           >
             ×
-          </button>
+          </NButton>
         </li>
       </ul>
     </div>

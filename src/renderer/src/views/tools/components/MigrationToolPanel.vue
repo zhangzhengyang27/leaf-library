@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NProgress } from 'naive-ui'
+import { NButton, NProgress, NInput } from 'naive-ui'
 import { useSettingsMigration } from '../../settings/useSettingsMigration'
 
 const {
@@ -44,11 +44,10 @@ const PHASE_LABEL: Record<string, string> = {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-20 shrink-0 text-xs text-fg-muted">新库名称</span>
-          <input
-            v-model="migrationName"
-            type="text"
-            aria-label="新库名称"
+          <NInput
+            v-model:value="migrationName"
             class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+            :input-props="{ 'aria-label': '新库名称' }"
           />
         </div>
         <div class="flex flex-wrap items-center gap-2">

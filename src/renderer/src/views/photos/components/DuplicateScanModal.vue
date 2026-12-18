@@ -22,10 +22,9 @@
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">扫描模式</p>
         <div class="flex gap-1.5">
-          <button
+          <NButton
             v-for="m in MODES"
             :key="m.value"
-            type="button"
             class="flex-1 rounded-md border px-3 py-1.5 text-xs transition-colors"
             :class="
               mode === m.value
@@ -35,7 +34,7 @@
             @click="mode = m.value"
           >
             {{ m.label }}
-          </button>
+          </NButton>
         </div>
         <p class="mt-1 text-[11px] text-fg-muted">{{ modeHint }}</p>
       </div>
@@ -44,10 +43,9 @@
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">扫描范围</p>
         <div class="flex gap-1.5">
-          <button
+          <NButton
             v-for="s in scopes"
             :key="s.value"
-            type="button"
             :disabled="s.disabled"
             class="flex-1 rounded-md border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
             :class="
@@ -58,7 +56,7 @@
             @click="scope = s.value"
           >
             {{ s.label }}
-          </button>
+          </NButton>
         </div>
       </div>
     </div>

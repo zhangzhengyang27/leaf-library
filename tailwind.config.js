@@ -21,6 +21,10 @@
 export default {
   content: ['./src/renderer/index.html', './src/renderer/src/**/*.{vue,js,ts,jsx,tsx}'],
   darkMode: 'class',
+  // D-034：Naive UI 样式在运行时注入 <head> 末尾，与 Tailwind 同特异度时会盖掉工具类。
+  // 开启 important 让现有 Tailwind 类（尺寸/配色/圆角）继续生效，迁到 NButton/NInput 后视觉与布局不漂移；
+  // Naive 的弹层/默认外观不受影响。
+  important: true,
   theme: {
     extend: {
       colors: {

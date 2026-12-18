@@ -55,57 +55,57 @@
         class="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2 text-xs text-white/80"
       >
         <span class="font-medium text-white/90">A/B 对比</span>
-        <button
+        <NButton
           class="rounded px-1.5 py-0.5 hover:bg-white/15"
           title="上一张"
           @click="ctx.cycleCompare(-1)"
         >
           ‹
-        </button>
+        </NButton>
         <span class="max-w-[38vw] truncate" :title="ctx.comparePhoto.fileName">
           B：{{ ctx.comparePhoto.fileName }}
         </span>
-        <button
+        <NButton
           class="rounded px-1.5 py-0.5 hover:bg-white/15"
           title="下一张"
           @click="ctx.cycleCompare(1)"
         >
           ›
-        </button>
-        <button
+        </NButton>
+        <NButton
           class="rounded px-2 py-0.5 hover:bg-white/15"
           :class="ctx.compareMode === 'split' ? 'bg-white/15' : ''"
           @click="ctx.compareMode = 'split'"
         >
           并排
-        </button>
-        <button
+        </NButton>
+        <NButton
           class="rounded px-2 py-0.5 hover:bg-white/15"
           :class="ctx.compareMode === 'overlay' ? 'bg-white/15' : ''"
           @click="ctx.compareMode = 'overlay'"
         >
           叠加
-        </button>
+        </NButton>
         <label v-if="ctx.compareMode === 'overlay'" class="flex items-center gap-2">
           透明度
-          <input
-            v-model.number="ctx.compareOpacity"
-            type="range"
-            min="0.05"
-            max="0.95"
-            step="0.05"
-            class="w-24 accent-white"
+          <NSlider
+            v-model:value="ctx.compareOpacity"
+            v-slider-aria="'对比透明度'"
+            :min="0.05"
+            :max="0.95"
+            :step="0.05"
+            class="w-24"
           />
           <span class="w-8 tabular-nums text-white/60"
             >{{ Math.round(ctx.compareOpacity * 100) }}%</span
           >
         </label>
-        <button
+        <NButton
           class="ml-auto rounded px-2 py-0.5 hover:bg-white/15"
           @click="ctx.compareOn = false"
         >
           关闭
-        </button>
+        </NButton>
       </div>
 
       <div v-if="ctx.compareMode === 'split'" class="flex min-h-0 flex-1">
@@ -187,13 +187,13 @@
       @click.stop
     >
       <span>大图已降采样（{{ ctx.photo.width }}×{{ ctx.photo.height }}）</span>
-      <button
+      <NButton
         class="rounded bg-white/15 px-1.5 py-0.5 hover:bg-white/25"
         title="全分辨率解码可能占用较多内存"
         @click="ctx.fullResRequested = true"
       >
         加载原图
-      </button>
+      </NButton>
     </div>
     <!-- 缩放 HUD（简报模式下随 UI 一起隐藏）：Eagle 同款图标键，百分比保留可读 -->
     <div
@@ -203,51 +203,53 @@
       @mouseenter="ctx.pinChrome(true)"
       @mouseleave="ctx.pinChrome(false)"
     >
-      <button class="pv-hud" title="缩小（-）" @click="ctx.zoomBy(-1)">
+      <NButton class="pv-hud" title="缩小（-）" @click="ctx.zoomBy(-1)">
         <AppIcon icon="ic-toolbar-zoom-out" :size="13" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="min-w-[46px] rounded px-1 py-0.5 text-center tabular-nums hover:bg-white/15"
         title="点击回到适应窗口"
         @click="ctx.zoomToFit"
       >
         {{ Math.round(ctx.displayScale * 100) }}%
-      </button>
-      <button class="pv-hud" title="放大（+）" @click="ctx.zoomBy(1)">
+      </NButton>
+      <NButton class="pv-hud" title="放大（+）" @click="ctx.zoomBy(1)">
         <AppIcon icon="ic-toolbar-zoom-in" :size="13" />
-      </button>
+      </NButton>
       <span class="mx-1 h-4 w-px bg-white/20"></span>
-      <button
+      <NButton
         class="pv-hud"
         :class="{ 'bg-white/15': ctx.isActualSize }"
         title="实际像素（1）"
         @click="ctx.zoomToActualSize"
       >
         <AppIcon icon="ic-toolbar-zoom-actual" :size="13" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="pv-hud"
         :class="{ 'bg-white/15': ctx.isFit }"
         title="适应窗口（0）"
         @click="ctx.zoomToFit"
       >
         <AppIcon icon="ic-toolbar-zoom-fit" :size="13" />
-      </button>
+      </NButton>
       <span class="mx-1 h-4 w-px bg-white/20"></span>
       <!-- M1 标注模式切换键：模式开着时 cursor-crosshair + 左键框选（平移让路），滚轮缩放不受影响 -->
-      <button
+      <NButton
         class="pv-hud"
         :class="{ 'bg-white/15': ctx.annotationMode }"
         :title="ctx.annotationMode ? '退出标注模式（Esc）' : '标注：拖拽圈注'"
         @click="ctx.annotationMode = !ctx.annotationMode"
       >
         <AppIcon icon="ic-toolbar-comment" :size="13" />
-      </button>
+      </NButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { NButton, NSlider } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import PreviewFailureCard from './PreviewFailureCard.vue'
 import PhotoAnnotationOverlay from './PhotoAnnotationOverlay.vue'
 import AppIcon from '@components/AppIcon.vue'

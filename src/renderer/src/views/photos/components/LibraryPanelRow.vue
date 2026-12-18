@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * LibraryPanelRow · 侧栏树行（LibraryPanel 内部组件）
  * 圆角填充 pill 活动态（Edge 风）；可选徽标计数与色点；拖拽落点高亮；
@@ -11,7 +12,8 @@
  * 二十四轮：editing 态（Eagle 新建/重命名文件夹的行内输入框——自动聚焦全选，
  * Enter/失焦提交、ESC 取消；编辑中不渲染按钮，避免 input 嵌进 button）。
  */
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
+import type { InputHTMLAttributes } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 
 interface RowItem {
@@ -68,12 +70,21 @@ const emit = defineEmits<{
 // blur 不得再次提交（否则 Enter 提交 + 失焦提交双重触发）──
 const draft = ref('')
 const editDone = ref(false)
+const editorInputRef = ref<{ focus: () => void; select: () => void } | null>(null)
+const renameInputProps = {
+  'aria-label': '文件夹名称',
+  'data-rename-input': ''
+} as unknown as InputHTMLAttributes
 watch(
   () => props.editing,
   (on) => {
     if (on) {
       editDone.value = false
       draft.value = props.item.title
+      void nextTick(() => {
+        editorInputRef.value?.focus()
+        editorInputRef.value?.select()
+      })
     }
   },
   { immediate: true }
@@ -97,13 +108,7 @@ function onRowDragLeave(e: DragEvent): void {
   emit('drag-leave', e)
 }
 
-/** Eagle：进入编辑即聚焦并全选 */
-const vEditFocus = {
-  mounted: (el: HTMLInputElement): void => {
-    el.focus()
-    el.select()
-  }
-}
+/** Eagle：进入编辑即聚焦并全选（由 watch + NInput 实例方法完成，见上） */
 </script>
 
 <template>
@@ -128,13 +133,11 @@ const vEditFocus = {
         :color="item.color && item.tintIcon ? item.color : undefined"
         class="shrink-0"
       />
-      <input
-        v-model="draft"
-        v-edit-focus
-        type="text"
+      <NInput
+        ref="editorInputRef"
+        v-model:value="draft"
         class="h-5 min-w-0 flex-1 rounded-[3px] border border-[#3478f6] bg-white px-1.5 text-[13px] leading-none text-[#111] caret-[#3478f6] focus:outline-none"
-        data-rename-input
-        aria-label="文件夹名称"
+        :input-props="renameInputProps"
         @click.stop
         @contextmenu.stop
         @keyup.enter="finish('commit')"
@@ -144,9 +147,8 @@ const vEditFocus = {
         @drop.stop
       />
     </div>
-    <button
+    <NButton
       v-else
-      type="button"
       class="group/row relative flex h-[26px] w-full items-center gap-2 rounded-[6px] pl-1 pr-1.5 text-left transition-all duration-fast outline-none"
       :class="[
         active
@@ -214,6 +216,6 @@ const vEditFocus = {
       >
         {{ count ?? item.count }}
       </span>
-    </button>
+    </NButton>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * PluginCenterModal · 插件中心（P1 离线核心，D-025）
  *
@@ -483,7 +484,7 @@ async function loadRegistry(): Promise<void> {
               <div class="title">插件中心</div>
               <div class="search-box">
                 <AppIcon icon="ic_search" :size="16" class="search-glyph" />
-                <input ref="searchRef" v-model="query" type="text" placeholder="搜索插件..." />
+                <NInput ref="searchRef" v-model:value="query" placeholder="搜索插件..." />
               </div>
               <nav class="plugin-category-list">
                 <div
@@ -498,31 +499,25 @@ async function loadRegistry(): Promise<void> {
                   <div class="badge">{{ categoryCounts[c.slug] ?? 0 }}</div>
                 </div>
               </nav>
-              <button
-                type="button"
+              <NButton
                 class="pc-btn grey import-btn"
                 :disabled="importing || installingIds.has('__registry__')"
                 @click="loadRegistry"
               >
                 在线目录…
-              </button>
-              <button
-                type="button"
-                class="pc-btn grey import-btn"
-                :disabled="importing"
-                @click="pickAndImport"
-              >
+              </NButton>
+              <NButton class="pc-btn grey import-btn" :disabled="importing" @click="pickAndImport">
                 导入 .leafplugin…
-              </button>
+              </NButton>
             </aside>
 
             <!-- 右栏：header 48 + 空态 / 插件列表 -->
             <section class="right-panel">
               <header class="panel-header">
                 <div class="panel-title">{{ activeCategory.name }}</div>
-                <button type="button" class="close" aria-label="关闭" @click="close">
+                <NButton class="close" aria-label="关闭" @click="close">
                   <AppIcon icon="ic-modal-close" :size="24" />
-                </button>
+                </NButton>
               </header>
 
               <!-- 空态（Eagle empty-state：搜索无结果 / 无需更新 / 重新加载） -->
@@ -544,9 +539,7 @@ async function loadRegistry(): Promise<void> {
                   <p>没有需要更新的插件</p>
                 </template>
                 <template v-else>
-                  <button type="button" class="pc-btn grey" @click="void refresh()">
-                    重新加载
-                  </button>
+                  <NButton class="pc-btn grey" @click="void refresh()"> 重新加载 </NButton>
                 </template>
               </div>
 
@@ -575,39 +568,27 @@ async function loadRegistry(): Promise<void> {
                     </div>
                     <div class="more">
                       <!-- 状态机：正在安装 → 安装（主色） ⇄ 已安装/禁用中（灰，点击启停） -->
-                      <button
-                        v-if="installingIds.has(row.id)"
-                        type="button"
-                        class="pc-btn grey"
-                        disabled
-                      >
+                      <NButton v-if="installingIds.has(row.id)" class="pc-btn grey" disabled>
                         正在安装
-                      </button>
-                      <button
+                      </NButton>
+                      <NButton
                         v-else-if="!row.installed"
-                        type="button"
                         class="pc-btn primary"
                         @click.stop="installRow(row)"
                       >
                         <AppIcon icon="ic-plugin-list-download" :size="16" />
                         安装
-                      </button>
-                      <button
+                      </NButton>
+                      <NButton
                         v-else-if="row.enabled"
-                        type="button"
                         class="pc-btn grey"
                         @click.stop="toggleEnabled(row)"
                       >
                         已安装
-                      </button>
-                      <button
-                        v-else
-                        type="button"
-                        class="pc-btn grey"
-                        @click.stop="toggleEnabled(row)"
-                      >
+                      </NButton>
+                      <NButton v-else class="pc-btn grey" @click.stop="toggleEnabled(row)">
                         禁用中
-                      </button>
+                      </NButton>
                     </div>
                   </div>
                 </div>
@@ -629,47 +610,34 @@ async function loadRegistry(): Promise<void> {
                   <div class="name">{{ detail.name }}</div>
                   <div class="desc">{{ detail.description || '该插件没有提供描述。' }}</div>
                   <div class="card-actions">
-                    <button
-                      v-if="installingIds.has(detail.id)"
-                      type="button"
-                      class="pc-btn grey block"
-                      disabled
-                    >
+                    <NButton v-if="installingIds.has(detail.id)" class="pc-btn grey block" disabled>
                       正在安装...
-                    </button>
-                    <button
+                    </NButton>
+                    <NButton
                       v-else-if="!detail.installed"
-                      type="button"
                       class="pc-btn primary block"
                       @click="installRow(detail)"
                     >
                       <AppIcon icon="ic-plugin-list-download" :size="16" />
                       安装
-                    </button>
-                    <button
+                    </NButton>
+                    <NButton
                       v-else-if="detail.enabled"
-                      type="button"
                       class="pc-btn grey block"
                       @click="toggleEnabled(detail)"
                     >
                       已安装
-                    </button>
-                    <button
-                      v-else
-                      type="button"
-                      class="pc-btn grey block"
-                      @click="toggleEnabled(detail)"
-                    >
+                    </NButton>
+                    <NButton v-else class="pc-btn grey block" @click="toggleEnabled(detail)">
                       禁用中
-                    </button>
-                    <button
+                    </NButton>
+                    <NButton
                       v-if="detail.installed && detail.source !== 'dev'"
-                      type="button"
                       class="pc-btn danger block"
                       @click="uninstallSelected"
                     >
                       卸载
-                    </button>
+                    </NButton>
                   </div>
                   <p v-if="detail.installed && detail.source === 'dev'" class="dev-hint">
                     开发者目录插件请在设置中管理（卸载会删除你的工作目录）
@@ -721,9 +689,9 @@ async function loadRegistry(): Promise<void> {
             <!-- 右栏：back + segmented-tabs + close，tabs-container 介绍/版本记录 -->
             <section class="right-panel">
               <header class="panel-header detail-panel-header">
-                <button type="button" class="back" aria-label="返回列表" @click="backToList">
+                <NButton class="back" aria-label="返回列表" @click="backToList">
                   <AppIcon icon="ic-plugin-panel-back" :size="20" />
-                </button>
+                </NButton>
                 <div ref="tabsRef" class="segmented-tabs">
                   <div class="tab-indicator" :class="{ dark: isDark }" :style="tabIndicator" />
                   <div
@@ -741,9 +709,9 @@ async function loadRegistry(): Promise<void> {
                     版本记录
                   </div>
                 </div>
-                <button type="button" class="close" aria-label="关闭" @click="close">
+                <NButton class="close" aria-label="关闭" @click="close">
                   <AppIcon icon="ic-modal-close" :size="24" />
-                </button>
+                </NButton>
               </header>
 
               <div v-show="currentTab === 'overview'" class="tabs-container">

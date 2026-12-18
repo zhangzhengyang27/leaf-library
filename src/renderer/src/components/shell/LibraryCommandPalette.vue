@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * LibraryCommandPalette · 全局唯一命令面板（D-011 审查修复）
  *
@@ -353,11 +354,11 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-center gap-2 border-b border-line-subtle px-3 py-2.5">
           <AppIcon icon="ic_search" :size="16" class="text-fg-muted" />
-          <input
+          <NInput
             ref="inputRef"
-            v-model="query"
+            v-model:value="query"
             placeholder="搜索命令、跳转视图…"
-            class="flex-1 bg-transparent text-sm text-fg-primary outline-none placeholder:text-fg-muted"
+            class="flex-1"
           />
           <kbd class="rounded bg-surface-hover px-1.5 py-0.5 text-[10px] text-fg-muted">ESC</kbd>
         </div>
@@ -366,8 +367,7 @@ onBeforeUnmount(() => {
             没有匹配的命令
           </li>
           <li v-for="(cmd, idx) in filtered" :key="cmd.id">
-            <button
-              type="button"
+            <NButton
               class="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors duration-instant"
               :class="
                 idx === activeIdx
@@ -379,7 +379,7 @@ onBeforeUnmount(() => {
             >
               <span class="min-w-0 flex-1 truncate">{{ cmd.title }}</span>
               <span v-if="cmd.hint" class="shrink-0 text-[10px] text-fg-muted">{{ cmd.hint }}</span>
-            </button>
+            </NButton>
           </li>
         </ul>
       </div>

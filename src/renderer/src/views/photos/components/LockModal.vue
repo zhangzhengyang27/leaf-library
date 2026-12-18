@@ -1,5 +1,15 @@
 <template>
-  <NModal :show="true" preset="card" :bordered="false" :style="{ width: '400px' }" @update:show="(v: boolean) => { if (!v) $emit('close') }">
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
     <template #header>
       <span class="flex items-center gap-2">
         <span>🔒</span>
@@ -11,8 +21,8 @@
       <template v-if="!enabled">
         <div>
           <label class="mb-1 block text-xs text-fg-muted">设置密码</label>
-          <input
-            v-model="password"
+          <NInput
+            v-model:value="password"
             type="password"
             placeholder="下次打开素材库需输入"
             class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
@@ -20,8 +30,8 @@
         </div>
         <div>
           <label class="mb-1 block text-xs text-fg-muted">确认密码</label>
-          <input
-            v-model="confirm"
+          <NInput
+            v-model:value="confirm"
             type="password"
             class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="handleSet"
@@ -35,8 +45,8 @@
       <template v-else>
         <div>
           <label class="mb-1 block text-xs text-fg-muted">输入当前密码以移除密码锁</label>
-          <input
-            v-model="current"
+          <NInput
+            v-model:value="current"
             type="password"
             class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="handleRemove"
@@ -45,7 +55,8 @@
         <div class="flex items-center gap-2">
           <NButton type="primary" size="small" @click="$emit('lock')">立即锁定</NButton>
           <NButton type="error" ghost size="small" :loading="busy" @click="handleRemove"
-            >移除密码锁</NButton>
+            >移除密码锁</NButton
+          >
         </div>
       </template>
     </div>
@@ -53,7 +64,8 @@
     <template #footer>
       <NButton quaternary @click="$emit('close')">关闭</NButton>
       <NButton
-        v-if="!enabled" type="primary"
+        v-if="!enabled"
+        type="primary"
         :disabled="!password || password !== confirm"
         :loading="busy"
         @click="handleSet"
@@ -65,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui'
+import { NButton, NModal, NInput } from 'naive-ui'
 import { ref, onMounted } from 'vue'
 import { useToast } from '@composables/useToast'
 

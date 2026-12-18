@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import AppIcon from '@components/AppIcon.vue'
@@ -22,10 +23,9 @@ const { sidebarRows, isSidebarVisible, setSidebarVisible, sidebarRows2 } = toRef
         </span>
         全部
       </span>
-      <button
+      <NButton
         v-for="row in sidebarRows"
         :key="row.key"
-        type="button"
         role="checkbox"
         :aria-checked="isSidebarVisible(row.key)"
         class="flex items-center gap-2 text-left text-xs text-fg-primary"
@@ -40,14 +40,13 @@ const { sidebarRows, isSidebarVisible, setSidebarVisible, sidebarRows2 } = toRef
           <AppIcon v-if="isSidebarVisible(row.key)" icon="ic-check" :size="9" class="text-white" />
         </span>
         {{ row.label }}
-      </button>
+      </NButton>
     </div>
     <div class="my-3 border-t border-line-subtle" />
     <div class="grid grid-cols-3 gap-x-6 gap-y-2.5">
-      <button
+      <NButton
         v-for="row in sidebarRows2"
         :key="row.key"
-        type="button"
         role="checkbox"
         :aria-checked="isSidebarVisible(row.key)"
         class="flex items-center gap-2 text-left text-xs text-fg-primary"
@@ -62,7 +61,7 @@ const { sidebarRows, isSidebarVisible, setSidebarVisible, sidebarRows2 } = toRef
           <AppIcon v-if="isSidebarVisible(row.key)" icon="ic-check" :size="9" class="text-white" />
         </span>
         {{ row.label }}
-      </button>
+      </NButton>
     </div>
   </section>
 </template>

@@ -31,10 +31,9 @@ const {
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">日志模式</span>
       <div class="flex items-center gap-10">
-        <button
+        <NButton
           v-for="opt in telemetryOptions"
           :key="opt.id"
-          type="button"
           role="radio"
           :aria-checked="telemetryMode === opt.id"
           class="flex items-center gap-1.5 text-xs text-fg-primary"
@@ -51,7 +50,7 @@ const {
             />
           </span>
           {{ opt.label }}
-        </button>
+        </NButton>
       </div>
     </div>
     <div class="flex items-center justify-between py-1.5">

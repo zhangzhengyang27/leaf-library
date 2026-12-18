@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, type DOMWrapper } from '@vue/test-utils'
+import { NSelect } from 'naive-ui'
 import SmartAlbumModal from '../SmartAlbumModal.vue'
 import type { SmartAlbum, SmartAlbumRules } from '../../../../types/photo'
 
@@ -85,15 +86,15 @@ describe('SmartAlbumModal · 文件夹条件往返', () => {
       global: globalStubs
     })
     await flushPromises()
-    // 文件夹多选 select 的判别属性是 multiple（M4 起弹窗里还有单选的「标注」select，
-    // 它也有 value="none" 的选项，单按 'none' 认会误中）
-    const folderSelect = w.find('select[multiple]')
-    expect(folderSelect.exists()).toBe(true)
-    const selected = folderSelect!
-      .findAll('option')
-      .filter((o) => o.element.selected)
-      .map((o) => o.element.value)
-    expect(selected).toEqual(['fa', 'fc'])
+    // 文件夹多选是 Naive NSelect（multiple），按块内 label 文本区分所属/排除
+    const folderSelects = w
+      .findAllComponents(NSelect)
+      .filter((s) => s.props('multiple') === true && s.props('options'))
+    const owned = folderSelects.find((s) =>
+      (s.element.parentElement?.textContent ?? '').includes('所属文件夹')
+    )
+    expect(owned, '所属文件夹 NSelect').toBeTruthy()
+    expect(owned!.props('value')).toEqual(['fa', 'fc'])
   })
 })
 
@@ -227,21 +228,20 @@ describe('SmartAlbumModal · 排除文件夹与精确评分往返', () => {
       global: globalStubs
     })
     await flushPromises()
-    // 两个文件夹多选 select 都含 'none' 项，按块内 label 文本认出排除那个
-    // （判据用 multiple：M4 的单选「标注」select 同样含 value="none" 的选项）
+    // 两个文件夹多选 NSelect 都含 'none' 项，按块内 label 文本认出排除那个
     const selects = w
-      .findAll('select[multiple]')
-      .filter((s) => s.findAll('option').some((o) => o.element.value === 'none'))
+      .findAllComponents(NSelect)
+      .filter(
+        (s) =>
+          s.props('multiple') === true &&
+          (s.props('options') as Array<{ value: string }>).some((o) => o.value === 'none')
+      )
     expect(selects.length).toBe(2)
     const excludeSelect = selects.find((s) =>
       (s.element.parentElement?.textContent ?? '').includes('排除文件夹')
     )
     expect(excludeSelect).toBeTruthy()
-    const selected = excludeSelect!
-      .findAll('option')
-      .filter((o) => o.element.selected)
-      .map((o) => o.element.value)
-    expect(selected).toEqual(['none', 'fb'])
+    expect(excludeSelect!.props('value')).toEqual(['none', 'fb'])
   })
 
   it('评分包含/排除回显为对应按钮态（包含=高亮，排除=划线）', async () => {

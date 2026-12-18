@@ -32,22 +32,22 @@
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <button class="pv-btn" title="上一张（←）" @click="send('prev')">←</button>
-          <button
+          <NButton class="pv-btn" title="上一张（←）" @click="send('prev')">←</NButton>
+          <NButton
             class="pv-btn w-16"
             :title="state?.playing ? '暂停（空格）' : '播放（空格）'"
             @click="send('toggle')"
           >
             {{ state?.playing ? '暂停' : '播放' }}
-          </button>
-          <button class="pv-btn" title="下一张（→）" @click="send('next')">→</button>
-          <button
+          </NButton>
+          <NButton class="pv-btn" title="下一张（→）" @click="send('next')">→</NButton>
+          <NButton
             class="pv-btn ml-2 text-white/60"
             title="退出演示者视图（Esc）"
             @click="send('close')"
           >
             退出
-          </button>
+          </NButton>
         </div>
       </div>
       <div class="mt-3 h-0.5 w-full overflow-hidden rounded bg-white/10">
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   presenterProgressText,

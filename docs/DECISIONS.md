@@ -795,6 +795,7 @@ FFmpeg 已是项目依赖并被缩略图/视频链路使用，薄封装改动面
   `USkeleton` / `UEmpty` 直接删除。
 - 依赖基线：`scripts/check-dependency-policy.mjs` 增加 `naive-ui: 2`；`docs/依赖升级策略.md`
   兼容矩阵登记 `naive-ui` 行。迁移在独立 worktree（`feat/naive-ui-migration` 分支）进行，避免与在飞工作互相覆盖。
+- 第二阶段把页面散落的原生控件全部替换为 Naive 对应组件：`NButton` / `NInput`（含 textarea）/ `NInputNumber` / `NSelect` / `NCheckbox` / `NSlider` / `NRadioGroup` / `NDatePicker`；仅保留取色与本地音频选择两个隐藏原生 `input`。`tailwind.config.js` 设 `important: true`，避免 Naive 运行时注入样式覆盖既有 Tailwind 工具类。单测中依赖原生 `<select>` / `<input type=number>` / checkbox 的断言改为针对 Naive 组件实例与 `role="checkbox"`，e2e 依赖的 `data-*` / `id` 选择器通过 `input-props` 透传到内部 `<input>`。
 
 **理由**：自研 UI 套件实际只覆盖按钮/弹窗/开关等少数控件（`UInput`/`USelect` 等 6 个导出零使用），
 页面仍散落 360+ 原生 `button`、170+ `input`、35 个 `select`，弹层焦点管理与复杂控件能力靠手写；
@@ -803,5 +804,5 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 
 **影响面**：`package.json` / `pnpm-lock.yaml`、`src/renderer/src/App.vue`、`composables/useNaiveTheme.ts`、
 `composables/naiveFeedback.ts`、`composables/useToast.ts`、`components/NaiveFeedbackBridge.vue`、
-`components/GlobalPromptModal.vue`、`components/shell/AppShell.vue`、删除 `components/ui/**`、
-各页面 `.vue` 控件替换、`docs/COMPONENTS.md`、`CHANGELOG.md`、依赖基线脚本与升级策略文档。
+`components/GlobalPromptModal.vue`、`components/shell/AppShell.vue`、`tailwind.config.js`、删除 `components/ui/**`、
+各页面 `.vue` 控件替换、受影响单测、`docs/COMPONENTS.md`、`CHANGELOG.md`、依赖基线脚本与升级策略文档。

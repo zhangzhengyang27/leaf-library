@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NSwitch } from 'naive-ui'
+import { NButton, NSwitch, NInput } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import AppIcon from '@components/AppIcon.vue'
@@ -65,19 +65,18 @@ const {
         <span class="w-36 shrink-0 truncate text-[11px] text-fg-secondary">
           {{ d.label }}
         </span>
-        <input
-          v-model="appShortcutValues[d.id]"
-          type="text"
+        <NInput
+          v-model:value="appShortcutValues[d.id]"
           class="h-7 flex-1 rounded-md border border-line-default bg-surface-1 px-2 font-mono text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
           :placeholder="d.defaultAccelerator || '未绑定'"
         />
-        <button
+        <NButton
           class="shrink-0 text-[10px] text-fg-muted hover:text-fg-primary"
           title="恢复该项默认值"
           @click="appShortcutValues[d.id] = d.defaultAccelerator"
         >
           默认
-        </button>
+        </NButton>
       </div>
     </div>
     <p v-if="appShortcutError" class="mt-2 text-[10px] text-danger-600">
@@ -117,9 +116,8 @@ const {
       >
         <NSwitch v-model:value="globalShortcuts[item.key].enabled" />
         <span class="w-24 text-xs text-fg-primary">{{ item.label }}</span>
-        <input
-          v-model="globalShortcuts[item.key].accelerator"
-          type="text"
+        <NInput
+          v-model:value="globalShortcuts[item.key].accelerator"
           class="h-7 flex-1 rounded-md border border-line-default bg-surface-1 px-2 font-mono text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
           placeholder="CommandOrControl+Shift+K"
         />
@@ -143,9 +141,8 @@ const {
       :size="12"
       class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted"
     />
-    <input
-      v-model="shortcutQuery"
-      type="text"
+    <NInput
+      v-model:value="shortcutQuery"
       placeholder="搜索…"
       class="h-8 w-full rounded-md border border-line-subtle bg-surface-0 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
     />

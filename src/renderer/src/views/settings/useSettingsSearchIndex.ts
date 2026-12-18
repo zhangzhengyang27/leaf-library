@@ -43,8 +43,7 @@ export function useSettingsSearchIndex(_ctx: SettingsCtx): SettingsCtx {
     }
   }
 
-  async function changeOcrMinConfidence(event: Event): Promise<void> {
-    const value = Number((event.target as HTMLSelectElement).value)
+  async function changeOcrMinConfidence(value: number): Promise<void> {
     try {
       ocrStatus.value = await window.api.photos.setOcrMinConfidence(value)
     } catch (error) {

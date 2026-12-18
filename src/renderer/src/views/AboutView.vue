@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NTag } from 'naive-ui'
+import { NTag, NButton } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
@@ -44,14 +44,13 @@ onMounted(async () => {
 
 <template>
   <div class="LeafAbout mx-auto w-full max-w-[760px] px-10 py-12">
-    <button
-      type="button"
+    <NButton
       class="mb-6 flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none"
       @click="goBack"
     >
       <AppIcon icon="ic-modal-back" />
       <span>返回素材库</span>
-    </button>
+    </NButton>
     <!-- Hero 卡：Logo + 版本徽标 -->
     <div
       class="relative mb-10 overflow-hidden rounded-lg border border-line-subtle bg-surface-1 p-8 shadow-sm"

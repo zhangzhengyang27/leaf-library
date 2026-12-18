@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { NInputNumber, NSelect } from 'naive-ui'
 import SmartAlbumModal from '../SmartAlbumModal.vue'
 import type { SmartAlbum, SmartAlbumRules } from '../../../../types/photo'
 import type { SmartAlbumRuleGroup } from '@shared/smartAlbumRules'
@@ -86,6 +87,20 @@ function inputByPlaceholder(
   return input! as DOMWrapper<HTMLInputElement>
 }
 
+/** Naive NSelect / NInputNumber 不在 DOM 里渲染原生 select/number，按组件实例 + 所在 DOM 范围定位 */
+function selectsIn(w: VueWrapper, fieldset: DOMWrapper<Element>) {
+  return w.findAllComponents(NSelect).filter((c) => fieldset.element.contains(c.element))
+}
+function numberInputsIn(w: VueWrapper, fieldset: DOMWrapper<Element>) {
+  return w.findAllComponents(NInputNumber).filter((c) => fieldset.element.contains(c.element))
+}
+function optionsOf(c: unknown): Array<{ label: string; value: string }> {
+  return ((c as { props: (name: string) => unknown }).props('options') ?? []) as Array<{
+    label: string
+    value: string
+  }>
+}
+
 describe('SmartAlbumModal · D-023 顶层控件往返', () => {
   it('开头/结尾/正则/注释内容/添加 N 天：回填回显、保存不变形', async () => {
     const src: SmartAlbumRules = {
@@ -141,14 +156,13 @@ describe('SmartAlbumModal · D-023 顶层控件往返', () => {
 })
 
 describe('SmartAlbumModal · D-023 组内新行型', () => {
-  /** 组内的「键 select」判别：含有 keyword 选项的才是键下拉（组头连接词 select 不是）。
-   *  不能用 `s !== fieldset.find('select')` 过滤——每次 find 都新建 wrapper，恒不等 */
-  function keySelectsOf(fieldset: DOMWrapper<Element>): DOMWrapper<HTMLSelectElement>[] {
-    const found = fieldset
-      .findAll('select')
-      .filter((s) => s.findAll('option').some((o) => o.element.value === 'keyword'))
-    expect(found.length, '键 select 判别失败').toBeGreaterThan(0)
-    return found as unknown as DOMWrapper<HTMLSelectElement>[]
+  /** 组内的「键 NSelect」判别：options 含 keyword 的才是键下拉（组头连接词下拉不是） */
+  function keySelectsOf(w: VueWrapper, fieldset: DOMWrapper<Element>) {
+    const found = selectsIn(w, fieldset).filter((s) =>
+      optionsOf(s).some((o) => o.value === 'keyword')
+    )
+    expect(found.length, '键 NSelect 判别失败').toBeGreaterThan(0)
+    return found
   }
 
   /** 从零建组加一行并把键切到指定 key */
@@ -156,8 +170,9 @@ describe('SmartAlbumModal · D-023 组内新行型', () => {
     await findButton(w, '+ 添加条件组').trigger('click')
     const fieldset = groupFieldsets(w)[0]!
     await findButton(fieldset, '+ 添加条件').trigger('click')
-    const keySelect = keySelectsOf(fieldset)[0]!
-    await keySelect.setValue(key)
+    const keySelect = keySelectsOf(w, fieldset)[0]!
+    await keySelect.vm.$emit('update:value', key)
+    await flushPromises()
     return fieldset
   }
 
@@ -184,17 +199,20 @@ describe('SmartAlbumModal · D-023 组内新行型', () => {
     const fieldset = groupFieldsets(w)[0]!
     // 第一行：宽度介于
     await findButton(fieldset, '+ 添加条件').trigger('click')
-    await keySelectsOf(fieldset)[0].setValue('widthBetween')
-    let minInputs = fieldset.findAll('input[type=number]')
+    await keySelectsOf(w, fieldset)[0].vm.$emit('update:value', 'widthBetween')
+    await flushPromises()
+    let minInputs = numberInputsIn(w, fieldset)
     expect(minInputs.length, 'between 行应渲染两个数字输入').toBe(2)
-    await minInputs[0].setValue('1000')
-    await minInputs[1].setValue('2000')
+    await minInputs[0].vm.$emit('update:value', 1000)
+    await minInputs[1].vm.$emit('update:value', 2000)
     // 第二行：大小介于（KB → 字节）
     await findButton(fieldset, '+ 添加条件').trigger('click')
-    await keySelectsOf(fieldset)[1].setValue('fileSizeBetween')
-    minInputs = fieldset.findAll('input[type=number]')
-    await minInputs[2].setValue('1')
-    await minInputs[3].setValue('2')
+    await keySelectsOf(w, fieldset)[1].vm.$emit('update:value', 'fileSizeBetween')
+    await flushPromises()
+    minInputs = numberInputsIn(w, fieldset)
+    expect(minInputs.length).toBe(4)
+    await minInputs[2].vm.$emit('update:value', 1)
+    await minInputs[3].vm.$emit('update:value', 2)
     const out = await savePayload(w)
     expect(out.groups).toEqual([
       { match: 'all', rules: { widthBetween: [1000, 2000], fileSizeBetween: [1024, 2048] } }
@@ -206,9 +224,9 @@ describe('SmartAlbumModal · D-023 组内新行型', () => {
       groups: [{ match: 'all', rules: { widthBetween: [1000, 2000] } }]
     })
     const fieldset = groupFieldsets(w)[0]!
-    const numInputs = fieldset.findAll('input[type=number]')
-    expect((numInputs[0].element as HTMLInputElement).value).toBe('1000')
-    expect((numInputs[1].element as HTMLInputElement).value).toBe('2000')
+    const numInputs = numberInputsIn(w, fieldset)
+    expect(numInputs[0].props('value')).toBe(1000)
+    expect(numInputs[1].props('value')).toBe(2000)
     const out = await savePayload(w)
     expect(out.groups).toEqual([{ match: 'all', rules: { widthBetween: [1000, 2000] } }])
   })
@@ -216,8 +234,8 @@ describe('SmartAlbumModal · D-023 组内新行型', () => {
   it('组内 withinDays 单数字行：天数直接下发（引擎侧换算毫秒）', async () => {
     const w = await mountEditor({})
     const fieldset = await addRowWithKey(w, 'takenWithinDays')
-    const numInput = fieldset.findAll('input[type=number]')[0]!
-    await numInput.setValue('7')
+    const numInput = numberInputsIn(w, fieldset)[0]!
+    await numInput.vm.$emit('update:value', 7)
     const out = await savePayload(w)
     expect(out.groups).toEqual([{ match: 'all', rules: { takenWithinDays: 7 } }])
   })
@@ -242,9 +260,9 @@ describe('SmartAlbumModal · D-023 组内新行型', () => {
       'IMG_'
     )
     // between 行回显成两个输入（毫秒反向换算成秒：1000→1、60000→60）
-    const numInputs = fieldset.findAll('input[type=number]')
-    expect((numInputs[0].element as HTMLInputElement).value).toBe('1')
-    expect((numInputs[1].element as HTMLInputElement).value).toBe('60')
+    const numInputs = numberInputsIn(w, fieldset)
+    expect(numInputs[0].props('value')).toBe(1)
+    expect(numInputs[1].props('value')).toBe(60)
     const out = await savePayload(w)
     expect(out.groups).toEqual(src)
   })
@@ -255,9 +273,9 @@ describe('SmartAlbumModal · B-20 损坏素材筛选', () => {
     const w = await mountEditor({ thumbFailed: true })
     const label = w.findAll('label').find((l) => l.text().includes('仅看缩略图失败'))
     expect(label, '找不到损坏素材勾选框').toBeTruthy()
-    const box = label!.find('input[type=checkbox]')
-    expect((box.element as HTMLInputElement).checked).toBe(true)
-    await box.setValue(false)
+    const box = label!.find('[role="checkbox"]')
+    expect(box.attributes('aria-checked')).toBe('true')
+    await box.trigger('click')
     const out = await savePayload(w)
     expect(out.thumbFailed).toBeUndefined()
   })

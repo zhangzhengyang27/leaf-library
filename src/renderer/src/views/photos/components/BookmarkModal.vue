@@ -19,28 +19,27 @@
 
     <div class="space-y-3">
       <div class="flex gap-1 rounded-md bg-surface-0 p-0.5 text-xs">
-        <button
+        <NButton
           class="flex-1 rounded px-2 py-1"
           :class="tab === 'single' ? 'bg-surface-2 text-fg-primary' : 'text-fg-muted'"
           @click="tab = 'single'"
         >
           单个网址
-        </button>
-        <button
+        </NButton>
+        <NButton
           class="flex-1 rounded px-2 py-1"
           :class="tab === 'batch' ? 'bg-surface-2 text-fg-primary' : 'text-fg-muted'"
           @click="tab = 'batch'"
         >
           批量收藏
-        </button>
+        </NButton>
       </div>
       <template v-if="tab === 'single'">
         <div>
           <label class="mb-1 block text-xs text-fg-muted">URL</label>
-          <input
+          <NInput
             ref="urlInput"
-            v-model="url"
-            type="text"
+            v-model:value="url"
             placeholder="https://example.com/article..."
             class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="handleSave"
@@ -48,9 +47,8 @@
         </div>
         <div>
           <label class="mb-1 block text-xs text-fg-muted">标题（可选，默认抓取网页标题）</label>
-          <input
-            v-model="title"
-            type="text"
+          <NInput
+            v-model:value="title"
             placeholder="留空自动抓取"
             class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="handleSave"
@@ -81,15 +79,14 @@
               sandbox="allow-scripts"
               referrerpolicy="no-referrer"
             />
-            <button
+            <NButton
               v-else
-              type="button"
               class="flex size-full flex-col items-center justify-center gap-1 text-xs text-fg-muted hover:bg-surface-pressed"
               @click="previewLoaded = true"
             >
               <span>加载网页预览</span>
               <span class="text-[10px]">会向该站点发起请求并暴露你的 IP</span>
-            </button>
+            </NButton>
           </div>
         </div>
         <p class="text-xs text-fg-muted">
@@ -100,10 +97,11 @@
       <template v-else>
         <div>
           <label class="mb-1 block text-xs text-fg-muted">网址列表（每行一个，最多 50 条）</label>
-          <textarea
-            v-model="batchText"
-            rows="7"
-            class="w-full rounded-md border border-line-default bg-surface-1 px-3 py-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          <NInput
+            v-model:value="batchText"
+            type="textarea"
+            :autosize="{ minRows: 7, maxRows: 14 }"
+            class="w-full"
             placeholder="https://www.pinterest.com/pin/…&#10;https://huaban.com/pins/…&#10;https://www.artstation.com/artwork/…"
           />
           <p class="mt-1 text-[10px] text-fg-muted">
@@ -185,7 +183,7 @@
           与常见广告/追踪域，不会读取或上传你的本地素材；但目标站点仍会看到你的 IP。
         </p>
         <label class="mt-3 flex items-center gap-2 text-[11px] text-fg-muted">
-          <input v-model="noticeRemember" type="checkbox" />
+          <NCheckbox v-model:checked="noticeRemember" />
           以后不再提示
         </label>
         <div class="mt-4 flex justify-end gap-2">
@@ -198,7 +196,7 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui'
+import { NButton, NModal, NInput, NCheckbox } from 'naive-ui'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useToast } from '@composables/useToast'
 

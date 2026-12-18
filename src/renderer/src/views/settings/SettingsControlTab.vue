@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 
@@ -12,8 +13,7 @@ const { dblClickAction, setDblClickAction } = toRefs(props.ctx)
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">双击文件</span>
       <div class="flex items-center gap-10">
-        <button
-          type="button"
+        <NButton
           role="radio"
           :aria-checked="dblClickAction === 'preview'"
           class="flex items-center gap-1.5 text-xs text-fg-primary"
@@ -29,9 +29,8 @@ const { dblClickAction, setDblClickAction } = toRefs(props.ctx)
             />
           </span>
           预览
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           role="radio"
           :aria-checked="dblClickAction === 'system'"
           class="flex items-center gap-1.5 text-xs text-fg-primary"
@@ -48,7 +47,7 @@ const { dblClickAction, setDblClickAction } = toRefs(props.ctx)
             />
           </span>
           在默认应用打开
-        </button>
+        </NButton>
       </div>
     </div>
   </section>

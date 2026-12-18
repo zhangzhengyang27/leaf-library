@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * M2 时间点笔记刻度条（视频进度条 / 音频波形两处共用，PhotoPreview 内原先各写了一份）。
  *
@@ -95,10 +96,9 @@ function close(): void {
   <div ref="railEl" class="relative h-3 w-full">
     <!-- 底线：只做视觉导轨，不接交互 -->
     <div class="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-white/15"></div>
-    <button
+    <NButton
       v-for="a in props.annotations"
       :key="a.id"
-      type="button"
       class="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400 shadow transition-transform hover:scale-150"
       :style="{ left: `${atMsToPercent(a.atMs, props.durationSec)}%` }"
       :aria-label="`${ariaOf(a)}（点击跳到该时间点）`"
@@ -107,7 +107,7 @@ function close(): void {
       @mouseleave="close"
       @focus="open(a, $event)"
       @blur="close"
-    ></button>
+    ></NButton>
     <!-- 浮层：pointer-events-none 防闪烁抖动；首次渲染未测尺寸前先隐身一拍 -->
     <span
       v-if="hovered"

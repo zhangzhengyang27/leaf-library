@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NSwitch } from 'naive-ui'
+import { NSwitch, NButton } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import AppIcon from '@components/AppIcon.vue'
@@ -25,8 +25,7 @@ const { notifyMaster, setNotifyMaster, notifyProcessing, setNotify, notifyUpdate
       :class="notifyMaster ? '' : 'opacity-40'"
       :inert="!notifyMaster"
     >
-      <button
-        type="button"
+      <NButton
         role="checkbox"
         :aria-checked="notifyProcessing"
         class="flex items-center gap-2 text-left text-xs text-fg-primary"
@@ -39,9 +38,8 @@ const { notifyMaster, setNotifyMaster, notifyProcessing, setNotify, notifyUpdate
           <AppIcon v-if="notifyProcessing" icon="ic-check" :size="9" class="text-white" />
         </span>
         素材处理完成时，弹出通知
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         role="checkbox"
         :aria-checked="notifyUpdate"
         class="flex items-center gap-2 text-left text-xs text-fg-primary"
@@ -54,7 +52,7 @@ const { notifyMaster, setNotifyMaster, notifyProcessing, setNotify, notifyUpdate
           <AppIcon v-if="notifyUpdate" icon="ic-check" :size="9" class="text-white" />
         </span>
         应用更新可用时，弹出通知
-      </button>
+      </NButton>
     </div>
   </section>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 import { computed } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import {
@@ -48,17 +49,15 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
           :size="13"
           class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted"
         />
-        <input
-          v-model="searchText"
-          type="search"
+        <NInput
+          v-model:value="searchText"
           placeholder="搜索工具…"
-          aria-label="搜索工具"
           class="h-8 w-full rounded-md border border-line-default bg-surface-0 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+          :input-props="{ 'aria-label': '搜索工具' }"
         />
       </div>
       <div class="mt-2 flex flex-wrap gap-1">
-        <button
-          type="button"
+        <NButton
           class="rounded-md px-2 py-1 text-[11px] transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
           :class="
             category === 'all'
@@ -69,11 +68,10 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
           @click="emit('update:category', 'all')"
         >
           全部
-        </button>
-        <button
+        </NButton>
+        <NButton
           v-for="cat in TOOL_CATEGORIES"
           :key="cat.id"
-          type="button"
           class="rounded-md px-2 py-1 text-[11px] transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
           :class="
             category === cat.id
@@ -85,7 +83,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
           @click="emit('update:category', cat.id)"
         >
           {{ cat.label }}
-        </button>
+        </NButton>
       </div>
     </div>
 
@@ -150,14 +148,13 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
     </nav>
 
     <div class="shrink-0 border-t border-line-subtle p-2">
-      <button
-        type="button"
+      <NButton
         class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none"
         @click="emit('open-settings')"
       >
         <AppIcon icon="ic-settings" :size="14" class="shrink-0" />
         <span class="truncate">完整偏好设置</span>
-      </button>
+      </NButton>
     </div>
   </aside>
 </template>

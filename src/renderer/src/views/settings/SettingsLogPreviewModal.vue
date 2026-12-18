@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui'
+import { NButton, NModal, NCheckbox } from 'naive-ui'
 /**
  * 导出日志前的脱敏预览模态（I-13）。
  */
@@ -33,7 +33,7 @@ const logOnlyErrorsModel = defineModel<boolean>('logOnlyErrors', { required: tru
         &lt;userData&gt; / &lt;redacted&gt;。
       </p>
       <label class="flex items-center gap-2 rounded-md border border-line-subtle px-3 py-2">
-        <input v-model="logOnlyErrorsModel" type="checkbox" />
+        <NCheckbox v-model:checked="logOnlyErrorsModel" />
         <span>只导出错误（{{ logPreview.error }} 条）</span>
       </label>
       <div>

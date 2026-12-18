@@ -8,8 +8,8 @@
       <span class="text-6xl">🔒</span>
       <p class="text-lg text-fg-primary">素材库已锁定</p>
       <div class="flex items-center gap-2">
-        <input
-          v-model="unlockPassword"
+        <NInput
+          v-model:value="unlockPassword"
           type="password"
           placeholder="输入密码解锁"
           class="w-56 rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
@@ -281,7 +281,7 @@
 </template>
 
 <script setup lang="ts">
-import { NButton } from 'naive-ui'
+import { NButton, NInput } from 'naive-ui'
 import { usePhotoContextMenu } from './usePhotoContextMenu'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'

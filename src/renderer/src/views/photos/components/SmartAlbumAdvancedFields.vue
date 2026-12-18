@@ -7,40 +7,36 @@
   <div class="grid grid-cols-2 gap-3 [&>*]:min-w-0">
     <div>
       <label class="mb-1 block text-xs text-fg-muted">最小文件大小 (KB)</label>
-      <input
-        v-model.number="minFileSizeKb"
-        type="number"
-        min="0"
+      <NInputNumber
+        v-model:value="minFileSizeKb"
+        :min="0"
         placeholder="不限"
         class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
       />
     </div>
     <div>
       <label class="mb-1 block text-xs text-fg-muted">最大文件大小 (KB)</label>
-      <input
-        v-model.number="maxFileSizeKb"
-        type="number"
-        min="0"
+      <NInputNumber
+        v-model:value="maxFileSizeKb"
+        :min="0"
         placeholder="不限"
         class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
       />
     </div>
     <div>
       <label class="mb-1 block text-xs text-fg-muted">最短时长 (秒，视频/音频)</label>
-      <input
-        v-model.number="minDurationSec"
-        type="number"
-        min="0"
+      <NInputNumber
+        v-model:value="minDurationSec"
+        :min="0"
         placeholder="不限"
         class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
       />
     </div>
     <div>
       <label class="mb-1 block text-xs text-fg-muted">最长时长 (秒，视频/音频)</label>
-      <input
-        v-model.number="maxDurationSec"
-        type="number"
-        min="0"
+      <NInputNumber
+        v-model:value="maxDurationSec"
+        :min="0"
         placeholder="不限"
         class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
       />
@@ -50,60 +46,66 @@
   <div class="grid grid-cols-2 gap-3 [&>*]:min-w-0">
     <div>
       <label class="mb-1 block text-xs text-fg-muted">书签来源 URL 包含</label>
-      <input
-        v-model="sourceUrl"
-        type="text"
+      <NInput
+        v-model:value="sourceUrl"
         placeholder="如 github.com"
         class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
       />
     </div>
     <div>
       <label class="mb-1 block text-xs text-fg-muted">所属文件夹（⌘/Ctrl 多选，不选=不限）</label>
-      <select
-        v-model="folderIds"
+      <NSelect
+        v-model:value="folderIds"
         multiple
-        size="4"
-        class="h-[74px] w-full rounded-md border border-line-default bg-surface-1 px-2 py-1 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
-      >
-        <option value="none">未分类到文件夹</option>
-        <option v-for="f in folders" :key="f.id" :value="f.id">{{ f.name }}</option>
-      </select>
+        size="small"
+        :options="[
+          { label: '未分类到文件夹', value: 'none' },
+          ...folders.map((f) => ({ label: f.name, value: f.id }))
+        ]"
+        class="w-full"
+      />
     </div>
     <div>
       <!-- 排除文件夹：结构与所属文件夹同款（'none' = 未分类），引擎按
                matchFolderFilter exclude 语义编译（smartAlbumRules.buildSmartAlbumWhere） -->
       <label class="mb-1 block text-xs text-fg-muted">排除文件夹（⌘/Ctrl 多选，不选=不限）</label>
-      <select
-        v-model="folderExcludeIds"
+      <NSelect
+        v-model:value="folderExcludeIds"
         multiple
-        size="4"
-        class="h-[74px] w-full rounded-md border border-line-default bg-surface-1 px-2 py-1 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
-      >
-        <option value="none">未分类到文件夹</option>
-        <option v-for="f in folders" :key="f.id" :value="f.id">{{ f.name }}</option>
-      </select>
+        size="small"
+        :options="[
+          { label: '未分类到文件夹', value: 'none' },
+          ...folders.map((f) => ({ label: f.name, value: f.id }))
+        ]"
+        class="w-full"
+      />
     </div>
     <div class="mb-3">
       <label class="mb-1 block text-xs text-fg-muted">修改日期（文件系统）</label>
       <div class="flex items-center gap-1">
-        <input
-          v-model="modFrom"
+        <NDatePicker
+          :formatted-value="modFrom || null"
           type="date"
-          class="h-8 w-full min-w-0 rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+          size="small"
+          value-format="yyyy-MM-dd"
+          class="min-w-0 flex-1"
+          @update:formatted-value="(v: string | null) => (modFrom = v ?? '')"
         />
         <span class="text-fg-muted">~</span>
-        <input
-          v-model="modTo"
+        <NDatePicker
+          :formatted-value="modTo || null"
           type="date"
-          class="h-8 w-full min-w-0 rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+          size="small"
+          value-format="yyyy-MM-dd"
+          class="min-w-0 flex-1"
+          @update:formatted-value="(v: string | null) => (modTo = v ?? '')"
         />
       </div>
     </div>
     <div class="mb-3">
       <label class="mb-1 block text-xs text-fg-muted">描述关键词</label>
-      <input
-        v-model="descriptionKeyword"
-        type="text"
+      <NInput
+        v-model:value="descriptionKeyword"
         placeholder="仅匹配描述字段"
         class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
       />
@@ -118,10 +120,9 @@
       <div>
         <label class="mb-1 block text-xs text-fg-muted">标签匹配逻辑（按名字那组）</label>
         <div class="flex gap-1">
-          <button
+          <NButton
             v-for="l in TAG_LOGICS"
             :key="l.key"
-            type="button"
             class="rounded border px-2 py-1 text-xs"
             :class="
               tagLogic === l.key
@@ -131,11 +132,10 @@
             @click="tagLogic = l.key"
           >
             {{ l.label }}
-          </button>
+          </NButton>
         </div>
-        <input
-          v-model="tagNamesText"
-          type="text"
+        <NInput
+          v-model:value="tagNamesText"
           placeholder="标签名，逗号分隔"
           class="mt-1 w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
@@ -143,10 +143,9 @@
       <div>
         <label class="mb-1 block text-xs text-fg-muted">形状（左键包含 / 右键排除）</label>
         <div class="flex flex-wrap gap-1">
-          <button
+          <NButton
             v-for="s in SHAPE_OPTIONS"
             :key="s.key"
-            type="button"
             class="rounded border px-2 py-1 text-xs"
             :class="
               shapesInclude.includes(s.key)
@@ -160,7 +159,7 @@
             @contextmenu.prevent="toggleShape(s.key, false)"
           >
             {{ s.label }}
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -169,10 +168,9 @@
                  （buildSmartAlbumWhere / matchRating 同语义），同一项不会同时出现在两侧 -->
         <label class="mb-1 block text-xs text-fg-muted">评分（左键包含 / 右键排除）</label>
         <div class="flex flex-wrap gap-1">
-          <button
+          <NButton
             v-for="r in RATING_OPTIONS"
             :key="r"
-            type="button"
             class="rounded border px-2 py-1 text-xs"
             :class="
               ratingsInclude.includes(r)
@@ -186,25 +184,23 @@
             @contextmenu.prevent="toggleRating(r, false)"
           >
             {{ ratingOptionLabel(r) }}
-          </button>
+          </NButton>
         </div>
       </div>
 
       <div>
         <label class="mb-1 block text-xs text-fg-muted">比例 W : H（2% 容差）</label>
         <div class="flex items-center gap-1">
-          <input
-            v-model.number="ratioW"
-            type="number"
-            min="0"
+          <NInputNumber
+            v-model:value="ratioW"
+            :min="0"
             class="w-1/2 px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
             placeholder="16"
           />
           <span class="text-fg-muted">:</span>
-          <input
-            v-model.number="ratioH"
-            type="number"
-            min="0"
+          <NInputNumber
+            v-model:value="ratioH"
+            :min="0"
             class="w-1/2 px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
             placeholder="9"
           />
@@ -212,31 +208,31 @@
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">分辨率下限（短边）</label>
-        <select
-          v-model.number="resolutionMinSel"
-          class="h-7 w-full rounded border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
-        >
-          <option :value="0">不限</option>
-          <option :value="1280">≥ 1280（1K）</option>
-          <option :value="1920">≥ 1920（2K）</option>
-          <option :value="3840">≥ 3840（4K）</option>
-        </select>
+        <NSelect
+          v-model:value="resolutionMinSel"
+          size="small"
+          :options="[
+            { label: '不限', value: 0 },
+            { label: '≥ 1280（1K）', value: 1280 },
+            { label: '≥ 1920（2K）', value: 1920 },
+            { label: '≥ 3840（4K）', value: 3840 }
+          ]"
+          class="w-full"
+        />
       </div>
 
       <div>
         <label class="mb-1 block text-xs text-fg-muted">最大宽 / 高（超尺寸排除用）</label>
         <div class="flex items-center gap-1">
-          <input
-            v-model.number="maxWidth"
-            type="number"
-            min="0"
+          <NInputNumber
+            v-model:value="maxWidth"
+            :min="0"
             placeholder="宽"
             class="w-1/2 px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
           />
-          <input
-            v-model.number="maxHeight"
-            type="number"
-            min="0"
+          <NInputNumber
+            v-model:value="maxHeight"
+            :min="0"
             placeholder="高"
             class="w-1/2 px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
           />
@@ -244,9 +240,8 @@
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">排除关键词（命中即排除）</label>
-        <input
-          v-model="excludeKeyword"
-          type="text"
+        <NInput
+          v-model:value="excludeKeyword"
           placeholder="如 临时"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
@@ -255,9 +250,8 @@
       <!-- G1 语义条件：存的是描述文本，每次求值现算向量（存 id 等于把一次结果钉死） -->
       <div>
         <label class="mb-1 block text-xs text-fg-muted">AI 语义（按画面内容匹配）</label>
-        <input
-          v-model="semanticQuery"
-          type="text"
+        <NInput
+          v-model:value="semanticQuery"
           placeholder="如 红色日落的海边"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
@@ -270,32 +264,44 @@
       <div>
         <label class="mb-1 block text-xs text-fg-muted">添加日期</label>
         <div class="flex items-center gap-1">
-          <input
-            v-model="impFrom"
+          <NDatePicker
+            :formatted-value="impFrom || null"
             type="date"
-            class="w-1/2 min-w-0 px-1 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
+            size="small"
+            value-format="yyyy-MM-dd"
+            class="min-w-0 flex-1"
+            @update:formatted-value="(v: string | null) => (impFrom = v ?? '')"
           />
           <span class="text-fg-muted">~</span>
-          <input
-            v-model="impTo"
+          <NDatePicker
+            :formatted-value="impTo || null"
             type="date"
-            class="w-1/2 min-w-0 px-1 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
+            size="small"
+            value-format="yyyy-MM-dd"
+            class="min-w-0 flex-1"
+            @update:formatted-value="(v: string | null) => (impTo = v ?? '')"
           />
         </div>
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">拍摄日期（EXIF）</label>
         <div class="flex items-center gap-1">
-          <input
-            v-model="takenFrom"
+          <NDatePicker
+            :formatted-value="takenFrom || null"
             type="date"
-            class="w-1/2 min-w-0 px-1 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
+            size="small"
+            value-format="yyyy-MM-dd"
+            class="min-w-0 flex-1"
+            @update:formatted-value="(v: string | null) => (takenFrom = v ?? '')"
           />
           <span class="text-fg-muted">~</span>
-          <input
-            v-model="takenTo"
+          <NDatePicker
+            :formatted-value="takenTo || null"
             type="date"
-            class="w-1/2 min-w-0 px-1 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
+            size="small"
+            value-format="yyyy-MM-dd"
+            class="min-w-0 flex-1"
+            @update:formatted-value="(v: string | null) => (takenTo = v ?? '')"
           />
         </div>
       </div>
@@ -303,17 +309,15 @@
       <div>
         <label class="mb-1 block text-xs text-fg-muted">近似色（HEX + 准确度，留空=不用）</label>
         <div class="flex items-center gap-1">
-          <input
-            v-model="closeHex"
-            type="text"
+          <NInput
+            v-model:value="closeHex"
             placeholder="#FF0000"
             class="w-1/2 px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary uppercase"
           />
-          <input
-            v-model.number="closeAccuracy"
-            type="number"
-            min="5"
-            max="40"
+          <NInputNumber
+            v-model:value="closeAccuracy"
+            :min="5"
+            :max="40"
             class="w-1/4 px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
             title="准确度（5–40，越大越严）"
           />
@@ -321,61 +325,59 @@
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">排除扩展名（逗号分隔）</label>
-        <input
-          v-model="extExcludeText"
-          type="text"
+        <NInput
+          v-model:value="extExcludeText"
           placeholder="如 gif, tmp"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
       </div>
 
       <label class="flex items-center gap-1.5 text-xs text-fg-secondary">
-        <input v-model="untaggedOnly" type="checkbox" class="accent-brand-500" />
+        <NCheckbox v-model:checked="untaggedOnly" />
         仅看未标签
       </label>
       <label class="flex items-center gap-1.5 text-xs text-fg-secondary">
-        <input v-model="thumbFailedOnly" type="checkbox" class="accent-brand-500" />
+        <NCheckbox v-model:checked="thumbFailedOnly" />
         仅看缩略图失败（损坏/无法解码）
       </label>
 
       <!-- M4 标注维（023 photo_annotations）：有/无标注两档，'不限' = 不下发 -->
       <div>
         <label class="mb-1 block text-xs text-fg-muted">标注</label>
-        <select
-          v-model="annotationFilterSel"
-          class="h-7 w-full rounded border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
-        >
-          <option value="">不限</option>
-          <option value="any">有标注</option>
-          <option value="none">无标注</option>
-        </select>
+        <NSelect
+          v-model:value="annotationFilterSel"
+          size="small"
+          :options="[
+            { label: '不限', value: '' },
+            { label: '有标注', value: 'any' },
+            { label: '无标注', value: 'none' }
+          ]"
+          class="w-full"
+        />
       </div>
 
       <!-- ── D-023 算子补齐：开头/结尾/正则/注释有无内容/添加日期相对窗 ──
                between 四键与拍摄/修改 within 只进组编辑器（顶层沿用 min/max 对与日期区间） -->
       <div>
         <label class="mb-1 block text-xs text-fg-muted">文件名开头为</label>
-        <input
-          v-model="nameBeginsWith"
-          type="text"
+        <NInput
+          v-model:value="nameBeginsWith"
           placeholder="如 IMG_"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">文件名结尾为</label>
-        <input
-          v-model="nameEndsWith"
-          type="text"
+        <NInput
+          v-model:value="nameEndsWith"
           placeholder="如 .png"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">文件名正则（JS 语法，大小写敏感）</label>
-        <input
-          v-model="nameRegex"
-          type="text"
+        <NInput
+          v-model:value="nameRegex"
           placeholder="如 ^IMG_\d+\.png$"
           :class="[
             'w-full px-2 py-1 text-xs rounded border bg-surface-1 text-fg-primary',
@@ -388,21 +390,22 @@
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">注释内容</label>
-        <select
-          v-model="descriptionContentSel"
-          class="h-7 w-full rounded border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
-        >
-          <option value="">不限</option>
-          <option value="empty">没有内容</option>
-          <option value="has">有内容</option>
-        </select>
+        <NSelect
+          v-model:value="descriptionContentSel"
+          size="small"
+          :options="[
+            { label: '不限', value: '' },
+            { label: '没有内容', value: 'empty' },
+            { label: '有内容', value: 'has' }
+          ]"
+          class="w-full"
+        />
       </div>
       <div>
         <label class="mb-1 block text-xs text-fg-muted">添加于过去 N 天（滚动窗口）</label>
-        <input
-          v-model.number="importedWithinDays"
-          type="number"
-          min="0"
+        <NInputNumber
+          v-model:value="importedWithinDays"
+          :min="0"
           placeholder="天数，如 7"
           class="w-full px-2 py-1 text-xs rounded border border-line-default bg-surface-1 text-fg-primary"
         />
@@ -412,6 +415,7 @@
 </template>
 
 <script setup lang="ts">
+import { NInputNumber, NInput, NButton, NCheckbox, NSelect, NDatePicker } from 'naive-ui'
 import ColorPalette from './ColorPalette.vue'
 import type { HueBucket } from '@utils/photoColor'
 import { TAG_LOGICS, SHAPE_OPTIONS, RATING_OPTIONS, ratingOptionLabel } from './smartAlbumDraft'

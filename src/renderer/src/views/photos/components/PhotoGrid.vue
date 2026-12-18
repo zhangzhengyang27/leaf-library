@@ -42,13 +42,12 @@
           需要按画面找时，试试 AI 语义搜索。
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs">
-          <button
-            type="button"
+          <NButton
             class="rounded-md border border-line-default px-3 py-1.5 text-fg-secondary hover:bg-surface-hover"
             @click="emit('clear-search')"
           >
             清除搜索与筛选
-          </button>
+          </NButton>
         </div>
       </template>
       <template v-else-if="mode === 'trash'">
@@ -117,20 +116,18 @@
         <div class="mb-2 text-lg font-medium text-fg-primary">拖放文件到这里</div>
         <div class="mb-6 text-xs text-fg-muted">你可以一次拖拽多个文件到这里添加</div>
         <div class="flex items-center gap-3">
-          <button
-            type="button"
+          <NButton
             class="rounded-md border border-line-default bg-surface-2 px-4 py-1.5 text-xs text-fg-primary transition-colors hover:bg-surface-hover"
             @click="$emit('import-folder')"
           >
             导入本地文件夹
-          </button>
-          <button
-            type="button"
+          </NButton>
+          <NButton
             class="rounded-md border border-line-default bg-surface-2 px-4 py-1.5 text-xs text-fg-primary transition-colors hover:bg-surface-hover"
             @click="$emit('install-extension')"
           >
             安装浏览器扩展
-          </button>
+          </NButton>
         </div>
       </template>
     </div>
@@ -474,6 +471,7 @@
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'

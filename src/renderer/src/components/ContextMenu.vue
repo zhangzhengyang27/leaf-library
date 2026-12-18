@@ -13,7 +13,17 @@
  *   输入时过滤菜单项（保留原 visibleItems 的匹配与分隔线规则）
  * - Esc / 点击外部 / 失焦 / 缩放视口关闭；Esc 在捕获阶段吃掉，避免连带关掉预览浮层
  */
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, type VNode } from 'vue'
+import {
+  computed,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type HTMLAttributes,
+  type VNode
+} from 'vue'
 import { NButton, NDropdown, NInput, NRate, type DropdownOption } from 'naive-ui'
 import AppIcon from './AppIcon.vue'
 import { useContextMenu, type MenuItem } from '../composables/useContextMenu'
@@ -218,6 +228,21 @@ function renderLabel(option: DropdownOption): VNode {
   )
 }
 
+/** NDropdown 默认不输出 WAI-ARIA menu 语义，这里补 role=menu / menuitem（e2e 与读屏依赖） */
+const menuNodeProps = (): HTMLAttributes & Record<string, string | number | undefined> => {
+  // 长菜单限制在视口内滚动：取上下可用空间的较大侧（VFollower 会翻转贴合较大侧）
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 800
+  const anchor = menuY.value
+  const space = Math.max(vh - anchor - 8, anchor - 8)
+  const maxHeight = Math.max(120, Math.min(480, space))
+  return { role: 'menu', style: `max-height:${maxHeight}px` }
+}
+function dropdownNodeProps(option: DropdownOption): Record<string, string> {
+  const opt = option as unknown as MenuOption
+  if (opt.type === 'divider' || opt.type === 'group') return {}
+  return { role: 'menuitem' }
+}
+
 function onClickOutside(e: MouseEvent): void {
   if (searchWrapRef.value && e.target instanceof Node && searchWrapRef.value.contains(e.target)) {
     return
@@ -291,6 +316,9 @@ onBeforeUnmount(() => {
       placement="bottom-start"
       :options="options"
       :render-label="renderLabel"
+      :menu-props="menuNodeProps"
+      :node-props="dropdownNodeProps"
+      scrollable
       :keyboard="true"
       @select="onSelect"
       @clickoutside="onClickOutside"

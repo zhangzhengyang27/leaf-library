@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
+import AppIcon from '@components/AppIcon.vue'
 import PhotoInspectorAnnotations from './PhotoInspectorAnnotations.vue'
 import AssetThumb from './AssetThumb.vue'
 import PhotoInspectorBatchEditor from './PhotoInspectorBatchEditor.vue'
@@ -153,25 +155,23 @@ const {
     <header
       class="flex h-12 shrink-0 items-center justify-end gap-1 border-b border-line-default pr-2"
     >
-      <button
+      <NButton
         v-if="sectionOrderChanged"
-        type="button"
         class="flex size-6 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
         title="重置检查器区块顺序"
         @click="resetInspectorOrder"
       >
         ↺
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="single"
-        type="button"
         class="flex size-6 items-center justify-center rounded-sm transition-colors hover:bg-surface-hover"
         :class="single.pinnedAt ? 'text-brand-500' : 'text-fg-muted hover:text-fg-primary'"
         :title="single.pinnedAt ? '取消置顶' : '置顶'"
         @click="togglePinned"
       >
         <AppIcon icon="ic-toolbar-pin" />
-      </button>
+      </NButton>
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-3">
@@ -218,33 +218,32 @@ const {
         </div>
 
         <!-- 名称就地编辑（Eagle：内嵌深底圆角输入框，实测高 32px） -->
-        <input
-          v-model="nameDraft"
-          type="text"
-          aria-label="名称"
+        <NInput
+          v-model:value="nameDraft"
           class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-sm font-medium text-fg-primary focus:outline-none focus:border-brand-500 dark:bg-surface-0"
           @keyup.enter="commitName"
           @blur="commitName"
+          :input-props="{ 'aria-label': '名称' }"
         />
 
         <!-- 注释（Eagle：单行 32px 输入框） -->
-        <textarea
-          v-model="descDraft"
-          rows="1"
+        <NInput
+          v-model:value="descDraft"
+          type="textarea"
+          :autosize="{ minRows: 1, maxRows: 5 }"
           placeholder="添加注释"
-          class="mt-2 h-8 w-full resize-none rounded-[10px] border border-transparent bg-surface-hover px-3 py-[6px] text-xs leading-[18px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
+          class="mt-2 w-full"
           @blur="saveDescription"
         />
 
         <!-- 六轮：来源链接（Eagle 检查器 http:// 输入框，高 32px） -->
-        <input
-          v-model="urlDraft"
-          type="text"
+        <NInput
+          v-model:value="urlDraft"
           placeholder="http://"
-          spellcheck="false"
           class="mt-2 h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
           @keyup.enter="saveSourceUrl"
           @blur="saveSourceUrl"
+          :input-props="{ spellcheck: 'false' }"
         />
 
         <PhotoInspectorAnnotations
@@ -265,13 +264,9 @@ const {
             :title="deepLink"
             >{{ deepLink }}</span
           >
-          <button
-            type="button"
-            class="shrink-0 text-[11px] text-fg-brand hover:underline"
-            @click="copyDeepLink"
-          >
+          <NButton class="shrink-0 text-[11px] text-fg-brand hover:underline" @click="copyDeepLink">
             复制
-          </button>
+          </NButton>
         </div>
 
         <!-- 标签（Eagle：分隔线 + 「＋ 添加标签」按钮） -->
@@ -284,30 +279,28 @@ const {
               class="group flex items-center gap-1 rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] text-brand-600 dark:text-brand-400"
             >
               {{ t }}
-              <button class="hover:text-danger" @click="removeSingleTag(t)">
+              <NButton class="hover:text-danger" @click="removeSingleTag(t)">
                 <AppIcon icon="ic-modal-close" :size="11" />
-              </button>
+              </NButton>
             </span>
           </div>
-          <input
+          <NInput
             v-if="tagInputOpen"
             ref="tagInputEl"
-            v-model="newSingleTag"
-            type="text"
+            v-model:value="newSingleTag"
             placeholder="输入标签，回车添加"
             class="h-8 w-full rounded-[10px] border border-line-default bg-surface-hover px-3 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="addSingleTag"
             @blur="tagInputOpen = false"
           />
-          <button
+          <NButton
             v-else
-            type="button"
             class="flex h-8 w-full items-center justify-center gap-1.5 rounded-[10px] bg-surface-2 text-xs text-fg-primary transition-colors duration-fast hover:bg-surface-3"
             @click="tagInputOpen = true"
           >
             <AppIcon icon="ic-inspector-add-label" />
             添加标签
-          </button>
+          </NButton>
         </div>
 
         <!-- 六轮：文件夹 chip（Eagle：描边圆角 chip + ＋） -->
@@ -320,34 +313,31 @@ const {
               :title="`位于 ${folderChain.map((f) => f.name).join(' / ')}`"
             >
               {{ folderChain[folderChain.length - 1].name }}
-              <button
-                type="button"
+              <NButton
                 class="text-fg-muted transition-colors hover:text-danger"
                 title="移出文件夹"
                 @click="removeFromFolder"
               >
                 <AppIcon icon="ic-modal-close" :size="11" />
-              </button>
+              </NButton>
             </span>
-            <button
+            <NButton
               v-if="single.folderId"
-              type="button"
               class="flex items-center gap-0.5 rounded-sm px-1 py-0.5 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
               title="前往所属文件夹"
               @click="$emit('open-folder', single.folderId)"
             >
               <AppIcon icon="ic-arrow-right" :size="12" />
-            </button>
+            </NButton>
             <!-- 十五轮 B8：未归类时也显示 ＋（Eagle 文件夹区块常驻添加钮） -->
-            <button
+            <NButton
               v-if="!single.folderId"
-              type="button"
               class="flex items-center justify-center rounded-sm px-1.5 py-0.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
               title="添加至文件夹"
               @click="emit('add-to-folder')"
             >
               <AppIcon icon="ic-inspector-add-label" />
-            </button>
+            </NButton>
           </div>
         </div>
 
@@ -370,14 +360,13 @@ const {
                 @dragend="draggedSection = null"
                 >⠿</span
               >
-              <button
-                type="button"
+              <NButton
                 class="flex flex-1 items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
                 @click="toggleInspectorSection('info')"
               >
                 <span>基本信息</span>
                 <span class="text-[10px]">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
-              </button>
+              </NButton>
             </div>
             <!-- F11 收尾：原文件丢失警示 + 就地重新定位 -->
             <div
@@ -387,13 +376,12 @@ const {
               <span class="flex-1 text-[11px] text-amber-600 dark:text-amber-400">
                 原文件丢失（路径不可访问）
               </span>
-              <button
-                type="button"
+              <NButton
                 class="shrink-0 text-[11px] text-fg-brand hover:underline"
                 @click="relinkFromInspector"
               >
                 重新定位…
-              </button>
+              </NButton>
             </div>
             <dl
               v-show="!inspectorCollapsed.info"
@@ -402,10 +390,9 @@ const {
               <div class="contents">
                 <dt class="text-fg-tertiary">评分</dt>
                 <dd class="flex items-center gap-0.5">
-                  <button
+                  <NButton
                     v-for="r in 5"
                     :key="r"
-                    type="button"
                     class="text-[13px] leading-none transition-colors"
                     :class="
                       r <= single.rating ? 'text-amber-400' : 'text-fg-muted hover:text-amber-300'
@@ -414,7 +401,7 @@ const {
                     @click="toggleRating(r)"
                   >
                     ★
-                  </button>
+                  </NButton>
                 </dd>
               </div>
               <div v-if="single.width || single.height" class="contents">
@@ -470,14 +457,13 @@ const {
                   data-inspector-advanced-row
                 >
                   <span class="min-w-0 flex-1">{{ row.value }}</span>
-                  <button
+                  <NButton
                     v-if="row.reveal"
-                    type="button"
                     class="shrink-0 text-[11px] text-fg-brand hover:underline"
                     @click="revealSourcePath(row.value)"
                   >
                     显示
-                  </button>
+                  </NButton>
                 </dd>
               </div>
             </dl>
@@ -501,14 +487,13 @@ const {
                 @dragend="draggedSection = null"
                 >⠿</span
               >
-              <button
-                type="button"
+              <NButton
                 class="flex flex-1 items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
                 @click="toggleInspectorSection('exif')"
               >
                 <span>EXIF</span>
                 <span class="text-[10px]">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
-              </button>
+              </NButton>
             </div>
             <dl
               v-show="!inspectorCollapsed.exif"
@@ -530,14 +515,13 @@ const {
             <div v-if="hasGps && !inspectorCollapsed.exif" class="mt-2">
               <div class="relative h-28 overflow-hidden rounded-md border border-line-default">
                 <div ref="miniMapEl" class="absolute inset-0" />
-                <button
-                  type="button"
+                <NButton
                   class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-[10px] text-white"
                   title="在地图视图中查看"
                   @click="openInMapView"
                 >
                   <span class="truncate">{{ cityLabel || '在地图中查看' }}</span>
-                </button>
+                </NButton>
               </div>
               <p class="mt-1 text-[10px] text-fg-tertiary">© OpenStreetMap © CARTO</p>
             </div>
@@ -562,14 +546,13 @@ const {
                   @dragend="draggedSection = null"
                   >⠿</span
                 >
-                <button
-                  type="button"
+                <NButton
                   class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
                   @click="toggleInspectorSection('ocr')"
                 >
                   <span class="text-[10px]">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
                   <span>图片文字</span>
-                </button>
+                </NButton>
               </div>
               <div class="flex shrink-0 items-center gap-2">
                 <span
@@ -582,13 +565,12 @@ const {
                     single.ocrConfidence < ocrThreshold ? ' · 建议核对' : ''
                   }}
                 </span>
-                <button
-                  type="button"
+                <NButton
                   class="shrink-0 text-[11px] text-fg-brand hover:underline"
                   @click="copyOcrText"
                 >
                   复制
-                </button>
+                </NButton>
               </div>
             </div>
             <p
@@ -619,22 +601,20 @@ const {
                   @dragend="draggedSection = null"
                   >⠿</span
                 >
-                <button
-                  type="button"
+                <NButton
                   class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
                   @click="toggleInspectorSection('docText')"
                 >
                   <span class="text-[10px]">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
                   <span>文档正文</span>
-                </button>
+                </NButton>
               </div>
-              <button
-                type="button"
+              <NButton
                 class="shrink-0 text-[11px] text-fg-brand hover:underline"
                 @click="copyDocText"
               >
                 复制
-              </button>
+              </NButton>
             </div>
             <p
               v-show="!inspectorCollapsed.docText"
@@ -663,14 +643,13 @@ const {
                 @dragend="draggedSection = null"
                 >⠿</span
               >
-              <button
-                type="button"
+              <NButton
                 class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
                 @click="toggleInspectorSection('analysis')"
               >
                 <span class="text-[10px]">{{ inspectorCollapsed.analysis ? '▸' : '▾' }}</span>
                 <span>分析状态</span>
-              </button>
+              </NButton>
             </div>
             <div v-show="!inspectorCollapsed.analysis" class="flex flex-col gap-1.5">
               <div
@@ -695,23 +674,21 @@ const {
                   v-if="row.state === 'failed' || row.state === 'ignored'"
                   class="mt-1 flex items-center gap-2"
                 >
-                  <button
-                    type="button"
+                  <NButton
                     class="text-[11px] text-fg-brand hover:underline disabled:opacity-50"
                     :disabled="analysisBusy[row.stage]"
                     @click="retryAnalysis(row.stage)"
                   >
                     重试
-                  </button>
-                  <button
+                  </NButton>
+                  <NButton
                     v-if="row.state === 'failed'"
-                    type="button"
                     class="text-[11px] text-fg-tertiary hover:text-fg-secondary disabled:opacity-50"
                     :disabled="analysisBusy[row.stage]"
                     @click="ignoreAnalysis(row.stage)"
                   >
                     忽略
-                  </button>
+                  </NButton>
                 </div>
               </div>
             </div>

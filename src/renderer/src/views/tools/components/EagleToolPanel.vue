@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton } from 'naive-ui'
+import { NButton, NCheckbox, NRadio, NRadioGroup } from 'naive-ui'
 import { useSettingsIntegrations } from '../../settings/useSettingsIntegrations'
 
 const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle, onExportEagle } =
@@ -24,14 +24,10 @@ const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle
         <NButton size="small" :loading="eagleBusy === 'pack'" @click="onImportEagle(true)">
           导入 eaglepack…
         </NButton>
-        <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-          <input v-model="eagleConflict" type="radio" value="skip" />
-          重复跳过
-        </label>
-        <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-          <input v-model="eagleConflict" type="radio" value="update" />
-          重复项回填元数据
-        </label>
+        <NRadioGroup v-model:value="eagleConflict" size="small">
+          <NRadio value="skip">重复跳过</NRadio>
+          <NRadio value="update">重复项回填元数据</NRadio>
+        </NRadioGroup>
       </div>
 
       <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -39,7 +35,7 @@ const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle
           导出 eaglepack…
         </NButton>
         <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-          <input v-model="eagleIncludeOriginals" type="checkbox" />
+          <NCheckbox v-model:checked="eagleIncludeOriginals" />
           打包原图（关闭则只出清单，体积小、不可直接回导）
         </label>
       </div>

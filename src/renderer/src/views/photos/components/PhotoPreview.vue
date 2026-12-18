@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 import { reactive } from 'vue'
+import AppIcon from '@components/AppIcon.vue'
 import CropThumbnailModal from './CropThumbnailModal.vue'
 import PhotoPreviewToolbar from './PhotoPreviewToolbar.vue'
 import PhotoPreviewExternalPanel from './PhotoPreviewExternalPanel.vue'
@@ -412,25 +414,25 @@ const ctx = reactive({
 
         <!-- 注释：单行就地输入，随内容自增高 -->
         <div class="flex items-start gap-2">
-          <textarea
-            v-model="descriptionDraft"
-            rows="1"
-            class="pv-note min-w-0 flex-1 rounded-md bg-transparent px-2 py-1.5 text-sm text-white/90 placeholder-white/30 outline-none transition-colors hover:bg-white/[0.06] focus:bg-white/10"
+          <NInput
+            v-model:value="descriptionDraft"
+            type="textarea"
+            :autosize="{ minRows: 1, maxRows: 4 }"
+            class="pv-note min-w-0 flex-1"
             placeholder="添加注释（搜索时可用）"
             @blur="commitDescription"
-          ></textarea>
+          />
           <!-- 只给有文字信号的素材（正文 / OCR / 纯文本文件）：
                DeepSeek 没有视觉输入，对着无文字的图只能瞎猜，就不摆按钮 -->
-          <button
+          <NButton
             v-if="hasTextSignal"
-            type="button"
             class="shrink-0 rounded-md px-2 py-1.5 text-xs text-white/50 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="aiMetaBusy"
             title="依据素材已有文字生成摘要与标签建议"
             @click="handleAiMeta"
           >
             {{ aiMetaBusy ? '生成中…' : '✨ AI 摘要与标签' }}
-          </button>
+          </NButton>
         </div>
         <p v-if="aiMetaError" class="mt-1 text-xs text-red-300">{{ aiMetaError }}</p>
 
@@ -443,17 +445,16 @@ const ctx = reactive({
               class="flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/80"
             >
               {{ tag }}
-              <button
+              <NButton
                 class="text-white/40 transition-colors hover:text-white"
                 :aria-label="`移除标签 ${tag}`"
                 @click="$emit('remove-tag', photo.id, tag)"
               >
                 ×
-              </button>
+              </NButton>
             </span>
-            <input
-              v-model="newTag"
-              type="text"
+            <NInput
+              v-model:value="newTag"
               list="photo-tag-suggestions"
               placeholder="添加标签"
               class="h-6 w-28 shrink-0 rounded-md bg-white/10 px-2 text-[11px] text-white placeholder-white/30 outline-none focus:bg-white/15"
@@ -462,19 +463,19 @@ const ctx = reactive({
             <datalist id="photo-tag-suggestions">
               <option v-for="t in tagSuggestions" :key="t" :value="t" />
             </datalist>
-            <button
+            <NButton
               class="pv-icon pv-icon--sm"
               :disabled="!newTag.trim()"
               title="添加标签（回车）"
               @click="handleAddTag"
             >
               <AppIcon icon="ic-inspector-add-label" :size="12" />
-            </button>
+            </NButton>
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5">
             <span class="text-[11px] tabular-nums text-white/35">{{ metaLine }}</span>
-            <button
+            <NButton
               class="h-6 shrink-0 rounded px-1.5 text-[11px] transition-colors"
               :class="
                 metaOpen
@@ -485,7 +486,7 @@ const ctx = reactive({
               @click="metaOpen = !metaOpen"
             >
               详情
-            </button>
+            </NButton>
           </div>
         </div>
       </div>
@@ -497,18 +498,18 @@ const ctx = reactive({
         class="group absolute top-1/2 left-0 flex h-2/5 w-14 -translate-y-1/2 items-center justify-center sm:w-20"
         @click.self="$emit('close')"
       >
-        <button class="pv-edge" title="上一张（←）" @click="handlePrevious">
+        <NButton class="pv-edge" title="上一张（←）" @click="handlePrevious">
           <AppIcon icon="ic-toolbar-prev" :size="18" />
-        </button>
+        </NButton>
       </div>
       <div
         v-if="!briefMode && hasNext"
         class="group absolute top-1/2 right-0 flex h-2/5 w-14 -translate-y-1/2 items-center justify-center sm:w-20"
         @click.self="$emit('close')"
       >
-        <button class="pv-edge" title="下一张（→）" @click="handleNext">
+        <NButton class="pv-edge" title="下一张（→）" @click="handleNext">
           <AppIcon icon="ic-toolbar-next" :size="18" />
-        </button>
+        </NButton>
       </div>
 
       <!-- 简报模式控制栏（Eagle F5：底部半透明计数器+播放控制，鼠标静止自动隐藏） -->
@@ -519,36 +520,36 @@ const ctx = reactive({
         @mouseenter="pinChrome(true)"
         @mouseleave="pinChrome(false)"
       >
-        <button
+        <NButton
           class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 text-lg transition-colors hover:bg-white/30"
           :disabled="!hasPrevious"
           title="上一张（←）"
           @click="handlePrevious"
         >
           ‹
-        </button>
-        <button
+        </NButton>
+        <NButton
           class="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-white/20 text-xl transition-colors hover:bg-white/35"
           :title="slideshow ? '暂停（空格）' : '播放（空格）'"
           @click="toggleSlideshow"
         >
           {{ slideshow ? '⏸' : '▶' }}
-        </button>
-        <button
+        </NButton>
+        <NButton
           class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 text-lg transition-colors hover:bg-white/30"
           :disabled="!hasNext"
           title="下一张（→）"
           @click="handleNext"
         >
           ›
-        </button>
-        <button
+        </NButton>
+        <NButton
           class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/30"
           title="幻灯片设置（间隔 / 循环 / 配乐 / 全屏）"
           @click="openSlideshowMenu"
         >
           <AppIcon icon="ic_cog" :size="15" />
-        </button>
+        </NButton>
         <span class="pointer-events-auto ml-2 text-sm text-white/80">
           {{ currentIndex + 1 }} / {{ props.photos.length }}
         </span>

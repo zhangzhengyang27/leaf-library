@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * OptionRow · 弹层选项行（DimensionChip 面板内使用；二十六轮对齐 Eagle 实测）
  *
@@ -39,8 +40,7 @@ const emit = defineEmits<{ pick: []; exclude: [] }>()
 </script>
 
 <template>
-  <button
-    type="button"
+  <NButton
     class="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-[11px] transition-colors duration-fast"
     :class="disabled ? 'text-fg-muted' : 'text-fg-primary hover:bg-surface-hover'"
     :disabled="disabled"
@@ -77,5 +77,5 @@ const emit = defineEmits<{ pick: []; exclude: [] }>()
     <span v-if="count !== undefined" class="shrink-0 text-[11px] tabular-nums text-fg-muted">
       {{ count }}
     </span>
-  </button>
+  </NButton>
 </template>

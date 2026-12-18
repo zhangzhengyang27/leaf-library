@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NSelect } from 'naive-ui'
 /**
  * FolderViewSettings · 文件夹独立视图设置（十二轮，对齐 Eagle 新建/编辑文件夹对话框）
  *
@@ -68,25 +69,29 @@ const selCls =
   <div class="space-y-2">
     <div class="flex items-center gap-2">
       <span class="w-16 shrink-0 text-xs text-fg-muted">布局方式</span>
-      <select
+      <NSelect
         :value="v.layout"
+        size="small"
+        :options="[
+          { label: '使用全局设置', value: 'global' },
+          ...LAYOUTS.map((l) => ({ label: l.label, value: l.key }))
+        ]"
         :class="selCls"
-        @change="set({ layout: ($event.target as HTMLSelectElement).value })"
-      >
-        <option value="global">使用全局设置</option>
-        <option v-for="l in LAYOUTS" :key="l.key" :value="l.key">{{ l.label }}</option>
-      </select>
+        @update:value="(v: string) => set({ layout: v })"
+      />
     </div>
     <div class="flex items-center gap-2">
       <span class="w-16 shrink-0 text-xs text-fg-muted">排列方式</span>
-      <select
+      <NSelect
         :value="v.sort"
+        size="small"
+        :options="[
+          { label: '使用全局设置', value: 'global' },
+          ...SORTS.map((s) => ({ label: s.label, value: s.key }))
+        ]"
         :class="selCls"
-        @change="set({ sort: ($event.target as HTMLSelectElement).value })"
-      >
-        <option value="global">使用全局设置</option>
-        <option v-for="s in SORTS" :key="s.key" :value="s.key">{{ s.label }}</option>
-      </select>
+        @update:value="(v: string) => set({ sort: v })"
+      />
     </div>
 
     <!-- 显示 8 开关三态 -->
@@ -98,10 +103,9 @@ const selCls =
       >
         <span>{{ d.label }}</span>
         <div class="flex overflow-hidden rounded-md border border-line-subtle">
-          <button
+          <NButton
             v-for="st in TRI_STATES"
             :key="st.value"
-            type="button"
             class="px-2 py-0.5 text-[11px] transition-colors"
             :class="
               (v.display[d.key] ?? 0) === st.value
@@ -111,7 +115,7 @@ const selCls =
             @click="setDisplayKey(d.key, st.value)"
           >
             {{ st.label }}
-          </button>
+          </NButton>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NTag } from 'naive-ui'
+import { NButton, NTag, NInput, NCheckbox, NSelect } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import AppIcon from '@components/AppIcon.vue'
@@ -46,24 +46,22 @@ const {
       >
         <code class="truncate text-xs text-fg-primary">{{ clipTokenMasked }}</code>
       </div>
-      <button
-        type="button"
+      <NButton
         class="flex size-8 shrink-0 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
         :title="clipShowToken ? '隐藏 Token' : '显示 Token'"
         aria-label="显示或隐藏 Token"
         @click="clipShowToken = !clipShowToken"
       >
         <AppIcon :icon="clipShowToken ? 'ic_eye' : 'preferences/ic-copy'" :size="14" />
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="flex size-8 shrink-0 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
         title="复制 Token"
         aria-label="复制 Token"
         @click="copyClipField(clipToken ?? '', 'Token')"
       >
         <AppIcon icon="preferences/ic-copy" :size="14" />
-      </button>
+      </NButton>
       <NButton size="small" :loading="clipRegenerating" @click="onRegenerateClipToken">
         重新生成
       </NButton>
@@ -78,8 +76,7 @@ const {
           {{ clipServiceUrl || 'http://localhost:' + (clipPort ?? '—') + '/' }}
         </span>
       </div>
-      <button
-        type="button"
+      <NButton
         class="flex size-8 shrink-0 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         :disabled="!clipServiceUrl"
         :title="clipServiceUrl ? '复制服务地址' : '剪藏服务未运行'"
@@ -87,7 +84,7 @@ const {
         @click="copyClipField(clipServiceUrl, '服务地址')"
       >
         <AppIcon icon="preferences/ic-copy" :size="14" />
-      </button>
+      </NButton>
     </div>
     <p class="mt-2 text-[11px] text-fg-tertiary">
       服务端口：{{ clipPort ?? '—' }} · Token 是访问凭据，重新生成后需在扩展中同步更新
@@ -104,24 +101,26 @@ const {
       </p>
 
       <div class="mt-2 flex flex-wrap items-center gap-2">
-        <input
-          v-model="clipTokenName"
-          type="text"
-          maxlength="40"
+        <NInput
+          v-model:value="clipTokenName"
           placeholder="Token 名称（如 Claude 只读）"
           class="h-8 min-w-40 flex-1 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary outline-none focus:border-brand-400"
+          :input-props="{ maxlength: '40' }"
         />
         <div class="flex items-center gap-1 text-[11px] text-fg-secondary">
           <span>有效期</span>
-          <select
-            v-model.number="clipTokenDays"
-            class="h-8 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary"
-          >
-            <option :value="7">7 天</option>
-            <option :value="30">30 天</option>
-            <option :value="90">90 天</option>
-            <option :value="null">永久</option>
-          </select>
+          <NSelect
+            :value="clipTokenDays ?? 0"
+            size="small"
+            :options="[
+              { label: '7 天', value: 7 },
+              { label: '30 天', value: 30 },
+              { label: '90 天', value: 90 },
+              { label: '永久', value: 0 }
+            ]"
+            class="w-24"
+            @update:value="(v: number) => (clipTokenDays = v === 0 ? null : v)"
+          />
         </div>
         <NButton size="small" :loading="clipCreating" @click="onCreateClipToken"> 创建 </NButton>
       </div>
@@ -133,11 +132,10 @@ const {
           class="flex items-center gap-1.5 text-[11px]"
           :class="scope.id === 'read' ? 'text-fg-tertiary' : 'text-fg-secondary'"
         >
-          <input
-            type="checkbox"
+          <NCheckbox
             :checked="clipTokenScopes.includes(scope.id)"
             :disabled="scope.id === 'read'"
-            @change="toggleClipScope(scope.id)"
+            @update:checked="() => toggleClipScope(scope.id)"
           />
           <span>{{ scope.label }}</span>
         </label>
@@ -149,13 +147,12 @@ const {
           <code class="min-w-0 flex-1 truncate text-[11px] text-fg-primary">{{
             clipNewToken
           }}</code>
-          <button
-            type="button"
+          <NButton
             class="rounded px-2 py-1 text-[10px] text-brand-600 hover:bg-surface-hover"
             @click="copyClipField(clipNewToken ?? '', 'Token')"
           >
             复制
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -174,14 +171,13 @@ const {
               <template v-else-if="tok.expired"> · 已过期</template>
             </span>
           </div>
-          <button
+          <NButton
             v-if="!tok.revokedAt"
-            type="button"
             class="shrink-0 rounded px-1.5 py-0.5 text-[10px] text-red-500 hover:bg-red-500/10"
             @click="onRevokeClipToken(tok.id)"
           >
             撤销
-          </button>
+          </NButton>
         </li>
       </ul>
     </div>

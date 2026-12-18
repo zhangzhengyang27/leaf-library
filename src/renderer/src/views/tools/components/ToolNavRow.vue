@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
 import type { ToolDefinition, ToolId } from '../toolCatalog'
 
@@ -16,8 +17,7 @@ const emit = defineEmits<{
 
 <template>
   <div class="group relative mb-0.5 flex items-center">
-    <button
-      type="button"
+    <NButton
       class="flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pl-2 pr-7 text-left text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
       :class="
         active
@@ -31,9 +31,8 @@ const emit = defineEmits<{
     >
       <AppIcon :icon="tool.icon" :size="14" class="shrink-0" />
       <span class="min-w-0 flex-1 truncate">{{ tool.name }}</span>
-    </button>
-    <button
-      type="button"
+    </NButton>
+    <NButton
       class="absolute right-1 flex size-6 items-center justify-center rounded transition-opacity focus-visible:shadow-ring-focus focus-visible:outline-none"
       :class="
         props.favorite
@@ -46,6 +45,6 @@ const emit = defineEmits<{
       @click.stop="emit('toggle-favorite', props.tool.id)"
     >
       <AppIcon icon="ic-tag-manager-starred" :size="12" />
-    </button>
+    </NButton>
   </div>
 </template>

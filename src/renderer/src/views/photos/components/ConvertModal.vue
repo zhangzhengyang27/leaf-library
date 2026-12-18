@@ -22,10 +22,9 @@
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">目标格式</p>
         <div class="flex gap-1.5">
-          <button
+          <NButton
             v-for="f in FORMATS"
             :key="f"
-            type="button"
             class="rounded-md border px-3 py-1 text-xs transition-colors"
             :class="
               format === f
@@ -35,7 +34,7 @@
             @click="format = f"
           >
             {{ FORMAT_LABEL[f] }}
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -45,12 +44,12 @@
           <p class="text-xs text-fg-muted">质量</p>
           <span class="text-xs text-fg-secondary">{{ quality }}</span>
         </div>
-        <input
-          v-model.number="quality"
-          type="range"
-          min="1"
-          max="100"
-          class="w-full accent-brand-500"
+        <NSlider
+          v-model:value="quality"
+          v-slider-aria="'转换质量'"
+          :min="1"
+          :max="100"
+          class="w-full"
         />
       </div>
 
@@ -59,10 +58,9 @@
         <label class="mb-1.5 block text-xs text-fg-muted"
           >限制最大宽度（px，留空 = 保持原尺寸）</label
         >
-        <input
-          v-model.number="maxWidth"
-          type="number"
-          min="0"
+        <NInputNumber
+          v-model:value="maxWidth"
+          :min="0"
           placeholder="不限制"
           class="h-8 w-40 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
         />
@@ -71,13 +69,15 @@
       <!-- 文件名 -->
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">文件名</p>
-        <select
-          v-model="nameMode"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-        >
-          <option value="timestamp">时间戳前缀（默认，绝不覆盖）</option>
-          <option value="suffix">原文件名-格式（冲突自动加序号）</option>
-        </select>
+        <NSelect
+          v-model:value="nameMode"
+          size="small"
+          :options="[
+            { label: '时间戳前缀（默认，绝不覆盖）', value: 'timestamp' },
+            { label: '原文件名-格式（冲突自动加序号）', value: 'suffix' }
+          ]"
+          class="w-full"
+        />
       </div>
 
       <p class="text-xs text-fg-muted">产物作为新素材入库（来源「转换」），原文件保持不动。</p>
@@ -93,7 +93,8 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui'
+import { NButton, NModal, NSlider, NInputNumber, NSelect } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import { ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import { usePhotoActions } from '../composables/usePhotoActions'

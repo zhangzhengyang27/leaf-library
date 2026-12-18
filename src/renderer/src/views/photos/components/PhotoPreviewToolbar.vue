@@ -10,20 +10,20 @@
     @mouseenter="ctx.pinChrome(true)"
     @mouseleave="ctx.pinChrome(false)"
   >
-    <button class="pv-icon" title="关闭（Esc）" @click="ctx.emit('close')">
+    <NButton class="pv-icon" title="关闭（Esc）" @click="ctx.emit('close')">
       <AppIcon icon="ic-toolbar-close" :size="15" />
-    </button>
-    <button
+    </NButton>
+    <NButton
       class="pv-icon"
       title="上一张（←）"
       :disabled="!ctx.hasPrevious"
       @click="ctx.handlePrevious"
     >
       <AppIcon icon="ic-toolbar-prev" :size="15" />
-    </button>
-    <button class="pv-icon" title="下一张（→）" :disabled="!ctx.hasNext" @click="ctx.handleNext">
+    </NButton>
+    <NButton class="pv-icon" title="下一张（→）" :disabled="!ctx.hasNext" @click="ctx.handleNext">
       <AppIcon icon="ic-toolbar-next" :size="15" />
-    </button>
+    </NButton>
     <div class="ml-1.5 flex min-w-0 items-baseline gap-2">
       <span class="truncate text-sm text-white/90" :title="ctx.photo.fileName">
         {{ ctx.photo.fileName }}
@@ -40,7 +40,7 @@
 
     <div class="ml-auto flex shrink-0 items-center gap-1.5">
       <div class="flex items-center gap-0.5 pr-1" title="评分">
-        <button
+        <NButton
           v-for="star in 5"
           :key="star"
           class="px-0.5 text-[15px] leading-none transition-colors"
@@ -53,9 +53,9 @@
           @mouseleave="ctx.hoverRating = null"
         >
           ★
-        </button>
+        </NButton>
       </div>
-      <button
+      <NButton
         class="pv-icon"
         :class="ctx.photo.isFavorite ? 'is-fav' : ''"
         :title="ctx.photo.isFavorite ? '取消收藏' : '收藏'"
@@ -65,9 +65,9 @@
           :icon="ctx.photo.isFavorite ? 'ic-favorite-remove' : 'ic-favorite-add'"
           :size="15"
         />
-      </button>
+      </NButton>
       <!-- AI 编辑（抠图 / 放大 / 擦除，外部工具，仅位图图片） -->
-      <button
+      <NButton
         v-if="ctx.isRasterImage"
         class="pv-icon"
         :class="ctx.externalOpen ? 'is-on' : ''"
@@ -75,32 +75,32 @@
         @click="ctx.toggleExternalEditors"
       >
         <AppIcon icon="ic-ai" :size="15" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="ctx.isThumbable"
         class="pv-icon"
         title="选择图片作为自定义缩略图"
         @click="ctx.chooseCustomThumbnail"
       >
         <AppIcon icon="ic_photo" :size="15" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="ctx.isThumbable"
         class="pv-icon"
         title="恢复原图缩略图"
         @click="ctx.clearCustomThumbnail"
       >
         <AppIcon icon="ic_refresh" :size="15" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="ctx.isRasterImage"
         class="pv-icon"
         title="裁切封面…（非破坏，可恢复）"
         @click="ctx.cropOpen = true"
       >
         <AppIcon icon="ic_photo" :size="15" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="pv-icon"
         :class="ctx.slideshow ? 'is-on' : ''"
         :disabled="ctx.props.photos.length <= 1"
@@ -112,15 +112,15 @@
         @click="ctx.toggleSlideshow"
       >
         <AppIcon :icon="ctx.slideshow ? 'ic-status-pause' : 'ic-toolbar-play'" :size="15" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="pv-icon"
         title="幻灯片设置（间隔 / 循环 / 配乐 / 全屏）"
         @click="ctx.openSlideshowMenu"
       >
         <AppIcon icon="ic_cog" :size="15" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="ctx.isRasterImage && ctx.props.photos.length > 1"
         class="pv-icon text-[10px] font-semibold tracking-tight"
         :class="ctx.compareOn ? 'is-on' : ''"
@@ -128,19 +128,20 @@
         @click="ctx.toggleCompare"
       >
         A/B
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="pv-icon"
         title="找相似 / 设为壁纸 / 重命名 / 导出 / 移除"
         @click="ctx.openMoreMenu"
       >
         <AppIcon icon="ic-more-actions" :size="15" />
-      </button>
+      </NButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
 import type { PhotoPreviewCtx } from './usePhotoPreview'
 

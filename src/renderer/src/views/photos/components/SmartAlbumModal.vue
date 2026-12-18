@@ -20,9 +20,8 @@
     <div class="space-y-4">
       <div>
         <label class="mb-1 block text-xs text-fg-muted">名称</label>
-        <input
-          v-model="name"
-          type="text"
+        <NInput
+          v-model:value="name"
           placeholder="例如：大尺寸截图、五星级照片..."
           class="w-full h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
         />
@@ -33,15 +32,19 @@
            环在这里由候选集排除，主进程 repo 再兜一道 -->
       <div>
         <label class="mb-1 block text-xs text-fg-muted">父级智能夹</label>
-        <select
-          v-model="parentAlbumId"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
-        >
-          <option :value="null">（根级 · 不嵌套）</option>
-          <option v-for="c in parentCandidates" :key="c.id" :value="c.id">
-            {{ '\u3000'.repeat(c.depth) }}{{ c.name }}
-          </option>
-        </select>
+        <NSelect
+          :value="parentAlbumId ?? '__root__'"
+          size="small"
+          :options="[
+            { label: '（根级 · 不嵌套）', value: '__root__' },
+            ...parentCandidates.map((c) => ({
+              label: '\u3000'.repeat(c.depth) + c.name,
+              value: c.id
+            }))
+          ]"
+          class="w-full"
+          @update:value="(v: string) => (parentAlbumId = v === '__root__' ? null : v)"
+        />
         <p v-if="parentAlbumId" class="mt-1 text-[11px] text-fg-muted">
           该夹将嵌套在父级之下：需要同时满足父级（及其全部上级）的规则才会命中。
         </p>
@@ -52,17 +55,19 @@
         <label class="mb-1 block text-xs text-fg-muted">
           匹配模式<span v-if="groups.length > 0">（基础条件与各条件组之间）</span>
         </label>
-        <select
-          v-model="matchMode"
-          class="mb-3 h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
-        >
-          <option value="all">所有条件满足</option>
-          <option value="any">任一条件满足</option>
-        </select>
+        <NSelect
+          v-model:value="matchMode"
+          size="small"
+          :options="[
+            { label: '所有条件满足', value: 'all' },
+            { label: '任一条件满足', value: 'any' }
+          ]"
+          class="mb-3 w-full"
+        />
 
         <label class="mb-1 block text-xs text-fg-muted">包含标签（全部满足）</label>
         <div class="flex flex-wrap gap-1.5">
-          <button
+          <NButton
             v-for="t in availableTags"
             :key="t.id"
             :class="[
@@ -74,25 +79,27 @@
             @click="toggleTag(t.id)"
           >
             {{ t.name }}
-          </button>
+          </NButton>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-3">
         <!-- 收藏 + 评分 -->
         <label class="flex items-center gap-2 text-sm text-fg-primary">
-          <input v-model="favorite" type="checkbox" class="accent-brand-500" />
+          <NCheckbox v-model:checked="favorite" />
           仅收藏
         </label>
         <div class="flex items-center gap-2 text-sm text-fg-primary">
           <span class="text-xs text-fg-muted">最低评分</span>
-          <select
-            v-model.number="minRating"
-            class="flex-1 px-2 py-1.5 rounded-md border border-line-default bg-surface-1 text-sm text-fg-primary"
-          >
-            <option :value="0">不限</option>
-            <option v-for="n in 5" :key="n" :value="n">{{ n }} 星</option>
-          </select>
+          <NSelect
+            v-model:value="minRating"
+            size="small"
+            :options="[
+              { label: '不限', value: 0 },
+              ...[1, 2, 3, 4, 5].map((n) => ({ label: n + ' 星', value: n }))
+            ]"
+            class="min-w-0 flex-1"
+          />
         </div>
       </div>
 
@@ -100,7 +107,7 @@
       <div>
         <label class="mb-1 block text-xs text-fg-muted">类型</label>
         <div class="flex flex-wrap gap-1.5">
-          <button
+          <NButton
             v-for="k in ALL_KINDS"
             :key="k"
             :class="[
@@ -112,7 +119,7 @@
             @click="toggleKind(k)"
           >
             {{ KIND_LABELS[k] }}
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -120,7 +127,7 @@
       <div>
         <label class="mb-1 block text-xs text-fg-muted">格式</label>
         <div class="flex flex-wrap gap-1.5">
-          <button
+          <NButton
             v-for="f in ALL_FORMATS"
             :key="f"
             :class="[
@@ -132,34 +139,31 @@
             @click="toggleFormat(f)"
           >
             {{ f }}
-          </button>
+          </NButton>
         </div>
       </div>
 
       <div class="grid grid-cols-3 gap-3">
         <div>
           <label class="mb-1 block text-xs text-fg-muted">最小宽度 px</label>
-          <input
-            v-model.number="minWidth"
-            type="number"
-            min="0"
+          <NInputNumber
+            v-model:value="minWidth"
+            :min="0"
             class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
           />
         </div>
         <div>
           <label class="mb-1 block text-xs text-fg-muted">最小高度 px</label>
-          <input
-            v-model.number="minHeight"
-            type="number"
-            min="0"
+          <NInputNumber
+            v-model:value="minHeight"
+            :min="0"
             class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
           />
         </div>
         <div>
           <label class="mb-1 block text-xs text-fg-muted">关键词</label>
-          <input
-            v-model="keyword"
-            type="text"
+          <NInput
+            v-model:value="keyword"
             placeholder="文件名/描述"
             class="w-full px-2 py-1.5 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
           />
@@ -245,7 +249,7 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui'
+import { NButton, NModal, NInput, NCheckbox, NInputNumber, NSelect } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
 import ColorPalette from './ColorPalette.vue'
 import SmartAlbumAdvancedFields from './SmartAlbumAdvancedFields.vue'

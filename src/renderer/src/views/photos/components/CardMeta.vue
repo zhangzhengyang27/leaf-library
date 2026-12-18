@@ -1,4 +1,11 @@
 <script setup lang="ts">
+import { NInput } from 'naive-ui'
+import type { InputHTMLAttributes } from 'vue'
+/** NInput 把 input-props 透传给内部 <input>（data-* 供就地重命名定位） */
+const renameInputProps = {
+  'aria-label': '重命名',
+  'data-rename-input': ''
+} as unknown as InputHTMLAttributes
 /**
  * CardMeta · 卡片常驻元信息（文件名 + 单行简介 + 就地重命名输入框）
  * 从 PhotoGrid 拆出：三种布局分支共用，避免模板三份拷贝。
@@ -27,18 +34,16 @@ defineEmits<{
       class="line-clamp-2 break-words text-[13px] font-normal leading-[16px]"
       :class="selected ? '' : 'text-fg-primary'"
     >
-      <input
+      <NInput
         v-if="renaming"
         :value="renameValue"
-        data-rename-input
-        type="text"
         class="w-full rounded-sm border border-brand-400 bg-surface-1 px-1 text-center text-[12px] leading-[14px] text-fg-primary focus:outline-none focus:border-brand-500"
-        aria-label="重命名"
         @click.stop
-        @input="$emit('update:renameValue', ($event.target as HTMLInputElement).value)"
+        @update:value="$emit('update:renameValue', $event)"
         @keydown.enter.prevent="$emit('rename-commit')"
         @keydown.esc.prevent="$emit('rename-cancel')"
         @blur="$emit('rename-commit')"
+        :input-props="renameInputProps"
       />
       <template v-else>
         <!-- 二十一轮对齐 Eagle：整名（含扩展名）单色；选中=蓝底白字条 -->

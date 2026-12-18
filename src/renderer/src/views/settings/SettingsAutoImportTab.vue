@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NSwitch } from 'naive-ui'
+import { NButton, NSwitch, NSelect, NInput } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import type { ImportDuplicatePolicy } from '@shared/importTypes'
@@ -48,33 +48,28 @@ const {
       <label class="mb-1.5 block text-xs font-medium text-fg-primary" for="import-policy">
         C-14 重复导入策略
       </label>
-      <select
+      <NSelect
         id="import-policy"
         :value="importPolicy"
-        class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-        @change="
-          setImportPolicy(($event.target as HTMLSelectElement).value as ImportDuplicatePolicy)
-        "
-      >
-        <option v-for="opt in IMPORT_POLICY_OPTIONS" :key="opt.value" :value="opt.value">
-          {{ opt.label }}
-        </option>
-      </select>
+        size="small"
+        :options="IMPORT_POLICY_OPTIONS"
+        class="w-full"
+        @update:value="(v: ImportDuplicatePolicy) => setImportPolicy(v)"
+      />
       <p class="mt-1.5 text-[11px] leading-5 text-fg-tertiary">
         {{ IMPORT_POLICY_OPTIONS.find((o) => o.value === importPolicy)?.description }}
       </p>
     </div>
 
     <template v-if="watchedEnabled">
-      <button
-        type="button"
+      <NButton
         class="mt-4 flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left text-xs text-fg-primary transition-colors duration-fast hover:bg-surface-hover"
         @click="addWatchedFolder"
       >
         <AppIcon icon="preferences/ic-watch-folder" :size="15" class="shrink-0 text-fg-secondary" />
         <span class="flex-1">添加监视的文件夹...</span>
         <AppIcon icon="preferences/ic-next" :size="12" class="text-fg-muted" />
-      </button>
+      </NButton>
       <div
         v-for="folder in watchedFolders"
         :key="folder"
@@ -84,13 +79,12 @@ const {
         <span class="min-w-0 flex-1 truncate text-fg-primary" :title="folder">
           {{ folder }}
         </span>
-        <button
-          type="button"
+        <NButton
           class="shrink-0 text-xs text-fg-brand hover:underline"
           @click="removeWatchedFolder(folder)"
         >
           停止监控
-        </button>
+        </NButton>
       </div>
       <p v-if="watchedFolders.length === 0" class="mt-1 px-1 text-[11px] text-fg-tertiary">
         还没有监控文件夹，点击上方「添加监视的文件夹...」开始。
@@ -136,10 +130,11 @@ const {
         <code class="rounded bg-surface-0 px-1">KeePassXC</code>；Windows 可不带
         <code class="rounded bg-surface-0 px-1">.exe</code>。
       </p>
-      <textarea
-        v-model="clipboardExcludedApps"
-        rows="3"
-        class="mt-2 w-full rounded-md border border-line-default bg-surface-1 px-2 py-1.5 font-mono text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+      <NInput
+        v-model:value="clipboardExcludedApps"
+        type="textarea"
+        :autosize="{ minRows: 3, maxRows: 8 }"
+        class="mt-2 w-full font-mono"
         placeholder="KeePassXC&#10;1Password&#10;WeChat"
       />
       <div class="mt-2">

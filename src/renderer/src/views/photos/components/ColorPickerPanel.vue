@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NButton, NInput, NSlider, NCheckbox } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 /**
  * ColorPickerPanel · 颜色筛选弹层（五轮对齐 Eagle 实测）
  *
@@ -322,10 +324,9 @@ function onNativePick(e: Event): void {
 
     <!-- 16 预设色板（2×8） -->
     <div class="mb-2 grid grid-cols-8 gap-1">
-      <button
+      <NButton
         v-for="sw in SWATCHES"
         :key="sw.key"
-        type="button"
         class="aspect-square rounded-sm border border-black/10 transition-transform hover:scale-110"
         :class="sw.key === 'none' ? 'bg-transparent' : ''"
         :style="
@@ -346,16 +347,13 @@ function onNativePick(e: Event): void {
         class="size-4 shrink-0 rounded-full border border-black/20"
         :style="{ backgroundColor: currentHex }"
       />
-      <input
-        v-model="hexInput"
-        type="text"
+      <NInput
+        v-model:value="hexInput"
         placeholder="#FF0000"
-        spellcheck="false"
         class="min-w-0 flex-1 bg-transparent text-xs text-fg-primary uppercase placeholder:text-fg-muted focus:outline-none"
-        aria-label="HEX 颜色值"
+        :input-props="{ 'aria-label': 'HEX 颜色值', spellcheck: 'false' }"
       />
-      <button
-        type="button"
+      <NButton
         class="flex size-6 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-110"
         :style="{
           background: 'conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)'
@@ -364,16 +362,15 @@ function onNativePick(e: Event): void {
         @click="openNative"
       >
         <span class="size-3.5 rounded-full bg-surface-0" />
-      </button>
+      </NButton>
       <input ref="nativeInput" type="color" class="hidden" @input="onNativePick" />
     </div>
 
     <!-- 匹配方式（G3）：色系=9 桶等值；近似色=吸管取色 + 准确度滑杆（Eagle 形态） -->
     <div class="mt-2 flex items-center gap-1">
-      <button
+      <NButton
         v-for="m in MATCH_MODES"
         :key="m.key"
-        type="button"
         class="rounded px-2 py-0.5 text-[11px] transition-colors"
         :class="
           matchMode === m.key
@@ -383,37 +380,34 @@ function onNativePick(e: Event): void {
         @click="matchMode = m.key"
       >
         {{ m.label }}
-      </button>
+      </NButton>
     </div>
     <label v-if="matchMode === 'close'" class="mt-1.5 block">
       <span class="flex items-center justify-between text-[10px] text-fg-muted">
         <span>准确度</span>
         <span>色差 ≤ {{ accuracyToMaxDelta(accuracy) }}</span>
       </span>
-      <input
-        v-model.number="accuracy"
-        type="range"
-        min="5"
-        max="40"
-        step="1"
+      <NSlider
+        v-model:value="accuracy"
+        v-slider-aria="'颜色准确度'"
+        :min="5"
+        :max="40"
+        :step="1"
         class="w-full"
-        aria-label="颜色准确度"
       />
     </label>
 
     <!-- D-11：主色之外的辅色、排除色；多色时可切换「任一/全部」 -->
     <div v-if="matchMode === 'close'" class="mt-1.5 rounded-md bg-surface-1 px-1.5 py-1">
       <div class="flex items-center gap-1">
-        <button
-          type="button"
+        <NButton
           class="rounded px-1.5 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-2"
           title="把当前取色加入辅色，最多 8 色"
           @click="addCurrentColor"
         >
           ＋ 辅色
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           class="rounded px-1.5 py-0.5 text-[10px] hover:bg-surface-2"
           :class="
             excludeColors.some((c) => c.toUpperCase() === currentHex.toUpperCase())
@@ -424,12 +418,12 @@ function onNativePick(e: Event): void {
           @click="toggleCurrentExclude"
         >
           排除当前色
-        </button>
+        </NButton>
         <label
           v-if="extraColors.length > 0"
           class="ml-auto flex items-center gap-1 text-[10px] text-fg-muted"
         >
-          <input v-model="matchAll" type="checkbox" class="size-3 accent-brand-500" />
+          <NCheckbox v-model:checked="matchAll" />
           全部命中
         </label>
       </div>
@@ -444,14 +438,13 @@ function onNativePick(e: Event): void {
             :style="{ backgroundColor: c }"
           />
           {{ c }}
-          <button
-            type="button"
+          <NButton
             class="px-0.5 text-fg-muted hover:text-red-500"
             :aria-label="`移除辅色 ${c}`"
             @click="removeExtraColor(c)"
           >
             ×
-          </button>
+          </NButton>
         </span>
       </div>
       <div v-if="excludeColors.length > 0" class="mt-1 flex flex-wrap gap-1">

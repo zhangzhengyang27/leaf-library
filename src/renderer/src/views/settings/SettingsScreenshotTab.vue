@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { NButton, NSwitch } from 'naive-ui'
+import { NButton, NSwitch, NSlider, NSelect } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 const props = defineProps<{ ctx: SettingsCtx }>()
@@ -21,31 +22,29 @@ const { screenshotSettings, patchScreenshot, onPickScreenshotDir } = toRefs(prop
     </div>
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">输出格式</span>
-      <select
-        class="h-7 w-36 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary"
+      <NSelect
         :value="screenshotSettings?.format ?? 'png'"
-        @change="
-          patchScreenshot({
-            format: ($event.target as HTMLSelectElement).value as 'png' | 'jpg'
-          })
-        "
-      >
-        <option value="png">PNG（无损）</option>
-        <option value="jpg">JPG（体积小）</option>
-      </select>
+        size="small"
+        :options="[
+          { label: 'PNG（无损）', value: 'png' },
+          { label: 'JPG（体积小）', value: 'jpg' }
+        ]"
+        class="w-36"
+        @update:value="(v: 'png' | 'jpg') => patchScreenshot({ format: v })"
+      />
     </div>
     <div
       v-if="screenshotSettings?.format === 'jpg'"
       class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5"
     >
       <span class="text-xs text-fg-secondary">质量</span>
-      <input
-        type="range"
-        min="1"
-        max="100"
+      <NSlider
+        v-slider-aria="'截图质量'"
+        :min="1"
+        :max="100"
         :value="screenshotSettings?.quality ?? 90"
         class="w-40"
-        @change="patchScreenshot({ quality: Number(($event.target as HTMLInputElement).value) })"
+        @update:value="(v: number) => patchScreenshot({ quality: v })"
       />
     </div>
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">

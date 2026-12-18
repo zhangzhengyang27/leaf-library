@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NSwitch } from 'naive-ui'
+import { NButton, NSwitch, NInputNumber } from 'naive-ui'
 import { onMounted } from 'vue'
 import { useSettingsBackup } from '../../settings/useSettingsBackup'
 
@@ -53,10 +53,9 @@ onMounted(() => {
         <template v-if="backupCfg?.enabled">
           <div class="mt-3 flex flex-wrap items-center gap-2">
             <span class="text-xs text-fg-muted">备份频率</span>
-            <button
+            <NButton
               v-for="d in [1, 7, 30]"
               :key="d"
-              type="button"
               class="rounded-md border px-2.5 py-1 text-xs transition-colors"
               :class="
                 backupCfg.intervalDays === d
@@ -66,14 +65,13 @@ onMounted(() => {
               @click="setBackupInterval(d)"
             >
               {{ d === 1 ? '每天' : d === 7 ? '每周' : '每月' }}
-            </button>
+            </NButton>
             <span class="ml-2 text-xs text-fg-muted">保留</span>
-            <input
-              v-model.number="backupKeep"
-              type="number"
-              min="1"
-              max="100"
-              aria-label="备份保留份数"
+            <NInputNumber
+              v-model:value="backupKeep"
+              :min="1"
+              :max="100"
+              :input-props="{ 'aria-label': '备份保留份数' }"
               class="h-7 w-16 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
               @change="setBackupKeep"
             />

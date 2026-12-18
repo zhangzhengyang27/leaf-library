@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
@@ -100,14 +101,13 @@ function go(path: string): void {
 
 <template>
   <div class="mx-auto w-full max-w-[820px] px-8 py-10 text-fg-primary">
-    <button
-      type="button"
+    <NButton
       class="mb-5 flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
       @click="go('/photos')"
     >
       <AppIcon icon="ic-modal-back" />
       <span>返回素材库</span>
-    </button>
+    </NButton>
 
     <h1 class="text-xl font-semibold">帮助与快捷键</h1>
     <p class="mt-1 text-sm text-fg-muted">
@@ -115,26 +115,24 @@ function go(path: string): void {
     </p>
 
     <div class="mt-5 grid gap-3 sm:grid-cols-3">
-      <button
+      <NButton
         v-for="item in [
           { title: '5 分钟上手', desc: '导入 → 整理 → 搜索', path: '/photos' },
           { title: '打开设置', desc: 'AI / 存储 / 外观 / 更新', path: '/settings' },
           { title: '检查更新', desc: '稳定版 / 测试版通道', path: '/settings' }
         ]"
         :key="item.title"
-        type="button"
         class="rounded-lg border border-line-subtle bg-surface-1 p-3 text-left hover:bg-surface-hover"
         @click="go(item.path)"
       >
         <div class="text-sm font-medium">{{ item.title }}</div>
         <div class="mt-0.5 text-xs text-fg-muted">{{ item.desc }}</div>
-      </button>
+      </NButton>
     </div>
 
     <div class="mt-6">
-      <input
-        v-model="query"
-        type="search"
+      <NInput
+        v-model:value="query"
         placeholder="搜索问题，如：备份、标签、AI、打不开…"
         class="h-9 w-full rounded-md border border-line-default bg-surface-1 px-3 text-sm focus:border-brand-500 focus:outline-none"
       />

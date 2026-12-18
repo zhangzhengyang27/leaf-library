@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { NButton, NTag } from 'naive-ui'
+import { NButton, NTag, NSlider, NInputNumber, NCheckbox } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -184,10 +185,9 @@ async function runTool(): Promise<void> {
             }}</span>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <NButton
               v-for="preset in IMAGE_COMPRESS_PRESETS"
               :key="preset.id"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 activeImagePreset === preset.id
@@ -200,7 +200,7 @@ async function runTool(): Promise<void> {
               @click="applyImagePreset(preset)"
             >
               {{ preset.label }}
-            </button>
+            </NButton>
           </div>
           <p class="mt-1 text-[10px] text-fg-muted">
             {{
@@ -212,7 +212,7 @@ async function runTool(): Promise<void> {
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">目标格式</p>
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <NButton
               v-for="item in [
                 ['keep', '保持原格式'],
                 ['webp', 'WebP'],
@@ -220,7 +220,6 @@ async function runTool(): Promise<void> {
                 ['jpg', 'JPG']
               ] as Array<[ImageCompressFormat, string]>"
               :key="item[0]"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 compressFormat === item[0]
@@ -231,7 +230,7 @@ async function runTool(): Promise<void> {
               @click="compressFormat = item[0]"
             >
               {{ item[1] }}
-            </button>
+            </NButton>
           </div>
         </div>
 
@@ -240,13 +239,12 @@ async function runTool(): Promise<void> {
             <p class="text-xs text-fg-secondary">质量</p>
             <span class="text-xs text-fg-muted">{{ quality }}</span>
           </div>
-          <input
-            v-model.number="quality"
-            type="range"
-            min="1"
-            max="100"
-            aria-label="压缩质量"
-            class="w-full accent-brand-500"
+          <NSlider
+            v-model:value="quality"
+            v-slider-aria="'压缩质量'"
+            :min="1"
+            :max="100"
+            class="w-full"
           />
           <p class="mt-1 text-[10px] text-fg-muted">
             保持原格式时 PNG 走无损压缩（忽略质量值），JPG / WebP / AVIF 使用该质量。
@@ -257,12 +255,11 @@ async function runTool(): Promise<void> {
           <label class="mb-1.5 block text-xs text-fg-secondary" for="image-compress-max-edge">
             限制最长边（px，留空 = 保持原尺寸，不放大）
           </label>
-          <input
-            id="image-compress-max-edge"
-            v-model.number="maxEdge"
-            type="number"
-            min="16"
-            max="20000"
+          <NInputNumber
+            v-model:value="maxEdge"
+            :min="16"
+            :max="20000"
+            :input-props="{ id: 'image-compress-max-edge' }"
             placeholder="例如 2560"
             class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
             :class="
@@ -282,13 +279,12 @@ async function runTool(): Promise<void> {
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">缩放方式</p>
           <div class="flex gap-1.5">
-            <button
+            <NButton
               v-for="item in [
                 ['max-edge', '按最长边'],
                 ['percent', '按百分比']
               ] as Array<[ImageResizeMode, string]>"
               :key="item[0]"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 resizeMode === item[0]
@@ -299,7 +295,7 @@ async function runTool(): Promise<void> {
               @click="resizeMode = item[0]"
             >
               {{ item[1] }}
-            </button>
+            </NButton>
           </div>
         </div>
 
@@ -307,10 +303,9 @@ async function runTool(): Promise<void> {
           <label class="mb-1.5 block text-xs text-fg-secondary" for="image-resize-value">
             {{ resizeMode === 'max-edge' ? '最长边（像素）' : '缩放百分比（%）' }}
           </label>
-          <input
-            id="image-resize-value"
-            v-model.number="resizeValue"
-            type="number"
+          <NInputNumber
+            v-model:value="resizeValue"
+            :input-props="{ id: 'image-resize-value' }"
             :min="resizeMode === 'max-edge' ? 16 : 1"
             :max="resizeMode === 'max-edge' ? 20000 : 500"
             class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
@@ -333,7 +328,7 @@ async function runTool(): Promise<void> {
           v-if="resizeMode === 'max-edge'"
           class="flex items-center gap-2 text-xs text-fg-secondary"
         >
-          <input v-model="allowUpscale" type="checkbox" class="accent-brand-500" />
+          <NCheckbox v-model:checked="allowUpscale" />
           允许放大比目标尺寸更小的图片
         </label>
       </div>

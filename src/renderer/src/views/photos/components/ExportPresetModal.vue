@@ -22,10 +22,9 @@
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">导出预设</p>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <button
+          <NButton
             v-for="p in PRESETS"
             :key="p.value"
-            type="button"
             class="rounded-lg border px-2 py-2 text-left transition-colors"
             :class="
               preset === p.value
@@ -36,7 +35,7 @@
           >
             <span class="block text-xs font-medium text-fg-primary">{{ p.label }}</span>
             <span class="mt-0.5 block text-[10px] leading-4 text-fg-tertiary">{{ p.hint }}</span>
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -49,48 +48,50 @@
         <div>
           <label class="mb-1 block text-[11px] text-fg-muted" for="share-password">访问密码</label>
           <div class="flex gap-2">
-            <input
-              id="share-password"
-              v-model="sharePassword"
+            <NInput
+              v-model:value="sharePassword"
               :type="sharePasswordVisible ? 'text' : 'password'"
-              maxlength="128"
-              autocomplete="new-password"
               placeholder="留空则不设密码"
               class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+              :input-props="{
+                id: 'share-password',
+                autocomplete: 'new-password',
+                maxlength: '128'
+              }"
             />
-            <button
-              type="button"
+            <NButton
               class="rounded-md border border-line-default px-2 text-[11px] text-fg-secondary hover:bg-surface-hover"
               @click="sharePasswordVisible = !sharePasswordVisible"
             >
               {{ sharePasswordVisible ? '隐藏' : '显示' }}
-            </button>
+            </NButton>
           </div>
           <p v-if="passwordError" class="mt-1 text-[10px] text-danger">密码至少 4 位，或留空。</p>
         </div>
 
         <div>
           <label class="mb-1 block text-[11px] text-fg-muted" for="share-expiry">有效期</label>
-          <select
+          <NSelect
             id="share-expiry"
-            v-model="shareExpiryDays"
-            class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-          >
-            <option value="never">永不过期</option>
-            <option value="7">7 天</option>
-            <option value="30">30 天</option>
-            <option value="90">90 天</option>
-          </select>
+            v-model:value="shareExpiryDays"
+            size="small"
+            :options="[
+              { label: '永不过期', value: 'never' },
+              { label: '7 天', value: '7' },
+              { label: '30 天', value: '30' },
+              { label: '90 天', value: '90' }
+            ]"
+            class="w-full"
+          />
         </div>
 
         <div>
           <label class="mb-1 block text-[11px] text-fg-muted" for="share-watermark">图片水印</label>
-          <input
-            id="share-watermark"
-            v-model="shareWatermark"
-            maxlength="80"
+          <NInput
+            v-model:value="shareWatermark"
             placeholder="如：客户预览 · 请勿外传"
-            class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+            class="w-full"
+            :input-props="{ id: 'share-watermark', maxlength: '80' }"
           />
         </div>
 
@@ -102,24 +103,28 @@
       <div class="grid grid-cols-2 gap-3">
         <div>
           <p class="mb-1.5 text-xs text-fg-muted">目录结构</p>
-          <select
-            v-model="layout"
-            class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-          >
-            <option value="flat">平铺（全部放同一目录）</option>
-            <option value="folder">按素材文件夹分目录</option>
-          </select>
+          <NSelect
+            v-model:value="layout"
+            size="small"
+            :options="[
+              { label: '平铺（全部放同一目录）', value: 'flat' },
+              { label: '按素材文件夹分目录', value: 'folder' }
+            ]"
+            class="w-full"
+          />
         </div>
         <div>
           <p class="mb-1.5 text-xs text-fg-muted">文件名</p>
-          <select
-            v-model="nameMode"
-            class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-          >
-            <option value="original">原文件名</option>
-            <option value="sequence">序号_原文件名</option>
-            <option value="prefix-folder">文件夹_原文件名</option>
-          </select>
+          <NSelect
+            v-model:value="nameMode"
+            size="small"
+            :options="[
+              { label: '原文件名', value: 'original' },
+              { label: '序号_原文件名', value: 'sequence' },
+              { label: '文件夹_原文件名', value: 'prefix-folder' }
+            ]"
+            class="w-full"
+          />
         </div>
       </div>
 
@@ -158,7 +163,7 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NModal } from 'naive-ui'
+import { NButton, NModal, NInput, NSelect } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import { useExportPreset } from '../composables/useExportPreset'

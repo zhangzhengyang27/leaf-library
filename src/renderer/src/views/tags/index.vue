@@ -24,34 +24,31 @@
         <div class="flex min-w-0 flex-1 flex-col">
           <!-- 工具行（Eagle 顶栏：排序 / 布局切换 / 搜索） -->
           <div class="flex h-10 shrink-0 items-center gap-2 border-b border-line-subtle px-4">
-            <button type="button" class="toolbar-btn" title="排序" @click="openSortMenu($event)">
+            <NButton class="toolbar-btn" title="排序" @click="openSortMenu($event)">
               <AppIcon icon="ic-tag-manager-sort" />
-            </button>
-            <button
-              type="button"
+            </NButton>
+            <NButton
               :class="layoutBtnCls('grid')"
               :aria-pressed="m.layoutMode.value === 'grid'"
               title="网格视图"
               @click="m.layoutMode.value = 'grid'"
             >
               <AppIcon icon="ic-tag-manager-layout-grid" />
-            </button>
-            <button
-              type="button"
+            </NButton>
+            <NButton
               :class="layoutBtnCls('list')"
               :aria-pressed="m.layoutMode.value === 'list'"
               title="列表视图"
               @click="m.layoutMode.value = 'list'"
             >
               <AppIcon icon="ic-tag-manager-layout-list" />
-            </button>
-            <button type="button" class="toolbar-btn" title="新建标签" @click="promptCreateTag">
+            </NButton>
+            <NButton class="toolbar-btn" title="新建标签" @click="promptCreateTag">
               <AppIcon icon="ic-sidebar-add" />
-            </button>
+            </NButton>
             <div class="min-w-2 flex-1" />
-            <input
-              v-model="m.keyword.value"
-              type="text"
+            <NInput
+              v-model:value="m.keyword.value"
               placeholder="搜索"
               class="h-7 w-44 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
             />
@@ -152,7 +149,7 @@
 </template>
 
 <script setup lang="ts">
-import { NButton } from 'naive-ui'
+import { NButton, NInput } from 'naive-ui'
 /**
  * 标签管理页（028 整页复刻 Eagle tag-manager；D-013 页化继承）
  *

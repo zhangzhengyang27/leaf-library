@@ -13,12 +13,12 @@
               在原图上拖一个框；拖动框可移动，拖边角可缩放。只改封面，不改原图。
             </p>
           </div>
-          <button
+          <NButton
             class="rounded p-1 text-fg-muted hover:bg-white/10 hover:text-fg"
             @click="emit('close')"
           >
             ✕
-          </button>
+          </NButton>
         </div>
 
         <div class="max-h-[65vh] overflow-auto p-4">
@@ -67,19 +67,19 @@
         </div>
 
         <div class="flex items-center justify-end gap-2 border-t border-white/10 px-4 py-3">
-          <button
+          <NButton
             class="rounded-md px-3 py-1.5 text-xs text-fg-muted hover:bg-white/10"
             @click="emit('close')"
           >
             取消
-          </button>
-          <button
+          </NButton>
+          <NButton
             class="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
             :disabled="!box || busy"
             @click="confirm"
           >
             {{ busy ? '生成中…' : '应用裁切' }}
-          </button>
+          </NButton>
         </div>
       </div>
     </div>
@@ -87,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { ref, watch } from 'vue'
 import type { CropRect } from '@shared/cropRect'
 

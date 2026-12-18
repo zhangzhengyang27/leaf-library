@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NSwitch } from 'naive-ui'
+import { NSwitch, NButton } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 const props = defineProps<{ ctx: SettingsCtx }>()
@@ -117,12 +117,11 @@ const {
         <p class="text-[10px] text-fg-tertiary">改写后命中</p>
       </div>
     </div>
-    <button
-      type="button"
+    <NButton
       class="mt-3 text-[11px] text-fg-tertiary underline-offset-2 hover:text-fg-primary hover:underline"
       @click="resetSearchAnalytics"
     >
       清空本地记录
-    </button>
+    </NButton>
   </section>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { NButton, NTag } from 'naive-ui'
+import { NButton, NTag, NSlider, NInputNumber, NInput } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -265,10 +266,9 @@ async function runTool(): Promise<void> {
             }}</span>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <NButton
               v-for="preset in VIDEO_COMPRESS_PRESETS"
               :key="preset.id"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 activeVideoPreset === preset.id
@@ -281,7 +281,7 @@ async function runTool(): Promise<void> {
               @click="applyVideoPreset(preset)"
             >
               {{ preset.label }}
-            </button>
+            </NButton>
           </div>
           <p class="mt-1 text-[10px] text-fg-muted">
             {{
@@ -293,14 +293,13 @@ async function runTool(): Promise<void> {
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">视频编码</p>
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <NButton
               v-for="item in [
                 ['h264', 'H.264 / MP4'],
                 ['hevc', 'H.265 / MP4'],
                 ['vp9', 'VP9 / WebM']
               ] as Array<[VideoCompressCodec, string]>"
               :key="item[0]"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 videoCodec === item[0]
@@ -311,7 +310,7 @@ async function runTool(): Promise<void> {
               @click="videoCodec = item[0]"
             >
               {{ item[1] }}
-            </button>
+            </NButton>
           </div>
           <p class="mt-1 text-[10px] text-fg-muted">
             H.265 与 VP9 体积更小，但部分播放器/旧设备兼容性不如 H.264。
@@ -323,13 +322,12 @@ async function runTool(): Promise<void> {
             <p class="text-xs text-fg-secondary">CRF 质量</p>
             <span class="text-xs text-fg-muted">{{ crf }}</span>
           </div>
-          <input
-            v-model.number="crf"
-            type="range"
-            min="18"
-            max="32"
-            aria-label="视频 CRF 质量"
-            class="w-full accent-brand-500"
+          <NSlider
+            v-model:value="crf"
+            v-slider-aria="'视频 CRF 质量'"
+            :min="18"
+            :max="32"
+            class="w-full"
           />
           <p class="mt-1 text-[10px] text-fg-muted">
             18 = 高画质大体积，23 = 均衡，32 = 高压缩小体积。
@@ -340,12 +338,11 @@ async function runTool(): Promise<void> {
           <label class="mb-1.5 block text-xs text-fg-secondary" for="video-compress-max-height">
             最大高度（px，留空 = 保持原尺寸，不放大）
           </label>
-          <input
-            id="video-compress-max-height"
-            v-model.number="maxHeight"
-            type="number"
-            min="120"
-            max="4320"
+          <NInputNumber
+            v-model:value="maxHeight"
+            :min="120"
+            :max="4320"
+            :input-props="{ id: 'video-compress-max-height' }"
             placeholder="例如 1080"
             class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
             :class="
@@ -365,10 +362,9 @@ async function runTool(): Promise<void> {
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">输出格式</p>
           <div class="flex flex-wrap gap-1.5">
-            <button
+            <NButton
               v-for="fmt in audioFormats"
               :key="fmt"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs uppercase transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 audioFormat === fmt
@@ -379,7 +375,7 @@ async function runTool(): Promise<void> {
               @click="audioFormat = fmt"
             >
               {{ fmt }}
-            </button>
+            </NButton>
           </div>
         </div>
 
@@ -387,12 +383,11 @@ async function runTool(): Promise<void> {
           <label class="mb-1.5 block text-xs text-fg-secondary" for="audio-bitrate">
             码率（kbps）
           </label>
-          <input
-            id="audio-bitrate"
-            v-model.number="bitrateKbps"
-            type="number"
-            min="32"
-            max="512"
+          <NInputNumber
+            v-model:value="bitrateKbps"
+            :min="32"
+            :max="512"
+            :input-props="{ id: 'audio-bitrate' }"
             class="h-8 w-44 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
             :class="
               bitrateInvalid
@@ -416,10 +411,8 @@ async function runTool(): Promise<void> {
           <label class="mb-1.5 block text-xs text-fg-secondary" for="frame-time-input">
             截取时间点（秒，或 mm:ss / hh:mm:ss）
           </label>
-          <input
-            id="frame-time-input"
-            v-model="frameTimeInput"
-            type="text"
+          <NInput
+            v-model:value="frameTimeInput"
             placeholder="例如 3、00:03 或 00:00:03"
             class="h-8 w-64 rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
             :class="
@@ -427,6 +420,7 @@ async function runTool(): Promise<void> {
                 ? 'border-danger focus:border-danger'
                 : 'border-line-default focus:border-brand-500'
             "
+            :input-props="{ id: 'frame-time-input' }"
           />
           <p v-if="frameTimeInvalid" class="mt-1 text-[10px] text-danger">
             时间格式无效；请输入非负秒数，或 mm:ss / hh:mm:ss（秒部分需小于 60）。
@@ -436,10 +430,9 @@ async function runTool(): Promise<void> {
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">输出图片格式</p>
           <div class="flex gap-1.5">
-            <button
+            <NButton
               v-for="fmt in ['jpg', 'png'] as const"
               :key="fmt"
-              type="button"
               class="rounded-md border px-3 py-1 text-xs uppercase transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
               :class="
                 frameFormat === fmt
@@ -450,7 +443,7 @@ async function runTool(): Promise<void> {
               @click="frameFormat = fmt"
             >
               {{ fmt }}
-            </button>
+            </NButton>
           </div>
         </div>
       </div>
@@ -462,29 +455,27 @@ async function runTool(): Promise<void> {
             <label class="mb-1.5 block text-xs text-fg-secondary" for="gif-start-input">
               起始时间（秒或 mm:ss）
             </label>
-            <input
-              id="gif-start-input"
-              v-model="gifStartInput"
-              type="text"
+            <NInput
+              v-model:value="gifStartInput"
               class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
               :class="
                 gifStartInvalid
                   ? 'border-danger focus:border-danger'
                   : 'border-line-default focus:border-brand-500'
               "
+              :input-props="{ id: 'gif-start-input' }"
             />
           </div>
           <div>
             <label class="mb-1.5 block text-xs text-fg-secondary" for="gif-duration">
               持续时长（秒，0.2–60）
             </label>
-            <input
-              id="gif-duration"
-              v-model.number="gifDuration"
-              type="number"
-              min="0.2"
-              max="60"
-              step="0.5"
+            <NInputNumber
+              v-model:value="gifDuration"
+              :input-props="{ id: 'gif-duration' }"
+              :min="0.2"
+              :max="60"
+              :step="0.5"
               class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
               :class="
                 gifDurationInvalid
@@ -497,13 +488,12 @@ async function runTool(): Promise<void> {
             <label class="mb-1.5 block text-xs text-fg-secondary" for="gif-width">
               输出宽度（px，120–1280）
             </label>
-            <input
-              id="gif-width"
-              v-model.number="gifWidth"
-              type="number"
-              min="120"
-              max="1280"
-              step="10"
+            <NInputNumber
+              v-model:value="gifWidth"
+              :input-props="{ id: 'gif-width' }"
+              :min="120"
+              :max="1280"
+              :step="10"
               class="h-8 w-full rounded-md border bg-surface-1 px-2.5 text-xs text-fg-primary focus:outline-none"
               :class="
                 gifWidthInvalid
@@ -515,13 +505,12 @@ async function runTool(): Promise<void> {
           <div>
             <label class="mb-1.5 block text-xs text-fg-secondary">帧率（fps，建议 ≤ 12）</label>
             <div class="flex items-center gap-2">
-              <input
-                v-model.number="gifFps"
-                type="range"
-                min="1"
-                max="30"
-                aria-label="GIF 帧率"
-                class="w-full accent-brand-500"
+              <NSlider
+                v-model:value="gifFps"
+                v-slider-aria="'GIF 帧率'"
+                :min="1"
+                :max="30"
+                class="w-full"
               />
               <span class="w-6 text-right text-xs text-fg-muted">{{ gifFps }}</span>
             </div>

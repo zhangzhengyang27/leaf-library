@@ -10,32 +10,29 @@
   <div class="mb-3">
     <p class="mb-1 text-[11px] font-medium text-fg-secondary">统一评分</p>
     <div class="flex items-center gap-1">
-      <button
+      <NButton
         v-for="r in 5"
         :key="r"
-        type="button"
         class="text-lg transition-colors"
         :class="r <= batchRating ? 'text-amber-400' : 'text-fg-muted hover:text-amber-300'"
         @click="applyBatchRating(r)"
       >
         ★
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="batchRating > 0"
-        type="button"
         class="ml-1 text-[11px] text-fg-muted hover:text-danger"
         @click="applyBatchRating(0)"
       >
         清除
-      </button>
+      </NButton>
     </div>
   </div>
 
   <div class="mb-3">
     <p class="mb-1 text-[11px] font-medium text-fg-secondary">添加标签</p>
-    <input
-      v-model="newBatchTag"
-      type="text"
+    <NInput
+      v-model:value="newBatchTag"
       placeholder="回车应用到全部"
       class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary focus:outline-none focus:border-brand-500"
       @keyup.enter="applyBatchTag"
@@ -44,23 +41,24 @@
 
   <div class="mb-3">
     <p class="mb-1 text-[11px] font-medium text-fg-secondary">统一备注</p>
-    <textarea
-      v-model="batchDesc"
-      rows="3"
+    <NInput
+      v-model:value="batchDesc"
+      type="textarea"
+      :autosize="{ minRows: 3, maxRows: 8 }"
       placeholder="应用到全部（覆盖）"
-      class="w-full resize-none rounded-md border border-line-default bg-surface-0 px-2 py-1.5 text-[11px] text-fg-primary focus:outline-none focus:border-brand-500"
+      class="w-full"
     />
-    <button
-      type="button"
+    <NButton
       class="mt-1 w-full rounded-md bg-brand-500 py-1 text-[11px] text-white transition-colors hover:bg-brand-600"
       @click="applyBatchDescription"
     >
       应用备注
-    </button>
+    </NButton>
   </div>
 </template>
 
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 const props = defineProps<{
   photosCount: number
   applyBatchRating: (r: number) => Promise<void>

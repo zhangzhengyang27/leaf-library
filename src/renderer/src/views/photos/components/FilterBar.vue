@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInputNumber, NInput, NCheckbox, NDatePicker } from 'naive-ui'
 /**
  * FilterBar · 素材库筛选条（D-011 Eagle 布局；二十六轮全面对齐 Eagle 实测筛选维度）
  * 组件逻辑见 ./useFilterBar.ts。
@@ -145,18 +146,18 @@ defineExpose({ openTagFilter })
       <span class="text-sm font-medium text-fg-primary">{{
         filters.activeSmartAlbum.value?.name
       }}</span>
-      <button class="bar-action" @click="editActiveSmart">编辑规则</button>
-      <button class="bar-action text-danger" @click="deleteActiveSmart">删除收藏夹</button>
+      <NButton class="bar-action" @click="editActiveSmart">编辑规则</NButton>
+      <NButton class="bar-action text-danger" @click="deleteActiveSmart">删除收藏夹</NButton>
     </template>
     <template v-else-if="showFolderActions">
       <!-- 二十四轮（用户反馈）：移除目录名与重命名入口（名称在面包屑/检查器，重命名走右键菜单） -->
-      <button class="bar-action text-danger" @click="deleteActiveFolder">删除文件夹</button>
+      <NButton class="bar-action text-danger" @click="deleteActiveFolder">删除文件夹</NButton>
     </template>
     <template v-else-if="filters.isTrashView.value">
       <span class="text-sm font-medium text-fg-primary">回收站</span>
-      <button class="bar-action text-danger" @click="actions.handleClearRecycleBin()">
+      <NButton class="bar-action text-danger" @click="actions.handleClearRecycleBin()">
         清空回收站
-      </button>
+      </NButton>
     </template>
     <template v-else-if="filters.isDuplicateView.value">
       <span class="text-sm font-medium text-fg-primary">相似查重</span>
@@ -246,29 +247,26 @@ defineExpose({ openTagFilter })
               <!-- 自定比例（Eagle「自定」行） -->
               <div class="flex items-center gap-1 px-2 py-1">
                 <span class="leaf-radio" />
-                <input
-                  v-model.number="customW"
-                  type="number"
-                  min="1"
+                <NInputNumber
+                  v-model:value="customW"
+                  :min="1"
                   placeholder="宽"
                   class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
                 <span class="text-fg-muted">:</span>
-                <input
-                  v-model.number="customH"
-                  type="number"
-                  min="1"
+                <NInputNumber
+                  v-model:value="customH"
+                  :min="1"
                   placeholder="高"
                   class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
-                <button
-                  type="button"
+                <NButton
                   class="h-5 rounded-sm border border-line-default px-1.5 text-[10px] text-fg-secondary transition-colors duration-fast hover:border-brand-400 hover:text-fg-primary"
                   :title="customW && customH ? '应用自定义比例' : '清除比例筛选'"
                   @click="applyCustomRatio"
                 >
                   {{ customW && customH ? '应用' : '清除' }}
-                </button>
+                </NButton>
               </div>
               <FilterHintBar :esc="false" />
             </div>
@@ -314,9 +312,8 @@ defineExpose({ openTagFilter })
             <div class="flex w-56 flex-col">
               <div class="flex items-center gap-2 border-b border-line-subtle px-3 py-2">
                 <AppIcon icon="ic_search" :size="13" class="shrink-0 text-fg-muted" />
-                <input
-                  v-model="formatSearch"
-                  type="text"
+                <NInput
+                  v-model:value="formatSearch"
                   placeholder="搜索..."
                   class="h-5 min-w-0 flex-1 bg-transparent text-[11px] text-fg-primary placeholder:text-fg-muted focus:outline-none"
                 />
@@ -378,7 +375,7 @@ defineExpose({ openTagFilter })
           :active="!!tab.timeFilter || !!tab.customTime"
         >
           <template #panel="{ close }">
-            <div class="flex w-52 flex-col py-1">
+            <div class="flex w-72 flex-col py-1">
               <OptionRow :selected="!tab.timeFilter" label="全部时间" @pick="clearTime(close)" />
               <OptionRow
                 v-for="t in TIME_PRESET_KEYS"
@@ -390,28 +387,33 @@ defineExpose({ openTagFilter })
               />
               <div class="my-1 border-t border-line-subtle" />
               <div class="flex items-center gap-1 px-2 py-1">
-                <input
+                <NDatePicker
                   type="date"
-                  :value="toDateInput(tab.customTime?.[0] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                  @change="onFromDate"
+                  size="small"
+                  value-format="yyyy-MM-dd"
+                  :formatted-value="toDateInput(tab.customTime?.[0] ?? null) || null"
+                  :to="false"
+                  class="min-w-0 flex-1"
+                  @update:formatted-value="(v: string | null) => onFromDate(v ?? '')"
                 />
                 <span class="text-fg-muted">~</span>
-                <input
+                <NDatePicker
                   type="date"
-                  :value="toDateInput(tab.customTime?.[1] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                  @change="onToDate"
+                  size="small"
+                  value-format="yyyy-MM-dd"
+                  :formatted-value="toDateInput(tab.customTime?.[1] ?? null) || null"
+                  :to="false"
+                  class="min-w-0 flex-1"
+                  @update:formatted-value="(v: string | null) => onToDate(v ?? '')"
                 />
               </div>
-              <button
+              <NButton
                 v-if="tab.customTime"
-                type="button"
                 class="mx-2 mt-0.5 text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
                 @click="clearCustomTime"
               >
                 清除自定义区间
-              </button>
+              </NButton>
             </div>
           </template>
         </DimensionChip>
@@ -437,22 +439,20 @@ defineExpose({ openTagFilter })
               />
               <div class="my-1 border-t border-line-subtle" />
               <div class="flex items-center gap-1 px-2 py-1">
-                <input
-                  type="number"
-                  min="0"
+                <NInputNumber
+                  :min="0"
                   :value="minKb"
                   placeholder="最小 KB"
                   class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                  @input="onMinKb"
+                  @update:value="onMinKb"
                 />
                 <span class="text-fg-muted">~</span>
-                <input
-                  type="number"
-                  min="0"
+                <NInputNumber
+                  :min="0"
                   :value="maxKb"
                   placeholder="最大 KB"
                   class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                  @input="onMaxKb"
+                  @update:value="onMaxKb"
                 />
               </div>
             </div>
@@ -496,9 +496,8 @@ defineExpose({ openTagFilter })
         >
           <template #panel>
             <div class="flex w-52 flex-col gap-1 p-2">
-              <input
-                v-model="tab.noteKeyword"
-                type="text"
+              <NInput
+                v-model:value="tab.noteKeyword"
                 placeholder="描述包含…"
                 class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
               />
@@ -506,17 +505,16 @@ defineExpose({ openTagFilter })
                 class="flex cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary"
                 title="开：描述与关键词完全一致才算命中（Eagle「完全相等」）"
               >
-                <input v-model="tab.noteKeywordExact" type="checkbox" class="accent-brand-500" />
+                <NCheckbox v-model:checked="tab.noteKeywordExact" />
                 完全相等
               </label>
-              <button
+              <NButton
                 v-if="tab.noteKeyword"
-                type="button"
                 class="text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
                 @click="clearNoteKeyword"
               >
                 清除
-              </button>
+              </NButton>
             </div>
           </template>
         </DimensionChip>
@@ -562,9 +560,8 @@ defineExpose({ openTagFilter })
         >
           <template #panel>
             <div class="flex w-52 flex-col gap-1 p-2">
-              <input
-                v-model="tab.urlKeyword"
-                type="text"
+              <NInput
+                v-model:value="tab.urlKeyword"
                 placeholder="来源 URL 包含…"
                 class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
               />
@@ -572,17 +569,16 @@ defineExpose({ openTagFilter })
                 class="flex cursor-pointer items-center gap-1.5 text-[11px] text-fg-secondary"
                 title="开：URL 与关键词完全一致才算命中（Eagle「完全相等」）"
               >
-                <input v-model="tab.urlKeywordExact" type="checkbox" class="accent-brand-500" />
+                <NCheckbox v-model:checked="tab.urlKeywordExact" />
                 完全相等
               </label>
-              <button
+              <NButton
                 v-if="tab.urlKeyword"
-                type="button"
                 class="text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
                 @click="clearUrlKeyword"
               >
                 清除
-              </button>
+              </NButton>
             </div>
           </template>
         </DimensionChip>
@@ -596,7 +592,7 @@ defineExpose({ openTagFilter })
           :active="!!tab.modifiedTimeRange"
         >
           <template #panel="{ close }">
-            <div class="flex w-52 flex-col py-1">
+            <div class="flex w-72 flex-col py-1">
               <OptionRow
                 :selected="!tab.modifiedTimeRange"
                 label="全部修改时间"
@@ -612,18 +608,24 @@ defineExpose({ openTagFilter })
               />
               <div class="my-1 border-t border-line-subtle" />
               <div class="flex items-center gap-1 px-2 py-1">
-                <input
+                <NDatePicker
                   type="date"
-                  :value="toDateInput(tab.modifiedTimeRange?.[0] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                  @change="onModFrom"
+                  size="small"
+                  value-format="yyyy-MM-dd"
+                  :formatted-value="toDateInput(tab.modifiedTimeRange?.[0] ?? null) || null"
+                  :to="false"
+                  class="min-w-0 flex-1"
+                  @update:formatted-value="(v: string | null) => onModFrom(v ?? '')"
                 />
                 <span class="text-fg-muted">~</span>
-                <input
+                <NDatePicker
                   type="date"
-                  :value="toDateInput(tab.modifiedTimeRange?.[1] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
-                  @change="onModTo"
+                  size="small"
+                  value-format="yyyy-MM-dd"
+                  :formatted-value="toDateInput(tab.modifiedTimeRange?.[1] ?? null) || null"
+                  :to="false"
+                  class="min-w-0 flex-1"
+                  @update:formatted-value="(v: string | null) => onModTo(v ?? '')"
                 />
               </div>
             </div>
@@ -632,9 +634,8 @@ defineExpose({ openTagFilter })
 
         <!-- AI 维度：动作 chip（触发搜索模式，无取值面板）。
              激活态 = semantic.enabled 单例（TitleBar 语义开关同一状态源），翻档联动重跑查询 -->
-        <button
+        <NButton
           v-else-if="dimId === 'aiSemantic'"
-          type="button"
           class="flex h-6 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors duration-fast"
           :class="
             semanticEnabled
@@ -650,10 +651,9 @@ defineExpose({ openTagFilter })
             class="rounded-sm bg-brand-500/15 px-0.5 text-[9px] leading-3 text-brand-600 dark:text-brand-400"
             >AI</span
           >
-        </button>
-        <button
+        </NButton>
+        <NButton
           v-else-if="dimId === 'aiImage'"
-          type="button"
           class="flex h-6 items-center gap-1 rounded-sm border border-transparent px-1.5 text-[11px] text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
           title="以图找图（选择外部图片，搜索引擎搜图）"
           @click="actions.reverseImageSearch()"
@@ -664,7 +664,7 @@ defineExpose({ openTagFilter })
             class="rounded-sm bg-brand-500/15 px-0.5 text-[9px] leading-3 text-brand-600 dark:text-brand-400"
             >AI</span
           >
-        </button>
+        </NButton>
       </template>
 
       <!-- 「＋」维度池弹层（DimensionPoolPopover，与 TitleBar 漏斗同源） -->
@@ -675,29 +675,27 @@ defineExpose({ openTagFilter })
         @reorder="onReorder"
       >
         <template #default="{ toggle }">
-          <button
-            type="button"
+          <NButton
             class="flex h-6 items-center gap-1 rounded-sm border border-line-default px-1.5 text-[11px] text-fg-secondary transition-colors duration-fast hover:border-brand-400"
             title="添加筛选维度"
             @click="toggle"
           >
             <AppIcon icon="ic-filter-add" :size="13" />
-          </button>
+          </NButton>
         </template>
       </DimensionPoolPopover>
 
       <!-- 未固定但已激活的维度 → 可清除 chips -->
-      <button
+      <NButton
         v-for="id in unpinnedActive"
         :key="`active-${id}`"
-        type="button"
         class="flex h-6 items-center gap-1 rounded-full border border-brand-500 bg-brand-500/10 px-2 text-[11px] text-brand-600 dark:text-brand-400"
         :title="`${DIMENSION_LABEL[id]}筛选生效，点击清除`"
         @click="clearDim(id)"
       >
         {{ DIMENSION_LABEL[id] }}
         <AppIcon icon="ic-modal-close" :size="11" />
-      </button>
+      </NButton>
     </template>
 
     <div class="min-w-2 flex-1" />
@@ -716,16 +714,14 @@ defineExpose({ openTagFilter })
 
     <!-- ── 生效态行尾动作（Eagle：保存筛选 / 锁定筛选 / 清除全部） ── -->
     <template v-if="showKindChips && (hasFilters || tabs.filterLocked)">
-      <button
-        type="button"
+      <NButton
         class="flex h-6 items-center rounded-sm px-1.5 text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
         title="保存当前筛选为智能文件夹"
         @click="saveAsSmartAlbum"
       >
         <AppIcon icon="ic-filter-saved" :size="14" />
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="flex h-6 items-center rounded-sm px-1.5 transition-colors duration-fast hover:bg-surface-hover"
         :class="
           tabs.filterLocked
@@ -736,16 +732,15 @@ defineExpose({ openTagFilter })
         @click="tabs.toggleFilterLock()"
       >
         <AppIcon icon="ic-filter-lock" :size="14" />
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="hasFilters"
-        type="button"
         class="flex h-6 items-center rounded-sm px-1.5 text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-danger"
         title="清除全部筛选"
         @click="tabs.clearDimensionFilters()"
       >
         <AppIcon icon="ic-filter-reset" :size="14" />
-      </button>
+      </NButton>
     </template>
   </div>
 </template>

@@ -8,34 +8,32 @@
       {{ fileName ? `${fileName} · ` : '' }}{{ filePath }}
     </p>
     <div class="mt-3 flex flex-wrap gap-2">
-      <button
-        type="button"
+      <NButton
         class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
         @click="openWithSystem"
       >
         用系统应用打开
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
         @click="copyPath"
       >
         复制路径
-      </button>
-      <button
+      </NButton>
+      <NButton
         v-if="onRetry"
-        type="button"
         class="rounded-md border border-line-default px-2.5 py-1 text-xs text-fg-secondary hover:bg-surface-hover disabled:opacity-50"
         :disabled="retrying"
         @click="retry"
       >
         {{ retrying ? '处理中…' : retryLabel }}
-      </button>
+      </NButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
 

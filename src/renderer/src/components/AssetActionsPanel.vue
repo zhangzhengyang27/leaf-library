@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton } from 'naive-ui'
+import { NButton, NInput, NSelect } from 'naive-ui'
 /**
  * AssetActionsPanel · 素材动作宏面板（与 ActionsModal 共用，可内嵌工具箱）
  *
@@ -134,9 +134,8 @@ async function run(m: AssetMacro): Promise<void> {
 <template>
   <!-- 编辑态 -->
   <div v-if="editing" class="space-y-3">
-    <input
-      v-model="nameDraft"
-      type="text"
+    <NInput
+      v-model:value="nameDraft"
       placeholder="动作名称"
       class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-sm text-fg-primary focus:border-brand-500 focus:outline-none"
     />
@@ -153,70 +152,66 @@ async function run(m: AssetMacro): Promise<void> {
       >
         <span class="shrink-0 text-[10px] text-fg-muted" title="拖拽排序">⋮⋮</span>
         <span class="w-28 shrink-0 text-[11px] text-fg-secondary">{{ STEP_LABELS[s.type] }}</span>
-        <input
+        <NInput
           v-if="s.type === 'rename'"
-          v-model="s.pattern"
-          type="text"
+          v-model:value="s.pattern"
           placeholder="模式，{n} 为序号"
           class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
         />
-        <input
+        <NInput
           v-else-if="s.type === 'addTags'"
-          v-model="s.tags"
-          type="text"
+          v-model:value="s.tags"
           placeholder="标签，逗号分隔"
           class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
         />
-        <input
+        <NInput
           v-else-if="s.type === 'description'"
-          v-model="s.text"
-          type="text"
+          v-model:value="s.text"
           placeholder="备注文本"
           class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
         />
-        <input
+        <NInput
           v-else-if="s.type === 'aiRename'"
-          v-model="s.instruction"
-          type="text"
+          v-model:value="s.instruction"
           placeholder="命名要求，如：项目名-序号"
           class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1.5 text-[11px] text-fg-primary focus:outline-none"
         />
-        <select
+        <NSelect
           v-else-if="s.type === 'rating'"
-          v-model.number="s.value"
-          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1 text-[11px] text-fg-primary focus:outline-none"
-        >
-          <option v-for="r in 5" :key="r" :value="r">{{ r }} 星</option>
-        </select>
-        <select
+          v-model:value="s.value"
+          size="small"
+          :options="[1, 2, 3, 4, 5].map((r) => ({ label: r + ' 星', value: r }))"
+          class="flex-1"
+        />
+        <NSelect
           v-else-if="s.type === 'moveToFolder'"
-          v-model="s.folderId"
-          class="h-6 flex-1 rounded-sm border border-line-default bg-surface-1 px-1 text-[11px] text-fg-primary focus:outline-none"
-        >
-          <option v-for="f in data.folders.value" :key="f.id" :value="f.id">{{ f.name }}</option>
-        </select>
+          v-model:value="s.folderId"
+          size="small"
+          :options="data.folders.value.map((f) => ({ label: f.name, value: f.id }))"
+          class="flex-1"
+        />
         <span v-else class="flex-1 text-[11px] text-fg-muted">无需参数</span>
-        <button
-          type="button"
+        <NButton
           class="shrink-0 text-fg-muted hover:text-danger"
           aria-label="删除步骤"
           @click="stepsDraft.splice(i, 1)"
         >
           <AppIcon icon="ic-modal-close" :size="12" />
-        </button>
+        </NButton>
       </div>
-      <select
-        class="h-7 w-full rounded-md border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-secondary focus:outline-none"
-        value=""
+      <NSelect
+        size="small"
+        :value="null"
+        placeholder="+ 添加步骤…"
         aria-label="添加步骤"
-        @change="
-          addStep(($event.target as HTMLSelectElement).value as MacroStep['type'])
-          ;($event.target as HTMLSelectElement).value = ''
+        :options="
+          (Object.keys(STEP_LABELS) as MacroStep['type'][]).map((t) => ({
+            label: STEP_LABELS[t],
+            value: t
+          }))
         "
-      >
-        <option value="" disabled>+ 添加步骤…</option>
-        <option v-for="(label, t) in STEP_LABELS" :key="t" :value="t">{{ label }}</option>
-      </select>
+        @update:value="(v: MacroStep['type']) => addStep(v)"
+      />
     </div>
     <div class="flex justify-end gap-2">
       <NButton quaternary @click="editing = null">取消</NButton>
@@ -251,30 +246,27 @@ async function run(m: AssetMacro): Promise<void> {
         <NButton size="small" :disabled="selectedIds.length === 0" @click="run(m)">
           运行{{ selectedIds.length ? `(${selectedIds.length})` : '' }}
         </NButton>
-        <button
-          type="button"
+        <NButton
           class="shrink-0 text-[10px] text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"
           title="克隆"
           @click="cloneMacro(m)"
         >
           克隆
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           class="shrink-0 text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"
           title="编辑"
           @click="startEdit(m)"
         >
           <AppIcon icon="context-menu/ic-rename" :size="13" />
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           class="shrink-0 text-fg-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
           title="删除"
           @click="remove(m.id)"
         >
           <AppIcon icon="context-menu/ic-file-delete-permanently" :size="13" />
-        </button>
+        </NButton>
       </div>
       <NButton quaternary class="w-full" @click="startCreate">+ 新建动作</NButton>
     </div>

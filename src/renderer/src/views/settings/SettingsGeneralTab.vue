@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { NButton, NSwitch, NProgress } from 'naive-ui'
+import {
+  NButton,
+  NSwitch,
+  NProgress,
+  NInputNumber,
+  NCheckbox,
+  NInput,
+  NRadio,
+  NRadioGroup,
+  NSelect
+} from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import { SUPPORTED_LOCALES } from '@renderer/i18n'
@@ -86,30 +96,27 @@ const {
       第一次使用？先看这三项；其余设置都可以保持默认。
     </p>
     <div class="grid grid-cols-3 gap-2">
-      <button
-        type="button"
+      <NButton
         class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
         @click="gotoTab('autoimport')"
       >
         <span class="block text-[11px] font-medium text-fg-primary">导入与监控</span>
         <span class="mt-0.5 block text-[10px] text-fg-muted">自动导入文件夹</span>
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
         @click="gotoTab('ai')"
       >
         <span class="block text-[11px] font-medium text-fg-primary">AI 与语义搜索</span>
         <span class="mt-0.5 block text-[10px] text-fg-muted">模型 / 自动打标</span>
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="rounded-lg border border-line-subtle bg-surface-1 px-3 py-2.5 text-left transition-colors duration-fast hover:border-line-strong hover:bg-surface-hover"
         @click="gotoAnchor('general', 'settings-backup')"
       >
         <span class="block text-[11px] font-medium text-fg-primary">自动备份</span>
         <span class="mt-0.5 block text-[10px] text-fg-muted">数据库定期备份</span>
-      </button>
+      </NButton>
     </div>
   </section>
 
@@ -118,10 +125,9 @@ const {
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">主题</span>
       <div class="flex items-center gap-2.5">
-        <button
+        <NButton
           v-for="sw in themeSwatches"
           :key="sw.id"
-          type="button"
           class="size-[22px] rounded-md border transition-shadow duration-fast"
           :class="
             theme === sw.id
@@ -137,15 +143,13 @@ const {
     </div>
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">{{ t('settings.language') }}</span>
-      <select
-        v-model="locale"
+      <NSelect
+        v-model:value="locale"
+        size="small"
         :title="t('settings.languageHint')"
-        class="h-7 w-32 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary"
-      >
-        <option v-for="l in SUPPORTED_LOCALES" :key="l.code" :value="l.code">
-          {{ t(l.labelKey) }}
-        </option>
-      </select>
+        :options="SUPPORTED_LOCALES.map((l) => ({ label: t(l.labelKey), value: l.code }))"
+        class="w-32"
+      />
     </div>
   </section>
 
@@ -153,14 +157,21 @@ const {
     <h3 class="mb-3 text-xs font-medium text-fg-primary">更新</h3>
     <div class="mb-2 flex items-center gap-2">
       <span class="text-xs text-fg-secondary">更新通道</span>
-      <select
-        v-model="updateChannel"
-        class="h-7 rounded-md border border-line-default bg-surface-0 px-2 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
-        @change="onSetUpdateChannel"
-      >
-        <option value="stable">稳定版</option>
-        <option value="beta">测试版（含 prerelease）</option>
-      </select>
+      <NSelect
+        :value="updateChannel"
+        size="small"
+        :options="[
+          { label: '稳定版', value: 'stable' },
+          { label: '测试版（含 prerelease）', value: 'beta' }
+        ]"
+        class="w-44"
+        @update:value="
+          (v: string) => {
+            updateChannel = v as 'stable' | 'beta'
+            onSetUpdateChannel()
+          }
+        "
+      />
     </div>
     <div class="flex items-center justify-between gap-4 py-1.5">
       <div class="min-w-0">
@@ -253,22 +264,18 @@ const {
       数据库用一致性快照导出并做 integrity_check；迁移完成后需手动确认再重启切换， 原库不会被删除。
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
-      <input
+      <NInput
         :value="migrationTarget"
         readonly
         placeholder="尚未选择目标文件夹"
-        class="h-8 min-w-56 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+        class="min-w-56 flex-1"
       />
       <NButton size="small" :disabled="migrationBusy" @click="pickMigrationTarget">
         选择文件夹…
       </NButton>
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2">
-      <input
-        v-model="migrationName"
-        placeholder="新库名称"
-        class="h-8 w-52 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-      />
+      <NInput v-model:value="migrationName" placeholder="新库名称" class="w-52" />
       <NButton size="small" :loading="migrationBusy" @click="runMigration"> 开始迁移 </NButton>
       <NButton v-if="migratedLibraryId" size="small" @click="switchToMigrated">
         切换并重启
@@ -308,15 +315,13 @@ const {
       超过保留期的回收站素材会在下次启动/修改设置时自动清理（库内副本字节一起删）。
       默认永久保留；清理前可随时恢复。
     </p>
-    <select
+    <NSelect
       :value="trashRetentionDays"
-      class="mt-3 h-8 w-full max-w-48 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-      @change="setTrashRetention(Number(($event.target as HTMLSelectElement).value))"
-    >
-      <option v-for="opt in TRASH_RETENTION_OPTIONS" :key="opt.value" :value="opt.value">
-        {{ opt.label }}
-      </option>
-    </select>
+      size="small"
+      :options="TRASH_RETENTION_OPTIONS"
+      class="mt-3 w-full max-w-48"
+      @update:value="(v: number) => setTrashRetention(v)"
+    />
   </section>
 
   <!-- F16：库定时备份 -->
@@ -339,10 +344,9 @@ const {
     <template v-if="backupCfg?.enabled">
       <div class="mt-3 flex items-center gap-2">
         <span class="text-xs text-fg-muted">备份频率</span>
-        <button
+        <NButton
           v-for="d in [1, 7, 30]"
           :key="d"
-          type="button"
           class="rounded-md border px-2.5 py-1 text-xs transition-colors"
           :class="
             backupCfg.intervalDays === d
@@ -352,13 +356,12 @@ const {
           @click="setBackupInterval(d)"
         >
           {{ d === 1 ? '每天' : d === 7 ? '每周' : '每月' }}
-        </button>
+        </NButton>
         <span class="ml-2 text-xs text-fg-muted">保留</span>
-        <input
-          v-model.number="backupKeep"
-          type="number"
-          min="1"
-          max="100"
+        <NInputNumber
+          v-model:value="backupKeep"
+          :min="1"
+          :max="100"
           class="h-7 w-16 px-2 text-xs rounded-md border border-line-default bg-surface-1 text-fg-primary"
           @change="setBackupKeep"
         />
@@ -461,21 +464,17 @@ const {
       <NButton size="small" :loading="eagleBusy === 'pack'" @click="onImportEagle(true)">
         导入 eaglepack…
       </NButton>
-      <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-        <input v-model="eagleConflict" type="radio" value="skip" />
-        重复跳过
-      </label>
-      <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-        <input v-model="eagleConflict" type="radio" value="update" />
-        重复项回填元数据
-      </label>
+      <NRadioGroup v-model:value="eagleConflict" size="small">
+        <NRadio value="skip">重复跳过</NRadio>
+        <NRadio value="update">重复项回填元数据</NRadio>
+      </NRadioGroup>
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2">
       <NButton size="small" :loading="eagleBusy === 'export'" @click="onExportEagle">
         导出 eaglepack…
       </NButton>
       <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
-        <input v-model="eagleIncludeOriginals" type="checkbox" />
+        <NCheckbox v-model:checked="eagleIncludeOriginals" />
         打包原图（关闭则只出清单，体积小、不可直接回导）
       </label>
     </div>

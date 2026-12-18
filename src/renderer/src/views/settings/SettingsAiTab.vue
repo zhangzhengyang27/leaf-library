@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NSwitch, NTag } from 'naive-ui'
+import { NButton, NSwitch, NTag, NInput, NInputNumber, NCheckbox, NSelect } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 const props = defineProps<{ ctx: SettingsCtx }>()
@@ -111,8 +111,11 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">文字识别（OCR）</h3>
-      <NSwitch size="small" :value="ocrStatus?.enabled ?? false"
-        aria-label="文字识别" @update:value="toggleOcr"
+      <NSwitch
+        size="small"
+        :value="ocrStatus?.enabled ?? false"
+        aria-label="文字识别"
+        @update:value="toggleOcr"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -121,10 +124,9 @@ const {
     <div v-if="ocrStatus?.enabled" class="mt-3">
       <div class="mb-1 text-[10px] text-fg-muted">识别语言</div>
       <div class="flex flex-wrap gap-1.5">
-        <button
+        <NButton
           v-for="lang in OCR_LANGUAGE_OPTIONS"
           :key="lang.id"
-          type="button"
           class="rounded-full border px-2 py-0.5 text-[10px] transition"
           :class="
             ocrStatus.languages.includes(lang.id)
@@ -135,20 +137,22 @@ const {
           @click="toggleOcrLanguage(lang.id)"
         >
           {{ lang.label }}
-        </button>
+        </NButton>
       </div>
       <label class="mt-2 flex items-center gap-2 text-[10px] text-fg-muted">
         低置信提示阈值
-        <select
-          class="rounded border border-line-subtle bg-surface-1 px-1.5 py-0.5 text-[10px] text-fg-secondary"
+        <NSelect
+          size="tiny"
           :value="ocrStatus.minConfidence"
-          @change="changeOcrMinConfidence"
-        >
-          <option :value="0">不提示</option>
-          <option :value="40">40%</option>
-          <option :value="60">60%</option>
-          <option :value="80">80%</option>
-        </select>
+          :options="[
+            { label: '不提示', value: 0 },
+            { label: '40%', value: 40 },
+            { label: '60%', value: 60 },
+            { label: '80%', value: 80 }
+          ]"
+          class="w-24"
+          @update:value="(v: number) => changeOcrMinConfidence(v)"
+        />
         <span>低于阈值时检查器标“建议核对”</span>
       </label>
     </div>
@@ -157,17 +161,18 @@ const {
       class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"
     >
       <span>待识别 {{ ocrStatus.pendingTotal }} 张</span>
-      <NButton size="small" :loading="ocrBusy" @click="runOcrAll">
-        识别全部缺失
-      </NButton>
+      <NButton size="small" :loading="ocrBusy" @click="runOcrAll"> 识别全部缺失 </NButton>
     </div>
   </section>
   <!-- 文档正文抽取：与 OCR 同一套队列语义（后台低优先级、缺失可批量补） -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">文档正文抽取</h3>
-      <NSwitch size="small" :value="docTextStatus?.enabled ?? false"
-        aria-label="文档正文抽取" @update:value="toggleDocText"
+      <NSwitch
+        size="small"
+        :value="docTextStatus?.enabled ?? false"
+        aria-label="文档正文抽取"
+        @update:value="toggleDocText"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -180,9 +185,7 @@ const {
       class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"
     >
       <span>待抽取 {{ docTextStatus.pendingTotal }} 个</span>
-      <NButton size="small" :loading="docTextBusy" @click="runDocTextAll">
-        抽取全部缺失
-      </NButton>
+      <NButton size="small" :loading="docTextBusy" @click="runDocTextAll"> 抽取全部缺失 </NButton>
     </div>
   </section>
 
@@ -223,17 +226,17 @@ const {
         <span>读不到向量服务状态（主进程未就绪？）</span>
       </template>
       <template v-else>
-        <button
+        <NButton
           v-if="!vecStatus.ready"
-          type="button"
           class="rounded bg-brand-500 px-2 py-1 text-[11px] text-white disabled:opacity-50"
           :disabled="vecBusy === 'download'"
           @click="downloadVectorModel"
         >
           {{ vecBusy === 'download' ? '下载中…' : '下载模型' }}
-        </button>
+        </NButton>
         <template v-else>
-          <NButton size="small"
+          <NButton
+            size="small"
             :loading="vecBusy === 'index'"
             :disabled="vecStatus.pending === 0"
             @click="startIndex(false)"
@@ -254,15 +257,14 @@ const {
           </template>
         </span>
         <span v-else>模型文件 {{ vecMb(vecStatus.bytesOnDisk) }} MB</span>
-        <button
-          type="button"
+        <NButton
           class="text-[11px] text-fg-muted underline disabled:opacity-0"
           :disabled="!vecStatus.lastError"
           :title="vecStatus.lastError ?? ''"
           @click="loadVectorStatus"
         >
           {{ vecStatus.lastError ? `上次失败：${vecStatus.lastError}` : '' }}
-        </button>
+        </NButton>
       </template>
     </div>
   </section>
@@ -280,10 +282,9 @@ const {
       经系统密钥环加密存本机，界面拿不到明文。每个 provider 单独保存端点、模型、单价与 Key。
     </p>
     <div class="mt-3 flex flex-wrap gap-1.5">
-      <button
+      <NButton
         v-for="p in aiCfg?.textProviders ?? []"
         :key="p.provider"
-        type="button"
         class="rounded-md border px-2 py-1 text-[11px] transition-colors"
         :class="
           textProvider === p.provider
@@ -294,74 +295,71 @@ const {
       >
         {{ p.label }}
         <span v-if="p.keyConfigured && p.requiresKey" class="ml-0.5">✓</span>
-      </button>
+      </NButton>
     </div>
     <div class="mt-3 grid gap-2 md:grid-cols-2">
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">端点（OpenAI 兼容）</span>
-        <input
-          v-model="textEndpointInput"
-          type="text"
-          autocomplete="off"
+        <NInput
+          v-model:value="textEndpointInput"
           class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          :input-props="{ autocomplete: 'off' }"
         />
       </label>
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">模型名</span>
-        <input
-          v-model="textModelInput"
-          type="text"
-          autocomplete="off"
+        <NInput
+          v-model:value="textModelInput"
           class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          :input-props="{ autocomplete: 'off' }"
         />
       </label>
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">输入价 ¥/百万 token</span>
-        <input
-          v-model.number="textPriceIn"
-          type="number"
-          min="0"
-          step="0.01"
+        <NInputNumber
+          v-model:value="textPriceIn"
+          :min="0"
+          :step="0.01"
           class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
         />
       </label>
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">输出价 ¥/百万 token</span>
-        <input
-          v-model.number="textPriceOut"
-          type="number"
-          min="0"
-          step="0.01"
+        <NInputNumber
+          v-model:value="textPriceOut"
+          :min="0"
+          :step="0.01"
           class="h-8 w-full rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
         />
       </label>
     </div>
     <div class="mt-2 flex items-center gap-2">
       <NButton size="small" :loading="textProviderBusy" @click="onSaveTextProvider"
-        >保存 provider 配置</NButton>
+        >保存 provider 配置</NButton
+      >
       <span class="text-[10px] text-fg-tertiary">
         {{ aiCfg?.text.requiresKey ? '云端 Key 与端点可分别配置' : '本地 provider 不需要 API Key' }}
       </span>
     </div>
     <div v-if="aiCfg?.text.requiresKey" class="mt-3 flex items-center gap-2">
-      <input
-        v-model="aiKeyInput"
+      <NInput
+        v-model:value="aiKeyInput"
         type="password"
         :placeholder="`${aiCfg?.text.label ?? 'Provider'} API Key`"
-        autocomplete="off"
         class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        :input-props="{ autocomplete: 'off' }"
       />
       <NButton size="small" :loading="aiBusy" :disabled="!aiKeyInput.trim()" @click="onSaveAiKey"
-        >保存 Key</NButton>
+        >保存 Key</NButton
+      >
       <NButton v-if="aiCfg?.text.keyConfigured" size="small" quaternary @click="onClearAiKey"
-        >清除</NButton>
+        >清除</NButton
+      >
     </div>
     <div class="mt-2 flex items-center gap-2">
-      <NButton size="small"
-        :loading="aiBusy"
-        :disabled="!aiCfg?.configured"
-        @click="onTestAi"
-        >测试连接</NButton>
+      <NButton size="small" :loading="aiBusy" :disabled="!aiCfg?.configured" @click="onTestAi"
+        >测试连接</NButton
+      >
       <span v-if="aiTest" class="min-w-0 flex-1 truncate text-[11px] text-fg-tertiary">
         {{ aiTest }}
       </span>
@@ -375,17 +373,24 @@ const {
       控制「AI 摘要与标签」生成的描述如何落库；标签始终按同名复用追加，不受此设置影响。
     </p>
     <div class="mt-3 flex items-center gap-2">
-      <select
-        v-model="descPolicy"
+      <NSelect
+        :value="descPolicy"
         :disabled="descPolicyBusy"
-        class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
-        @change="onSaveDescPolicy"
-      >
-        <option value="empty-only">仅空描述时填入（默认）</option>
-        <option value="overwrite">覆盖已有描述</option>
-        <option value="append">追加到已有描述后</option>
-        <option value="keep">保留描述，不写入</option>
-      </select>
+        size="small"
+        :options="[
+          { label: '仅空描述时填入（默认）', value: 'empty-only' },
+          { label: '覆盖已有描述', value: 'overwrite' },
+          { label: '追加到已有描述后', value: 'append' },
+          { label: '保留描述，不写入', value: 'keep' }
+        ]"
+        class="min-w-0"
+        @update:value="
+          (v: typeof descPolicy) => {
+            descPolicy = v
+            onSaveDescPolicy()
+          }
+        "
+      />
     </div>
   </section>
 
@@ -399,56 +404,55 @@ const {
     <div class="mt-3 grid gap-3 md:grid-cols-2">
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">黑名单（每行/逗号分隔）</span>
-        <textarea
-          v-model="tagBlacklistText"
-          rows="3"
+        <NInput
+          v-model:value="tagBlacklistText"
+          type="textarea"
+          :autosize="{ minRows: 3, maxRows: 8 }"
           placeholder="logo&#10;水印&#10;无关"
-          class="w-full rounded-md border border-line-default bg-surface-0 px-2 py-1.5 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="w-full"
         />
       </label>
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">
           同义词（一行一条「旧名=保留名」）
         </span>
-        <textarea
-          v-model="tagSynonymsText"
-          rows="3"
+        <NInput
+          v-model:value="tagSynonymsText"
+          type="textarea"
+          :autosize="{ minRows: 3, maxRows: 8 }"
           placeholder="猫咪=猫&#10;cat=猫"
-          class="w-full rounded-md border border-line-default bg-surface-0 px-2 py-1.5 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+          class="w-full"
         />
       </label>
     </div>
     <div class="mt-3 flex flex-wrap items-end gap-4">
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">最低置信度（0–1）</span>
-        <input
-          v-model.number="tagMinConfidence"
-          type="number"
-          min="0"
-          max="1"
-          step="0.05"
+        <NInputNumber
+          v-model:value="tagMinConfidence"
+          :min="0"
+          :max="1"
+          :step="0.05"
           class="h-8 w-28 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
         />
       </label>
       <label class="block">
         <span class="mb-1 block text-[11px] text-fg-secondary">每张最多标签数</span>
-        <input
-          v-model.number="tagMaxPerPhoto"
-          type="number"
-          min="1"
-          max="20"
-          step="1"
+        <NInputNumber
+          v-model:value="tagMaxPerPhoto"
+          :min="1"
+          :max="20"
+          :step="1"
           class="h-8 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
         />
       </label>
-      <button
-        type="button"
+      <NButton
         class="h-8 rounded-md bg-brand-500 px-3 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
         :disabled="tagPolicyBusy"
         @click="onSaveTagPolicy"
       >
         {{ tagPolicyBusy ? '保存中…' : '保存标签策略' }}
-      </button>
+      </NButton>
     </div>
     <p class="mt-2 text-[10px] leading-4 text-fg-tertiary">
       模型未返回置信度时按 1 处理；旧模型返回字符串数组仍兼容。置信度过滤只在模型
@@ -489,22 +493,20 @@ const {
     </p>
     <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
       <span class="text-xs text-fg-secondary">模型名</span>
-      <input
-        v-model="visionModelInput"
-        type="text"
+      <NInput
+        v-model:value="visionModelInput"
         placeholder="默认 deepseek-4.1（留空 = 未配置视觉）"
-        autocomplete="off"
         class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        :input-props="{ autocomplete: 'off' }"
       />
     </div>
     <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
       <span class="text-xs text-fg-secondary">端点</span>
-      <input
-        v-model="visionEndpointInput"
-        type="text"
+      <NInput
+        v-model:value="visionEndpointInput"
         placeholder="留空用 DeepSeek 主端点；托管平台填 base URL（如 https://api.siliconflow.cn/v1）"
-        autocomplete="off"
         class="h-8 min-w-0 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
+        :input-props="{ autocomplete: 'off' }"
       />
     </div>
     <p class="col-start-2 text-[11px] leading-relaxed text-fg-tertiary">
@@ -513,11 +515,13 @@ const {
     </p>
     <div class="mt-2 flex items-center gap-2">
       <NButton size="small" :loading="visionBusy" @click="onSaveVision">保存</NButton>
-      <NButton size="small"
+      <NButton
+        size="small"
         :loading="visionBusy"
         :disabled="!aiCfg?.vision.configured"
         @click="onTestVision"
-        >测试连接</NButton>
+        >测试连接</NButton
+      >
       <span v-if="visionTest" class="min-w-0 flex-1 truncate text-[11px] text-fg-tertiary">
         {{ visionTest }}
       </span>
@@ -528,7 +532,9 @@ const {
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">调用统计</h3>
       <NTag type="default" size="small">{{ aiUsage?.calls ?? 0 }} 次</NTag>
-      <NTag v-if="aiUsage?.failures" type="warning" size="small"> 失败 {{ aiUsage.failures }} </NTag>
+      <NTag v-if="aiUsage?.failures" type="warning" size="small">
+        失败 {{ aiUsage.failures }}
+      </NTag>
       <NTag v-if="aiUsage?.budgetExceeded" type="warning" size="small">预算已用完</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -609,23 +615,21 @@ const {
           <div class="mt-1 text-[10px] text-fg-tertiary">
             当前文本模型：{{ aiCfg?.text.label ?? 'DeepSeek' }} ·
             {{ aiCfg?.text.model ?? 'deepseek-chat' }}
-            <button
+            <NButton
               v-if="aiCfg?.text.kind === 'local'"
-              type="button"
               class="ml-1 text-brand-600 hover:underline"
               @click="onUseDeepSeekText"
             >
               切回 DeepSeek
-            </button>
+            </NButton>
           </div>
           <label
             v-if="textProvider !== 'deepseek'"
             class="mt-1 flex items-center gap-1.5 text-[10px] text-fg-tertiary"
           >
-            <input
-              type="checkbox"
+            <NCheckbox
               :checked="textFallback"
-              @change="onToggleTextFallback(($event.target as HTMLInputElement).checked)"
+              @update:checked="(v: boolean) => onToggleTextFallback(v)"
             />
             本地失败时回退 DeepSeek（会产生远程费用）
           </label>
@@ -645,30 +649,27 @@ const {
             {{ p.models.length ? p.models.slice(0, 3).join('、') : '无模型' }}
           </span>
           <span class="flex shrink-0 items-center gap-2">
-            <button
+            <NButton
               v-if="p.id === 'ollama'"
-              type="button"
               class="text-brand-600 hover:underline disabled:opacity-50"
               :disabled="pullingLocalModel"
               @click="onPullLocalModel"
             >
               {{ pullingLocalModel ? '拉取中…' : '拉取推荐模型' }}
-            </button>
-            <button
-              type="button"
+            </NButton>
+            <NButton
               class="text-brand-600 hover:underline"
               @click="visionEndpointInput = p.endpoint"
             >
               填入视觉 endpoint
-            </button>
-            <button
+            </NButton>
+            <NButton
               v-if="p.models.length"
-              type="button"
               class="text-brand-600 hover:underline"
               @click="onUseLocalText(p)"
             >
               设为文本模型
-            </button>
+            </NButton>
           </span>
         </div>
       </div>
@@ -685,11 +686,10 @@ const {
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
       <span>预算上限 ¥</span>
-      <input
-        v-model.number="aiBudget"
-        type="number"
-        min="0"
-        step="1"
+      <NInputNumber
+        v-model:value="aiBudget"
+        :min="0"
+        :step="1"
         class="h-7 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
       <NButton size="small" :loading="usageBusy" @click="onSaveAiBudget">保存预算</NButton>
@@ -697,26 +697,22 @@ const {
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
       <span>输入价 ¥/百万 token</span>
-      <input
-        v-model.number="priceIn"
-        type="number"
-        min="0"
-        step="0.01"
+      <NInputNumber
+        v-model:value="priceIn"
+        :min="0"
+        :step="0.01"
         class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
       <span>输出价 ¥/百万 token</span>
-      <input
-        v-model.number="priceOut"
-        type="number"
-        min="0"
-        step="0.01"
+      <NInputNumber
+        v-model:value="priceOut"
+        :min="0"
+        :step="0.01"
         class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
       <NButton size="small" :loading="usageBusy" @click="onSaveAiPricing">保存单价</NButton>
-      <NButton size="small" :loading="usageBusy" @click="loadAiUsage"
-        >刷新</NButton>
-      <NButton size="small" :loading="usageBusy" @click="onClearAiUsage"
-        >清空记录</NButton>
+      <NButton size="small" :loading="usageBusy" @click="loadAiUsage">刷新</NButton>
+      <NButton size="small" :loading="usageBusy" @click="onClearAiUsage">清空记录</NButton>
     </div>
     <div v-if="aiUsage?.recent.length" class="mt-3 flex flex-col gap-1">
       <div

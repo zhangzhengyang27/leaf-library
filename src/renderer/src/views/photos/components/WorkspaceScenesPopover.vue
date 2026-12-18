@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * A-07 · 工作区场景 popover：保存当前「视图 + 布局 + 排序 + 筛选」，
  * 或一键应用/删除已存场景。与「筛选预设」并排，但语义是完整工作现场。
@@ -97,8 +98,7 @@ onBeforeUnmount(close)
 
 <template>
   <div ref="rootEl" class="relative">
-    <button
-      type="button"
+    <NButton
       class="flex size-6 items-center justify-center rounded text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary"
       :class="open ? 'bg-surface-hover text-fg-primary' : ''"
       title="工作区场景"
@@ -106,28 +106,26 @@ onBeforeUnmount(close)
       @click="toggleOpen"
     >
       <AppIcon icon="ic_clock" :size="14" />
-    </button>
+    </NButton>
 
     <div
       v-if="open"
       class="absolute right-0 top-7 z-50 w-80 rounded-lg border border-line-default bg-surface-3 p-2 shadow-lg"
     >
       <div class="flex items-center gap-1.5">
-        <input
-          v-model="nameInput"
-          type="text"
+        <NInput
+          v-model:value="nameInput"
           placeholder="把当前工作现场存为场景…"
           class="min-w-0 flex-1 rounded border border-line-default bg-surface-1 px-2 py-1 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
           @keydown.enter.prevent="saveCurrent"
         />
-        <button
-          type="button"
+        <NButton
           class="shrink-0 rounded bg-brand-500 px-2 py-1 text-xs text-white disabled:opacity-40"
           :disabled="!nameInput.trim()"
           @click="saveCurrent"
         >
           保存
-        </button>
+        </NButton>
       </div>
       <p v-if="error" class="mt-1 text-[10px] text-danger-500">{{ error }}</p>
 
@@ -141,21 +139,20 @@ onBeforeUnmount(close)
           :key="s.id"
           class="group flex items-start gap-2 rounded-md px-1.5 py-1.5 hover:bg-surface-hover"
         >
-          <button type="button" class="min-w-0 flex-1 text-left" @click="apply(s)">
+          <NButton class="min-w-0 flex-1 text-left" @click="apply(s)">
             <span class="block truncate text-xs text-fg-primary">{{ s.name }}</span>
             <span class="mt-0.5 block truncate text-[10px] text-fg-muted">
               {{ summarizeScene(s) }}
             </span>
-          </button>
-          <button
-            type="button"
+          </NButton>
+          <NButton
             class="mt-0.5 shrink-0 rounded p-0.5 text-fg-muted opacity-0 hover:text-danger-500 group-hover:opacity-100"
             title="删除场景"
             aria-label="删除场景"
             @click.stop="drop(s.id)"
           >
             <AppIcon icon="ic_trashbin" :size="12" />
-          </button>
+          </NButton>
         </li>
       </ul>
     </div>

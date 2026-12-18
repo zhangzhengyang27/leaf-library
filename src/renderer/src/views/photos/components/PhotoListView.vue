@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * PhotoListView · 列表布局（D-008 新增，补 Eagle 差距 #11）
  *
@@ -6,6 +7,7 @@
  * 拖拽、键盘高亮；行 = 缩略图 + 名称 + 类型 + 尺寸/大小 + 日期 + 评分。
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import type { InputHTMLAttributes } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import EmptyState from '@components/states/EmptyState.vue'
 import LoadingSkeleton from '@components/states/LoadingSkeleton.vue'
@@ -121,6 +123,8 @@ const marquee = useMarquee({
 
 // —— D-012 行内就地重命名（P1-11 收尾：此前列表布局没有该能力，
 //    入口在列表/自由网格下写了 renamingId 却无人消费 → 静默无反应）——
+
+const renameInputProps = { 'data-rename-input': '' } as unknown as InputHTMLAttributes
 
 const renamingPhotoId = ref<string | null>(null)
 const renameValue = ref('')
@@ -610,15 +614,14 @@ defineExpose({ scrollToPhoto })
                 <AssetThumb :photo="block.photo" :cover="true" />
               </div>
 
-              <input
+              <NInput
                 v-if="renamingPhotoId === block.photo.id"
-                data-rename-input
-                class="min-w-0 flex-1 truncate rounded-xs border border-brand-500 bg-surface-1 px-1 text-xs text-fg-primary outline-none"
+                class="min-w-0 flex-1"
                 :value="renameValue"
-                draggable="false"
+                :input-props="renameInputProps"
+                @update:value="(v: string) => (renameValue = v)"
                 @click.stop
                 @dblclick.stop
-                @input="renameValue = ($event.target as HTMLInputElement).value"
                 @keydown.enter.prevent="commitRename(block.photo)"
                 @keydown.esc.prevent="cancelRename()"
                 @blur="commitRename(block.photo)"
@@ -652,14 +655,13 @@ defineExpose({ scrollToPhoto })
               </span>
               <span v-else class="w-10 shrink-0" />
 
-              <button
+              <NButton
                 v-if="mode === 'trash'"
-                type="button"
                 class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
                 @click.stop="emit('restore-photo', block.photo.id)"
               >
                 恢复
-              </button>
+              </NButton>
             </div>
           </div>
         </div>
@@ -709,15 +711,14 @@ defineExpose({ scrollToPhoto })
                 <AssetThumb :photo="photo" :cover="true" />
               </div>
 
-              <input
+              <NInput
                 v-if="renamingPhotoId === photo.id"
-                data-rename-input
-                class="min-w-0 flex-1 truncate rounded-xs border border-brand-500 bg-surface-1 px-1 text-xs text-fg-primary outline-none"
+                class="min-w-0 flex-1"
                 :value="renameValue"
-                draggable="false"
+                :input-props="renameInputProps"
+                @update:value="(v: string) => (renameValue = v)"
                 @click.stop
                 @dblclick.stop
-                @input="renameValue = ($event.target as HTMLInputElement).value"
                 @keydown.enter.prevent="commitRename(photo)"
                 @keydown.esc.prevent="cancelRename()"
                 @blur="commitRename(photo)"
@@ -751,14 +752,13 @@ defineExpose({ scrollToPhoto })
               </span>
               <span v-else class="w-10 shrink-0" />
 
-              <button
+              <NButton
                 v-if="mode === 'trash'"
-                type="button"
                 class="shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] text-fg-secondary opacity-0 transition-opacity hover:bg-surface-hover hover:text-fg-primary group-hover:opacity-100"
                 @click.stop="emit('restore-photo', photo.id)"
               >
                 恢复
-              </button>
+              </NButton>
             </div>
           </div>
         </div>

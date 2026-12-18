@@ -34,7 +34,7 @@
   <!-- D-15：镜头条。有缓存直接显示；没有时手动触发检测（长视频会起多个 ffmpeg） -->
   <div v-if="ctx.isVideoInline" class="w-full max-w-2xl">
     <div v-if="ctx.videoShots.length" class="flex gap-1 overflow-x-auto pb-1">
-      <button
+      <NButton
         v-for="shot in ctx.videoShots"
         :key="shot.idx"
         class="group relative shrink-0 overflow-hidden rounded border border-white/15 hover:border-brand-400"
@@ -56,16 +56,16 @@
           class="absolute bottom-0 left-0 right-0 bg-black/55 text-center text-[9px] text-white/90"
           >{{ ctx.formatVideoTime(shot.startMs / 1000) }}</span
         >
-      </button>
+      </NButton>
     </div>
     <div v-else class="flex items-center gap-2 text-[11px] text-white/60">
-      <button
+      <NButton
         class="rounded bg-white/10 px-2 py-1 hover:bg-white/20 disabled:cursor-wait disabled:opacity-50"
         :disabled="ctx.videoShotsBusy"
         @click="ctx.detectVideoScenes"
       >
         {{ ctx.videoShotsBusy ? '识别镜头中…' : '识别镜头 / 关键帧' }}
-      </button>
+      </NButton>
       <span v-if="ctx.videoShotsError" class="text-danger-300">{{ ctx.videoShotsError }}</span>
       <span v-else>按画面切换切分，可点缩略图跳转</span>
     </div>
@@ -82,37 +82,37 @@
   />
   <!-- 六期：视频逐帧步进 / 倍速；M2 追加「时间点笔记」小键 -->
   <div v-if="ctx.isVideo && ctx.canInlinePlay" class="flex flex-wrap items-center gap-2 text-white">
-    <button
+    <NButton
       class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
       :title="`后退一帧（${ctx.frameStepLabel}）`"
       @click="ctx.stepFrame(-1)"
     >
       ⏮ 帧−
-    </button>
-    <button
+    </NButton>
+    <NButton
       class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
       :title="`前进一帧（${ctx.frameStepLabel}）`"
       @click="ctx.stepFrame(1)"
     >
       帧+ ⏭
-    </button>
-    <button
+    </NButton>
+    <NButton
       class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
       title="切换播放速度"
       @click="ctx.cyclePlaybackRate"
     >
       {{ ctx.playbackRateLabel }}
-    </button>
+    </NButton>
     <!-- F-07：A/B 循环。起止都设好后，≤30 秒片段自动进入循环，长片段手动开 -->
-    <button
+    <NButton
       class="rounded px-2 py-1 text-xs"
       :class="ctx.videoLoopStart != null ? 'bg-brand-500/80' : 'bg-white/10 hover:bg-white/20'"
       title="把当前时间设为循环起点 A"
       @click="ctx.setVideoLoopStart"
     >
       A{{ ctx.videoLoopStart != null ? ` ${ctx.formatVideoTime(ctx.videoLoopStart)}` : '' }}
-    </button>
-    <button
+    </NButton>
+    <NButton
       class="rounded px-2 py-1 text-xs"
       :class="ctx.videoLoopEnd != null ? 'bg-brand-500/80' : 'bg-white/10 hover:bg-white/20'"
       :disabled="ctx.videoLoopStart == null"
@@ -120,8 +120,8 @@
       @click="ctx.setVideoLoopEnd"
     >
       B{{ ctx.videoLoopEnd != null ? ` ${ctx.formatVideoTime(ctx.videoLoopEnd)}` : '' }}
-    </button>
-    <button
+    </NButton>
+    <NButton
       v-if="ctx.videoAbSpan != null"
       class="rounded px-2 py-1 text-xs"
       :class="ctx.videoAbLoop ? 'bg-brand-500/80' : 'bg-white/10 hover:bg-white/20'"
@@ -129,16 +129,16 @@
       @click="ctx.videoAbEnabled = !ctx.videoAbEnabled"
     >
       {{ ctx.videoAbLoop ? 'AB 循环中' : 'AB 循环' }}
-    </button>
-    <button
+    </NButton>
+    <NButton
       v-if="ctx.videoLoopStart != null || ctx.videoLoopEnd != null"
       class="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
       title="清除 A/B 循环"
       @click="ctx.clearVideoLoop"
     >
       AB×
-    </button>
-    <button
+    </NButton>
+    <NButton
       class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
       :disabled="!(ctx.videoDurationSec > 0)"
       :title="ctx.videoDurationSec > 0 ? '在当前播放位置记一条笔记' : '时长未知，记不了时间点'"
@@ -146,17 +146,16 @@
     >
       <AppIcon icon="ic-toolbar-comment" :size="12" class="mr-1 inline-block align-[-2px]" />
       时间点笔记
-    </button>
+    </NButton>
     <!-- 内联输入框：Enter 保存（带当前 currentTime）、Esc 取消 -->
-    <input
+    <NInput
       v-if="ctx.videoNoteOpen"
       :ref="
         (el) => {
           ctx.videoNoteInputRef = el as never
         }
       "
-      v-model="ctx.videoNoteDraft"
-      type="text"
+      v-model:value="ctx.videoNoteDraft"
       data-video-note-editor
       class="h-7 w-56 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
       placeholder="这条时间点记什么？"
@@ -199,7 +198,7 @@
     />
     <!-- M2：音频时间点笔记（AudioPlayer 最小增补了 getTimeSec/seekToSec，播放链没动） -->
     <div class="mt-1 flex items-center gap-2 text-white">
-      <button
+      <NButton
         class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="!(ctx.audioDurationSec > 0)"
         :title="ctx.audioDurationSec > 0 ? '在当前播放位置记一条笔记' : '时长未知，记不了时间点'"
@@ -207,16 +206,15 @@
       >
         <AppIcon icon="ic-toolbar-comment" :size="12" class="mr-1 inline-block align-[-2px]" />
         时间点笔记
-      </button>
-      <input
+      </NButton>
+      <NInput
         v-if="ctx.audioNoteOpen"
         :ref="
           (el) => {
             ctx.audioNoteInputRef = el as never
           }
         "
-        v-model="ctx.audioNoteDraft"
-        type="text"
+        v-model:value="ctx.audioNoteDraft"
         data-audio-note-editor
         class="h-7 min-w-0 flex-1 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
         placeholder="这条时间点记什么？"
@@ -251,14 +249,13 @@
         class="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300"
         >未安装</span
       >
-      <button
+      <NButton
         v-if="ctx.fontInstalled === false"
-        type="button"
         class="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-gray-300 hover:bg-white/10"
         @click.stop="ctx.installFont"
       >
         安装字体
-      </button>
+      </NButton>
     </div>
     <!-- F-06：可变字体轴（wght/wdth/opsz 等），滑杆实时改样张 -->
     <div v-if="ctx.fontAxes.length" class="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -270,72 +267,69 @@
         <span class="w-16 shrink-0 truncate" :title="`${axis.name} (${axis.tag})`">
           {{ axis.name }}
         </span>
-        <input
-          v-model.number="ctx.fontAxisValues[axis.tag]"
-          type="range"
+        <NSlider
+          v-model:value="ctx.fontAxisValues[axis.tag]"
+          v-slider-aria="axis.name"
           :min="axis.min"
           :max="axis.max"
           :step="(axis.max - axis.min) / 100"
-          class="min-w-0 flex-1 accent-white"
+          class="min-w-0 flex-1"
         />
         <span class="w-10 shrink-0 text-right tabular-nums text-gray-300">
           {{ Math.round(ctx.fontAxisValues[axis.tag] ?? axis.default) }}
         </span>
       </label>
-      <button
-        type="button"
+      <NButton
         class="rounded-full border border-white/20 px-2 py-0.5 text-[10px] text-gray-300 hover:bg-white/10"
         @click.stop="ctx.resetFontAxes"
       >
         重置轴
-      </button>
+      </NButton>
     </div>
     <div class="mb-5 flex flex-wrap items-center gap-2 text-[11px]">
-      <input
-        v-model="ctx.fontSampleText"
-        maxlength="120"
-        class="h-7 min-w-[220px] flex-1 rounded border border-white/15 bg-black/20 px-2 text-gray-100 placeholder:text-gray-500 focus:border-white/35 focus:outline-none"
+      <NInput
+        v-model:value="ctx.fontSampleText"
+        class="min-w-[220px] flex-1"
         placeholder="输入自定义预览文字"
+        :input-props="{ maxlength: '120' }"
       />
       <label class="flex items-center gap-1 text-gray-400">
         字号
-        <input
-          v-model.number="ctx.fontSampleSize"
-          type="range"
-          min="16"
-          max="96"
-          step="2"
-          class="w-24 accent-white"
+        <NSlider
+          v-model:value="ctx.fontSampleSize"
+          v-slider-aria="'字号'"
+          :min="16"
+          :max="96"
+          :step="2"
+          class="w-24"
         />
         <span class="w-7 tabular-nums text-gray-300">{{ ctx.fontSampleSize }}</span>
       </label>
       <label class="flex items-center gap-1 text-gray-400">
         字重
-        <select
-          v-model.number="ctx.fontWeight"
-          class="h-7 rounded border border-white/15 bg-black/20 px-1 text-gray-100 focus:outline-none"
-        >
-          <option v-for="w in ctx.FONT_WEIGHTS" :key="w" :value="w">{{ w }}</option>
-        </select>
+        <NSelect
+          v-model:value="ctx.fontWeight"
+          size="small"
+          :options="ctx.FONT_WEIGHTS.map((w: number) => ({ label: String(w), value: w }))"
+          class="w-24"
+        />
       </label>
-      <button
-        type="button"
+      <NButton
         class="h-7 rounded bg-white/10 px-2 text-gray-300 hover:bg-white/20"
         @click="ctx.resetFontSample"
       >
         恢复默认
-      </button>
+      </NButton>
     </div>
     <div class="mb-5 flex flex-wrap gap-1.5">
-      <button
+      <NButton
         v-for="preset in ctx.FONT_SAMPLE_PRESETS"
         :key="preset.label"
-        type="button"
         class="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-gray-300 hover:border-white/30 hover:bg-white/10"
         @click="ctx.fontSampleText = preset.text"
       >
         {{ preset.label }}
-      </button>
+      </NButton>
     </div>
     <p class="break-all leading-tight" :style="ctx.fontPreviewStyle">{{ ctx.fontSampleText }}</p>
     <p class="mt-6 break-all text-2xl" :style="ctx.fontSampleFullStyle">
@@ -345,13 +339,12 @@
       The quick brown fox jumps over the lazy dog. 0123456789
     </p>
     <!-- ⑤（Eagle 4.0 字体预览）：字形表——抽样字符逐个检测，缺字形标红 -->
-    <button
-      type="button"
+    <NButton
       class="mt-6 rounded bg-white/10 px-3 py-1 text-xs text-gray-200 hover:bg-white/20"
       @click="ctx.toggleGlyphGrid"
     >
       {{ ctx.glyphGridOpen ? '收起字形表' : '字形表（查缺失字）' }}
-    </button>
+    </NButton>
     <div v-if="ctx.glyphGridOpen" class="mt-3">
       <p class="mb-2 text-[11px] text-gray-400">
         {{
@@ -387,21 +380,21 @@
       class="max-h-[46vh] rounded-lg shadow-2xl"
     />
     <p class="max-w-full truncate px-4 text-lg font-medium">{{ ctx.bookmarkTitle }}</p>
-    <button
+    <NButton
       class="max-w-full truncate rounded bg-white/10 px-4 py-1.5 text-sm text-blue-300 hover:bg-white/20"
       :title="ctx.photo.sourceUrl ?? ''"
       @click="ctx.openBookmarkUrl"
     >
       🔗 {{ ctx.photo.sourceUrl }}
-    </button>
+    </NButton>
     <!-- C-04：离线阅读（收藏时抓的 DOM，脚本由 CSP 禁掉） -->
-    <button
+    <NButton
       class="rounded bg-white/10 px-3 py-1 text-xs text-white/80 hover:bg-white/20"
       :class="ctx.bookmarkOfflineOpen ? 'bg-brand-500/70' : ''"
       @click="ctx.bookmarkOfflineOpen = !ctx.bookmarkOfflineOpen"
     >
       {{ ctx.bookmarkOfflineOpen ? '收起离线阅读' : '离线阅读' }}
-    </button>
+    </NButton>
     <iframe
       v-if="ctx.bookmarkOfflineOpen"
       :src="`bookmark://${ctx.photo.id}`"
@@ -417,15 +410,14 @@
   <div v-else-if="ctx.isZip" class="flex h-full w-full max-w-4xl flex-col gap-2">
     <div class="flex items-center justify-between gap-3 text-sm">
       <div class="flex min-w-0 items-center gap-2">
-        <button
+        <NButton
           v-if="ctx.zipChain.length > 0"
-          type="button"
           class="shrink-0 rounded px-1.5 py-0.5 text-xs text-gray-300 hover:bg-white/10"
           title="返回上一层 ZIP"
           @click="ctx.goZipUp"
         >
           ← 返回
-        </button>
+        </NButton>
         <span class="truncate text-gray-300">{{ ctx.zipBreadcrumb }}</span>
       </div>
       <span class="shrink-0 text-xs text-gray-400">
@@ -436,10 +428,9 @@
     </div>
     <div class="flex min-h-0 flex-1 gap-2">
       <div class="min-h-0 w-72 shrink-0 overflow-y-auto rounded-lg bg-black/30 p-1">
-        <button
+        <NButton
           v-for="e in ctx.zipEntries.slice(0, 500)"
           :key="e.name"
-          type="button"
           class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors"
           :class="
             ctx.zipSelected === e.name
@@ -458,7 +449,7 @@
             >加密</span
           >
           <span class="shrink-0 text-[10px] text-gray-500">{{ ctx.fmtZipSize(e.size) }}</span>
-        </button>
+        </NButton>
       </div>
       <div class="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-black/40 p-3">
         <img
@@ -565,24 +556,24 @@
       >
         <p class="text-sm font-medium">此 PDF 已加密</p>
         <p class="mt-1 text-[11px] text-white/60">输入打开密码后继续预览，密码不会保存。</p>
-        <input
-          v-model="ctx.pdfPassword"
+        <NInput
+          v-model:value="ctx.pdfPassword"
           type="password"
-          autocomplete="off"
           class="mt-3 h-8 w-full rounded-md border border-white/15 bg-white/10 px-2 text-sm text-white focus:border-white/40 focus:outline-none"
           placeholder="PDF 密码"
           @keyup.enter="ctx.submitPdfPassword"
+          :input-props="{ autocomplete: 'off' }"
         />
         <p v-if="ctx.pdfPasswordError" class="mt-1 text-[11px] text-red-300">
           {{ ctx.pdfPasswordError }}
         </p>
-        <button
+        <NButton
           class="mt-3 rounded bg-white/15 px-3 py-1 text-xs hover:bg-white/25 disabled:opacity-40"
           :disabled="!ctx.pdfPassword"
           @click="ctx.submitPdfPassword"
         >
           解锁预览
-        </button>
+        </NButton>
       </div>
       <div v-else-if="ctx.pdfLoading" class="text-sm text-gray-300">正在加载 PDF…</div>
       <PreviewFailureCard
@@ -599,47 +590,46 @@
       v-if="ctx.pdfPageCount > 0 && !ctx.pdfError"
       class="flex flex-wrap items-center gap-2 text-white"
     >
-      <input
-        v-model="ctx.pdfQuery"
-        type="search"
+      <NInput
+        v-model:value="ctx.pdfQuery"
         placeholder="搜索 PDF 文本…"
         class="h-7 w-48 rounded border border-white/15 bg-white/10 px-2 text-xs text-white placeholder:text-white/40 focus:border-white/40 focus:outline-none"
         @keyup.enter="ctx.searchPdf"
       />
-      <button
+      <NButton
         class="rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
         @click="ctx.searchPdf"
       >
         搜索
-      </button>
+      </NButton>
       <template v-if="ctx.pdfMatches.length > 0">
-        <button
+        <NButton
           class="rounded bg-white/10 px-1.5 py-1 text-xs hover:bg-white/20"
           title="上一处"
           @click="ctx.gotoPdfMatch(-1)"
         >
           ↑
-        </button>
+        </NButton>
         <span class="text-[11px] tabular-nums text-white/70">
           {{ ctx.pdfMatchIndex + 1 }} / {{ ctx.pdfMatches.length }}
         </span>
-        <button
+        <NButton
           class="rounded bg-white/10 px-1.5 py-1 text-xs hover:bg-white/20"
           title="下一处"
           @click="ctx.gotoPdfMatch(1)"
         >
           ↓
-        </button>
+        </NButton>
       </template>
       <span v-else-if="ctx.pdfSearched && ctx.pdfQuery.trim()" class="text-[11px] text-white/50">
         无匹配
       </span>
-      <button
+      <NButton
         class="ml-auto rounded bg-white/10 px-2 py-1 text-xs hover:bg-white/20"
         @click="ctx.pdfShowText = !ctx.pdfShowText"
       >
         {{ ctx.pdfShowText ? '隐藏文本' : '显示文本' }}
-      </button>
+      </NButton>
     </div>
     <div
       v-if="ctx.pdfShowText && !ctx.pdfError"
@@ -650,27 +640,29 @@
         >{{ ctx.pdfPageText || '当前页没有可提取文本' }}</pre>
     </div>
     <div v-if="ctx.pdfPageCount > 0 && !ctx.pdfError" class="flex items-center gap-4 text-white">
-      <button
+      <NButton
         class="rounded bg-white/10 px-3 py-1 text-xs transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="ctx.pdfPage <= 1"
         @click="ctx.gotoPdfPage(-1)"
       >
         ‹ 上一页
-      </button>
+      </NButton>
       <span class="text-sm tabular-nums"> {{ ctx.pdfPage }} / {{ ctx.pdfPageCount }} </span>
-      <button
+      <NButton
         class="rounded bg-white/10 px-3 py-1 text-xs transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="ctx.pdfPage >= ctx.pdfPageCount"
         @click="ctx.gotoPdfPage(1)"
       >
         下一页 ›
-      </button>
+      </NButton>
     </div>
   </div>
   <PhotoPreviewImageView v-else :ctx="ctx" />
 </template>
 
 <script setup lang="ts">
+import { NButton, NInput, NSlider, NSelect } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import AnnotationTickRail from './AnnotationTickRail.vue'
 import AppIcon from '@components/AppIcon.vue'
 import PreviewFailureCard from './PreviewFailureCard.vue'

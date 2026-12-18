@@ -36,12 +36,12 @@
 - 列表布局（补 Eagle 差距 #11）：40px 缩略图 + 名称 + 类型徽章 + 尺寸/大小 + 日期 + 评分 + 标签。
 - `layout: 'grid' | 'waterfall' | 'list'` 三态；排序（名称/日期/大小/评分）与网格通用。
 
-### 9.7 UContextMenu（ui 套件新增）
+### 9.7 UContextMenu（ui 套件新增；D-034 已迁至 components/ContextMenu.vue 的 NDropdown 实现）
 
 - Fluent 风右键菜单：rounded-lg + shadow-md + fast 动效、键盘可达（↑↓/Enter/Esc）、边缘翻转定位。
 - 使用点：网格卡片（含回收站/多选态）、LibraryPanel 节点。
 
-### 9.8 UPromptModal（ui 套件新增）
+### 9.8 UPromptModal（ui 套件新增；D-034 已迁至 components/GlobalPromptModal.vue）
 
 - 单输入小模态，替代散落的 `window.prompt`（相册/文件夹重命名等）。
 
@@ -166,7 +166,7 @@
     （AI 编辑、裁切封面、A/B 对比、转 WebP、对比候选）统一用它。`bookmarkTitleOf` 统一去掉
     抓取时间戳与随机短哈希前缀。
   - `SelectionCapabilities` / `selectionCapabilitiesOf`：单选 `singleAudio/singleFont/singleBookmark/
-    singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmarks/allOfficeDocs` 等；
+singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmarks/allOfficeDocs` 等；
     混合多选按「全部满足」取交集，类型专属动作自然隐藏。
 - **`photoContextMenuTypeActions.ts`**：右键类型专属动作的构建与分发，`usePhotoContextMenu.ts`
   只负责调用与主分发。
@@ -231,3 +231,12 @@
   `e2e/tools.spec.mjs`（已纳入 `pnpm test:e2e:core`）在真机 Electron 中覆盖侧栏入口、
   深链接面板、内嵌设置页签、插件中心弹窗、收藏/最近使用持久化与 `Ctrl+K` 直达；
   真机走查 `/tools` 各分类面板与设置页签内嵌渲染。
+
+## UI 组件基座（Naive UI，D-034 · 2026-12-18）
+
+- **统一组件来源**：渲染层控件全部来自 `naive-ui@2.45.x`（MIT），不再维护自研 UI 套件（原 `src/renderer/src/components/ui/` 已删除）；页面模板不直接使用原生 `button/input/select/textarea`，仅保留 `ColorPickerPanel` 取色与 `PhotoPreview` 选择本地音频两个隐藏原生 `input`（`type=color` / `type=file`）作系统能力桥接。
+- **全局主题与语言**：`App.vue` 外层 `NConfigProvider` 注入 `useNaiveTheme()`；主题跟随 `html.dark`（`darkTheme` / 默认亮色），`themeOverrides.common` 仅映射 `tokens.css` 的 brand-400/500/600 字面量 hex；`locale` / `dateLocale` 跟随 `vue-i18n`（zh-CN / zh-TW / en / ja）。`tailwind.config.js` 开启 `important: true`，保证现有 Tailwind 布局/间距类能覆盖 Naive 运行时注入的组件样式。
+- **全局反馈与弹层**：`App.vue` 挂 `NMessageProvider` + `NaiveFeedbackBridge`（把 `useMessage()` 实例注册给 `composables/naiveFeedback.ts`），`useToast()` 保留原有调用签名与 `items` 队列并转发到 Naive message；全局确认框用 `NModal preset="card"` + `NCheckbox` + `NButton`；全局单输入弹窗为 `components/GlobalPromptModal.vue`（替换原 UPromptModal）。`components/ContextMenu.vue` 基于 `NDropdown`（`trigger="manual"` + x/y 定位）实现右键菜单，搜索框、颜色点、评分星、快捷键与子菜单通过 `render-label` 渲染。
+- **状态页组件**：`EmptyState` / `ErrorState` / `LoadingSkeleton` 迁至 `src/renderer/src/components/states/`，内部按钮统一为 `NButton`。
+- **表单控件映射**：输入 / 密码 / 搜索 / 多行文本 → `NInput`，数值 → `NInputNumber`，单选下拉 / 多选 → `NSelect`，日期 → `NDatePicker`（`formatted-value` + `value-format="yyyy-MM-dd"` 承接原字符串日期），开关 → `NSwitch`，复选 → `NCheckbox`，滑块 → `NSlider`，按钮 → `NButton`，徽标 → `NTag`，进度 → `NProgress`，提示 → `NTooltip`。
+- **测试约定**：单测挂载 Naive `NModal` 时 stub 键为 `Modal`（组件 name 为 `Modal`），并渲染 `#header` 槽；`NSelect` / `NInputNumber` / `NCheckbox` 不渲染原生 `<select>` / `number` / `checkbox`，交互与断言改用组件实例（`findAllComponents`）或 `role="checkbox"` + `aria-checked`；保留 e2e 依赖的选择器（如 `input[data-rename-input]`、`[data-annotation-editor]`、`#quick-switcher-input`、`#share-watermark`）通过 `input-props` 落到内部 `<input>`。

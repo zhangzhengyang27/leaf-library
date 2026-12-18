@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { NTooltip } from 'naive-ui'
+import { NTooltip, NButton, NSlider, NInput } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 /**
  * TitleBar · Eagle 式单行工具栏（D-011 布局 + 三轮 G1/G2 对齐 Eagle 实测）
  *
@@ -301,9 +302,8 @@ const iconBtn =
       ]"
     >
       <!-- 资源库选择器（与侧栏同宽同底；点击弹出资源库菜单） -->
-      <button
+      <NButton
         v-if="showLibrarySwitcher"
-        type="button"
         class="LeafTitleBar-nodrag flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left transition-colors hover:bg-surface-hover focus-visible:shadow-ring-focus focus-visible:outline-none"
         :aria-label="`切换资源库：${activeLibraryName}`"
         @click="openLibraryMenu($event)"
@@ -317,36 +317,36 @@ const iconBtn =
           activeLibraryName
         }}</span>
         <AppIcon icon="ic_unfold-more" :size="12" class="ml-0.5 shrink-0 text-fg-muted" />
-      </button>
+      </NButton>
       <div class="LeafTitleBar-nodrag flex shrink-0 items-center gap-0.5">
         <NotificationCenter />
         <NTooltip placement="bottom">
           <template #trigger>
-            <button
+            <NButton
               :class="iconBtn"
               aria-label="导入"
               :disabled="!inLibrary"
               @click="openImportMenu"
             >
               <AppIcon icon="ic_add" />
-            </button>
+            </NButton>
           </template>
           导入
         </NTooltip>
         <!-- 十五轮批6：⇄ 快速跳转器（Eagle ic_switch 同位：文件夹/标签/智能文件夹/文档） -->
         <NTooltip placement="bottom">
           <template #trigger>
-            <button :class="iconBtn" aria-label="快速跳转" @click="switcherOpen = true">
+            <NButton :class="iconBtn" aria-label="快速跳转" @click="switcherOpen = true">
               <AppIcon icon="ic_switch" />
-            </button>
+            </NButton>
           </template>
           快速跳转
         </NTooltip>
         <NTooltip placement="bottom">
           <template #trigger>
-            <button :class="iconBtn" aria-label="显示/隐藏侧栏" @click="togglePanel">
+            <NButton :class="iconBtn" aria-label="显示/隐藏侧栏" @click="togglePanel">
               <AppIcon icon="ic_toggle-sidebar" />
-            </button>
+            </NButton>
           </template>
           显示/隐藏侧栏
         </NTooltip>
@@ -355,8 +355,7 @@ const iconBtn =
 
     <!-- ── 右段：‹ › 面包屑 | 居中缩放滑块 | 图标 + 搜索（Eagle 顺序）── -->
     <div class="relative flex min-w-0 flex-1 items-center pl-1">
-      <button
-        type="button"
+      <NButton
         :class="[
           iconBtn,
           'LeafTitleBar-nodrag',
@@ -367,9 +366,8 @@ const iconBtn =
         @click="goBack"
       >
         <AppIcon icon="ic-toolbar-prev" />
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         :class="[
           iconBtn,
           'LeafTitleBar-nodrag',
@@ -380,7 +378,7 @@ const iconBtn =
         @click="goForward"
       >
         <AppIcon icon="ic-toolbar-next" />
-      </button>
+      </NButton>
 
       <nav
         class="LeafTitleBar-nodrag mr-1.5 ml-1 flex min-w-0 items-center gap-1 text-[15px]"
@@ -411,33 +409,30 @@ const iconBtn =
         class="pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 min-[1360px]:block"
       >
         <div class="LeafTitleBar-nodrag pointer-events-auto mr-1 flex items-center gap-0.5">
-          <button
-            type="button"
+          <NButton
             :class="[iconBtn, thumbStep <= 0 ? 'opacity-35' : '']"
             :disabled="thumbStep <= 0"
             aria-label="缩小缩略图"
             @click="thumbDec"
           >
             <AppIcon icon="ic-toolbar-zoom-out" />
-          </button>
-          <input
-            v-model.number="thumbStep"
-            type="range"
-            min="0"
-            max="3"
-            step="1"
+          </NButton>
+          <NSlider
+            v-model:value="thumbStep"
+            v-slider-aria="'缩略图大小'"
+            :min="0"
+            :max="3"
+            :step="1"
             class="thumb-slider h-3 w-[130px] cursor-pointer"
-            aria-label="缩略图大小"
           />
-          <button
-            type="button"
+          <NButton
             :class="[iconBtn, thumbStep >= 3 ? 'opacity-35' : '']"
             :disabled="thumbStep >= 3"
             aria-label="放大缩略图"
             @click="thumbInc"
           >
             <AppIcon icon="ic-toolbar-zoom-in" />
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -465,14 +460,13 @@ const iconBtn =
           >已暂停 {{ data.processing.value.done }}/{{ data.processing.value.total }}</span
         >
         <span v-else>{{ data.processing.value.done }}/{{ data.processing.value.total }}</span>
-        <button
-          type="button"
+        <NButton
           class="rounded px-1 text-[10px] hover:bg-brand-500/15"
           :title="processingPaused ? '继续后台处理' : '暂停后台处理（当前任务会跑完）'"
           @click.stop="toggleProcessingPause"
         >
           {{ processingPaused ? '继续' : '暂停' }}
-        </button>
+        </NButton>
       </div>
       <!-- AI 批量摘要进度：与处理管线 chip 同形态，跑完即隐 -->
       <div
@@ -490,22 +484,20 @@ const iconBtn =
           />
         </svg>
         AI {{ aiBatch.progress.value.done }}/{{ aiBatch.progress.value.total }}
-        <button
-          type="button"
+        <NButton
           class="rounded px-1 text-[11px] text-brand-600 hover:bg-brand-500/15 dark:text-brand-400"
           :title="aiPaused ? '继续批量任务' : '暂停批量任务（当前条完成后停）'"
           @click.stop="toggleAiPause"
         >
           {{ aiPaused ? '继续' : '暂停' }}
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           class="rounded px-1 text-[11px] text-danger-600 hover:bg-danger-500/15"
           title="取消剩余条目（已完成保留）"
           @click.stop="cancelAiBatch"
         >
           取消
-        </button>
+        </NButton>
       </div>
 
       <!-- 工具按钮组：🧩插件 ⚡动作 ▦布局 ▽筛选（Eagle 顺序与图形） -->
@@ -517,18 +509,18 @@ const iconBtn =
           <!-- 插件（Eagle 拼图同位） -->
           <NTooltip placement="bottom">
             <template #trigger>
-              <button :class="iconBtn" aria-label="插件" @click="openPlugins">
+              <NButton :class="iconBtn" aria-label="插件" @click="openPlugins">
                 <AppIcon icon="ic-toolbar-plugin" />
-              </button>
+              </NButton>
             </template>
             插件
           </NTooltip>
           <!-- 十五轮批5：⚡ 动作（Eagle ic-toolbar-action 同位；素材动作宏） -->
           <NTooltip placement="bottom">
             <template #trigger>
-              <button :class="iconBtn" aria-label="动作" @click="actionsOpen = true">
+              <NButton :class="iconBtn" aria-label="动作" @click="actionsOpen = true">
                 <AppIcon icon="ic-toolbar-action" />
-              </button>
+              </NButton>
             </template>
             动作
           </NTooltip>
@@ -537,9 +529,9 @@ const iconBtn =
             <template #trigger="{ toggle }">
               <NTooltip placement="bottom">
                 <template #trigger>
-                  <button :class="iconBtn" aria-label="布局与显示选项" @click="toggle">
+                  <NButton :class="iconBtn" aria-label="布局与显示选项" @click="toggle">
                     <AppIcon :icon="LAYOUT_TOOLBAR_ICON" />
-                  </button>
+                  </NButton>
                 </template>
                 `布局：${LAYOUT_LABEL[tabs.active.layout]}（点击展开）`
               </NTooltip>
@@ -555,7 +547,7 @@ const iconBtn =
             <template #default="{ toggle }">
               <NTooltip placement="bottom">
                 <template #trigger>
-                  <button :class="iconBtn" aria-label="筛选维度" @click="toggle">
+                  <NButton :class="iconBtn" aria-label="筛选维度" @click="toggle">
                     <span class="relative flex">
                       <AppIcon icon="ic-toolbar-filter" />
                       <span
@@ -564,7 +556,7 @@ const iconBtn =
                         aria-hidden="true"
                       />
                     </span>
-                  </button>
+                  </NButton>
                 </template>
                 筛选维度
               </NTooltip>
@@ -581,7 +573,7 @@ const iconBtn =
         ref="searchDropEl"
         class="LeafTitleBar-nodrag relative ml-1 flex w-[clamp(150px,16vw,180px)] shrink-0 items-center"
       >
-        <span class="absolute left-2 flex items-center gap-0.5 text-fg-muted">
+        <span class="absolute left-2 z-10 flex items-center gap-0.5 text-fg-muted">
           <AppIcon icon="ic_search" :size="14" />
           <!-- 语义档开着时常驻亮个标记：状态得在面板关着时也看得见 -->
           <AppIcon
@@ -591,8 +583,7 @@ const iconBtn =
             class="text-brand-500"
             :title="semanticHint"
           />
-          <button
-            type="button"
+          <NButton
             class="flex items-center rounded-sm p-0.5 transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:text-fg-primary"
             :class="searchPanelOpen ? 'text-fg-primary' : ''"
             title="搜索范围"
@@ -601,40 +592,37 @@ const iconBtn =
             @click="toggleSearchPanel"
           >
             <AppIcon icon="ic-toolbar-arrow-down" :size="10" />
-          </button>
+          </NButton>
         </span>
-        <input
-          id="library-search"
-          v-model="localSearchKeyword"
-          type="text"
+        <NInput
+          v-model:value="localSearchKeyword"
           placeholder="搜索"
           class="h-8 w-full rounded-lg border border-line-default bg-surface-1 pr-7 text-[13px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
           :class="semanticEnabled ? 'pl-[64px]' : 'pl-[46px]'"
           @input="handleSearchInput"
           @keydown.enter="commitSearchHistory"
+          :input-props="{ id: 'library-search' }"
         />
         <!-- ⊗ 清除（有输入时替换相机按钮，Eagle 同形态） -->
-        <button
+        <NButton
           v-if="localSearchKeyword"
-          type="button"
           class="absolute right-1 flex h-5 w-5 items-center justify-center rounded-full bg-surface-hover text-fg-secondary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:text-fg-primary"
           title="清除搜索"
           aria-label="清除搜索"
           @click="clearSearchInput"
         >
           <AppIcon icon="ic-modal-close" :size="9" />
-        </button>
+        </NButton>
         <!-- 以图搜图按钮（空输入时显示；Eagle ic-search-by-image 同位） -->
-        <button
+        <NButton
           v-else
-          type="button"
           class="absolute right-1 flex h-5 w-5 items-center justify-center rounded-sm text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary"
           title="以图搜图（选择外部图片，搜索引擎搜图）"
           aria-label="以图搜图"
           @click="actions.reverseImageSearch()"
         >
           <AppIcon icon="ic-search-by-image" :size="14" />
-        </button>
+        </NButton>
 
         <!-- 搜索范围面板（Eagle ˅ 下拉一比一：窄面板/紧凑行/行尾白色对勾）
              + Leaf 增值区（AI 开关 / 高级语法 / 最近搜索，分隔线下） -->
@@ -643,13 +631,12 @@ const iconBtn =
           class="absolute right-0 top-9 z-50 max-h-[70vh] w-[150px] overflow-y-auto rounded-md border border-line-default bg-surface-1 py-1 shadow-lg app-scroll"
         >
           <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索位置:</p>
-          <button
+          <NButton
             v-for="loc in [
               { id: 'library' as const, label: '全库' },
               { id: 'current' as const, label: '当前视图与筛选' }
             ]"
             :key="loc.id"
-            type="button"
             class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
             :title="
               loc.id === 'library'
@@ -664,13 +651,12 @@ const iconBtn =
               :size="12"
               :class="searchLocation === loc.id ? 'text-fg-primary' : 'text-fg-primary opacity-20'"
             />
-          </button>
+          </NButton>
           <div class="my-1 border-t border-line-default" />
           <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索范围:</p>
-          <button
+          <NButton
             v-for="scope in SEARCH_SCOPES"
             :key="scope.id"
-            type="button"
             class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] text-fg-primary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover"
             :title="searchScopes.includes(scope.id) ? '点击取消该范围' : '点击搜索该范围'"
             @click="toggleSearchScope(scope.id)"
@@ -685,14 +671,13 @@ const iconBtn =
                 searchScopes.includes(scope.id) ? 'text-fg-primary' : 'text-fg-primary opacity-20'
               "
             />
-          </button>
+          </NButton>
 
           <!-- ── Leaf 增值区（Eagle 面板无此内容）── -->
           <!-- G1 AI 语义档：开关放这儿而不是常驻工具栏（低频但一旦开了要显眼，
                所以输入框左缘另给一个亮起的 ✨ 标记回显状态） -->
           <div class="my-1 border-t border-line-default" />
-          <button
-            type="button"
+          <NButton
             class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             :disabled="!semanticState.ready"
             :title="semanticHint"
@@ -710,11 +695,10 @@ const iconBtn =
               :size="12"
               :class="semanticEnabled ? 'text-fg-primary' : 'text-fg-primary opacity-20'"
             />
-          </button>
+          </NButton>
           <!-- 以图搜库内：选一张外部图走本地图像向量档。相机那颗键仍是"跳百度搜图"
                （Eagle 的语义，不改它），库内这一档单独放，两者结果形态完全不同 -->
-          <button
-            type="button"
+          <NButton
             class="flex w-full items-center gap-1.5 px-3 py-[3px] text-left text-[11px] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
             :disabled="!semanticState.ready || semanticState.loading"
             :title="
@@ -726,7 +710,7 @@ const iconBtn =
           >
             <AppIcon icon="ic-search-by-image" :size="12" class="shrink-0 text-fg-secondary" />
             <span class="min-w-0 flex-1 truncate">以图搜库内</span>
-          </button>
+          </NButton>
 
           <!-- round20：高级搜索语法提示 -->
           <div class="px-3 py-1.5">
@@ -744,24 +728,22 @@ const iconBtn =
           <template v-if="searchHistory.length > 0">
             <div class="my-1 border-t border-line-default" />
             <p class="px-3 py-0.5 text-[10px] text-fg-tertiary">最近搜索</p>
-            <button
+            <NButton
               v-for="term in searchHistory"
               :key="term"
-              type="button"
               class="flex w-full items-center gap-2 px-3 py-1 text-left text-xs text-fg-secondary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary"
               @click="applyHistoryTerm(term)"
             >
               <AppIcon icon="ic_search" :size="12" class="text-fg-muted" />
               <span class="truncate">{{ term }}</span>
-            </button>
+            </NButton>
             <div class="my-1 border-t border-line-default" />
-            <button
-              type="button"
+            <NButton
               class="w-full px-3 py-1 text-left text-[11px] text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-danger"
               @click="clearSearchHistory"
             >
               清除搜索历史
-            </button>
+            </NButton>
           </template>
         </div>
       </div>

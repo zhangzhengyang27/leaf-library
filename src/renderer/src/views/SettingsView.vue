@@ -775,15 +775,14 @@ const ctx = reactive({
           <div class="flex items-center gap-2">
             <h2 class="text-sm font-semibold text-fg-primary">{{ activeNav.label }}</h2>
           </div>
-          <button
-            type="button"
+          <NButton
             class="flex size-6 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
             title="关闭偏好设置"
             aria-label="关闭偏好设置"
             @click="goBack"
           >
             <AppIcon icon="ic-modal-close" :size="12" />
-          </button>
+          </NButton>
         </header>
 
         <div class="app-scroll min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-2">

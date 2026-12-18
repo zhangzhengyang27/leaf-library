@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NSwitch } from 'naive-ui'
+import { NSwitch, NButton, NSelect } from 'naive-ui'
 /**
  * LayoutPopover · 布局弹层（D-012，对齐 Eagle 实测布局弹层）
  *
@@ -185,49 +185,49 @@ function refreshView(): void {
       <!-- 布局方式（十五轮批6：对齐 Eagle 4.0 下拉形态） -->
       <div class="mb-1 text-xs text-fg-muted">布局方式</div>
       <div class="relative mb-3">
-        <select
+        <NSelect
           :value="tabs.active.layout"
-          class="h-8 w-full appearance-none rounded-md border border-line-subtle bg-surface-1 pl-7 pr-6 text-xs text-fg-primary focus-visible:border-brand-500 focus-visible:outline-none"
+          size="small"
+          :options="LAYOUTS.map((l) => ({ label: l.label, value: l.key }))"
           aria-label="布局方式"
-          @change="setLayout(($event.target as HTMLSelectElement).value as LibraryLayout)"
-        >
-          <option v-for="l in LAYOUTS" :key="l.key" :value="l.key">{{ l.label }}</option>
-        </select>
+          class="w-full"
+          @update:value="(v: LibraryLayout) => setLayout(v)"
+        />
         <AppIcon
           :icon="LAYOUTS.find((l) => l.key === tabs.active.layout)?.icon ?? 'ic-layout-grid'"
-          class="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-fg-secondary"
+          class="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 text-fg-secondary"
         />
       </div>
 
       <!-- 排列方式（十五轮批6：+ 升序/降序切换，Eagle 同款双钮） -->
       <div class="mb-1 text-xs text-fg-muted">排列方式</div>
       <div class="mb-3 flex items-center gap-1">
-        <select
-          v-model="sortValue"
-          class="h-8 min-w-0 flex-1 rounded-md border border-line-subtle bg-surface-1 px-2 text-xs text-fg-primary focus-visible:border-brand-500 focus-visible:outline-none"
+        <NSelect
+          v-model:value="sortValue"
+          size="small"
+          :options="[
+            ...SORTS.map((s) => ({ label: s.label, value: s.key })),
+            { label: '随机模式', value: RANDOM }
+          ]"
           aria-label="排列方式"
-        >
-          <option v-for="s in SORTS" :key="s.key" :value="s.key">{{ s.label }}</option>
-          <option :value="RANDOM">随机模式</option>
-        </select>
-        <button
-          type="button"
+          class="min-w-0 flex-1"
+        />
+        <NButton
           :class="sortDirBtn(tabs.active.sortAsc)"
           :aria-pressed="tabs.active.sortAsc"
           title="升序"
           @click="setSortAsc(true)"
         >
           <AppIcon icon="context-menu/ic-order-by-increase" />
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           :class="sortDirBtn(!tabs.active.sortAsc)"
           :aria-pressed="!tabs.active.sortAsc"
           title="降序"
           @click="setSortAsc(false)"
         >
           <AppIcon icon="context-menu/ic-order-by-decrease" />
-        </button>
+        </NButton>
       </div>
 
       <!-- 显示开关（顺序对齐 Eagle：简介第二行，行内嵌内容下拉） -->
@@ -239,17 +239,15 @@ function refreshView(): void {
         >
           <span>{{ s.label }}</span>
           <div class="flex items-center gap-1.5">
-            <select
+            <NSelect
               v-if="s.key === '_summary'"
-              v-model="summaryValue"
+              v-model:value="summaryValue"
               :disabled="summaryValue === 'none'"
-              class="h-6 rounded-sm border border-line-subtle bg-surface-1 px-1 text-[11px] text-fg-secondary focus-visible:border-brand-500 focus-visible:outline-none disabled:opacity-40"
+              size="small"
+              :options="SUMMARY_OPTIONS.map((o) => ({ label: o.label, value: o.key }))"
               aria-label="简介内容"
-            >
-              <option v-for="o in SUMMARY_OPTIONS" :key="o.key" :value="o.key">
-                {{ o.label }}
-              </option>
-            </select>
+              class="w-24"
+            />
             <NSwitch
               size="small"
               :value="flagOf(s.key)"
@@ -261,13 +259,12 @@ function refreshView(): void {
       </div>
 
       <!-- 刷新（Eagle 布局弹层底部整宽按钮） -->
-      <button
-        type="button"
+      <NButton
         class="mt-2 w-full rounded-md border border-line-subtle bg-surface-hover py-1.5 text-xs text-fg-primary transition-colors hover:bg-surface-active"
         @click="refreshView"
       >
         刷新
-      </button>
+      </NButton>
     </div>
   </div>
 </template>

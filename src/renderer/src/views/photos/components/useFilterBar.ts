@@ -335,14 +335,14 @@ export function useFilterBar() {
   }
   const minKb = computed(() => Math.round((tab.value.sizeRange?.[0] ?? 0) / 1024))
   const maxKb = computed(() => Math.round((tab.value.sizeRange?.[1] ?? 0) / 1024))
-  function onMinKb(e: Event): void {
-    const v = Number((e.target as HTMLInputElement).value) * 1024
-    tab.value.sizeRange = [v, tab.value.sizeRange?.[1] ?? 0]
+  function onMinKb(v: number | null): void {
+    const kb = v ?? 0
+    tab.value.sizeRange = [kb * 1024, tab.value.sizeRange?.[1] ?? 0]
     tabs.persist()
   }
-  function onMaxKb(e: Event): void {
-    const v = Number((e.target as HTMLInputElement).value) * 1024
-    tab.value.sizeRange = [tab.value.sizeRange?.[0] ?? 0, v]
+  function onMaxKb(v: number | null): void {
+    const kb = v ?? 0
+    tab.value.sizeRange = [tab.value.sizeRange?.[0] ?? 0, kb * 1024]
     tabs.persist()
   }
   function clearDuration(close: () => void): void {
@@ -371,14 +371,12 @@ export function useFilterBar() {
     const d = new Date(ms)
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }
-  function onFromDate(e: Event): void {
-    const v = (e.target as HTMLInputElement).value
+  function onFromDate(v: string): void {
     const ms = v ? new Date(v).getTime() : 0
     tab.value.customTime = [ms, tab.value.customTime?.[1] ?? 0]
     tabs.persist()
   }
-  function onToDate(e: Event): void {
-    const v = (e.target as HTMLInputElement).value
+  function onToDate(v: string): void {
     const ms = v ? new Date(v).getTime() + 86_399_000 : 0
     tab.value.customTime = [tab.value.customTime?.[0] ?? 0, ms]
     tabs.persist()
@@ -392,14 +390,12 @@ export function useFilterBar() {
     tabs.persist()
     close()
   }
-  function onModFrom(e: Event): void {
-    const v = (e.target as HTMLInputElement).value
+  function onModFrom(v: string): void {
     const ms = v ? new Date(v).getTime() : 0
     tab.value.modifiedTimeRange = [ms, tab.value.modifiedTimeRange?.[1] ?? 0]
     tabs.persist()
   }
-  function onModTo(e: Event): void {
-    const v = (e.target as HTMLInputElement).value
+  function onModTo(v: string): void {
     const ms = v ? new Date(v).getTime() + 86_399_000 : 0
     tab.value.modifiedTimeRange = [tab.value.modifiedTimeRange?.[0] ?? 0, ms]
     tabs.persist()

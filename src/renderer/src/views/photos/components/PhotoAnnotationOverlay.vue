@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * M1 图片标注 overlay：贴在预览 img 正上方的一层交互面（消费端）。
  *
@@ -13,6 +14,7 @@
  * 请父层（PhotoPreview）重载列表——父层改动保持最小。
  */
 import { ref } from 'vue'
+import type { InputHTMLAttributes } from 'vue'
 import type { PhotoAnnotation } from '@shared/annotations'
 import { useAnnotationOverlay } from '../composables/useAnnotationOverlay'
 import { useAnnotationFocus } from '../composables/useAnnotationFocus'
@@ -61,6 +63,7 @@ const overlay = useAnnotationOverlay(
 // 模板的 ref="editorInputRef" 只认顶层绑定：从 composable 解构出来（仍是同一个 ref 对象，
 // composable 里的自动聚焦 watch 才能拿到这个元素）
 const { editorInputRef } = overlay
+const annotationInputProps = { 'data-annotation-editor': '' } as unknown as InputHTMLAttributes
 
 // 检查器 ↔ overlay 选中联动（读端）：检查器列表 hover/click 写进共享单例的 id，
 // 这里按 id 高亮对应框（id 全库唯一，匹配上必是当前素材的框）。✕ 删除键仍只跟
@@ -101,16 +104,15 @@ defineExpose({
         >{{ a.body }}</span
       >
       <!-- 删除键只在选中时出现；pointerdown.stop 防止触发选框/拖拽 -->
-      <button
+      <NButton
         v-if="overlay.selectedId.value === a.id"
-        type="button"
         class="absolute -right-2.5 -top-2.5 flex size-5 items-center justify-center rounded-full bg-red-500/90 text-[11px] leading-none text-white hover:bg-red-500"
         :aria-label="`删除标注：${a.body}`"
         @pointerdown.stop
         @click.stop="overlay.removeAnnotation(a.id)"
       >
         ✕
-      </button>
+      </NButton>
     </div>
 
     <!-- 拖拽中的草稿框（源图像素坐标，按百分比贴回显示层） -->
@@ -127,11 +129,10 @@ defineExpose({
       :style="overlay.editorStyle.value"
       @pointerdown.stop
     >
-      <input
+      <NInput
         ref="editorInputRef"
-        v-model="overlay.editor.value.body"
-        type="text"
-        data-annotation-editor
+        v-model:value="overlay.editor.value.body"
+        :input-props="annotationInputProps"
         class="h-7 w-52 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
         :placeholder="
           overlay.editor.value.mode === 'create' ? '给这个区域写点什么' : '修改批注内容'
@@ -139,14 +140,13 @@ defineExpose({
         @keydown.enter.prevent="overlay.commitEditor"
         @keydown.esc.stop.prevent="overlay.closeEditor"
       />
-      <button
-        type="button"
+      <NButton
         class="shrink-0 rounded bg-white/10 px-1.5 py-1 text-[11px] text-white/80 hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
         :disabled="overlay.busy.value"
         @click="overlay.commitEditor"
       >
         保存
-      </button>
+      </NButton>
     </div>
   </div>
 </template>

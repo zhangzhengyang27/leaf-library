@@ -58,7 +58,7 @@ test('首启向导三步可走通，创建智能文件夹后标记完成', async
   await expect(win.getByText('建第一个智能文件夹')).toBeVisible()
 
   await win.getByRole('button', { name: '去创建智能文件夹' }).click()
-  await expect(win.getByRole('banner').getByText('新增智能文件夹', { exact: true })).toBeVisible({
+  await expect(win.getByRole('dialog').getByText('新增智能文件夹', { exact: true })).toBeVisible({
     timeout: 10000
   })
 

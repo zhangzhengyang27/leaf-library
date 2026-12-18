@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * NotificationCenter · 工具栏铃铛 + 下拉通知面板（阶段 4.6）
  *
@@ -145,8 +146,7 @@ const iconBtn =
 
 <template>
   <div ref="rootRef" class="relative">
-    <button
-      type="button"
+    <NButton
       :class="iconBtn"
       :aria-label="notif.hasUnread.value ? `通知（${notif.unreadCount.value} 条未读）` : '通知'"
       @click="toggle"
@@ -160,7 +160,7 @@ const iconBtn =
           {{ notif.unreadCount.value > 9 ? '9+' : notif.unreadCount.value }}
         </span>
       </span>
-    </button>
+    </NButton>
 
     <!-- 铃铛在标题栏左段（距窗口左缘仅 ~209px），面板必须向右展开，否则被窗口裁掉 -->
     <div
@@ -170,14 +170,13 @@ const iconBtn =
       <header class="flex items-center justify-between border-b border-line-subtle px-3 py-2">
         <span class="text-xs font-semibold text-fg-primary">通知</span>
         <div class="flex items-center gap-2">
-          <button
-            type="button"
+          <NButton
             class="text-[10px] text-fg-muted transition-colors hover:text-fg-primary"
             :disabled="notif.items.value.length === 0"
             @click="notif.clearAll"
           >
             清空
-          </button>
+          </NButton>
         </div>
       </header>
 
@@ -207,22 +206,20 @@ const iconBtn =
               "
               class="mt-1.5 flex items-center gap-2"
             >
-              <button
+              <NButton
                 v-if="task.pausable"
-                type="button"
                 class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
                 @click="toggleTaskPaused(task)"
               >
                 {{ task.status === 'paused' ? '继续' : '暂停' }}
-              </button>
-              <button
+              </NButton>
+              <NButton
                 v-if="task.cancellable"
-                type="button"
                 class="rounded border border-line-default px-2 py-0.5 text-[10px] text-fg-secondary hover:bg-surface-hover"
                 @click="cancelTask(task)"
               >
                 取消
-              </button>
+              </NButton>
               <span v-if="task.failedItems.length > 0" class="text-[10px] text-danger">
                 {{ task.failedItems.length }} 个失败项
               </span>
@@ -240,8 +237,7 @@ const iconBtn =
         </p>
         <ul v-else class="flex flex-col py-1">
           <li v-for="item in notif.items.value" :key="item.id">
-            <button
-              type="button"
+            <NButton
               class="flex w-full items-start gap-2.5 px-3 py-2 text-left transition-colors duration-instant hover:bg-surface-hover"
               :class="item.read ? 'opacity-60' : ''"
               @click="notif.markRead(item.id)"
@@ -262,16 +258,15 @@ const iconBtn =
                 </span>
               </span>
               <span class="shrink-0 text-[10px] text-fg-muted">{{ fmtTime(item.ts) }}</span>
-            </button>
+            </NButton>
             <div v-if="item.action === 'retry-update'" class="px-3 pb-2">
-              <button
-                type="button"
+              <NButton
                 class="rounded-md border border-line-default px-2 py-1 text-[10px] text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary disabled:opacity-50"
                 :disabled="retrying"
                 @click.stop="retryUpdate(item)"
               >
                 {{ retrying ? '检查中…' : '重试检查' }}
-              </button>
+              </NButton>
             </div>
           </li>
         </ul>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton, NTag } from 'naive-ui'
+import { NButton, NTag, NInput } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePhotoActions } from '../../photos/composables/usePhotoActions'
@@ -122,14 +122,13 @@ async function addTags(): Promise<void> {
         <div>
           <p class="mb-2 text-xs font-medium text-fg-secondary">添加标签</p>
           <div class="flex flex-wrap items-center gap-2">
-            <input
-              v-model="tagInput"
-              type="text"
-              aria-label="批量添加标签"
+            <NInput
+              v-model:value="tagInput"
               placeholder="输入标签，多个用逗号或空格分隔"
               class="h-8 min-w-[220px] flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
               :disabled="selectedCount === 0 || tagging"
               @keydown.enter.prevent="addTags"
+              :input-props="{ 'aria-label': '批量添加标签' }"
             />
             <NButton
               size="small"

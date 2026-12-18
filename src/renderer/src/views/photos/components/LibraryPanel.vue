@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NTooltip } from 'naive-ui'
+import { NTooltip, NButton, NInput } from 'naive-ui'
 /**
  * LibraryPanel · Eagle 式树形侧栏（D-011 + 三轮 G3~G7/G10 对齐 Eagle 实测）
  * 页面逻辑见 ./useLibraryPanel.ts。
@@ -122,8 +122,7 @@ const {
       <div v-if="vis('smartGroup')" class="mb-1">
         <div class="group flex items-center pl-2 pr-1 pb-1">
           <span class="mr-0.5 select-none text-xs font-medium text-fg-muted">智能文件夹</span>
-          <button
-            type="button"
+          <NButton
             class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('smart')"
             :aria-label="collapsedGroups.has('smart') ? '展开智能文件夹' : '折叠智能文件夹'"
@@ -135,18 +134,17 @@ const {
               :class="collapsedGroups.has('smart') ? '' : 'rotate-90'"
               class="transition-transform duration-fast"
             />
-          </button>
+          </NButton>
           <div class="min-w-2 flex-1" />
           <NTooltip placement="right">
             <template #trigger>
-              <button
-                type="button"
+              <NButton
                 class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
                 aria-label="新增智能文件夹"
                 @click="actions.openSmartAlbumModal(null)"
               >
                 <AppIcon icon="ic-sidebar-add" :size="13" />
-              </button>
+              </NButton>
             </template>
             新增智能文件夹
           </NTooltip>
@@ -174,8 +172,7 @@ const {
       <div v-if="vis('quickGroup') && quickItems.length > 0" class="mb-1">
         <div class="group flex items-center pl-2 pr-1 pb-1">
           <span class="select-none text-xs font-medium text-fg-muted">快速访问</span>
-          <button
-            type="button"
+          <NButton
             class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('quick')"
             :aria-label="collapsedGroups.has('quick') ? '展开快速访问' : '折叠快速访问'"
@@ -187,7 +184,7 @@ const {
               :class="collapsedGroups.has('quick') ? '' : 'rotate-90'"
               class="transition-transform duration-fast"
             />
-          </button>
+          </NButton>
         </div>
         <template v-if="!collapsedGroups.has('quick')">
           <PanelRow
@@ -207,8 +204,7 @@ const {
           <span class="select-none text-xs font-medium text-fg-muted"
             >文件夹 ({{ data.folders.value.length }})</span
           >
-          <button
-            type="button"
+          <NButton
             class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('folder')"
             :aria-label="collapsedGroups.has('folder') ? '展开文件夹' : '折叠文件夹'"
@@ -220,18 +216,17 @@ const {
               :class="collapsedGroups.has('folder') ? '' : 'rotate-90'"
               class="transition-transform duration-fast"
             />
-          </button>
+          </NButton>
           <div class="min-w-2 flex-1" />
           <NTooltip placement="right">
             <template #trigger>
-              <button
-                type="button"
+              <NButton
                 class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
                 aria-label="新建文件夹"
                 @click="actions.createFolderInline()"
               >
                 <AppIcon icon="ic-sidebar-add" :size="13" />
-              </button>
+              </NButton>
             </template>
             新建文件夹
           </NTooltip>
@@ -270,9 +265,8 @@ const {
         <span class="absolute left-2 top-1/2 -translate-y-1/2 text-fg-muted">
           <AppIcon icon="ic_search" :size="12" />
         </span>
-        <input
-          v-model="sideFilter"
-          type="text"
+        <NInput
+          v-model:value="sideFilter"
           placeholder="筛选"
           class="h-8 w-full rounded-md border border-line-default bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
         />
@@ -294,13 +288,12 @@ const {
                 : `正在合并素材 ${mergeProgress.current}/${mergeProgress.total}`
           }}
         </span>
-        <button
-          type="button"
+        <NButton
           class="rounded px-1 text-[11px] text-fg-muted hover:text-danger-600"
           @click="cancelMerge()"
         >
           取消
-        </button>
+        </NButton>
       </div>
       <div class="h-1 overflow-hidden rounded-full bg-surface-3">
         <div

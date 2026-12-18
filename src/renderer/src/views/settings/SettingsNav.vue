@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * 偏好设置左侧导航（最近使用 + 分组页签 + 搜索空态）。
  */
@@ -45,9 +46,8 @@ const navQueryModel = computed({
           :size="12"
           class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted"
         />
-        <input
-          v-model="navQueryModel"
-          type="text"
+        <NInput
+          v-model:value="navQueryModel"
           placeholder="搜索…"
           class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
         />
@@ -59,10 +59,9 @@ const navQueryModel = computed({
         <p class="px-2 pb-1 pt-1 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
           最近使用
         </p>
-        <button
+        <NButton
           v-for="n in recentNav"
           :key="`recent-${n.id}`"
-          type="button"
           class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
           :class="
             activeTab === n.id
@@ -81,17 +80,16 @@ const navQueryModel = computed({
             class="shrink-0 text-fg-secondary"
           />
           <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
-        </button>
+        </NButton>
       </template>
 
       <template v-for="g in navSections" :key="g.id">
         <p class="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-fg-muted">
           {{ g.label }}
         </p>
-        <button
+        <NButton
           v-for="n in g.items"
           :key="n.id"
-          type="button"
           class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
           :class="
             activeTab === n.id
@@ -110,7 +108,7 @@ const navQueryModel = computed({
             class="shrink-0 text-fg-secondary"
           />
           <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
-        </button>
+        </NButton>
       </template>
       <p v-if="filteredNav.length === 0" class="px-2 py-1 text-[11px] text-fg-muted">
         无匹配的页签

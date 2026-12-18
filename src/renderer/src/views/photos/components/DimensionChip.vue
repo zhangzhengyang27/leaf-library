@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * DimensionChip · 筛选维度 chip（四轮对齐 Eagle：图标+文字按钮，点击弹层选值）
  *
@@ -70,8 +71,7 @@ defineExpose({ close, show })
 
 <template>
   <div ref="rootEl" class="relative">
-    <button
-      type="button"
+    <NButton
       class="flex h-6 items-center gap-1 rounded-sm border px-1.5 text-[11px] transition-colors duration-fast"
       :class="
         active || open
@@ -83,7 +83,7 @@ defineExpose({ close, show })
     >
       <AppIcon :icon="icon" :size="14" />
       {{ token ?? label }}
-    </button>
+    </NButton>
     <div
       v-if="open && hasPanel()"
       class="absolute left-0 top-8 z-40 overflow-hidden rounded-lg border border-line-default bg-surface-1 shadow-xl"

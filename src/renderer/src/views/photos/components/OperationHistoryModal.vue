@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NButton } from 'naive-ui'
+import { NButton, NInput } from 'naive-ui'
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import { useToast } from '@composables/useToast'
@@ -88,15 +88,14 @@ function clearAll(): void {
             </h2>
             <span class="text-[11px] text-fg-muted">{{ entries.length }} 条</span>
           </div>
-          <button
+          <NButton
             v-if="!embedded"
-            type="button"
             class="flex size-6 items-center justify-center rounded-md text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
             aria-label="关闭操作历史"
             @click="emit('close')"
           >
             <AppIcon icon="ic-modal-close" :size="12" />
-          </button>
+          </NButton>
         </header>
 
         <div class="flex items-center gap-2 border-b border-line-subtle px-5 py-2.5">
@@ -106,9 +105,8 @@ function clearAll(): void {
               :size="12"
               class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted"
             />
-            <input
-              v-model="query"
-              type="text"
+            <NInput
+              v-model:value="query"
               placeholder="搜索动作、标签或数量…"
               class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
             />

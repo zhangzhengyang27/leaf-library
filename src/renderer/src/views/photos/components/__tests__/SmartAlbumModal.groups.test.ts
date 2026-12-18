@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { NSelect } from 'naive-ui'
 import SmartAlbumModal from '../SmartAlbumModal.vue'
 import type { SmartAlbum, SmartAlbumRules } from '../../../../types/photo'
 import type { SmartAlbumRuleGroup } from '@shared/smartAlbumRules'
@@ -69,6 +70,16 @@ function groupFieldsets(w: VueWrapper): DOMWrapper<Element>[] {
   // 组 fieldset 含「不满足此组」标签；顶层「更多条件」fieldset 不含
   return w.findAll('fieldset').filter((f) => f.text().includes('不满足此组'))
 }
+/** Naive NSelect 不在 DOM 里渲染 <select>，按组件实例 + 所在 DOM 范围定位 */
+function selectsIn(w: VueWrapper, scope: Element) {
+  return w.findAllComponents(NSelect).filter((c) => scope.contains(c.element))
+}
+function optionsOf(c: unknown): Array<{ label: string; value: string }> {
+  return ((c as { props: (name: string) => unknown }).props('options') ?? []) as Array<{
+    label: string
+    value: string
+  }>
+}
 function findButton(
   w: DOMWrapper<Element> | VueWrapper,
   text: string
@@ -120,18 +131,20 @@ describe('SmartAlbumModal · 组结构往返', () => {
     await flushPromises()
     const fieldset = groupFieldsets(w)[0]
     expect(fieldset).toBeTruthy()
-    // 文本行的值
+    // 文本行的值（NInput 内部 <input>）
     const textRow = fieldset!.findAll('input[type=text]')[0]
     expect((textRow.element as HTMLInputElement).value).toBe('海报')
-    // 仅收藏勾选态（组内的 bool 行）
-    const boolRow = fieldset!.findAll('input[type=checkbox]')[1] // [0] = 不满足此组
-    expect((boolRow.element as HTMLInputElement).checked).toBe(true)
+    // 仅收藏勾选态（组内的 bool 行）：Naive NCheckbox 以 role=checkbox + aria-checked 表达
+    const boolRow = fieldset!.findAll('[role="checkbox"]')[1] // [0] = 不满足此组
+    expect(boolRow.attributes('aria-checked')).toBe('true')
     // 组级取反勾选态
     const notLabel = fieldset!.findAll('label').find((l) => l.text().includes('不满足此组'))
-    expect((notLabel!.find('input').element as HTMLInputElement).checked).toBe(true)
-    // 组内连接词
-    const matchSelect = fieldset!.find('select')
-    expect((matchSelect.element as HTMLSelectElement).value).toBe('any')
+    expect(notLabel!.find('[role="checkbox"]').attributes('aria-checked')).toBe('true')
+    // 组内连接词：NSelect 受控 value（无 keyword 选项的那个是连接词下拉）
+    const matchSelect = selectsIn(w, fieldset!.element).find(
+      (s) => !optionsOf(s).some((o) => o.value === 'keyword')
+    )
+    expect(matchSelect!.props('value')).toBe('any')
   })
 
   it('not 勾选往返：勾上保存 not:true，去掉后保存不产出 not', async () => {
@@ -146,8 +159,8 @@ describe('SmartAlbumModal · 组结构往返', () => {
     const notInput = groupFieldsets(w)[0]!
       .findAll('label')
       .find((l) => l.text().includes('不满足此组'))!
-      .find('input')
-    await notInput!.setValue(false)
+      .find('[role="checkbox"]')
+    await notInput!.trigger('click')
     const saveBtn = w.findAll('button').find((b) => b.text().includes('保存'))
     await saveBtn!.trigger('click')
     await flushPromises()
@@ -166,19 +179,24 @@ describe('SmartAlbumModal · 组结构往返', () => {
     await findButton(fieldset, '+ 添加条件').trigger('click')
     // 默认行 = 文件名/描述含（text）
     await fieldset.findAll('input[type=text]')[0].setValue('海报')
-    // 组内连接词切到「任一满足」+ 勾取反
-    await fieldset.find('select').setValue('any')
+    const selects = () => selectsIn(w, fieldset.element)
+    // 组内连接词切到「任一满足」+ 勾取反（NSelect / NCheckbox）
+    await selects()[0].vm.$emit('update:value', 'any')
     await fieldset
       .findAll('label')
       .find((l) => l.text().includes('不满足此组'))!
-      .find('input')
-      .setValue(true)
+      .find('[role="checkbox"]')
+      .trigger('click')
     // 再补一行枚举条件：换键为「标注」→ 值下拉选「有标注」
     await findButton(fieldset, '+ 添加条件').trigger('click')
-    const keySelects = fieldset.findAll('select').filter((s) => s !== fieldset.find('select'))
-    await keySelects[keySelects.length - 1].setValue('annotationFilter')
-    const enumSelects = fieldset.findAll('select')
-    await enumSelects[enumSelects.length - 1].setValue('any')
+    const keySelects = selects().filter((s) => optionsOf(s).some((o) => o.value === 'keyword'))
+    await keySelects[keySelects.length - 1].vm.$emit('update:value', 'annotationFilter')
+    await flushPromises()
+    const enumSelect = selects().find((s) =>
+      optionsOf(s).some((o) => o.value === 'any' && o.label === '有标注')
+    )
+    expect(enumSelect, '标注枚举 NSelect').toBeTruthy()
+    await enumSelect!.vm.$emit('update:value', 'any')
 
     const saveBtn = w.findAll('button').find((b) => b.text().includes('保存'))
     await saveBtn!.trigger('click')

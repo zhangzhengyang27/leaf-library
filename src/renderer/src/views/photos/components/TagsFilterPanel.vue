@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * TagsFilterPanel · 标签筛选弹层（五轮对齐 Eagle 实测；二十六轮补全）
  *
@@ -113,15 +114,13 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
     <!-- 顶栏：搜索 + 逻辑三态（Eagle 原生图标） -->
     <div class="flex items-center gap-2 border-b border-line-subtle px-3 py-2">
       <AppIcon icon="ic_search" :size="14" class="shrink-0 text-fg-muted" />
-      <input
-        v-model="search"
-        type="text"
+      <NInput
+        v-model:value="search"
         placeholder="搜索标签"
         class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
       />
       <span class="shrink-0 text-[11px] text-fg-muted">逻辑:</span>
-      <button
-        type="button"
+      <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
           tagLogic === 'any'
@@ -132,9 +131,8 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
         @click="setLogic('any')"
       >
         <AppIcon icon="ic-logic-any" :size="14" />
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
           tagLogic === 'all'
@@ -145,9 +143,8 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
         @click="setLogic('all')"
       >
         <AppIcon icon="ic-logic-all" :size="14" />
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
           tagLogic === 'exact'
@@ -158,7 +155,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
         @click="setLogic('exact')"
       >
         <AppIcon icon="ic-logic-equal" :size="14" />
-      </button>
+      </NButton>
     </div>
 
     <!-- 双栏 -->
@@ -167,33 +164,30 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
       <div class="overflow-y-auto py-1.5 app-scroll">
         <p class="px-3 pb-1 text-[11px] font-medium text-fg-secondary">已选定</p>
         <p v-if="!hasSelection" class="px-3 py-1 text-xs text-fg-muted">全部</p>
-        <button
+        <NButton
           v-if="tabs.active.untaggedOnly"
-          type="button"
           class="mx-1.5 flex w-[calc(100%-12px)] items-center gap-1 rounded-sm bg-brand-500 px-2 py-1 text-xs text-white"
           title="点击移除"
           @click="removeUntagged"
         >
           <AppIcon icon="context-menu/ic-tag-undefined" :size="12" />
           <span class="min-w-0 flex-1 truncate text-left">未标签</span>
-        </button>
-        <button
+        </NButton>
+        <NButton
           v-for="t in tabs.active.tagFilter"
           :key="t"
-          type="button"
           class="mx-1.5 flex w-[calc(100%-12px)] items-center gap-1 rounded-sm bg-brand-500 px-2 py-1 text-xs text-white"
           :title="`点击移除「${t}」`"
           @click="removeIncluded(t)"
         >
           <span class="min-w-0 flex-1 truncate text-left">{{ t }}</span>
           <AppIcon icon="ic-modal-close" :size="11" />
-        </button>
+        </NButton>
       </div>
 
       <!-- 右栏：未标签 + 标签列表 -->
       <div class="overflow-y-auto py-1 app-scroll">
-        <button
-          type="button"
+        <NButton
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
           @click="toggleUntagged"
           @contextmenu.prevent="toggleUntagged"
@@ -208,11 +202,10 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
           <AppIcon icon="context-menu/ic-tag-undefined" :size="13" class="text-fg-secondary" />
           <span class="min-w-0 flex-1 truncate text-fg-primary">未标签</span>
           <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{ untaggedCount }}</span>
-        </button>
-        <button
+        </NButton>
+        <NButton
           v-for="t in visibleTags"
           :key="t.id"
-          type="button"
           class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
           :title="rowState(t.name) === 'exclude' ? '右键取消排除' : '左键包含 / 右键排除'"
           @click="toggleInclude(t.name)"
@@ -243,7 +236,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
           <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{
             tagCount(t.name)
           }}</span>
-        </button>
+        </NButton>
         <p v-if="visibleTags.length === 0" class="px-3 py-2 text-[11px] text-fg-muted">
           没有匹配的标签
         </p>
