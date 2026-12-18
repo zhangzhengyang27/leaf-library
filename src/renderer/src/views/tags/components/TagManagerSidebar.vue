@@ -226,6 +226,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
     <div class="app-scroll min-h-0 flex-1 overflow-y-auto pb-3 pt-3">
       <!-- 固定项 -->
       <NButton
+        quaternary
         v-for="item in fixedItems"
         :key="item.key"
         class="sidebar-item"
@@ -247,13 +248,14 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
             >({{ m.groups.value.length }})</template
           >
         </span>
-        <NButton class="add-group-btn" title="添加群组" @click="promptAddGroup">
+        <NButton quaternary class="add-group-btn" title="添加群组" @click="promptAddGroup">
           <AppIcon icon="ic-sidebar-add" :size="15" />
         </NButton>
       </div>
 
       <!-- 群组行列表（可拖拽排序 / 拖放目标） -->
       <NButton
+        quaternary
         v-for="g in m.groups.value"
         :key="g.id"
         class="sidebar-item"

@@ -148,6 +148,7 @@ function onRowDragLeave(e: DragEvent): void {
       />
     </div>
     <NButton
+      quaternary
       v-else
       class="group/row relative flex h-[26px] w-full items-center gap-2 rounded-[6px] pl-1 pr-1.5 text-left transition-all duration-fast outline-none"
       :class="[

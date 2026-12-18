@@ -368,6 +368,7 @@ onBeforeUnmount(() => {
           </li>
           <li v-for="(cmd, idx) in filtered" :key="cmd.id">
             <NButton
+              quaternary
               class="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors duration-instant"
               :class="
                 idx === activeIdx

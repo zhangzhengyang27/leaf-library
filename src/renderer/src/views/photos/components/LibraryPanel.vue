@@ -123,6 +123,7 @@ const {
         <div class="group flex items-center pl-2 pr-1 pb-1">
           <span class="mr-0.5 select-none text-xs font-medium text-fg-muted">智能文件夹</span>
           <NButton
+            quaternary
             class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('smart')"
             :aria-label="collapsedGroups.has('smart') ? '展开智能文件夹' : '折叠智能文件夹'"
@@ -139,6 +140,7 @@ const {
           <NTooltip placement="right">
             <template #trigger>
               <NButton
+                quaternary
                 class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
                 aria-label="新增智能文件夹"
                 @click="actions.openSmartAlbumModal(null)"
@@ -173,6 +175,7 @@ const {
         <div class="group flex items-center pl-2 pr-1 pb-1">
           <span class="select-none text-xs font-medium text-fg-muted">快速访问</span>
           <NButton
+            quaternary
             class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('quick')"
             :aria-label="collapsedGroups.has('quick') ? '展开快速访问' : '折叠快速访问'"
@@ -205,6 +208,7 @@ const {
             >文件夹 ({{ data.folders.value.length }})</span
           >
           <NButton
+            quaternary
             class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('folder')"
             :aria-label="collapsedGroups.has('folder') ? '展开文件夹' : '折叠文件夹'"
@@ -221,6 +225,7 @@ const {
           <NTooltip placement="right">
             <template #trigger>
               <NButton
+                quaternary
                 class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
                 aria-label="新建文件夹"
                 @click="actions.createFolderInline()"
@@ -289,6 +294,7 @@ const {
           }}
         </span>
         <NButton
+          quaternary
           class="rounded px-1 text-2xs text-fg-muted hover:text-danger-600"
           @click="cancelMerge()"
         >

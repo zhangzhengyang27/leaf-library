@@ -60,6 +60,7 @@ const navQueryModel = computed({
           最近使用
         </p>
         <NButton
+          quaternary
           v-for="n in recentNav"
           :key="`recent-${n.id}`"
           class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
@@ -88,6 +89,7 @@ const navQueryModel = computed({
           {{ g.label }}
         </p>
         <NButton
+          quaternary
           v-for="n in g.items"
           :key="n.id"
           class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"

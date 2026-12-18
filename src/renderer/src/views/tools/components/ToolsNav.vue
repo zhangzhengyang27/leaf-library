@@ -58,6 +58,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
       </div>
       <div class="mt-2 flex flex-wrap gap-1">
         <NButton
+          quaternary
           class="rounded-md px-2 py-1 text-2xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
           :class="
             category === 'all'
@@ -70,6 +71,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
           全部
         </NButton>
         <NButton
+          quaternary
           v-for="cat in TOOL_CATEGORIES"
           :key="cat.id"
           class="rounded-md px-2 py-1 text-2xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
@@ -149,6 +151,7 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
 
     <div class="shrink-0 border-t border-line-subtle p-2">
       <NButton
+        quaternary
         class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-fg-secondary transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none"
         @click="emit('open-settings')"
       >
