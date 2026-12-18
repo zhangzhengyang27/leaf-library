@@ -135,6 +135,40 @@ describe('I-07 · IPC schema 校验', () => {
     expect(
       validateIpcArgs('photos:mediaToolCapabilities', PHOTO_IPC_SCHEMAS.mediaToolCapabilities, [])
     ).toEqual([])
+    expect(
+      validateIpcArgs('photos:mediaToolProbeExiftool', PHOTO_IPC_SCHEMAS.mediaToolProbeExiftool, [])
+    ).toEqual([])
+    expect(
+      validateIpcArgs('photos:mediaToolPickExiftool', PHOTO_IPC_SCHEMAS.mediaToolPickExiftool, [])
+    ).toEqual([])
+    expect(
+      validateIpcArgs(
+        'photos:mediaToolSetExiftoolPath',
+        PHOTO_IPC_SCHEMAS.mediaToolSetExiftoolPath,
+        ['C:/Tools/exiftool.exe']
+      )
+    ).toEqual(['C:/Tools/exiftool.exe'])
+    expect(
+      validateIpcArgs(
+        'photos:mediaToolSetExiftoolPath',
+        PHOTO_IPC_SCHEMAS.mediaToolSetExiftoolPath,
+        ['']
+      )
+    ).toEqual([''])
+    expect(() =>
+      validateIpcArgs(
+        'photos:mediaToolSetExiftoolPath',
+        PHOTO_IPC_SCHEMAS.mediaToolSetExiftoolPath,
+        ['C:/Tools/exiftool.exe\nmalicious']
+      )
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs(
+        'photos:mediaToolSetExiftoolPath',
+        PHOTO_IPC_SCHEMAS.mediaToolSetExiftoolPath,
+        ['x'.repeat(1001)]
+      )
+    ).toThrow(IpcValidationError)
 
     // 不接受任意路径 / 非 uuid / 空 id 列表
     expect(() =>

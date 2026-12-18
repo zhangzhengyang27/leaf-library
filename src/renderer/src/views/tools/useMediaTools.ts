@@ -61,11 +61,19 @@ const jobs = ref<MediaJobProgress[]>([])
 const capabilities = ref<MediaToolsCapabilities | null>(null)
 const notifiedJobs = new Set<string>()
 let jobsInitPromise: Promise<void> | null = null
-let capabilitiesPromise: Promise<void> | null = null
+
+function cloneRequest(request: MediaToolRequest): MediaToolRequest {
+  return {
+    ...request,
+    ids: [...request.ids],
+    ...('options' in request && request.options ? { options: { ...request.options } } : {})
+  } as MediaToolRequest
+}
 
 function cloneJob(job: MediaJobProgress): MediaJobProgress {
   return {
     ...job,
+    request: cloneRequest(job.request),
     result: job.result
       ? {
           ...job.result,
@@ -168,6 +176,7 @@ function upsertPlaceholder(request: MediaToolRequest, handle: MediaJobHandle): v
   const placeholder: MediaJobProgress = {
     jobId: handle.jobId,
     tool: request.tool,
+    request: cloneRequest(request),
     state: 'queued',
     total: handle.total,
     completed: 0,
@@ -179,21 +188,47 @@ function upsertPlaceholder(request: MediaToolRequest, handle: MediaJobHandle): v
   upsertJob(placeholder, true)
 }
 
-/** 探测媒体工具可选能力（ExifTool 等），结果全局缓存一次 */
-export function useMediaToolCapabilities(): { capabilities: Ref<MediaToolsCapabilities | null> } {
-  onMounted(() => {
-    if (!capabilitiesPromise) {
-      capabilitiesPromise = window.api.mediaTools
-        .capabilities()
-        .then((result) => {
-          capabilities.value = result
-        })
-        .catch(() => {
-          capabilities.value = { exiftoolAvailable: false }
-        })
+/** 直接提交一条媒体任务（供单工具面板与任务中心重试共用） */
+async function submitMediaToolRequest(request: MediaToolRequest): Promise<void> {
+  const toast = useToast()
+  try {
+    const handle = await window.api.mediaTools.start(request)
+    upsertPlaceholder(request, handle)
+  } catch (error) {
+    toast.error('无法启动任务', { description: (error as Error).message })
+  }
+}
+
+/**
+ * 探测媒体工具可选能力（ExifTool 等）。
+ * 每次进入面板时刷新一次（主进程侧有缓存，开销极小）；force=true 时强制重新探测外部可执行文件。
+ */
+export async function loadMediaToolCapabilities(
+  force = false
+): Promise<MediaToolsCapabilities | null> {
+  try {
+    capabilities.value = force
+      ? await window.api.mediaTools.probeExiftool()
+      : await window.api.mediaTools.capabilities()
+  } catch {
+    capabilities.value = capabilities.value ?? {
+      exiftoolAvailable: false,
+      exiftoolPath: null,
+      exiftoolSource: null,
+      configuredExiftoolPath: ''
     }
+  }
+  return capabilities.value
+}
+
+export function useMediaToolCapabilities(): {
+  capabilities: Ref<MediaToolsCapabilities | null>
+  refresh: () => Promise<MediaToolsCapabilities | null>
+} {
+  onMounted(() => {
+    void loadMediaToolCapabilities(false)
   })
-  return { capabilities }
+  return { capabilities, refresh: () => loadMediaToolCapabilities(true) }
 }
 
 /** 工具箱媒体类面板共用的后台任务提交、进度、取消与统计 */
@@ -248,12 +283,7 @@ export function useMediaToolRun(kind: MediaToolKind): {
 
   async function execute(request: MediaToolRequest): Promise<void> {
     if (activeJob.value) return
-    try {
-      const handle = await window.api.mediaTools.start(request)
-      upsertPlaceholder(request, handle)
-    } catch (error) {
-      toast.error('无法启动任务', { description: (error as Error).message })
-    }
+    await submitMediaToolRequest(request)
   }
 
   async function cancel(jobId: string): Promise<void> {
@@ -265,6 +295,59 @@ export function useMediaToolRun(kind: MediaToolKind): {
   }
 
   return { activeJob, latestJob, running, stats, execute, cancel }
+}
+
+/** 任务中心：统一查看所有媒体工具任务的排队/运行/历史，支持取消与按原参数重试 */
+export function useMediaTaskCenter(): {
+  jobs: ComputedRef<MediaJobProgress[]>
+  activeJobs: ComputedRef<MediaJobProgress[]>
+  historyJobs: ComputedRef<MediaJobProgress[]>
+  refresh: () => Promise<void>
+  cancel: (jobId: string) => Promise<void>
+  retry: (job: MediaJobProgress) => Promise<void>
+} {
+  const toast = useToast()
+  void ensureMediaToolsStore()
+
+  const sortedJobs = computed<MediaJobProgress[]>(() =>
+    jobs.value.slice().sort((a, b) => b.createdAt - a.createdAt)
+  )
+  const activeJobs = computed<MediaJobProgress[]>(() =>
+    sortedJobs.value.filter((job) => job.state === 'queued' || job.state === 'running')
+  )
+  const historyJobs = computed<MediaJobProgress[]>(() =>
+    sortedJobs.value.filter((job) => isTerminalMediaJobState(job.state))
+  )
+
+  async function refresh(): Promise<void> {
+    try {
+      const list = await window.api.mediaTools.list()
+      const liveIds = new Set(list.map((job) => job.jobId))
+      for (const job of list) upsertJob(job, true)
+      // 主进程已按保留策略清理的终态任务，同步从本地列表移除
+      jobs.value = jobs.value.filter(
+        (job) => liveIds.has(job.jobId) || !isTerminalMediaJobState(job.state)
+      )
+    } catch (error) {
+      toast.error('无法刷新任务列表', { description: (error as Error).message })
+    }
+  }
+
+  async function cancel(jobId: string): Promise<void> {
+    try {
+      await window.api.mediaTools.cancel(jobId)
+    } catch (error) {
+      toast.error('取消任务失败', { description: (error as Error).message })
+    }
+  }
+
+  async function retry(job: MediaJobProgress): Promise<void> {
+    if (job.state === 'queued' || job.state === 'running') return
+    // 任务来自响应式 store，必须先还原为普通对象再跨 contextBridge，否则 Electron 无法克隆 Proxy
+    await submitMediaToolRequest(cloneRequest(job.request))
+  }
+
+  return { jobs: sortedJobs, activeJobs, historyJobs, refresh, cancel, retry }
 }
 
 /** 结果摘要里的「在素材库查看 / 打开所在文件夹」动作 */

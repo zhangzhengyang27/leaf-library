@@ -33,10 +33,19 @@ interface InternalJob {
   controller: AbortController | null
 }
 
-function cloneSnapshot(snapshot: MediaJobProgress): MediaJobProgress {
-  if (!snapshot.result) return { ...snapshot }
+function cloneRequest(request: MediaToolRequest): MediaToolRequest {
   return {
-    ...snapshot,
+    ...request,
+    ids: [...request.ids],
+    ...('options' in request && request.options ? { options: { ...request.options } } : {})
+  } as MediaToolRequest
+}
+
+function cloneSnapshot(snapshot: MediaJobProgress): MediaJobProgress {
+  const base: MediaJobProgress = { ...snapshot, request: cloneRequest(snapshot.request) }
+  if (!snapshot.result) return base
+  return {
+    ...base,
     result: {
       ...snapshot.result,
       processed: snapshot.result.processed.map((item) => ({ ...item })),
@@ -77,6 +86,7 @@ export class MediaToolJobQueue {
     const snapshot: MediaJobProgress = {
       jobId,
       tool: request.tool,
+      request: cloneRequest(request),
       state: 'queued',
       total,
       completed: 0,
@@ -85,7 +95,7 @@ export class MediaToolJobQueue {
       skipped: 0,
       createdAt: this.now()
     }
-    this.jobs.set(jobId, { request, snapshot, controller: null })
+    this.jobs.set(jobId, { request: cloneRequest(request), snapshot, controller: null })
     this.queue.push(jobId)
     this.emit(jobId)
     queueMicrotask(() => this.pump())

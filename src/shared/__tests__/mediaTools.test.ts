@@ -67,9 +67,21 @@ describe('parseMediaTimeToSeconds', () => {
 })
 
 describe('压缩预设与任务状态', () => {
-  it('图片/视频预设各 3 档且 id 唯一、参数在 IPC 校验范围内', () => {
-    expect(IMAGE_COMPRESS_PRESETS.map((preset) => preset.id)).toEqual(['web', 'wechat', 'archive'])
-    expect(VIDEO_COMPRESS_PRESETS.map((preset) => preset.id)).toEqual(['web', 'wechat', 'archive'])
+  it('图片/视频预设各 5 档且 id 唯一、参数在 IPC 校验范围内', () => {
+    expect(IMAGE_COMPRESS_PRESETS.map((preset) => preset.id)).toEqual([
+      'web',
+      'wechat',
+      'xiaohongshu',
+      'avatar',
+      'archive'
+    ])
+    expect(VIDEO_COMPRESS_PRESETS.map((preset) => preset.id)).toEqual([
+      'web',
+      'wechat',
+      'xiaohongshu',
+      'douyin',
+      'archive'
+    ])
     for (const preset of IMAGE_COMPRESS_PRESETS) {
       expect(preset.options.quality).toBeGreaterThanOrEqual(1)
       expect(preset.options.quality).toBeLessThanOrEqual(100)

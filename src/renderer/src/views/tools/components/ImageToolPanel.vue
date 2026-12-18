@@ -5,6 +5,7 @@ import UBadge from '@components/ui/UBadge.vue'
 import UButton from '@components/ui/UButton.vue'
 import {
   IMAGE_COMPRESS_PRESETS,
+  exiftoolSourceLabel,
   isCleanableImageFile,
   isCompressibleImageFile,
   type ImageCompressFormat,
@@ -128,6 +129,10 @@ const canRun = computed(
 
 function goLibrary(): void {
   void router.push('/photos')
+}
+
+function goExifToolSettings(): void {
+  void router.push({ path: '/settings', query: { tab: 'developer' } })
 }
 
 async function runTool(): Promise<void> {
@@ -353,11 +358,28 @@ async function runTool(): Promise<void> {
         >
           {{
             capabilities.exiftoolAvailable
-              ? '无损模式已启用：检测到 ExifTool，方向正常的图片直接无损剥离元数据（不重编码）。'
-              : '未检测到 ExifTool：图片将走 Sharp 重编码清理并烘焙 EXIF 方向（JPEG/WebP 质量 95、AVIF 75）。安装 ExifTool 后会自动启用无损模式。'
+              ? `无损模式已启用：检测到 ExifTool（${exiftoolSourceLabel(capabilities.exiftoolSource)}），方向正常的图片直接无损剥离元数据（不重编码）。`
+              : '未检测到 ExifTool：图片将走 Sharp 重编码清理并烘焙 EXIF 方向（JPEG/WebP 质量 95、AVIF 75）。可在设置中指定路径或一键探测以启用无损模式。'
           }}
         </p>
         <p v-else class="mt-2 text-[11px] leading-5 text-fg-muted">正在检测 ExifTool…</p>
+        <p
+          v-if="capabilities?.exiftoolPath"
+          class="mt-1 truncate text-[11px] text-fg-muted"
+          :title="capabilities.exiftoolPath"
+        >
+          {{ capabilities.exiftoolPath }}
+        </p>
+        <UButton
+          v-if="capabilities"
+          size="sm"
+          variant="ghost"
+          class="mt-2"
+          data-testid="privacy-clean-configure-exiftool"
+          @click="goExifToolSettings"
+        >
+          配置 ExifTool
+        </UButton>
       </div>
 
       <div class="mt-5 flex flex-wrap items-center gap-2">

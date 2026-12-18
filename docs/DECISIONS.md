@@ -772,3 +772,17 @@ FFmpeg 已是项目依赖并被缩略图/视频链路使用，薄封装改动面
 **理由**：FFmpeg / Sharp 批处理耗时不可控，阻塞式 IPC 无法取消且切页会丢失结果；串行队列避免多任务争抢 CPU/IO。ExifTool 不新增 npm 依赖、不随安装包默认捆绑以控制体积，未安装时功能不降级为不可用。
 
 **影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolBatchRunner.ts`、`MediaToolJobQueue.ts`、`MediaToolService.ts`、`src/main/ipc/photoMediaToolsIpc.ts`、preload `api.mediaTools`、`useMediaTools.ts`、`ImageToolPanel.vue`、`MediaToolPanel.vue`、`MediaToolProgressPanel.vue`、`MediaToolResultSummary.vue`、相关单测与 `e2e/tools.spec.mjs`、`docs/TOOLS.md`、`CHANGELOG.md`。
+
+## Decision-033 · 媒体工具扩展社交预设、ExifTool 设置入口与独立任务中心
+
+**日期**：2026-12-18
+
+**决策**：在 Decision-032 基础上补齐三项媒体工具运营能力：
+
+- 图片压缩与视频压缩预设扩至各 5 档：图片新增「小红书尺寸（JPG 85 / 最长边 1440）」「头像尺寸（JPG 88 / 512）」，视频新增「小红书视频（H.264 CRF 25 / 1080p）」「抖音短视频（H.264 CRF 26 / 1080p）」，定义继续收口在 `src/shared/mediaTools.ts`。
+- ExifTool 仍不随安装包捆绑，但在偏好设置新增 `mediaTools:exiftoolPath` 与设置页配置入口：支持手动输入、文件选择框浏览、保存并探测、一键探测与恢复自动探测；探测顺序变为「设置指定路径 → 环境变量 → 资源目录 → 系统 PATH」，IPC 增加 `photos:mediaToolProbeExiftool / mediaToolSetExiftoolPath / mediaToolPickExiftool`；隐私清理面板显示生效来源与路径并可直达设置。
+- 新增工具箱「任务中心」（`task-center`）统一展示全部媒体任务：主进程任务快照增加原始 `request`（深拷贝隔离），任务中心复用模块级任务 store，进行中置顶显示进度与取消，终态展示结果/失败原因并支持按原参数重试/再次运行、跳转对应工具、查看产物与打开文件夹。
+
+**理由**：不同发布平台对尺寸与码率有固定习惯，预设比每次手调更高效；ExifTool 路径配置把“可选无损清理”变成用户可自助启用，不增加安装包体积；任务中心把散落在各工具面板的排队与历史集中起来，失败重试无需重新选素材和参数。任务历史仍沿用主进程内存快照（30 分钟/30 个），暂不引入跨重启持久化。
+
+**影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolService.ts`、`MediaToolJobQueue.ts`、`src/main/stores/PreferencesDataStore.ts`、`src/main/ipc/photoMediaToolsIpc.ts`、`photosSchemas.ts`、preload `api.mediaTools`、`src/renderer/src/views/settings/useSettingsDeveloper.ts`、`SettingsDeveloperTab.vue`、`SettingsView.vue`、`useSettingsViewLifecycle.ts`、`views/tools/useMediaTools.ts`、`TaskCenterPanel.vue`、`ImageToolPanel.vue`、`toolCatalog.ts`、`ToolPanelHost.vue`、`e2e/tools.spec.mjs`、`docs/TOOLS.md`、`CHANGELOG.md`。

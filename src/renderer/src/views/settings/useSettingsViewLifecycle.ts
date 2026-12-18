@@ -17,6 +17,7 @@ export interface SettingsViewLifecycleDeps {
   loadAppShortcuts: Loader
   loadPerfStats: Loader
   loadFfmpegInfo: Loader
+  loadExiftoolCapabilities?: Loader
   setUpdateUnsubscriber: (fn: () => void) => void
   updateStatus: AnyRef
   updateError: AnyRef
@@ -54,6 +55,7 @@ export function useSettingsViewLifecycle(deps: SettingsViewLifecycleDeps): {
     loadAppShortcuts,
     loadPerfStats,
     loadFfmpegInfo,
+    loadExiftoolCapabilities,
     setUpdateUnsubscriber,
     updateStatus,
     updateError,
@@ -87,6 +89,7 @@ export function useSettingsViewLifecycle(deps: SettingsViewLifecycleDeps): {
     void loadAppShortcuts()
     void loadPerfStats()
     void loadFfmpegInfo()
+    void loadExiftoolCapabilities?.()
     // 订阅必须在任何 await 之前同步注册：若组件在 IPC 期间被卸载，
     // onBeforeUnmount 先执行时这些句柄仍是 null，会造成监听器泄漏
     setUpdateUnsubscriber(

@@ -48,6 +48,7 @@ describe('工具箱目录', () => {
       'tags',
       'health',
       'history',
+      'task-center',
       'batch-rename',
       'convert',
       'export',

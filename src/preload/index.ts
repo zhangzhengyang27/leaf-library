@@ -664,6 +664,9 @@ const api: API = {
     cancel: (jobId) => ipcRenderer.invoke('photos:mediaToolCancel', jobId),
     list: () => ipcRenderer.invoke('photos:mediaToolList'),
     capabilities: () => ipcRenderer.invoke('photos:mediaToolCapabilities'),
+    probeExiftool: () => ipcRenderer.invoke('photos:mediaToolProbeExiftool'),
+    setExiftoolPath: (path) => ipcRenderer.invoke('photos:mediaToolSetExiftoolPath', path),
+    pickExiftool: () => ipcRenderer.invoke('photos:mediaToolPickExiftool'),
     onProgress: (cb): (() => void) => {
       const listener = (_e, progress): void => cb(progress)
       ipcRenderer.on('photos:mediaToolProgress', listener)

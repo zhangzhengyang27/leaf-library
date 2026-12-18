@@ -222,6 +222,10 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   await win.getByTestId('image-preset-web').click()
   await expect(win.getByTestId('image-preset-web')).toHaveAttribute('aria-pressed', 'true')
   await expect(win.getByText('已选预设')).toBeVisible()
+  await expect(win.getByTestId('image-preset-xiaohongshu')).toBeVisible()
+  await expect(win.getByTestId('image-preset-avatar')).toBeVisible()
+  await win.getByTestId('image-preset-avatar').click()
+  await expect(win.getByTestId('image-preset-avatar')).toHaveAttribute('aria-pressed', 'true')
 
   await win.evaluate(() => {
     location.hash = '#/tools?tool=image-resize'
@@ -237,6 +241,7 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   // 探测结果（ExifTool 是否可用）展示在隐私清理说明中
   await expect(win.getByTestId('privacy-clean-capability')).toBeVisible({ timeout: 10000 })
   await expect(win.getByTestId('privacy-clean-capability')).toContainText('ExifTool')
+  await expect(win.getByTestId('privacy-clean-configure-exiftool')).toBeVisible()
 
   await win.evaluate(() => {
     location.hash = '#/tools?tool=video-compress'
@@ -246,6 +251,8 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   await expect(win.getByTestId('video-preset-web')).toBeVisible()
   await win.getByTestId('video-preset-web').click()
   await expect(win.getByTestId('video-preset-web')).toHaveAttribute('aria-pressed', 'true')
+  await expect(win.getByTestId('video-preset-xiaohongshu')).toBeVisible()
+  await expect(win.getByTestId('video-preset-douyin')).toBeVisible()
 
   await win.evaluate(() => {
     location.hash = '#/tools?tool=audio-convert'
@@ -270,6 +277,13 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   })
   await expect(win.locator('header h1').first()).toHaveText('视频转 GIF')
   await expect(win.getByRole('button', { name: '生成 GIF' })).toBeVisible()
+
+  // 任务中心：尚无任务时给出空态引导
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=task-center'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('任务中心')
+  await expect(win.getByTestId('task-center-empty')).toBeVisible()
 })
 
 test('工具箱媒体处理：图片压缩与视频截帧真机执行并入库', async () => {
@@ -391,6 +405,8 @@ test('媒体工具后台任务：进度展示、取消正在运行的视频转 G
   await expect(win.locator('header h1').first()).toHaveText('视频转 GIF')
   await expect(win.getByText('可处理 1 项')).toBeVisible({ timeout: 5000 })
   const gifBtn = win.getByRole('button', { name: '生成 GIF' })
+  await win.locator('#gif-duration').fill('12')
+  await win.locator('#gif-width').fill('1280')
   await expect(gifBtn).toBeEnabled({ timeout: 10000 })
   await gifBtn.click()
 
@@ -408,6 +424,54 @@ test('媒体工具后台任务：进度展示、取消正在运行的视频转 G
   if (existsSync(convertedDir)) {
     expect(readdirSync(convertedDir).some((name) => name.startsWith('heavy-gif'))).toBe(false)
   }
+
+  // 任务中心：已取消任务进入历史，可按原参数重试并再次取消
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=task-center'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('任务中心')
+  const taskList = win.getByTestId('task-center-list')
+  await expect(taskList).toContainText('视频转 GIF')
+  const canceledJob = win
+    .locator('[data-testid="task-center-job"][data-job-state="cancelled"]')
+    .first()
+  await expect(canceledJob).toBeVisible()
+  await canceledJob.getByTestId('task-center-retry').click()
+  const activeTask = win
+    .locator(
+      '[data-testid="task-center-job"][data-job-state="running"], [data-testid="task-center-job"][data-job-state="queued"]'
+    )
+    .first()
+  await expect(activeTask).toBeVisible({ timeout: 10000 })
+  await activeTask.getByTestId('task-center-cancel').click()
+  await expect(
+    win.locator('[data-testid="task-center-job"][data-job-state="cancelled"]')
+  ).toHaveCount(2, { timeout: 20000 })
+})
+
+test('开发者设置：ExifTool 路径配置、保存探测与恢复自动探测', async () => {
+  const win = await getMainWindow()
+  await win.evaluate(() => {
+    location.hash = '#/settings?tab=developer'
+  })
+  const section = win.getByTestId('settings-exiftool')
+  await expect(section).toBeVisible({ timeout: 10000 })
+  await expect(section.getByTestId('exiftool-status')).toContainText('ExifTool', {
+    timeout: 10000
+  })
+  const input = section.getByTestId('exiftool-path-input')
+  await expect(input).toBeVisible()
+  await input.fill('C:\\Tools\\leaf-missing-exiftool.exe')
+  await section.getByTestId('exiftool-save').click()
+  await expect(input).toHaveValue('C:\\Tools\\leaf-missing-exiftool.exe')
+  await expect(section.getByTestId('exiftool-reset')).toBeVisible({ timeout: 10000 })
+  await section.getByTestId('exiftool-reset').click()
+  await expect(input).toHaveValue('')
+  await expect(section.getByTestId('exiftool-reset')).toBeHidden({ timeout: 10000 })
+  await section.getByTestId('exiftool-probe').click()
+  await expect(section.getByTestId('exiftool-status')).toContainText('ExifTool', {
+    timeout: 10000
+  })
 })
 
 test('工具箱：收藏与最近使用持久化、Ctrl+K 直达', async () => {

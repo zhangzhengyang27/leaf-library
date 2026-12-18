@@ -83,6 +83,15 @@ function baseOf(fileName: string): string {
   return sanitizeFileNameBase(basename(fileName, ext)) || 'file'
 }
 
+function cleanupPartialOutput(path: string): void {
+  try {
+    // Windows 上 FFmpeg 进程刚被终止时文件句柄释放有延迟，重试删除避免残留半成品
+    rmSync(path, { force: true, maxRetries: 10, retryDelay: 50 })
+  } catch {
+    /* 半成品清理失败不覆盖取消/失败结果 */
+  }
+}
+
 function specFor(request: MediaToolRequest): BatchSpec {
   switch (request.tool) {
     case 'image-compress': {
@@ -237,7 +246,7 @@ export async function executeMediaToolRequest(
       const beforeBytes = photo.fileSize > 0 ? photo.fileSize : 0
       const result = await spec.process(photo, outPath, ctx.signal)
       if (ctx.signal?.aborted) {
-        rmSync(outPath, { force: true })
+        cleanupPartialOutput(outPath)
         currentFile = undefined
         cancelled = true
         break
@@ -261,7 +270,7 @@ export async function executeMediaToolRequest(
       })
       completed += 1
     } catch (error) {
-      rmSync(outPath, { force: true })
+      cleanupPartialOutput(outPath)
       if (ctx.signal?.aborted || isMediaToolCancelled(error)) {
         currentFile = undefined
         cancelled = true

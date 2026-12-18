@@ -223,5 +223,13 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
   mediaToolStart: z.tuple([mediaToolRequestSchema]),
   mediaToolCancel: z.tuple([id]),
   mediaToolList: z.tuple([]),
-  mediaToolCapabilities: z.tuple([])
+  mediaToolCapabilities: z.tuple([]),
+  mediaToolProbeExiftool: z.tuple([]),
+  mediaToolSetExiftoolPath: z.tuple([
+    z
+      .string()
+      .max(1000)
+      .refine((value) => !/[\r\n\0]/.test(value), '路径不能包含换行或空字符')
+  ]),
+  mediaToolPickExiftool: z.tuple([])
 }

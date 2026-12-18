@@ -23,6 +23,7 @@ import MediaToolPanel from './MediaToolPanel.vue'
 import MetadataToolPanel from './MetadataToolPanel.vue'
 import MigrationToolPanel from './MigrationToolPanel.vue'
 import SelectionActionPanel from './SelectionActionPanel.vue'
+import TaskCenterPanel from './TaskCenterPanel.vue'
 import TransformToolPanel from './TransformToolPanel.vue'
 import type { ToolDefinition, ToolId } from '../toolCatalog'
 
@@ -49,6 +50,7 @@ const CUSTOM_PANELS: Partial<Record<ToolId, Component>> = {
   metadata: MetadataToolPanel,
   backup: BackupToolPanel,
   bookmark: BookmarkToolPanel,
+  'task-center': TaskCenterPanel,
   eagle: EagleToolPanel,
   migration: MigrationToolPanel,
   scripts: DeveloperScriptsPanel,

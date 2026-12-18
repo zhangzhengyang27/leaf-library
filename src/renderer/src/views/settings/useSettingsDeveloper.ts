@@ -6,6 +6,7 @@ import type { UpdateStatus } from '../../types/update'
 import type { SystemInfo } from '../../types/system'
 import type { TelemetryMode } from '../../types/log'
 import type { LogPreview } from '@shared/types'
+import type { MediaToolsCapabilities } from '@shared/mediaTools'
 
 export function useSettingsDeveloper(ctx: SettingsCtx): SettingsCtx {
   const { goBack } = ctx
@@ -43,6 +44,86 @@ export function useSettingsDeveloper(ctx: SettingsCtx): SettingsCtx {
       ffmpegInfo.value = await window.api.system.ffmpegInfo()
     } catch {
       ffmpegInfo.value = null
+    }
+  }
+
+  // ── 媒体工具：可选 ExifTool（设置指定路径 / 浏览 / 保存并探测） ──
+  const exiftoolCapabilities = ref<MediaToolsCapabilities | null>(null)
+  const exiftoolPathInput = ref('')
+  const exiftoolBusy = ref<'probe' | 'save' | 'pick' | null>(null)
+
+  function applyExiftoolCapabilities(info: MediaToolsCapabilities): void {
+    exiftoolCapabilities.value = info
+    exiftoolPathInput.value = info.configuredExiftoolPath
+  }
+
+  async function loadExiftoolCapabilities(): Promise<void> {
+    try {
+      applyExiftoolCapabilities(await window.api.mediaTools.capabilities())
+    } catch {
+      exiftoolCapabilities.value = null
+    }
+  }
+
+  async function onPickExiftool(): Promise<void> {
+    if (exiftoolBusy.value) return
+    exiftoolBusy.value = 'pick'
+    try {
+      const picked = await window.api.mediaTools.pickExiftool()
+      if (picked) exiftoolPathInput.value = picked
+    } catch (e) {
+      useToast().error('选择 ExifTool 失败', { description: (e as Error).message })
+    } finally {
+      exiftoolBusy.value = null
+    }
+  }
+
+  async function saveExiftoolPath(rawPath: string): Promise<void> {
+    if (exiftoolBusy.value) return
+    exiftoolBusy.value = 'save'
+    try {
+      const info = await window.api.mediaTools.setExiftoolPath(rawPath)
+      applyExiftoolCapabilities(info)
+      if (info.exiftoolAvailable) {
+        useToast().success('已检测到 ExifTool', { description: info.exiftoolPath ?? undefined })
+      } else {
+        useToast().warning('未检测到可用的 ExifTool', {
+          description: info.configuredExiftoolPath
+            ? '请确认路径指向 exiftool 可执行文件；当前图片清理将回退 Sharp 重编码。'
+            : '路径留空时按环境变量 / 资源目录 / 系统 PATH 自动探测；当前将回退 Sharp 重编码。'
+        })
+      }
+    } catch (e) {
+      useToast().error('保存 ExifTool 路径失败', { description: (e as Error).message })
+    } finally {
+      exiftoolBusy.value = null
+    }
+  }
+
+  async function onSaveExiftoolPath(): Promise<void> {
+    await saveExiftoolPath(exiftoolPathInput.value)
+  }
+
+  async function onResetExiftoolPath(): Promise<void> {
+    exiftoolPathInput.value = ''
+    await saveExiftoolPath('')
+  }
+
+  async function onProbeExiftool(): Promise<void> {
+    if (exiftoolBusy.value) return
+    exiftoolBusy.value = 'probe'
+    try {
+      const info = await window.api.mediaTools.probeExiftool()
+      applyExiftoolCapabilities(info)
+      if (info.exiftoolAvailable) {
+        useToast().success('ExifTool 可用', { description: info.exiftoolPath ?? undefined })
+      } else {
+        useToast().warning('未检测到可用的 ExifTool')
+      }
+    } catch (e) {
+      useToast().error('探测 ExifTool 失败', { description: (e as Error).message })
+    } finally {
+      exiftoolBusy.value = null
     }
   }
 
@@ -258,6 +339,14 @@ export function useSettingsDeveloper(ctx: SettingsCtx): SettingsCtx {
     perfLoading,
     ffmpegInfo,
     loadFfmpegInfo,
+    exiftoolCapabilities,
+    exiftoolPathInput,
+    exiftoolBusy,
+    loadExiftoolCapabilities,
+    onPickExiftool,
+    onSaveExiftoolPath,
+    onResetExiftoolPath,
+    onProbeExiftool,
     formatBytes,
     loadPerfStats,
     onOpenDataDir,

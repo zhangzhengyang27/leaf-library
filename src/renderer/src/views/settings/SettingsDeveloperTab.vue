@@ -3,6 +3,7 @@ import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import UButton from '@components/ui/UButton.vue'
 import USwitch from '@components/ui/USwitch.vue'
+import { exiftoolSourceLabel } from '@shared/mediaTools'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   telemetryOptions,
@@ -22,6 +23,13 @@ const {
   formatBytes,
   loadFfmpegInfo,
   ffmpegInfo,
+  exiftoolCapabilities,
+  exiftoolPathInput,
+  exiftoolBusy,
+  onPickExiftool,
+  onSaveExiftoolPath,
+  onResetExiftoolPath,
+  onProbeExiftool,
   appVersion
 } = toRefs(props.ctx)
 </script>
@@ -152,6 +160,94 @@ const {
       </p>
       <p v-else class="text-fg-muted">探测中…</p>
     </div>
+  </section>
+
+  <section
+    class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4"
+    data-testid="settings-exiftool"
+  >
+    <div class="mb-3 flex items-center justify-between">
+      <h3 class="text-xs font-medium text-fg-primary">媒体工具（ExifTool · 可选）</h3>
+      <UButton
+        size="sm"
+        variant="ghost"
+        :loading="exiftoolBusy === 'probe'"
+        :disabled="!!exiftoolBusy"
+        data-testid="exiftool-probe"
+        @click="onProbeExiftool"
+      >
+        一键探测
+      </UButton>
+    </div>
+    <div class="rounded-md border border-line-subtle bg-surface-1 px-3 py-2 text-[11px] leading-5">
+      <p
+        v-if="exiftoolCapabilities"
+        :class="exiftoolCapabilities.exiftoolAvailable ? 'text-success' : 'text-fg-tertiary'"
+        data-testid="exiftool-status"
+      >
+        {{ exiftoolCapabilities.exiftoolAvailable ? '已检测到 ExifTool' : '未检测到 ExifTool' }}
+        <template v-if="exiftoolCapabilities.exiftoolAvailable">
+          · 来源：{{ exiftoolSourceLabel(exiftoolCapabilities.exiftoolSource) }}
+        </template>
+      </p>
+      <p v-else class="text-fg-muted">正在检测…</p>
+      <p
+        v-if="exiftoolCapabilities?.exiftoolPath"
+        class="mt-0.5 truncate text-fg-muted"
+        :title="exiftoolCapabilities.exiftoolPath"
+      >
+        {{ exiftoolCapabilities.exiftoolPath }}
+      </p>
+      <p class="mt-1 text-fg-tertiary">
+        用于图片元数据无损清理；未检测到时自动回退 Sharp 重编码。应用不随包捆绑 ExifTool。
+      </p>
+    </div>
+    <div class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+      <input
+        v-model="exiftoolPathInput"
+        type="text"
+        class="min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 py-1.5 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
+        placeholder="留空自动探测；可填写 exiftool.exe 完整路径"
+        aria-label="ExifTool 可执行文件路径"
+        data-testid="exiftool-path-input"
+        @keydown.enter.prevent="onSaveExiftoolPath"
+      />
+      <div class="flex flex-wrap items-center gap-1.5">
+        <UButton
+          size="sm"
+          variant="secondary"
+          :loading="exiftoolBusy === 'pick'"
+          :disabled="!!exiftoolBusy"
+          data-testid="exiftool-pick"
+          @click="onPickExiftool"
+        >
+          浏览…
+        </UButton>
+        <UButton
+          size="sm"
+          variant="primary"
+          :loading="exiftoolBusy === 'save'"
+          :disabled="!!exiftoolBusy"
+          data-testid="exiftool-save"
+          @click="onSaveExiftoolPath"
+        >
+          保存并探测
+        </UButton>
+        <UButton
+          v-if="exiftoolCapabilities?.configuredExiftoolPath"
+          size="sm"
+          variant="ghost"
+          :disabled="!!exiftoolBusy"
+          data-testid="exiftool-reset"
+          @click="onResetExiftoolPath"
+        >
+          恢复自动探测
+        </UButton>
+      </div>
+    </div>
+    <p class="mt-2 text-[11px] leading-5 text-fg-muted">
+      探测顺序：设置指定路径 → 环境变量 LEAF_EXIFTOOL_PATH → 应用资源目录 exiftool/ → 系统 PATH。
+    </p>
   </section>
 
   <p class="pb-1 text-center text-[11px] text-fg-muted">

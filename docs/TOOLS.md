@@ -18,39 +18,40 @@
 
 ### 2. 工具清单
 
-| 分类       | 工具             | tool id          | 面板说明                                                                                                                    |
-| ---------- | ---------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 整理与维护 | 相似查重         | `duplicates`     | 全库 pHash 相似扫描 / MD5 相同文件扫描；结果复用 `DuplicateGroupsView`，支持忽略、导出报告、按推荐处理                      |
-| 整理与维护 | 动作宏           | `actions`        | 内嵌 `AssetActionsPanel`（与 `ActionsModal` 共用）：新建/编辑/克隆动作流水线，对当前选中素材一键执行                        |
-| 整理与维护 | 批量整理         | `batch-organize` | 对当前选中素材批量设置评分（1–5 星 / 清除）、收藏 / 取消收藏与追加标签；复用 `usePhotoActions`                              |
-| 整理与维护 | 批量旋转与翻转   | `transform`      | 对当前选中图片批量旋转 90° / 180° / 270° 或水平 / 垂直翻转；逐张调用 `edit` IPC，不支持格式自动跳过                         |
-| 整理与维护 | 标签管理         | `tags`           | 内嵌 `views/tags/index.vue`（`embedded` 模式，隐藏自带 TitleBar 与 LibraryPanel），管理群组、合并标签、常用标签与星标       |
-| 整理与维护 | 库体检与存储分析 | `health`         | 内嵌 `LibraryHealthModal`，扫描断链、缩略图、向量、数据库健康度与空间分布                                                   |
-| 整理与维护 | 批量重命名       | `batch-rename`   | 作用于素材库当前选中项；复用 `BatchRenameModal` 与 `usePhotoSelection`                                                      |
-| 整理与维护 | 格式转换         | `convert`        | 作用于当前选中项；复用 `ConvertModal`（WebP / PNG / JPG / AVIF）                                                            |
-| 整理与维护 | 导出与预设       | `export`         | 作用于当前选中项；复用 `useExportPreset` 单例与 `ExportPresetModal`                                                         |
-| 整理与维护 | 元数据清单       | `metadata`       | 导出 CSV / JSON 清单，或导入回填评分、收藏、描述与标签                                                                      |
-| 整理与维护 | 备份与恢复       | `backup`         | 自动备份、数据库导出导入、库快照与恢复出厂                                                                                  |
-| 图片处理   | 图片压缩         | `image-compress` | 基于 Sharp 批量压缩选中位图，支持 3 档预设（网页分享/微信尺寸/归档保真）或自定义格式、质量与最长边，产物入库为新素材     |
-| 图片处理   | 图片尺寸调整     | `image-resize`   | 按最长边或百分比批量缩放选中图片，保持宽高比与原格式，默认不放大                                                            |
-| 图片处理   | 隐私与元数据清理 | `privacy-clean`  | 优先用 ExifTool 无损剥离图片元数据（未安装或方向非 1 时回退 Sharp 重编码）；视频与音频走 FFmpeg 流拷贝丢弃容器元数据与章节 |
-| 音视频处理 | 视频压缩         | `video-compress` | 基于 FFmpeg 重编码选中视频为 H.264 / H.265（MP4）或 VP9（WebM），支持 3 档预设、CRF 与最大高度限制                           |
-| 音视频处理 | 音频转码         | `audio-convert`  | 将选中音频在 MP3 / M4A / FLAC / WAV / OGG 之间互转，有损格式可调码率                                                        |
-| 音视频处理 | 视频提取音频     | `extract-audio`  | 从选中视频提取音轨并转码为 MP3 / M4A / WAV 音频素材                                                                         |
-| 音视频处理 | 视频截帧         | `extract-frame`  | 在指定时间点从视频截取一帧，输出 PNG / JPG 图片素材；支持秒数与 `mm:ss` / `hh:mm:ss`                                        |
-| 音视频处理 | 视频转 GIF       | `video-to-gif`   | 截取视频片段（≤ 60 秒）转为 GIF，支持帧率、宽度与起始时间设置                                                               |
-| 采集与集成 | 截图设置         | `screenshot`     | 内嵌偏好设置截图页签；截图触发仍走菜单「工具 → 截图」或全局快捷键                                                           |
-| 采集与集成 | 书签收藏         | `bookmark`       | 打开 `BookmarkModal`，支持单条收藏与批量导入网址                                                                            |
-| 采集与集成 | 剪藏与 MCP       | `clip`           | 内嵌偏好设置剪藏页签，管理剪藏服务与最小权限 Token                                                                          |
-| 采集与集成 | 自动导入与剪贴板 | `autoimport`     | 内嵌偏好设置自动导入页签，管理监听文件夹与剪贴板导入                                                                        |
-| 采集与集成 | Eagle 迁移       | `eagle`          | 导入 `.library` / `.eaglepack`，或导出 eaglepack                                                                            |
-| 智能与扩展 | AI 模型与任务    | `ai`             | 内嵌偏好设置 AI 页签：OCR、正文抽取、向量索引、文本/视觉模型与调用统计                                                      |
-| 智能与扩展 | 插件中心         | `plugins`        | 内嵌插件页签，并提供「打开插件中心」按钮（`PluginCenterModal`）                                                             |
-| 数据与系统 | 统计面板         | `stats`          | 内嵌 `views/stats/index.vue`（embedded 模式），展示汇总卡与分布图                                                           |
-| 数据与系统 | 整库迁移         | `migration`      | 把当前资源库迁移到移动磁盘并校验数据库                                                                                      |
-| 数据与系统 | 操作历史         | `history`        | 内嵌 `OperationHistoryModal`，查看批量操作记录并撤销可逆操作                                                                |
-| 诊断与开发 | 性能与日志       | `developer`      | 内嵌偏好设置开发者页签：日志模式、诊断包、崩溃报告、性能与 FFmpeg 探测                                                      |
-| 诊断与开发 | 开发脚本与文档   | `scripts`        | `scripts/` 速查列表（见下文），完整说明见本文档                                                                             |
+| 分类       | 工具             | tool id          | 面板说明                                                                                                                                               |
+| ---------- | ---------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 整理与维护 | 相似查重         | `duplicates`     | 全库 pHash 相似扫描 / MD5 相同文件扫描；结果复用 `DuplicateGroupsView`，支持忽略、导出报告、按推荐处理                                                 |
+| 整理与维护 | 动作宏           | `actions`        | 内嵌 `AssetActionsPanel`（与 `ActionsModal` 共用）：新建/编辑/克隆动作流水线，对当前选中素材一键执行                                                   |
+| 整理与维护 | 批量整理         | `batch-organize` | 对当前选中素材批量设置评分（1–5 星 / 清除）、收藏 / 取消收藏与追加标签；复用 `usePhotoActions`                                                         |
+| 整理与维护 | 批量旋转与翻转   | `transform`      | 对当前选中图片批量旋转 90° / 180° / 270° 或水平 / 垂直翻转；逐张调用 `edit` IPC，不支持格式自动跳过                                                    |
+| 整理与维护 | 标签管理         | `tags`           | 内嵌 `views/tags/index.vue`（`embedded` 模式，隐藏自带 TitleBar 与 LibraryPanel），管理群组、合并标签、常用标签与星标                                  |
+| 整理与维护 | 库体检与存储分析 | `health`         | 内嵌 `LibraryHealthModal`，扫描断链、缩略图、向量、数据库健康度与空间分布                                                                              |
+| 整理与维护 | 批量重命名       | `batch-rename`   | 作用于素材库当前选中项；复用 `BatchRenameModal` 与 `usePhotoSelection`                                                                                 |
+| 整理与维护 | 格式转换         | `convert`        | 作用于当前选中项；复用 `ConvertModal`（WebP / PNG / JPG / AVIF）                                                                                       |
+| 整理与维护 | 导出与预设       | `export`         | 作用于当前选中项；复用 `useExportPreset` 单例与 `ExportPresetModal`                                                                                    |
+| 整理与维护 | 元数据清单       | `metadata`       | 导出 CSV / JSON 清单，或导入回填评分、收藏、描述与标签                                                                                                 |
+| 整理与维护 | 备份与恢复       | `backup`         | 自动备份、数据库导出导入、库快照与恢复出厂                                                                                                             |
+| 图片处理   | 图片压缩         | `image-compress` | 基于 Sharp 批量压缩选中位图，支持 5 档预设（网页分享/微信尺寸/小红书尺寸/头像尺寸/归档保真）或自定义格式、质量与最长边，产物入库为新素材               |
+| 图片处理   | 图片尺寸调整     | `image-resize`   | 按最长边或百分比批量缩放选中图片，保持宽高比与原格式，默认不放大                                                                                       |
+| 图片处理   | 隐私与元数据清理 | `privacy-clean`  | 优先用 ExifTool 无损剥离图片元数据（未安装或方向非 1 时回退 Sharp 重编码）；视频与音频走 FFmpeg 流拷贝丢弃容器元数据与章节                             |
+| 音视频处理 | 视频压缩         | `video-compress` | 基于 FFmpeg 重编码选中视频为 H.264 / H.265（MP4）或 VP9（WebM），支持 5 档预设（网页分享/微信尺寸/小红书视频/抖音短视频/归档保真）、CRF 与最大高度限制 |
+| 音视频处理 | 音频转码         | `audio-convert`  | 将选中音频在 MP3 / M4A / FLAC / WAV / OGG 之间互转，有损格式可调码率                                                                                   |
+| 音视频处理 | 视频提取音频     | `extract-audio`  | 从选中视频提取音轨并转码为 MP3 / M4A / WAV 音频素材                                                                                                    |
+| 音视频处理 | 视频截帧         | `extract-frame`  | 在指定时间点从视频截取一帧，输出 PNG / JPG 图片素材；支持秒数与 `mm:ss` / `hh:mm:ss`                                                                   |
+| 音视频处理 | 视频转 GIF       | `video-to-gif`   | 截取视频片段（≤ 60 秒）转为 GIF，支持帧率、宽度与起始时间设置                                                                                          |
+| 采集与集成 | 截图设置         | `screenshot`     | 内嵌偏好设置截图页签；截图触发仍走菜单「工具 → 截图」或全局快捷键                                                                                      |
+| 采集与集成 | 书签收藏         | `bookmark`       | 打开 `BookmarkModal`，支持单条收藏与批量导入网址                                                                                                       |
+| 采集与集成 | 剪藏与 MCP       | `clip`           | 内嵌偏好设置剪藏页签，管理剪藏服务与最小权限 Token                                                                                                     |
+| 采集与集成 | 自动导入与剪贴板 | `autoimport`     | 内嵌偏好设置自动导入页签，管理监听文件夹与剪贴板导入                                                                                                   |
+| 采集与集成 | Eagle 迁移       | `eagle`          | 导入 `.library` / `.eaglepack`，或导出 eaglepack                                                                                                       |
+| 智能与扩展 | AI 模型与任务    | `ai`             | 内嵌偏好设置 AI 页签：OCR、正文抽取、向量索引、文本/视觉模型与调用统计                                                                                 |
+| 智能与扩展 | 插件中心         | `plugins`        | 内嵌插件页签，并提供「打开插件中心」按钮（`PluginCenterModal`）                                                                                        |
+| 数据与系统 | 统计面板         | `stats`          | 内嵌 `views/stats/index.vue`（embedded 模式），展示汇总卡与分布图                                                                                      |
+| 数据与系统 | 整库迁移         | `migration`      | 把当前资源库迁移到移动磁盘并校验数据库                                                                                                                 |
+| 数据与系统 | 任务中心         | `task-center`    | 统一查看媒体工具后台任务的排队、运行与历史，展示进度与结果摘要，支持取消与按原参数重试/再次运行                                                        |
+| 数据与系统 | 操作历史         | `history`        | 内嵌 `OperationHistoryModal`，查看批量操作记录并撤销可逆操作                                                                                           |
+| 诊断与开发 | 性能与日志       | `developer`      | 内嵌偏好设置开发者页签：日志模式、诊断包、崩溃报告、性能与 FFmpeg / ExifTool 探测与路径配置                                                            |
+| 诊断与开发 | 开发脚本与文档   | `scripts`        | `scripts/` 速查列表（见下文），完整说明见本文档                                                                                                        |
 
 ### 3. 依赖素材选择的工具
 
@@ -68,12 +69,13 @@
 
 - **图片**：复用项目已有 `sharp`（libvips）。处理链统一先 `rotate()` 按 EXIF 方向纠正，再缩放/重编码；Sharp 默认不携带 `withMetadata()`，因此输出天然剥离 EXIF / XMP / IPTC / GPS / 内嵌缩略图。PNG 保持原格式走无损压缩，JPG / WebP / AVIF 使用质量参数。
 - **音视频**：复用项目内置 `@ffmpeg-installer/ffmpeg`（FFmpeg 4.4）。视频压缩用 `libx264` / `libx265` / `libvpx-vp9` + `aac`/`libopus`，音频转码用 `libmp3lame` / `aac` / `flac` / `pcm_s16le` / `libopus`；GIF 使用 `palettegen` + `paletteuse` 两遍调色板滤镜；隐私清理使用 `-map_metadata -1 -map_chapters -1 -c copy` 无损重封装。
-- **IPC 与落盘**：IPC 收敛为 4 个通道——`photos:mediaToolStart`（单参数为带 `tool` 的判别联合请求，只接受库内 UUID 与严格 zod 参数对象，不接受任意路径）、`photos:mediaToolCancel`、`photos:mediaToolList`、`photos:mediaToolCapabilities`；主进程通过 `photos:mediaToolProgress` 事件推送任务进度。`MediaToolService` 只做文件到文件处理，`MediaToolBatchRunner` 统一落盘到 `activeSubdir('converted')`、用 `uniqueFilePath` 防重名、`photoRepository.addPhoto` 入库并送入缩略图/元数据处理队列，逐条隔离失败原因。
+- **IPC 与落盘**：IPC 共 7 个通道——`photos:mediaToolStart`（单参数为带 `tool` 的判别联合请求，只接受库内 UUID 与严格 zod 参数对象，不接受任意路径）、`photos:mediaToolCancel`、`photos:mediaToolList`、`photos:mediaToolCapabilities`、`photos:mediaToolProbeExiftool`、`photos:mediaToolSetExiftoolPath`、`photos:mediaToolPickExiftool`；主进程通过 `photos:mediaToolProgress` 事件推送任务进度。`MediaToolService` 只做文件到文件处理，`MediaToolBatchRunner` 统一落盘到 `activeSubdir('converted')`、用 `uniqueFilePath` 防重名、`photoRepository.addPhoto` 入库并送入缩略图/元数据处理队列，逐条隔离失败原因。任务快照携带原始 `request`，供任务中心重试复用。
 - **后台队列与取消**：`MediaToolJobQueue` 串行执行（并发 1），任务快照保留 30 分钟（上限 30 个），状态为 `queued / running / done / cancelled / failed`。面板显示排队位置、`已完成/总数`、当前文件与进度条，可点击「取消」；运行中取消会触发 `AbortSignal`（终止 FFmpeg 子进程 / 中止 Sharp 流程）并清理当前输出半成品，已生成副本保留入库。切换工具页不会中断任务，回到面板经 `mediaToolList` 恢复进度与结果。
-- **预设**：图片压缩与视频压缩各内置 3 档预设（`网页分享 / 微信尺寸 / 归档保真`，定义在 `src/shared/mediaTools.ts`）；点击预设填充参数，手动调整任一字段后自动显示为「自定义参数」。
-- **可选 ExifTool 无损清理**：不新增 npm 依赖、不随安装包捆绑。按 `LEAF_EXIFTOOL_PATH` 环境变量 → `process.resourcesPath/exiftool/exiftool(.exe)` → 系统 PATH 顺序探测并缓存；仅当图片未记录方向或方向为 1 时，复制输入后执行 `exiftool -all= -overwrite_original` 无损剥离。方向非 1、未安装或执行失败时清理半成品并回退 Sharp 重编码（JPEG/WebP 质量 95、AVIF 75、TIFF 100，先 `rotate()` 烘焙方向）。隐私清理面板会实时显示探测状态（无损模式已启用 / 未安装回退 Sharp）。
+- **任务中心**：工具箱「数据与系统」下的 `task-center` 面板统一展示所有媒体任务，使用与工具面板相同的模块级任务 store；进行中任务置顶显示进度与取消按钮，终态任务显示结果摘要、产物与失败原因，支持按原参数「重试 / 再次运行」、跳转对应工具、查看产物与打开所在文件夹。
+- **预设**：图片压缩 5 档（`网页分享 / 微信尺寸 / 小红书尺寸 / 头像尺寸 / 归档保真`）与视频压缩 5 档（`网页分享 / 微信尺寸 / 小红书视频 / 抖音短视频 / 归档保真`），定义在 `src/shared/mediaTools.ts`；点击预设填充参数，手动调整任一字段后自动显示为「自定义参数」。
+- **可选 ExifTool 无损清理**：不新增 npm 依赖、不随安装包捆绑。按「设置指定路径（偏好键 `mediaTools:exiftoolPath`）→ `LEAF_EXIFTOOL_PATH` 环境变量 → `process.resourcesPath/exiftool/exiftool(.exe)` → 系统 PATH」顺序探测并缓存；设置页「性能与日志（诊断与开发）」提供路径输入、浏览选择、保存并探测、一键探测与恢复自动探测，隐私清理面板也提供「配置 ExifTool」直达入口并显示实际来源与路径。仅当图片未记录方向或方向为 1 时，复制输入后执行 `exiftool -all= -overwrite_original` 无损剥离。方向非 1、未安装或执行失败时清理半成品并回退 Sharp 重编码（JPEG/WebP 质量 95、AVIF 75、TIFF 100，先 `rotate()` 烘焙方向）。
 - **结果摘要与操作历史**：结果摘要除生成数量、跳过/失败原因与体积变化外，提供「在素材库查看」（选中首个产物并跳转素材库）与「打开所在文件夹」入口；任务进入终态后自动写入本地操作历史（`leaf.operation-log`），支持撤销将本次生成的副本移入回收站。
-- **测试**：相关单测见 `src/shared/__tests__/mediaTools.test.ts`、`src/main/services/__tests__/MediaToolService.test.ts`（含真实 FFmpeg 合成样本）、`MediaToolBatchRunner.test.ts`、`MediaToolJobQueue.test.ts` 与 `src/main/ipc/__tests__/validation.test.ts`；真机 E2E 见 `e2e/tools.spec.mjs`（含后台切页恢复、进度展示、取消清理半成品、预设与操作历史断言）。
+- **测试**：相关单测见 `src/shared/__tests__/mediaTools.test.ts`、`src/main/services/__tests__/MediaToolService.test.ts`（含真实 FFmpeg 合成样本）、`MediaToolBatchRunner.test.ts`、`MediaToolJobQueue.test.ts` 与 `src/main/ipc/__tests__/validation.test.ts`；真机 E2E 见 `e2e/tools.spec.mjs`（含后台切页恢复、进度展示、取消清理半成品、预设、任务中心重试、ExifTool 设置与操作历史断言）。
 
 ### 5. 复用偏好设置页签
 

@@ -108,7 +108,7 @@ export type MediaToolRequest =
   | { tool: 'extract-frame'; ids: string[]; options: FrameExtractOptions }
   | { tool: 'video-to-gif'; ids: string[]; options: VideoGifOptions }
 
-export type ImageCompressPresetId = 'web' | 'wechat' | 'archive'
+export type ImageCompressPresetId = 'web' | 'wechat' | 'archive' | 'xiaohongshu' | 'avatar'
 
 export interface ImageCompressPreset {
   id: ImageCompressPresetId
@@ -117,7 +117,7 @@ export interface ImageCompressPreset {
   options: ImageCompressOptions
 }
 
-/** 图片压缩常用预设（网页分享 / 微信尺寸 / 归档保真） */
+/** 图片压缩常用预设（网页分享 / 微信尺寸 / 归档保真 / 小红书尺寸 / 头像尺寸） */
 export const IMAGE_COMPRESS_PRESETS: readonly ImageCompressPreset[] = [
   {
     id: 'web',
@@ -132,6 +132,18 @@ export const IMAGE_COMPRESS_PRESETS: readonly ImageCompressPreset[] = [
     options: { format: 'jpg', quality: 82, maxEdge: 1080 }
   },
   {
+    id: 'xiaohongshu',
+    label: '小红书尺寸',
+    summary: 'JPG · 质量 85 · 最长边 1440',
+    options: { format: 'jpg', quality: 85, maxEdge: 1440 }
+  },
+  {
+    id: 'avatar',
+    label: '头像尺寸',
+    summary: 'JPG · 质量 88 · 最长边 512',
+    options: { format: 'jpg', quality: 88, maxEdge: 512 }
+  },
+  {
     id: 'archive',
     label: '归档保真',
     summary: '保持原格式 · 质量 92 · 原尺寸',
@@ -139,7 +151,7 @@ export const IMAGE_COMPRESS_PRESETS: readonly ImageCompressPreset[] = [
   }
 ]
 
-export type VideoCompressPresetId = 'web' | 'wechat' | 'archive'
+export type VideoCompressPresetId = 'web' | 'wechat' | 'archive' | 'xiaohongshu' | 'douyin'
 
 export interface VideoCompressPreset {
   id: VideoCompressPresetId
@@ -148,7 +160,7 @@ export interface VideoCompressPreset {
   options: VideoCompressOptions
 }
 
-/** 视频压缩常用预设：网页分享（H.264/1080p）、微信尺寸（720p）、归档保真（原分辨率） */
+/** 视频压缩常用预设：网页/小红书/抖音等社交平台规格、微信尺寸与原分辨率归档 */
 export const VIDEO_COMPRESS_PRESETS: readonly VideoCompressPreset[] = [
   {
     id: 'web',
@@ -163,6 +175,18 @@ export const VIDEO_COMPRESS_PRESETS: readonly VideoCompressPreset[] = [
     options: { codec: 'h264', crf: 28, maxHeight: 720 }
   },
   {
+    id: 'xiaohongshu',
+    label: '小红书视频',
+    summary: 'H.264 · CRF 25 · 最高 1080p',
+    options: { codec: 'h264', crf: 25, maxHeight: 1080 }
+  },
+  {
+    id: 'douyin',
+    label: '抖音/短视频',
+    summary: 'H.264 · CRF 26 · 最高 1080p',
+    options: { codec: 'h264', crf: 26, maxHeight: 1080 }
+  },
+  {
     id: 'archive',
     label: '归档保真',
     summary: 'H.264 · CRF 20 · 原分辨率',
@@ -175,6 +199,8 @@ export type MediaJobState = 'queued' | 'running' | 'done' | 'cancelled' | 'faile
 export interface MediaJobProgress {
   jobId: string
   tool: MediaToolKind
+  /** 发起任务的原始请求（供任务中心按原参数重试） */
+  request: MediaToolRequest
   state: MediaJobState
   /** 本批去重后的素材总数 */
   total: number
@@ -197,9 +223,32 @@ export interface MediaJobHandle {
   total: number
 }
 
+export type ExifToolSource = 'settings' | 'env' | 'resources' | 'path' | null
+
 export interface MediaToolsCapabilities {
   /** 是否探测到 ExifTool（用于图片元数据无损清理；未安装时回退 Sharp 重编码） */
   exiftoolAvailable: boolean
+  /** 实际生效的 ExifTool 路径（可执行文件路径或 PATH 中的命令名），未检测到为 null */
+  exiftoolPath: string | null
+  /** 生效来源：设置指定 / 环境变量 / 资源目录 / 系统 PATH */
+  exiftoolSource: ExifToolSource
+  /** 用户在设置中指定的路径（空字符串表示自动探测） */
+  configuredExiftoolPath: string
+}
+
+export function exiftoolSourceLabel(source: ExifToolSource): string {
+  switch (source) {
+    case 'settings':
+      return '设置指定'
+    case 'env':
+      return '环境变量 LEAF_EXIFTOOL_PATH'
+    case 'resources':
+      return '应用资源目录'
+    case 'path':
+      return '系统 PATH'
+    default:
+      return '未检测到'
+  }
 }
 
 export function isTerminalMediaJobState(state: MediaJobState): boolean {
