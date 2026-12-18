@@ -22,8 +22,9 @@ export function registerScreenshotIpcHandlers(getMainWindow: () => BrowserWindow
         }
       }
       const result = screenshotService.patchSettings(patch)
-      // 快捷键开关即时生效（旧实现只写设置，需重启才挂/摘快捷键）
-      reapplyScreenshotShortcut()
+      // 快捷键开关即时生效（旧实现只写设置，需重启才挂/摘快捷键）；
+      // 只有用户主动切换截图快捷键开关时才在注册失败时提示一次，其他设置保存不打扰
+      reapplyScreenshotShortcut({ notifyOnFailure: typeof patch.shortcutEnabled === 'boolean' })
       return result
     },
     'screenshot.save': async (_e, req: ScreenshotSaveRequest) => {
