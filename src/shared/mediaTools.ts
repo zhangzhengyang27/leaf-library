@@ -56,6 +56,8 @@ export interface MediaToolProcessedItem {
   fileName: string
   outputId: string
   outputName: string
+  /** 产物在磁盘上的绝对路径，供「打开所在文件夹」使用 */
+  outputPath: string
   beforeBytes: number
   afterBytes: number
 }
@@ -71,7 +73,137 @@ export interface MediaToolBatchResult {
   processed: MediaToolProcessedItem[]
   failed: MediaToolFailedItem[]
   skipped: number
+  cancelled?: boolean
   error?: string
+}
+
+export type MediaToolKind =
+  | 'image-compress'
+  | 'image-resize'
+  | 'privacy-clean'
+  | 'video-compress'
+  | 'audio-convert'
+  | 'extract-audio'
+  | 'extract-frame'
+  | 'video-to-gif'
+
+export const MEDIA_TOOL_LABELS: Record<MediaToolKind, string> = {
+  'image-compress': '图片压缩',
+  'image-resize': '图片尺寸调整',
+  'privacy-clean': '隐私与元数据清理',
+  'video-compress': '视频压缩',
+  'audio-convert': '音频转码',
+  'extract-audio': '视频提取音频',
+  'extract-frame': '视频截帧',
+  'video-to-gif': '视频转 GIF'
+}
+
+export type MediaToolRequest =
+  | { tool: 'image-compress'; ids: string[]; options: ImageCompressOptions }
+  | { tool: 'image-resize'; ids: string[]; options: ImageResizeOptions }
+  | { tool: 'privacy-clean'; ids: string[] }
+  | { tool: 'video-compress'; ids: string[]; options: VideoCompressOptions }
+  | { tool: 'audio-convert'; ids: string[]; options: AudioTranscodeOptions }
+  | { tool: 'extract-audio'; ids: string[]; options: AudioTranscodeOptions }
+  | { tool: 'extract-frame'; ids: string[]; options: FrameExtractOptions }
+  | { tool: 'video-to-gif'; ids: string[]; options: VideoGifOptions }
+
+export type ImageCompressPresetId = 'web' | 'wechat' | 'archive'
+
+export interface ImageCompressPreset {
+  id: ImageCompressPresetId
+  label: string
+  summary: string
+  options: ImageCompressOptions
+}
+
+/** 图片压缩常用预设（网页分享 / 微信尺寸 / 归档保真） */
+export const IMAGE_COMPRESS_PRESETS: readonly ImageCompressPreset[] = [
+  {
+    id: 'web',
+    label: '网页分享',
+    summary: 'WebP · 质量 80 · 最长边 2560',
+    options: { format: 'webp', quality: 80, maxEdge: 2560 }
+  },
+  {
+    id: 'wechat',
+    label: '微信尺寸',
+    summary: 'JPG · 质量 82 · 最长边 1080',
+    options: { format: 'jpg', quality: 82, maxEdge: 1080 }
+  },
+  {
+    id: 'archive',
+    label: '归档保真',
+    summary: '保持原格式 · 质量 92 · 原尺寸',
+    options: { format: 'keep', quality: 92 }
+  }
+]
+
+export type VideoCompressPresetId = 'web' | 'wechat' | 'archive'
+
+export interface VideoCompressPreset {
+  id: VideoCompressPresetId
+  label: string
+  summary: string
+  options: VideoCompressOptions
+}
+
+/** 视频压缩常用预设：网页分享（H.264/1080p）、微信尺寸（720p）、归档保真（原分辨率） */
+export const VIDEO_COMPRESS_PRESETS: readonly VideoCompressPreset[] = [
+  {
+    id: 'web',
+    label: '网页分享',
+    summary: 'H.264 · CRF 23 · 最高 1080p',
+    options: { codec: 'h264', crf: 23, maxHeight: 1080 }
+  },
+  {
+    id: 'wechat',
+    label: '微信尺寸',
+    summary: 'H.264 · CRF 28 · 最高 720p',
+    options: { codec: 'h264', crf: 28, maxHeight: 720 }
+  },
+  {
+    id: 'archive',
+    label: '归档保真',
+    summary: 'H.264 · CRF 20 · 原分辨率',
+    options: { codec: 'h264', crf: 20, maxHeight: null }
+  }
+]
+
+export type MediaJobState = 'queued' | 'running' | 'done' | 'cancelled' | 'failed'
+
+export interface MediaJobProgress {
+  jobId: string
+  tool: MediaToolKind
+  state: MediaJobState
+  /** 本批去重后的素材总数 */
+  total: number
+  /** 已处理完成（含失败与跳过）的数量 */
+  completed: number
+  processed: number
+  failed: number
+  skipped: number
+  currentFile?: string
+  cancelling?: boolean
+  error?: string
+  result?: MediaToolBatchResult
+  createdAt: number
+  startedAt?: number
+  finishedAt?: number
+}
+
+export interface MediaJobHandle {
+  jobId: string
+  total: number
+}
+
+export interface MediaToolsCapabilities {
+  /** 是否探测到 ExifTool（用于图片元数据无损清理；未安装时回退 Sharp 重编码） */
+  exiftoolAvailable: boolean
+}
+
+export function isTerminalMediaJobState(state: MediaJobState): boolean {
+  return state === 'done' || state === 'cancelled' || state === 'failed'
 }
 
 export const COMPRESSIBLE_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif'] as const

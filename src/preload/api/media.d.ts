@@ -3,13 +3,10 @@ import type { VectorStatus } from '@shared/vectorTypes'
 import type { AnnotationInput } from '@shared/annotations'
 import type { PhotoAnnotation } from '@shared/annotations'
 import type {
-  AudioTranscodeOptions,
-  FrameExtractOptions,
-  ImageCompressOptions,
-  ImageResizeOptions,
-  MediaToolBatchResult,
-  VideoCompressOptions,
-  VideoGifOptions
+  MediaJobHandle,
+  MediaJobProgress,
+  MediaToolRequest,
+  MediaToolsCapabilities
 } from '@shared/mediaTools'
 
 export interface MediaAPI {
@@ -80,19 +77,18 @@ export interface MediaAPI {
     segmentWords: (query: string) => Promise<string[]>
     segmentStatus: () => Promise<{ active: boolean; engine: string; error: string }>
   }
-  // 媒体工具箱：产物一律落库内 converted/ 并作为新素材入库，原文件不动
+  // 媒体工具箱（后台队列）：产物一律落库内 converted/ 并作为新素材入库，原文件不动
   mediaTools: {
-    compressImages: (ids: string[], opts: ImageCompressOptions) => Promise<MediaToolBatchResult>
-    resizeImages: (ids: string[], opts: ImageResizeOptions) => Promise<MediaToolBatchResult>
-    cleanPrivateMetadata: (ids: string[]) => Promise<MediaToolBatchResult>
-    compressVideos: (ids: string[], opts: VideoCompressOptions) => Promise<MediaToolBatchResult>
-    transcodeAudio: (ids: string[], opts: AudioTranscodeOptions) => Promise<MediaToolBatchResult>
-    extractAudioFromVideos: (
-      ids: string[],
-      opts: AudioTranscodeOptions
-    ) => Promise<MediaToolBatchResult>
-    extractVideoFrames: (ids: string[], opts: FrameExtractOptions) => Promise<MediaToolBatchResult>
-    convertVideosToGif: (ids: string[], opts: VideoGifOptions) => Promise<MediaToolBatchResult>
+    /** 提交后台任务，立即返回任务句柄；进度经 onProgress 推送，结果用 list() 查询 */
+    start: (request: MediaToolRequest) => Promise<MediaJobHandle>
+    /** 取消排队中或运行中的任务；任务已结束返回 false */
+    cancel: (jobId: string) => Promise<boolean>
+    /** 当前保留的任务快照（含排队/运行/已完成/已取消/失败） */
+    list: () => Promise<MediaJobProgress[]>
+    /** 探测可选外部能力（例如 ExifTool 是否可用于无损元数据清理） */
+    capabilities: () => Promise<MediaToolsCapabilities>
+    /** 订阅任务进度事件，返回取消订阅函数 */
+    onProgress: (callback: (progress: MediaJobProgress) => void) => () => void
   }
   // 通知相关 API
 }

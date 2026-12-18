@@ -105,59 +105,94 @@ describe('I-07 · IPC schema 校验', () => {
     }
   })
 
-  it('媒体工具箱：只收库内 uuid 与严格参数对象，越界/未知字段/路径拒绝', () => {
-    const validCompress = { format: 'webp', quality: 80, maxEdge: 1920 }
+  it('媒体工具箱：后台任务只收库内 uuid 与严格参数对象，越界/未知字段/路径拒绝', () => {
+    const validCompress = {
+      tool: 'image-compress',
+      ids: [id],
+      options: { format: 'webp', quality: 80, maxEdge: 1920 }
+    }
     expect(
-      validateIpcArgs('photos:compressImages', PHOTO_IPC_SCHEMAS.compressImages, [
-        [id],
-        validCompress
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [validCompress])
+    ).toEqual([validCompress])
+    expect(
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'privacy-clean', ids: [id] }
       ])
-    ).toEqual([[id], validCompress])
+    ).toHaveLength(1)
     expect(
-      validateIpcArgs('photos:cleanPrivateMetadata', PHOTO_IPC_SCHEMAS.cleanPrivateMetadata, [[id]])
-    ).toEqual([[id]])
-    expect(
-      validateIpcArgs('photos:convertVideosToGif', PHOTO_IPC_SCHEMAS.convertVideosToGif, [
-        [id],
-        { fps: 12, width: 480, startSeconds: 0, durationSeconds: 5 }
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        {
+          tool: 'video-to-gif',
+          ids: [id],
+          options: { fps: 12, width: 480, startSeconds: 0, durationSeconds: 5 }
+        }
       ])
-    ).toHaveLength(2)
+    ).toHaveLength(1)
+    expect(
+      validateIpcArgs('photos:mediaToolCancel', PHOTO_IPC_SCHEMAS.mediaToolCancel, [id])
+    ).toEqual([id])
+    expect(validateIpcArgs('photos:mediaToolList', PHOTO_IPC_SCHEMAS.mediaToolList, [])).toEqual([])
+    expect(
+      validateIpcArgs('photos:mediaToolCapabilities', PHOTO_IPC_SCHEMAS.mediaToolCapabilities, [])
+    ).toEqual([])
 
-    // 不接受任意路径 / 非 uuid
+    // 不接受任意路径 / 非 uuid / 空 id 列表
     expect(() =>
-      validateIpcArgs('photos:cleanPrivateMetadata', PHOTO_IPC_SCHEMAS.cleanPrivateMetadata, [
-        ['C:/secret/a.jpg']
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'privacy-clean', ids: ['C:/secret/a.jpg'] }
       ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'privacy-clean', ids: [] }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:mediaToolCancel', PHOTO_IPC_SCHEMAS.mediaToolCancel, ['not-a-uuid'])
     ).toThrow(IpcValidationError)
     // 越界与未知字段
     expect(() =>
-      validateIpcArgs('photos:compressImages', PHOTO_IPC_SCHEMAS.compressImages, [
-        [id],
-        { ...validCompress, quality: 101 }
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'image-compress', ids: [id], options: { format: 'webp', quality: 101 } }
       ])
     ).toThrow(IpcValidationError)
     expect(() =>
-      validateIpcArgs('photos:compressImages', PHOTO_IPC_SCHEMAS.compressImages, [
-        [id],
-        { ...validCompress, outPath: 'x.webp' }
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        {
+          tool: 'image-compress',
+          ids: [id],
+          options: { format: 'webp', quality: 80, outPath: 'x.webp' }
+        }
       ])
     ).toThrow(IpcValidationError)
     expect(() =>
-      validateIpcArgs('photos:compressVideos', PHOTO_IPC_SCHEMAS.compressVideos, [
-        [id],
-        { codec: 'av1', crf: 23 }
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'video-compress', ids: [id], options: { codec: 'av1', crf: 23 } }
       ])
     ).toThrow(IpcValidationError)
     expect(() =>
-      validateIpcArgs('photos:extractVideoFrames', PHOTO_IPC_SCHEMAS.extractVideoFrames, [
-        [id],
-        { timeSeconds: -1, format: 'jpg' }
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'extract-frame', ids: [id], options: { timeSeconds: -1, format: 'jpg' } }
       ])
     ).toThrow(IpcValidationError)
     expect(() =>
-      validateIpcArgs('photos:convertVideosToGif', PHOTO_IPC_SCHEMAS.convertVideosToGif, [
-        [id],
-        { fps: 10, width: 480, durationSeconds: 61 }
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'video-to-gif', ids: [id], options: { fps: 10, width: 480, durationSeconds: 61 } }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'image-compress', ids: [id] }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'unknown', ids: [id] }
+      ])
+    ).toThrow(IpcValidationError)
+    expect(() =>
+      validateIpcArgs('photos:mediaToolStart', PHOTO_IPC_SCHEMAS.mediaToolStart, [
+        { tool: 'image-compress', ids: [id], options: { format: 'webp', quality: 80 }, extra: 1 }
       ])
     ).toThrow(IpcValidationError)
   })

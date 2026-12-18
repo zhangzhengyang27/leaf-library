@@ -8,6 +8,7 @@ import sharp from 'sharp'
 import { afterEach, describe, expect, it } from 'vitest'
 import { getFfmpegPath } from '../../utils/ffmpeg'
 import {
+  MediaToolCancelledError,
   buildAudioTranscodeArgs,
   buildFrameExtractArgs,
   buildMetadataStripArgs,
@@ -17,9 +18,13 @@ import {
   compressImage,
   compressVideo,
   convertVideoToGif,
+  detectExifTool,
   extractAudioFromVideo,
   extractVideoFrame,
+  isMediaToolCancelled,
+  resetExifToolCacheForTests,
   resizeImage,
+  shouldUseExifToolLossless,
   stripMediaMetadata,
   transcodeAudio
 } from '../MediaToolService'
@@ -197,9 +202,57 @@ describe('Sharp 图片处理（真实文件）', () => {
     const result = await cleanImageMetadata(input, output)
     expect(result.width).toBe(20)
     expect(result.height).toBe(40)
+    // 方向非 1：即使装了 ExifTool 也必须走 Sharp 重编码把方向烘焙进像素
+    expect(result.mode).toBe('sharp')
     const after = await sharp(readFileSync(output)).metadata()
     expect(after.exif).toBeUndefined()
     expect(after.orientation).toBeUndefined()
+  })
+
+  it('取消信号：已中止的 signal 直接抛 MediaToolCancelledError 且不产出文件', async () => {
+    const dir = makeDir()
+    const input = join(dir, 'in.jpg')
+    const output = join(dir, 'out.webp')
+    await sharp({ create: { width: 40, height: 20, channels: 3, background: '#fff' } })
+      .jpeg()
+      .toFile(input)
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      compressImage(input, output, { format: 'webp', quality: 80 }, controller.signal)
+    ).rejects.toBeInstanceOf(MediaToolCancelledError)
+    expect(isMediaToolCancelled(new MediaToolCancelledError())).toBe(true)
+    expect(isMediaToolCancelled(new Error('other'))).toBe(false)
+  })
+})
+
+describe('ExifTool 探测与无损判定', () => {
+  afterEach(() => {
+    delete process.env.LEAF_EXIFTOOL_PATH
+    resetExifToolCacheForTests()
+  })
+
+  it('shouldUseExifToolLossless：仅未记录方向或方向为 1 时允许无损剥离', () => {
+    expect(shouldUseExifToolLossless(undefined)).toBe(true)
+    expect(shouldUseExifToolLossless(1)).toBe(true)
+    for (const orientation of [2, 3, 4, 5, 6, 7, 8]) {
+      expect(shouldUseExifToolLossless(orientation)).toBe(false)
+    }
+  })
+
+  it('detectExifTool 优先识别 LEAF_EXIFTOOL_PATH 并缓存结果', async () => {
+    const dir = makeDir()
+    const fake = join(dir, process.platform === 'win32' ? 'exiftool.exe' : 'exiftool')
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toFile(fake)
+    process.env.LEAF_EXIFTOOL_PATH = fake
+    resetExifToolCacheForTests()
+    await expect(detectExifTool()).resolves.toBe(fake)
+    delete process.env.LEAF_EXIFTOOL_PATH
+    // 进程级缓存：移除环境变量后不带 force 仍返回上次探测结果
+    await expect(detectExifTool()).resolves.toBe(fake)
+    resetExifToolCacheForTests()
   })
 })
 

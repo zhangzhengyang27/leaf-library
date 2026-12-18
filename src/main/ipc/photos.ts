@@ -43,7 +43,7 @@ export function registerPhotoIpcHandlers(
     }),
     ...createPhotoIpcManage({ photoStore, getAssetProcessing }),
     ...createPhotoIpcTools({ photoStore, getAssetProcessing, getMainWindow }),
-    ...createPhotoMediaToolsIpc({ photoStore, getAssetProcessing }),
+    ...createPhotoMediaToolsIpc({ photoStore, getAssetProcessing, getMainWindow }),
     ...createPhotoExportIpc({ getMainWindow, photoStore })
   })
 

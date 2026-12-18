@@ -755,3 +755,20 @@ FFmpeg 已是项目依赖并被缩略图/视频链路使用，薄封装改动面
 `src/main/ipc/photoMediaToolsIpc.ts`、`photosSchemas.ts`、`photos.ts`、preload
 `mediaTools`、`views/tools/toolCatalog.ts`、`useMediaTools.ts`、`ImageToolPanel.vue`、
 `MediaToolPanel.vue`、`ToolPanelHost.vue`、相关单测与 `docs/TOOLS.md`。
+
+## Decision-032 · 媒体工具改为后台串行队列（进度/取消）+ 压缩预设 + 可选 ExifTool 无损清理
+
+**日期**：2026-12-18
+
+**决策**：在 Decision-031 基础上，把媒体工具从阻塞式直调升级为后台任务模型：
+
+- 主进程新增 `MediaToolBatchRunner`（批处理、落库、取消清理）与 `MediaToolJobQueue`（串行、并发 1、终态快照保留 30 分钟/最多 30 个）；
+- IPC 由 8 个直调通道收敛为 `photos:mediaToolStart / mediaToolCancel / mediaToolList / mediaToolCapabilities` 4 个通道，任务进度通过 `photos:mediaToolProgress` 事件推送；请求为带 `tool` 字段的判别联合，zod 严格校验；
+- 渲染层使用模块级单例任务 store 订阅进度并用 `list()` 恢复；面板展示排队/进度/当前文件/正在取消，切换工具页任务继续后台运行；
+- 结果摘要增加「在素材库查看 / 打开所在文件夹」，任务终态写入本地操作历史（撤销＝将生成副本移入回收站）；
+- 图片压缩与视频压缩内置 3 档预设（网页分享 / 微信尺寸 / 归档保真），手动修改参数显示为自定义；
+- ExifTool 作为可选外部依赖按 `LEAF_EXIFTOOL_PATH` → `resources/exiftool/` → PATH 探测并缓存；仅方向正常（未记录或 1）的图片复制后执行 `exiftool -all= -overwrite_original` 无损剥离，方向非 1、未安装或失败时回退 Sharp 重编码。
+
+**理由**：FFmpeg / Sharp 批处理耗时不可控，阻塞式 IPC 无法取消且切页会丢失结果；串行队列避免多任务争抢 CPU/IO。ExifTool 不新增 npm 依赖、不随安装包默认捆绑以控制体积，未安装时功能不降级为不可用。
+
+**影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolBatchRunner.ts`、`MediaToolJobQueue.ts`、`MediaToolService.ts`、`src/main/ipc/photoMediaToolsIpc.ts`、preload `api.mediaTools`、`useMediaTools.ts`、`ImageToolPanel.vue`、`MediaToolPanel.vue`、`MediaToolProgressPanel.vue`、`MediaToolResultSummary.vue`、相关单测与 `e2e/tools.spec.mjs`、`docs/TOOLS.md`、`CHANGELOG.md`。

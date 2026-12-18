@@ -4,14 +4,20 @@ import { useRouter } from 'vue-router'
 import UBadge from '@components/ui/UBadge.vue'
 import UButton from '@components/ui/UButton.vue'
 import {
-  formatByteSize,
+  IMAGE_COMPRESS_PRESETS,
   isCleanableImageFile,
   isCompressibleImageFile,
   type ImageCompressFormat,
-  type ImageResizeMode
+  type ImageCompressOptions,
+  type ImageCompressPreset,
+  type ImageCompressPresetId,
+  type ImageResizeMode,
+  type MediaToolRequest
 } from '@shared/mediaTools'
 import type { Photo } from '@renderer/types/photo'
-import { useMediaToolRun, useMediaToolSelection } from '../useMediaTools'
+import { useMediaToolCapabilities, useMediaToolRun, useMediaToolSelection } from '../useMediaTools'
+import MediaToolProgressPanel from './MediaToolProgressPanel.vue'
+import MediaToolResultSummary from './MediaToolResultSummary.vue'
 
 type ImageToolKind = 'image-compress' | 'image-resize' | 'privacy-clean'
 
@@ -39,7 +45,7 @@ const META: Record<
   'privacy-clean': {
     title: '隐私与元数据清理',
     description:
-      '图片走 Sharp 重编码并烘焙 EXIF 方向，剥离 EXIF / GPS / XMP / IPTC；视频与音频走 FFmpeg 流拷贝丢弃容器元数据与章节，不重编码。原文件保持不动。',
+      '图片优先用 ExifTool 无损剥离 EXIF / GPS / XMP / IPTC（未安装或方向非 1 时回退 Sharp 重编码并烘焙方向）；视频与音频走 FFmpeg 流拷贝丢弃容器元数据与章节，不重编码。原文件保持不动。',
     actionLabel: '清理并生成副本',
     emptyHint: '支持 JPG / PNG / WebP / AVIF / TIFF 图片，以及视频、音频文件。'
   }
@@ -57,7 +63,8 @@ function isEligible(photo: Photo): boolean {
 }
 
 const { selectedCount, eligiblePhotos, skippedCount } = useMediaToolSelection(isEligible)
-const { running, stats, execute } = useMediaToolRun()
+const { activeJob, latestJob, running, stats, execute, cancel } = useMediaToolRun(props.kind)
+const { capabilities } = useMediaToolCapabilities()
 
 const meta = computed(() => META[props.kind])
 const eligibleIds = computed(() => eligiblePhotos.value.map((photo) => photo.id))
@@ -69,6 +76,25 @@ const maxEdge = ref<number | null>(null)
 const maxEdgeValue = computed(() =>
   typeof maxEdge.value === 'number' && maxEdge.value > 0 ? Math.round(maxEdge.value) : undefined
 )
+
+const activeImagePreset = computed<ImageCompressPresetId | null>(() => {
+  const match = IMAGE_COMPRESS_PRESETS.find(
+    (preset) =>
+      preset.options.format === compressFormat.value &&
+      preset.options.quality === quality.value &&
+      (preset.options.maxEdge ?? undefined) === maxEdgeValue.value
+  )
+  return match?.id ?? null
+})
+const activeImagePresetInfo = computed(
+  () => IMAGE_COMPRESS_PRESETS.find((preset) => preset.id === activeImagePreset.value) ?? null
+)
+
+function applyImagePreset(preset: ImageCompressPreset): void {
+  compressFormat.value = preset.options.format
+  quality.value = preset.options.quality
+  maxEdge.value = preset.options.maxEdge ?? null
+}
 
 // 尺寸调整参数
 const resizeMode = ref<ImageResizeMode>('max-edge')
@@ -108,23 +134,26 @@ async function runTool(): Promise<void> {
   const ids = eligibleIds.value
   if (ids.length === 0 || !canRun.value) return
   if (props.kind === 'image-compress') {
-    await execute(() =>
-      window.api.mediaTools.compressImages(ids, {
-        format: compressFormat.value,
-        quality: quality.value,
-        maxEdge: maxEdgeValue.value
-      })
-    )
+    const options: ImageCompressOptions = {
+      format: compressFormat.value,
+      quality: quality.value,
+      ...(maxEdgeValue.value !== undefined ? { maxEdge: maxEdgeValue.value } : {})
+    }
+    const request: MediaToolRequest = { tool: 'image-compress', ids, options }
+    await execute(request)
   } else if (props.kind === 'image-resize') {
-    await execute(() =>
-      window.api.mediaTools.resizeImages(ids, {
+    const request: MediaToolRequest = {
+      tool: 'image-resize',
+      ids,
+      options: {
         mode: resizeMode.value,
         value: resizeValue.value,
         allowUpscale: allowUpscale.value
-      })
-    )
+      }
+    }
+    await execute(request)
   } else {
-    await execute(() => window.api.mediaTools.cleanPrivateMetadata(ids))
+    await execute({ tool: 'privacy-clean', ids })
   }
 }
 </script>
@@ -148,6 +177,39 @@ async function runTool(): Promise<void> {
 
       <!-- 图片压缩选项 -->
       <div v-if="kind === 'image-compress'" class="mt-5 space-y-4">
+        <div>
+          <div class="mb-1.5 flex items-center justify-between">
+            <p class="text-xs text-fg-secondary">预设</p>
+            <span class="text-[10px] text-fg-muted">{{
+              activeImagePreset ? '已选预设' : '自定义参数'
+            }}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="preset in IMAGE_COMPRESS_PRESETS"
+              :key="preset.id"
+              type="button"
+              class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
+              :class="
+                activeImagePreset === preset.id
+                  ? 'border-brand-500 bg-brand-500/10 text-brand-600'
+                  : 'border-line-subtle bg-surface-1 text-fg-secondary hover:border-brand-400'
+              "
+              :aria-pressed="activeImagePreset === preset.id"
+              :title="preset.summary"
+              :data-testid="`image-preset-${preset.id}`"
+              @click="applyImagePreset(preset)"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+          <p class="mt-1 text-[10px] text-fg-muted">
+            {{
+              activeImagePresetInfo ? activeImagePresetInfo.summary : '手动调整下方参数即为自定义'
+            }}
+          </p>
+        </div>
+
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">目标格式</p>
           <div class="flex flex-wrap gap-1.5">
@@ -283,16 +345,39 @@ async function runTool(): Promise<void> {
           处理项：图片（EXIF / GPS / XMP / IPTC / 内嵌缩略图）、视频（容器元数据 / GPS /
           章节）、音频（ID3 等标签）。产物会放到当前资源库 converted/ 并作为新素材入库。
         </p>
+        <p
+          v-if="capabilities"
+          class="mt-2 text-[11px] leading-5"
+          :class="capabilities.exiftoolAvailable ? 'text-success' : 'text-fg-tertiary'"
+          data-testid="privacy-clean-capability"
+        >
+          {{
+            capabilities.exiftoolAvailable
+              ? '无损模式已启用：检测到 ExifTool，方向正常的图片直接无损剥离元数据（不重编码）。'
+              : '未检测到 ExifTool：图片将走 Sharp 重编码清理并烘焙 EXIF 方向（JPEG/WebP 质量 95、AVIF 75）。安装 ExifTool 后会自动启用无损模式。'
+          }}
+        </p>
+        <p v-else class="mt-2 text-[11px] leading-5 text-fg-muted">正在检测 ExifTool…</p>
       </div>
 
       <div class="mt-5 flex flex-wrap items-center gap-2">
         <UButton variant="primary" :loading="running" :disabled="!canRun" @click="runTool">
-          {{ running ? '处理中…' : meta.actionLabel }}
+          {{
+            running
+              ? activeJob?.state === 'queued'
+                ? '排队中…'
+                : activeJob?.cancelling
+                  ? '正在取消…'
+                  : '处理中…'
+              : meta.actionLabel
+          }}
         </UButton>
-        <span v-if="running" class="text-[11px] text-fg-tertiary">
-          正在处理 {{ eligiblePhotos.length }} 项，请保持应用打开…
+        <span v-if="activeJob" class="text-[11px] text-fg-tertiary">
+          任务在后台队列中运行，切换工具页不会中断。
         </span>
       </div>
+
+      <MediaToolProgressPanel :job="activeJob" @cancel="cancel" />
 
       <p v-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
         该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中素材，再回到工具箱执行。{{
@@ -307,37 +392,7 @@ async function runTool(): Promise<void> {
       </p>
 
       <!-- 最近一次执行摘要 -->
-      <div
-        v-if="stats"
-        class="mt-4 rounded-md border border-line-subtle bg-surface-1 p-3 text-[11px] leading-5"
-        data-testid="media-tool-result"
-      >
-        <p class="font-medium text-fg-primary">
-          已生成 {{ stats.processedCount }} 个副本
-          <span v-if="stats.skipped > 0" class="text-fg-tertiary">
-            · 跳过 {{ stats.skipped }} 项</span
-          >
-          <span v-if="stats.failedCount > 0" class="text-warning">
-            · 失败 {{ stats.failedCount }} 项</span
-          >
-        </p>
-        <p v-if="stats.processedCount > 0" class="mt-1 text-fg-secondary">
-          原文件合计 {{ formatByteSize(stats.totalBefore) }} → 输出合计
-          {{ formatByteSize(stats.totalAfter) }}
-          <span v-if="stats.savedPercent > 0" class="text-success">
-            （节省 {{ stats.savedPercent }}%）
-          </span>
-        </p>
-        <p v-if="stats.outputNames.length > 0" class="mt-1 text-fg-tertiary">
-          产物：{{ stats.outputNames.join('、')
-          }}<span v-if="stats.processedCount > stats.outputNames.length"> 等</span>
-        </p>
-        <ul v-if="stats.failedCount > 0" class="mt-1 space-y-0.5 text-warning">
-          <li v-for="item in stats.failed.slice(0, 3)" :key="item.sourceId">
-            {{ item.fileName || '素材' }}：{{ item.reason }}
-          </li>
-        </ul>
-      </div>
+      <MediaToolResultSummary :stats="stats" :job="latestJob" show-size-saving />
     </section>
   </div>
 </template>

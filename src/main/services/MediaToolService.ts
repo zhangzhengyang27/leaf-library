@@ -1,17 +1,19 @@
 /**
  * MediaToolService · 图片/音视频处理（工具箱）
  *
- * 约定：只做「输入文件 → 输出文件」的纯文件处理，不碰数据库；产物入库由 IPC 层完成。
+ * 约定：只做「输入文件 → 输出文件」的纯文件处理，不碰数据库；产物入库由批处理/IPC 层完成。
  * 底层全部复用开源引擎：
  * - 图片：sharp（libvips），默认不带 withMetadata，因此输出天然剥离 EXIF/XMP/IPTC/GPS；
  * - 音视频：项目内置 @ffmpeg-installer/ffmpeg（FFmpeg），只负责拼参数与执行，
  *   视频压缩用 libx264/libx265/libvpx-vp9，音频转码用 lame/aac/flac/pcm/opus；
- * - 元数据清理：图片走 sharp 重新编码（先 rotate() 把 EXIF 方向烘焙进像素），
+ * - 元数据清理：可选的 ExifTool（外部开源工具，开机探测）对方向正常的图片做无损剥离；
+ *   未安装 / 方向非 1 / 执行失败时回退 sharp 重新编码（先 rotate() 把 EXIF 方向烘焙进像素）；
  *   音视频走 FFmpeg `-map_metadata -1 -map_chapters -1 -c copy`（不重编码、无损）。
  */
 import { execFile } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
-import { extname } from 'node:path'
+import { copyFile, rm } from 'node:fs/promises'
+import { extname, join } from 'node:path'
 import { promisify } from 'node:util'
 import sharp, { type Sharp } from 'sharp'
 import { getFfmpegPath } from '../utils/ffmpeg'
@@ -27,6 +29,7 @@ import type {
 
 const execFileAsync = promisify(execFile)
 const FFMPEG_TIMEOUT_MS = 30 * 60_000
+const EXIFTOOL_TIMEOUT_MS = 2 * 60_000
 
 export interface ImageResult {
   width: number
@@ -34,8 +37,33 @@ export interface ImageResult {
   bytes: number
 }
 
+export type ImageCleanMode = 'exiftool' | 'sharp'
+
+export interface ImageCleanResult extends ImageResult {
+  /** exiftool = 无损剥离元数据；sharp = 重编码并烘焙 EXIF 方向 */
+  mode: ImageCleanMode
+}
+
 export interface MediaFileResult {
   bytes: number
+}
+
+/** 任务取消（用户主动取消或后台队列中止）时抛出，上层据此清理输出并标记 cancelled */
+export class MediaToolCancelledError extends Error {
+  constructor() {
+    super('任务已取消')
+    this.name = 'MediaToolCancelledError'
+  }
+}
+
+export function isMediaToolCancelled(error: unknown): boolean {
+  if (error instanceof MediaToolCancelledError) return true
+  const err = error as { name?: string; code?: string } | null
+  return !!err && (err.name === 'AbortError' || err.code === 'ABORT_ERR')
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new MediaToolCancelledError()
 }
 
 type SharpOutputFormat = 'jpeg' | 'png' | 'webp' | 'avif' | 'tiff'
@@ -75,21 +103,123 @@ function imageBytes(filePath: string): number {
   return existsSync(filePath) ? statSync(filePath).size : 0
 }
 
+async function safeRemove(filePath: string): Promise<void> {
+  await rm(filePath, { force: true }).catch(() => {
+    /* 清理失败不覆盖原始错误 */
+  })
+}
+
 async function writeImage(
   pipeline: Sharp,
-  outputPath: string
+  outputPath: string,
+  signal?: AbortSignal
 ): Promise<{ width: number; height: number }> {
+  throwIfAborted(signal)
   const info = await pipeline.toFile(outputPath)
+  throwIfAborted(signal)
   return { width: info.width, height: info.height }
+}
+
+// ── ExifTool 可选探测（无损剥离元数据；不随应用打包，需系统安装或通过环境变量指定） ──
+
+let exiftoolCache: string | null | undefined
+let exiftoolDetectPromise: Promise<string | null> | null = null
+
+function exiftoolExecutableName(): string {
+  return process.platform === 'win32' ? 'exiftool.exe' : 'exiftool'
+}
+
+export function resetExifToolCacheForTests(): void {
+  exiftoolCache = undefined
+  exiftoolDetectPromise = null
+}
+
+/**
+ * 探测可用的 ExifTool：
+ * 1. `LEAF_EXIFTOOL_PATH` 指向的文件；2. 打包资源 `resources/exiftool/`（如未来随包附带）；
+ * 3. 系统 PATH 中的 `exiftool`（执行 `-ver` 验证）。结果进程级缓存，避免每张图都探测。
+ */
+export async function detectExifTool(force = false): Promise<string | null> {
+  if (!force && exiftoolCache !== undefined) return exiftoolCache
+  if (!force && exiftoolDetectPromise) return exiftoolDetectPromise
+
+  exiftoolDetectPromise = (async (): Promise<string | null> => {
+    const candidates: string[] = []
+    const override = process.env.LEAF_EXIFTOOL_PATH?.trim()
+    if (override) candidates.push(override)
+    const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+    if (resourcesPath) candidates.push(join(resourcesPath, 'exiftool', exiftoolExecutableName()))
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return candidate
+    }
+    try {
+      const { stdout } = await execFileAsync('exiftool', ['-ver'], {
+        timeout: 4000,
+        windowsHide: true
+      })
+      if (/\d/.test(stdout)) return 'exiftool'
+    } catch {
+      /* 未安装 ExifTool 时静默回退 Sharp */
+    }
+    return null
+  })()
+
+  try {
+    exiftoolCache = await exiftoolDetectPromise
+  } finally {
+    exiftoolDetectPromise = null
+  }
+  return exiftoolCache
+}
+
+/**
+ * 仅当图片没有旋转方向（1 或未记录）时才适合用 ExifTool 直接 `-all=` 无损剥离；
+ * 方向非 1 时直接删 EXIF 会导致展示方向改变，必须走 Sharp rotate() 重编码烘焙方向。
+ */
+export function shouldUseExifToolLossless(orientation: number | undefined): boolean {
+  return orientation === undefined || orientation === 1
+}
+
+function toolErrorSummary(error: unknown): string {
+  const err = error as { stderr?: string; message?: string }
+  const stderr = typeof err.stderr === 'string' ? err.stderr : ''
+  const tail = stderr
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(-2)
+    .join(' ')
+  return tail.slice(0, 240) || err.message || '执行失败'
+}
+
+async function runExifTool(
+  exiftoolPath: string,
+  args: string[],
+  signal?: AbortSignal
+): Promise<void> {
+  throwIfAborted(signal)
+  try {
+    await execFileAsync(exiftoolPath, args, {
+      timeout: EXIFTOOL_TIMEOUT_MS,
+      maxBuffer: 8 * 1024 * 1024,
+      windowsHide: true,
+      signal
+    })
+  } catch (error) {
+    if (signal?.aborted || isMediaToolCancelled(error)) throw new MediaToolCancelledError()
+    throw new Error(`ExifTool 处理失败：${toolErrorSummary(error)}`)
+  }
 }
 
 /** 图片压缩：保持原格式或转 WebP/AVIF/JPG，可限制最长边；输出不含元数据 */
 export async function compressImage(
   inputPath: string,
   outputPath: string,
-  opts: ImageCompressOptions
+  opts: ImageCompressOptions,
+  signal?: AbortSignal
 ): Promise<ImageResult> {
   return withImageDecode(async () => {
+    throwIfAborted(signal)
     const targetFormat: SharpOutputFormat | null =
       opts.format === 'keep'
         ? sharpFormatOfExt(inputPath)
@@ -108,7 +238,7 @@ export async function compressImage(
       })
     }
     pipeline = encodeImage(pipeline, targetFormat, opts.quality)
-    const { width, height } = await writeImage(pipeline, outputPath)
+    const { width, height } = await writeImage(pipeline, outputPath, signal)
     return { width, height, bytes: imageBytes(outputPath) }
   })
 }
@@ -117,9 +247,11 @@ export async function compressImage(
 export async function resizeImage(
   inputPath: string,
   outputPath: string,
-  opts: ImageResizeOptions
+  opts: ImageResizeOptions,
+  signal?: AbortSignal
 ): Promise<ImageResult> {
   return withImageDecode(async () => {
+    throwIfAborted(signal)
     const targetFormat = sharpFormatOfExt(inputPath)
     if (!targetFormat) throw new Error('该图片格式不支持调整尺寸（支持 JPG/PNG/WebP/AVIF/TIFF）')
     let pipeline = sharp(inputPath).rotate()
@@ -134,6 +266,7 @@ export async function resizeImage(
     } else {
       const percent = clamp(opts.value, 1, 500)
       const meta = await sharp(inputPath).metadata()
+      throwIfAborted(signal)
       const swapped = (meta.orientation ?? 1) >= 5 && (meta.orientation ?? 1) <= 8
       const displayWidth = swapped ? meta.height : meta.width
       if (!displayWidth) throw new Error('无法读取图片尺寸')
@@ -144,46 +277,72 @@ export async function resizeImage(
     }
     const defaultQuality = targetFormat === 'avif' ? 60 : 92
     pipeline = encodeImage(pipeline, targetFormat, defaultQuality)
-    const { width, height } = await writeImage(pipeline, outputPath)
+    const { width, height } = await writeImage(pipeline, outputPath, signal)
     return { width, height, bytes: imageBytes(outputPath) }
   })
 }
 
-/** 隐私清理（图片）：按 EXIF 方向纠偏后重新编码，剥离 EXIF / XMP / IPTC / GPS / 缩略图 */
+/**
+ * 隐私清理（图片）：
+ * - 探测到 ExifTool 且图片方向正常：复制文件后 `exiftool -all= -overwrite_original` 无损剥离；
+ * - 未安装 / 方向非 1 / ExifTool 执行失败：回退 Sharp 重编码（先 rotate() 烘焙方向，质量 95）。
+ */
 export async function cleanImageMetadata(
   inputPath: string,
-  outputPath: string
-): Promise<ImageResult> {
+  outputPath: string,
+  signal?: AbortSignal
+): Promise<ImageCleanResult> {
   return withImageDecode(async () => {
+    throwIfAborted(signal)
     const targetFormat = sharpFormatOfExt(inputPath)
     if (!targetFormat) throw new Error('该图片格式不支持元数据清理')
+    const meta = await sharp(inputPath).metadata()
+    throwIfAborted(signal)
+
+    const exiftoolPath = await detectExifTool()
+    throwIfAborted(signal)
+    if (exiftoolPath && shouldUseExifToolLossless(meta.orientation)) {
+      try {
+        await copyFile(inputPath, outputPath)
+        await runExifTool(exiftoolPath, ['-all=', '-overwrite_original', outputPath], signal)
+        throwIfAborted(signal)
+        const width = meta.autoOrient?.width ?? meta.width ?? 0
+        const height = meta.autoOrient?.height ?? meta.height ?? 0
+        return { width, height, bytes: imageBytes(outputPath), mode: 'exiftool' }
+      } catch (error) {
+        if (signal?.aborted || isMediaToolCancelled(error)) {
+          await safeRemove(outputPath)
+          throw new MediaToolCancelledError()
+        }
+        // ExifTool 失败或参数不兼容：清理半成品，回退 Sharp 重编码保证仍可清理成功
+        await safeRemove(outputPath)
+      }
+    }
+
     const quality = targetFormat === 'avif' ? 75 : targetFormat === 'tiff' ? 100 : 95
     const pipeline = encodeImage(sharp(inputPath).rotate(), targetFormat, quality)
-    const { width, height } = await writeImage(pipeline, outputPath)
-    return { width, height, bytes: imageBytes(outputPath) }
+    const { width, height } = await writeImage(pipeline, outputPath, signal)
+    return { width, height, bytes: imageBytes(outputPath), mode: 'sharp' }
   })
 }
 
+// ── FFmpeg 参数构造与执行 ──
+
 function ffmpegErrorSummary(error: unknown): string {
-  const err = error as { stderr?: string; message?: string }
-  const stderr = typeof err.stderr === 'string' ? err.stderr : ''
-  const tail = stderr
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(-2)
-    .join(' ')
-  return tail.slice(0, 240) || err.message || 'FFmpeg 执行失败'
+  return toolErrorSummary(error)
 }
 
-async function runFfmpeg(args: string[]): Promise<void> {
+async function runFfmpeg(args: string[], signal?: AbortSignal): Promise<void> {
+  throwIfAborted(signal)
   try {
     await execFileAsync(getFfmpegPath(), args, {
       timeout: FFMPEG_TIMEOUT_MS,
       maxBuffer: 16 * 1024 * 1024,
-      windowsHide: true
+      windowsHide: true,
+      signal
     })
   } catch (error) {
+    if (signal?.aborted || isMediaToolCancelled(error)) throw new MediaToolCancelledError()
     throw new Error(`FFmpeg 处理失败：${ffmpegErrorSummary(error)}`)
   }
 }
@@ -367,44 +526,50 @@ export function buildVideoToGifArgs(
 /** 隐私清理（音视频）：流拷贝，重封装时丢弃容器元数据与章节，不重编码 */
 export async function stripMediaMetadata(
   inputPath: string,
-  outputPath: string
+  outputPath: string,
+  signal?: AbortSignal
 ): Promise<MediaFileResult> {
-  await runFfmpeg(buildMetadataStripArgs(inputPath, outputPath))
+  await runFfmpeg(buildMetadataStripArgs(inputPath, outputPath), signal)
   return { bytes: imageBytes(outputPath) }
 }
 
 export async function compressVideo(
   inputPath: string,
   outputPath: string,
-  opts: VideoCompressOptions
+  opts: VideoCompressOptions,
+  signal?: AbortSignal
 ): Promise<MediaFileResult> {
-  await runFfmpeg(buildVideoCompressArgs(inputPath, outputPath, opts))
+  await runFfmpeg(buildVideoCompressArgs(inputPath, outputPath, opts), signal)
   return { bytes: imageBytes(outputPath) }
 }
 
 export async function transcodeAudio(
   inputPath: string,
   outputPath: string,
-  opts: AudioTranscodeOptions
+  opts: AudioTranscodeOptions,
+  signal?: AbortSignal
 ): Promise<MediaFileResult> {
-  await runFfmpeg(buildAudioTranscodeArgs(inputPath, outputPath, opts))
+  await runFfmpeg(buildAudioTranscodeArgs(inputPath, outputPath, opts), signal)
   return { bytes: imageBytes(outputPath) }
 }
 
 export async function extractAudioFromVideo(
   inputPath: string,
   outputPath: string,
-  opts: AudioTranscodeOptions
+  opts: AudioTranscodeOptions,
+  signal?: AbortSignal
 ): Promise<MediaFileResult> {
-  return transcodeAudio(inputPath, outputPath, opts)
+  return transcodeAudio(inputPath, outputPath, opts, signal)
 }
 
 export async function extractVideoFrame(
   inputPath: string,
   outputPath: string,
-  opts: FrameExtractOptions
+  opts: FrameExtractOptions,
+  signal?: AbortSignal
 ): Promise<ImageResult> {
-  await runFfmpeg(buildFrameExtractArgs(inputPath, outputPath, opts))
+  await runFfmpeg(buildFrameExtractArgs(inputPath, outputPath, opts), signal)
+  throwIfAborted(signal)
   const meta = await sharp(outputPath).metadata()
   return {
     width: meta.width ?? 0,
@@ -416,8 +581,9 @@ export async function extractVideoFrame(
 export async function convertVideoToGif(
   inputPath: string,
   outputPath: string,
-  opts: VideoGifOptions
+  opts: VideoGifOptions,
+  signal?: AbortSignal
 ): Promise<MediaFileResult> {
-  await runFfmpeg(buildVideoToGifArgs(inputPath, outputPath, opts))
+  await runFfmpeg(buildVideoToGifArgs(inputPath, outputPath, opts), signal)
   return { bytes: imageBytes(outputPath) }
 }

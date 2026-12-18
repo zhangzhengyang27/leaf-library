@@ -658,18 +658,17 @@ const api: API = {
       return () => ipcRenderer.removeListener('notification:event', listener)
     }
   },
-  // ── 截图：主流程 API ──
-  // 媒体工具箱：图片压缩/尺寸/隐私清理、音视频压缩/转码/抽帧/GIF（产物入库为新素材）
+  // 媒体工具箱（后台队列）：提交/取消/列表/能力探测与进度事件，产物入库为新素材
   mediaTools: {
-    compressImages: (ids, opts) => ipcRenderer.invoke('photos:compressImages', ids, opts),
-    resizeImages: (ids, opts) => ipcRenderer.invoke('photos:resizeImages', ids, opts),
-    cleanPrivateMetadata: (ids) => ipcRenderer.invoke('photos:cleanPrivateMetadata', ids),
-    compressVideos: (ids, opts) => ipcRenderer.invoke('photos:compressVideos', ids, opts),
-    transcodeAudio: (ids, opts) => ipcRenderer.invoke('photos:transcodeAudio', ids, opts),
-    extractAudioFromVideos: (ids, opts) =>
-      ipcRenderer.invoke('photos:extractAudioFromVideos', ids, opts),
-    extractVideoFrames: (ids, opts) => ipcRenderer.invoke('photos:extractVideoFrames', ids, opts),
-    convertVideosToGif: (ids, opts) => ipcRenderer.invoke('photos:convertVideosToGif', ids, opts)
+    start: (request) => ipcRenderer.invoke('photos:mediaToolStart', request),
+    cancel: (jobId) => ipcRenderer.invoke('photos:mediaToolCancel', jobId),
+    list: () => ipcRenderer.invoke('photos:mediaToolList'),
+    capabilities: () => ipcRenderer.invoke('photos:mediaToolCapabilities'),
+    onProgress: (cb): (() => void) => {
+      const listener = (_e, progress): void => cb(progress)
+      ipcRenderer.on('photos:mediaToolProgress', listener)
+      return () => ipcRenderer.removeListener('photos:mediaToolProgress', listener)
+    }
   },
   screenshot: {
     save: (req) => ipcRenderer.invoke('screenshot.save', req),

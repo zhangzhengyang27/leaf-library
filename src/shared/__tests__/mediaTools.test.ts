@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   EXTRACT_AUDIO_FORMATS,
+  IMAGE_COMPRESS_PRESETS,
+  MEDIA_TOOL_LABELS,
   TRANSCODE_AUDIO_FORMATS,
+  VIDEO_COMPRESS_PRESETS,
   extensionOfFile,
   formatByteSize,
   isCleanableImageFile,
   isCompressibleImageFile,
+  isTerminalMediaJobState,
   parseMediaTimeToSeconds
 } from '../mediaTools'
 
@@ -59,6 +63,36 @@ describe('parseMediaTimeToSeconds', () => {
     for (const input of ['', '   ', '-1', 'abc', '1:60', '1:99:00', '1:2:3:4', '::']) {
       expect(parseMediaTimeToSeconds(input)).toBeNull()
     }
+  })
+})
+
+describe('压缩预设与任务状态', () => {
+  it('图片/视频预设各 3 档且 id 唯一、参数在 IPC 校验范围内', () => {
+    expect(IMAGE_COMPRESS_PRESETS.map((preset) => preset.id)).toEqual(['web', 'wechat', 'archive'])
+    expect(VIDEO_COMPRESS_PRESETS.map((preset) => preset.id)).toEqual(['web', 'wechat', 'archive'])
+    for (const preset of IMAGE_COMPRESS_PRESETS) {
+      expect(preset.options.quality).toBeGreaterThanOrEqual(1)
+      expect(preset.options.quality).toBeLessThanOrEqual(100)
+      if (preset.options.maxEdge !== undefined) {
+        expect(preset.options.maxEdge).toBeGreaterThanOrEqual(16)
+        expect(preset.options.maxEdge).toBeLessThanOrEqual(20000)
+      }
+    }
+    for (const preset of VIDEO_COMPRESS_PRESETS) {
+      expect(['h264', 'hevc', 'vp9']).toContain(preset.options.codec)
+      expect(preset.options.crf).toBeGreaterThanOrEqual(12)
+      expect(preset.options.crf).toBeLessThanOrEqual(40)
+    }
+  })
+
+  it('8 个媒体工具均有中文标签，终态判定正确', () => {
+    expect(Object.keys(MEDIA_TOOL_LABELS)).toHaveLength(8)
+    expect(MEDIA_TOOL_LABELS['image-compress']).toBe('图片压缩')
+    expect(isTerminalMediaJobState('queued')).toBe(false)
+    expect(isTerminalMediaJobState('running')).toBe(false)
+    expect(isTerminalMediaJobState('done')).toBe(true)
+    expect(isTerminalMediaJobState('cancelled')).toBe(true)
+    expect(isTerminalMediaJobState('failed')).toBe(true)
   })
 })
 

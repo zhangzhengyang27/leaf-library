@@ -85,6 +85,24 @@ test.beforeAll(async () => {
     'aac',
     join(sourcesDir, 'sample.mp4')
   ])
+  // 耗时样本：用于验证后台任务进度与取消（960x540 / 12 秒，GIF 全帧调色板编码足够慢）
+  execFileSync(ffmpegPath, [
+    '-y',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=purple:s=960x540:d=12:r=24',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'ultrafast',
+    '-pix_fmt',
+    'yuv420p',
+    join(sourcesDir, 'heavy.mp4')
+  ])
   writeFileSync(
     join(userDataDir, 'libraries.json'),
     JSON.stringify({
@@ -199,6 +217,11 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   })
   await expect(win.locator('header h1').first()).toHaveText('图片压缩')
   await expect(win.getByRole('button', { name: '压缩并生成副本' })).toBeVisible()
+  // 压缩预设 chips：点击后高亮并显示「已选预设」
+  await expect(win.getByTestId('image-preset-web')).toBeVisible()
+  await win.getByTestId('image-preset-web').click()
+  await expect(win.getByTestId('image-preset-web')).toHaveAttribute('aria-pressed', 'true')
+  await expect(win.getByText('已选预设')).toBeVisible()
 
   await win.evaluate(() => {
     location.hash = '#/tools?tool=image-resize'
@@ -211,12 +234,18 @@ test('工具箱：侧栏入口、深链接与内嵌面板', async () => {
   })
   await expect(win.locator('header h1').first()).toHaveText('隐私与元数据清理')
   await expect(win.getByRole('button', { name: '清理并生成副本' })).toBeVisible()
+  // 探测结果（ExifTool 是否可用）展示在隐私清理说明中
+  await expect(win.getByTestId('privacy-clean-capability')).toBeVisible({ timeout: 10000 })
+  await expect(win.getByTestId('privacy-clean-capability')).toContainText('ExifTool')
 
   await win.evaluate(() => {
     location.hash = '#/tools?tool=video-compress'
   })
   await expect(win.locator('header h1').first()).toHaveText('视频压缩')
   await expect(win.getByRole('button', { name: '压缩并生成副本' })).toBeVisible()
+  await expect(win.getByTestId('video-preset-web')).toBeVisible()
+  await win.getByTestId('video-preset-web').click()
+  await expect(win.getByTestId('video-preset-web')).toHaveAttribute('aria-pressed', 'true')
 
   await win.evaluate(() => {
     location.hash = '#/tools?tool=audio-convert'
@@ -279,9 +308,28 @@ test('工具箱媒体处理：图片压缩与视频截帧真机执行并入库',
   const compressBtn = win.getByRole('button', { name: '压缩并生成副本' })
   await expect(compressBtn).toBeEnabled({ timeout: 10000 })
   await compressBtn.click()
+  // 任务提交后在后台队列运行：立刻切到其它工具页再回来，结果仍应恢复并显示在摘要里
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=stats'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('统计面板')
+  await win.waitForTimeout(600)
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=image-compress'
+  })
   const result1 = win.locator('[data-testid="media-tool-result"]')
   await expect(result1).toContainText('已生成 1 个副本', { timeout: 30000 })
   await expect(result1).toContainText('sample-compressed.png')
+  // 结果摘要提供「在素材库查看 / 打开所在文件夹」，并写入操作历史（可撤销移入回收站）
+  await expect(result1.getByRole('button', { name: '在素材库查看' })).toBeVisible()
+  await expect(result1.getByRole('button', { name: '打开所在文件夹' })).toBeVisible()
+  const mediaLogs = await win.evaluate(() =>
+    JSON.parse(window.localStorage.getItem('leaf.operation-log') || '[]')
+  )
+  const compressLog = mediaLogs.find((entry) => entry.action === 'media:image-compress')
+  expect(compressLog).toBeTruthy()
+  expect(compressLog.affected).toBe(1)
+  expect(compressLog.undo?.kind).toBe('deletePhotos')
 
   const convertedDir = join(userDataDir, 'lib', 'converted')
   expect(existsSync(convertedDir)).toBe(true)
@@ -313,6 +361,53 @@ test('工具箱媒体处理：图片压缩与视频截帧真机执行并入库',
   await expect(result2).toContainText('已生成 1 个副本', { timeout: 30000 })
   await expect(result2).toContainText('sample-frame.jpg')
   expect(readdirSync(convertedDir).some((name) => name.endsWith('.jpg'))).toBe(true)
+})
+
+test('媒体工具后台任务：进度展示、取消正在运行的视频转 GIF 并清理半成品', async () => {
+  test.setTimeout(120_000)
+  const win = await getMainWindow()
+  await win.evaluate(
+    async (paths) => await window.api.photos.importPaths(paths),
+    [join(sourcesDir, 'heavy.mp4')]
+  )
+  await win.evaluate(() => {
+    location.hash = '#/photos'
+  })
+  await win.waitForFunction(
+    () =>
+      !!Array.from(document.querySelectorAll('[data-photo-id]')).find((el) =>
+        el.textContent?.includes('heavy.mp4')
+      ),
+    undefined,
+    { timeout: 20000 }
+  )
+  const card = win.locator('[data-photo-id]').filter({ hasText: 'heavy.mp4' }).first()
+  await card.click({ button: 'right' })
+  await win.keyboard.press('Escape')
+  await win.waitForTimeout(250)
+  await win.evaluate(() => {
+    location.hash = '#/tools?tool=video-to-gif'
+  })
+  await expect(win.locator('header h1').first()).toHaveText('视频转 GIF')
+  await expect(win.getByText('可处理 1 项')).toBeVisible({ timeout: 5000 })
+  const gifBtn = win.getByRole('button', { name: '生成 GIF' })
+  await expect(gifBtn).toBeEnabled({ timeout: 10000 })
+  await gifBtn.click()
+
+  const progress = win.getByTestId('media-tool-progress')
+  await expect(progress).toBeVisible({ timeout: 10000 })
+  await expect(progress).toContainText(/排队中|正在处理/)
+  const cancelBtn = win.getByTestId('media-tool-cancel')
+  await expect(cancelBtn).toBeVisible()
+  await cancelBtn.click()
+  await expect(progress).toBeHidden({ timeout: 15000 })
+  const result = win.locator('[data-testid="media-tool-result"]')
+  await expect(result).toContainText('任务已取消', { timeout: 15000 })
+  // 取消后半成品已清理，不留下 heavy-gif 产物
+  const convertedDir = join(userDataDir, 'lib', 'converted')
+  if (existsSync(convertedDir)) {
+    expect(readdirSync(convertedDir).some((name) => name.startsWith('heavy-gif'))).toBe(false)
+  }
 })
 
 test('工具箱：收藏与最近使用持久化、Ctrl+K 直达', async () => {

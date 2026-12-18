@@ -6,14 +6,19 @@ import UButton from '@components/ui/UButton.vue'
 import {
   EXTRACT_AUDIO_FORMATS,
   TRANSCODE_AUDIO_FORMATS,
-  formatByteSize,
+  VIDEO_COMPRESS_PRESETS,
   parseMediaTimeToSeconds,
   type AudioFormat,
   type AudioTranscodeOptions,
-  type VideoCompressCodec
+  type MediaToolRequest,
+  type VideoCompressCodec,
+  type VideoCompressPreset,
+  type VideoCompressPresetId
 } from '@shared/mediaTools'
 import type { Photo } from '@renderer/types/photo'
 import { useMediaToolRun, useMediaToolSelection } from '../useMediaTools'
+import MediaToolProgressPanel from './MediaToolProgressPanel.vue'
+import MediaToolResultSummary from './MediaToolResultSummary.vue'
 
 type MediaToolKind =
   'video-compress' | 'audio-convert' | 'extract-audio' | 'extract-frame' | 'video-to-gif'
@@ -67,7 +72,7 @@ function isEligible(photo: Photo): boolean {
 }
 
 const { selectedCount, eligiblePhotos, skippedCount } = useMediaToolSelection(isEligible)
-const { running, stats, execute } = useMediaToolRun()
+const { activeJob, latestJob, running, stats, execute, cancel } = useMediaToolRun(props.kind)
 
 const meta = computed(() => META[props.kind])
 const eligibleIds = computed(() => eligiblePhotos.value.map((photo) => photo.id))
@@ -84,6 +89,25 @@ const maxHeightInvalid = computed(
     typeof maxHeight.value === 'number' &&
     (!Number.isFinite(maxHeight.value) || maxHeight.value < 120 || maxHeight.value > 4320)
 )
+
+const activeVideoPreset = computed<VideoCompressPresetId | null>(() => {
+  const match = VIDEO_COMPRESS_PRESETS.find(
+    (preset) =>
+      preset.options.codec === videoCodec.value &&
+      preset.options.crf === crf.value &&
+      (preset.options.maxHeight ?? null) === (maxHeightValue.value ?? null)
+  )
+  return match?.id ?? null
+})
+const activeVideoPresetInfo = computed(
+  () => VIDEO_COMPRESS_PRESETS.find((preset) => preset.id === activeVideoPreset.value) ?? null
+)
+
+function applyVideoPreset(preset: VideoCompressPreset): void {
+  videoCodec.value = preset.options.codec
+  crf.value = preset.options.crf
+  maxHeight.value = preset.options.maxHeight ?? null
+}
 
 // 音频转码 / 提取
 const audioFormat = ref<AudioFormat>('mp3')
@@ -167,43 +191,51 @@ function goLibrary(): void {
 function audioOptions(): AudioTranscodeOptions {
   return {
     format: audioFormat.value,
-    bitrateKbps: isLosslessFormat.value ? undefined : bitrateKbps.value
+    ...(isLosslessFormat.value ? {} : { bitrateKbps: bitrateKbps.value })
   }
 }
 
 async function runTool(): Promise<void> {
   if (!canRun.value) return
   const ids = eligibleIds.value
+  let request: MediaToolRequest
   if (props.kind === 'video-compress') {
-    await execute(() =>
-      window.api.mediaTools.compressVideos(ids, {
+    request = {
+      tool: 'video-compress',
+      ids,
+      options: {
         codec: videoCodec.value,
         crf: crf.value,
         maxHeight: maxHeightValue.value
-      })
-    )
+      }
+    }
   } else if (props.kind === 'audio-convert') {
-    await execute(() => window.api.mediaTools.transcodeAudio(ids, audioOptions()))
+    request = { tool: 'audio-convert', ids, options: audioOptions() }
   } else if (props.kind === 'extract-audio') {
-    await execute(() => window.api.mediaTools.extractAudioFromVideos(ids, audioOptions()))
+    request = { tool: 'extract-audio', ids, options: audioOptions() }
   } else if (props.kind === 'extract-frame') {
     const timeSeconds = frameTimeSeconds.value
     if (timeSeconds === null) return
-    await execute(() =>
-      window.api.mediaTools.extractVideoFrames(ids, { timeSeconds, format: frameFormat.value })
-    )
+    request = {
+      tool: 'extract-frame',
+      ids,
+      options: { timeSeconds, format: frameFormat.value }
+    }
   } else {
     const startSeconds = gifStartSeconds.value
     if (startSeconds === null) return
-    await execute(() =>
-      window.api.mediaTools.convertVideosToGif(ids, {
+    request = {
+      tool: 'video-to-gif',
+      ids,
+      options: {
         fps: gifFps.value,
         width: gifWidth.value,
         startSeconds,
         durationSeconds: gifDuration.value
-      })
-    )
+      }
+    }
   }
+  await execute(request)
 }
 </script>
 
@@ -226,6 +258,39 @@ async function runTool(): Promise<void> {
 
       <!-- 视频压缩选项 -->
       <div v-if="kind === 'video-compress'" class="mt-5 space-y-4">
+        <div>
+          <div class="mb-1.5 flex items-center justify-between">
+            <p class="text-xs text-fg-secondary">预设</p>
+            <span class="text-[10px] text-fg-muted">{{
+              activeVideoPreset ? '已选预设' : '自定义参数'
+            }}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="preset in VIDEO_COMPRESS_PRESETS"
+              :key="preset.id"
+              type="button"
+              class="rounded-md border px-3 py-1 text-xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
+              :class="
+                activeVideoPreset === preset.id
+                  ? 'border-brand-500 bg-brand-500/10 text-brand-600'
+                  : 'border-line-subtle bg-surface-1 text-fg-secondary hover:border-brand-400'
+              "
+              :aria-pressed="activeVideoPreset === preset.id"
+              :title="preset.summary"
+              :data-testid="`video-preset-${preset.id}`"
+              @click="applyVideoPreset(preset)"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+          <p class="mt-1 text-[10px] text-fg-muted">
+            {{
+              activeVideoPresetInfo ? activeVideoPresetInfo.summary : '手动调整下方参数即为自定义'
+            }}
+          </p>
+        </div>
+
         <div>
           <p class="mb-1.5 text-xs text-fg-secondary">视频编码</p>
           <div class="flex flex-wrap gap-1.5">
@@ -479,12 +544,22 @@ async function runTool(): Promise<void> {
 
       <div class="mt-5 flex flex-wrap items-center gap-2">
         <UButton variant="primary" :loading="running" :disabled="!canRun" @click="runTool">
-          {{ running ? '处理中…' : meta.actionLabel }}
+          {{
+            running
+              ? activeJob?.state === 'queued'
+                ? '排队中…'
+                : activeJob?.cancelling
+                  ? '正在取消…'
+                  : '处理中…'
+              : meta.actionLabel
+          }}
         </UButton>
-        <span v-if="running" class="text-[11px] text-fg-tertiary">
-          音视频转码耗时取决于时长，请保持应用打开…
+        <span v-if="activeJob" class="text-[11px] text-fg-tertiary">
+          任务在后台队列中运行，切换工具页不会中断。
         </span>
       </div>
+
+      <MediaToolProgressPanel :job="activeJob" @cancel="cancel" />
 
       <p v-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">
         该工具作用于素材库中当前选中的素材。先前往素材库（⌘1）选中素材，再回到工具箱执行。{{
@@ -499,40 +574,11 @@ async function runTool(): Promise<void> {
       </p>
 
       <!-- 最近一次执行摘要 -->
-      <div
-        v-if="stats"
-        class="mt-4 rounded-md border border-line-subtle bg-surface-1 p-3 text-[11px] leading-5"
-        data-testid="media-tool-result"
-      >
-        <p class="font-medium text-fg-primary">
-          已生成 {{ stats.processedCount }} 个副本
-          <span v-if="stats.skipped > 0" class="text-fg-tertiary">
-            · 跳过 {{ stats.skipped }} 项</span
-          >
-          <span v-if="stats.failedCount > 0" class="text-warning">
-            · 失败 {{ stats.failedCount }} 项</span
-          >
-        </p>
-        <p v-if="stats.processedCount > 0" class="mt-1 text-fg-secondary">
-          <template v-if="kind === 'video-compress' || kind === 'audio-convert'">
-            原文件合计 {{ formatByteSize(stats.totalBefore) }} → 输出合计
-            {{ formatByteSize(stats.totalAfter) }}
-            <span v-if="stats.savedPercent > 0" class="text-success">
-              （体积减少 {{ stats.savedPercent }}%）
-            </span>
-          </template>
-          <template v-else> 输出文件合计 {{ formatByteSize(stats.totalAfter) }} </template>
-        </p>
-        <p v-if="stats.outputNames.length > 0" class="mt-1 text-fg-tertiary">
-          产物：{{ stats.outputNames.join('、')
-          }}<span v-if="stats.processedCount > stats.outputNames.length"> 等</span>
-        </p>
-        <ul v-if="stats.failedCount > 0" class="mt-1 space-y-0.5 text-warning">
-          <li v-for="item in stats.failed.slice(0, 3)" :key="item.sourceId">
-            {{ item.fileName || '素材' }}：{{ item.reason }}
-          </li>
-        </ul>
-      </div>
+      <MediaToolResultSummary
+        :stats="stats"
+        :job="latestJob"
+        :show-size-saving="kind === 'video-compress' || kind === 'audio-convert'"
+      />
     </section>
   </div>
 </template>

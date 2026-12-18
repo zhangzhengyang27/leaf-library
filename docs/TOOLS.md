@@ -31,10 +31,10 @@
 | 整理与维护 | 导出与预设       | `export`         | 作用于当前选中项；复用 `useExportPreset` 单例与 `ExportPresetModal`                                                         |
 | 整理与维护 | 元数据清单       | `metadata`       | 导出 CSV / JSON 清单，或导入回填评分、收藏、描述与标签                                                                      |
 | 整理与维护 | 备份与恢复       | `backup`         | 自动备份、数据库导出导入、库快照与恢复出厂                                                                                  |
-| 图片处理   | 图片压缩         | `image-compress` | 基于 Sharp 批量压缩选中位图，可保持原格式或转 WebP / AVIF / JPG，支持质量与最长边限制，产物入库为新素材                     |
+| 图片处理   | 图片压缩         | `image-compress` | 基于 Sharp 批量压缩选中位图，支持 3 档预设（网页分享/微信尺寸/归档保真）或自定义格式、质量与最长边，产物入库为新素材     |
 | 图片处理   | 图片尺寸调整     | `image-resize`   | 按最长边或百分比批量缩放选中图片，保持宽高比与原格式，默认不放大                                                            |
-| 图片处理   | 隐私与元数据清理 | `privacy-clean`  | 图片走 Sharp 重编码并烘焙 EXIF 方向，剥离 EXIF / GPS / XMP / IPTC；视频与音频走 FFmpeg 流拷贝丢弃容器元数据与章节，不重编码 |
-| 音视频处理 | 视频压缩         | `video-compress` | 基于 FFmpeg 重编码选中视频为 H.264 / H.265（MP4）或 VP9（WebM），支持 CRF 与最大高度限制                                    |
+| 图片处理   | 隐私与元数据清理 | `privacy-clean`  | 优先用 ExifTool 无损剥离图片元数据（未安装或方向非 1 时回退 Sharp 重编码）；视频与音频走 FFmpeg 流拷贝丢弃容器元数据与章节 |
+| 音视频处理 | 视频压缩         | `video-compress` | 基于 FFmpeg 重编码选中视频为 H.264 / H.265（MP4）或 VP9（WebM），支持 3 档预设、CRF 与最大高度限制                           |
 | 音视频处理 | 音频转码         | `audio-convert`  | 将选中音频在 MP3 / M4A / FLAC / WAV / OGG 之间互转，有损格式可调码率                                                        |
 | 音视频处理 | 视频提取音频     | `extract-audio`  | 从选中视频提取音轨并转码为 MP3 / M4A / WAV 音频素材                                                                         |
 | 音视频处理 | 视频截帧         | `extract-frame`  | 在指定时间点从视频截取一帧，输出 PNG / JPG 图片素材；支持秒数与 `mm:ss` / `hh:mm:ss`                                        |
@@ -68,8 +68,12 @@
 
 - **图片**：复用项目已有 `sharp`（libvips）。处理链统一先 `rotate()` 按 EXIF 方向纠正，再缩放/重编码；Sharp 默认不携带 `withMetadata()`，因此输出天然剥离 EXIF / XMP / IPTC / GPS / 内嵌缩略图。PNG 保持原格式走无损压缩，JPG / WebP / AVIF 使用质量参数。
 - **音视频**：复用项目内置 `@ffmpeg-installer/ffmpeg`（FFmpeg 4.4）。视频压缩用 `libx264` / `libx265` / `libvpx-vp9` + `aac`/`libopus`，音频转码用 `libmp3lame` / `aac` / `flac` / `pcm_s16le` / `libopus`；GIF 使用 `palettegen` + `paletteuse` 两遍调色板滤镜；隐私清理使用 `-map_metadata -1 -map_chapters -1 -c copy` 无损重封装。
-- **IPC 与落盘**：`photos:compressImages` 等 8 个通道只接收库内素材 UUID 数组与严格 zod 参数对象（不接受任意路径）；服务 `MediaToolService` 只做文件到文件处理，IPC 层统一落盘到 `activeSubdir('converted')`、用 `uniqueFilePath` 防重名、`photoRepository.addPhoto` 入库并送入缩略图/元数据处理队列。逐条隔离失败原因，返回 `{ ok, processed, failed, skipped }` 摘要。
-- **耗时说明**：当前为阻塞式批处理，无进度事件与取消按钮；产物入库后复制副本，原文件不被覆盖。相关单测见 `src/shared/__tests__/mediaTools.test.ts`、`src/main/services/__tests__/MediaToolService.test.ts`（含真实 FFmpeg 合成样本验证）。
+- **IPC 与落盘**：IPC 收敛为 4 个通道——`photos:mediaToolStart`（单参数为带 `tool` 的判别联合请求，只接受库内 UUID 与严格 zod 参数对象，不接受任意路径）、`photos:mediaToolCancel`、`photos:mediaToolList`、`photos:mediaToolCapabilities`；主进程通过 `photos:mediaToolProgress` 事件推送任务进度。`MediaToolService` 只做文件到文件处理，`MediaToolBatchRunner` 统一落盘到 `activeSubdir('converted')`、用 `uniqueFilePath` 防重名、`photoRepository.addPhoto` 入库并送入缩略图/元数据处理队列，逐条隔离失败原因。
+- **后台队列与取消**：`MediaToolJobQueue` 串行执行（并发 1），任务快照保留 30 分钟（上限 30 个），状态为 `queued / running / done / cancelled / failed`。面板显示排队位置、`已完成/总数`、当前文件与进度条，可点击「取消」；运行中取消会触发 `AbortSignal`（终止 FFmpeg 子进程 / 中止 Sharp 流程）并清理当前输出半成品，已生成副本保留入库。切换工具页不会中断任务，回到面板经 `mediaToolList` 恢复进度与结果。
+- **预设**：图片压缩与视频压缩各内置 3 档预设（`网页分享 / 微信尺寸 / 归档保真`，定义在 `src/shared/mediaTools.ts`）；点击预设填充参数，手动调整任一字段后自动显示为「自定义参数」。
+- **可选 ExifTool 无损清理**：不新增 npm 依赖、不随安装包捆绑。按 `LEAF_EXIFTOOL_PATH` 环境变量 → `process.resourcesPath/exiftool/exiftool(.exe)` → 系统 PATH 顺序探测并缓存；仅当图片未记录方向或方向为 1 时，复制输入后执行 `exiftool -all= -overwrite_original` 无损剥离。方向非 1、未安装或执行失败时清理半成品并回退 Sharp 重编码（JPEG/WebP 质量 95、AVIF 75、TIFF 100，先 `rotate()` 烘焙方向）。隐私清理面板会实时显示探测状态（无损模式已启用 / 未安装回退 Sharp）。
+- **结果摘要与操作历史**：结果摘要除生成数量、跳过/失败原因与体积变化外，提供「在素材库查看」（选中首个产物并跳转素材库）与「打开所在文件夹」入口；任务进入终态后自动写入本地操作历史（`leaf.operation-log`），支持撤销将本次生成的副本移入回收站。
+- **测试**：相关单测见 `src/shared/__tests__/mediaTools.test.ts`、`src/main/services/__tests__/MediaToolService.test.ts`（含真实 FFmpeg 合成样本）、`MediaToolBatchRunner.test.ts`、`MediaToolJobQueue.test.ts` 与 `src/main/ipc/__tests__/validation.test.ts`；真机 E2E 见 `e2e/tools.spec.mjs`（含后台切页恢复、进度展示、取消清理半成品、预设与操作历史断言）。
 
 ### 5. 复用偏好设置页签
 
