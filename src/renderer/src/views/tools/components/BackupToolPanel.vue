@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { NButton, NSwitch } from 'naive-ui'
 import { onMounted } from 'vue'
-import UButton from '@components/ui/UButton.vue'
-import USwitch from '@components/ui/USwitch.vue'
 import { useSettingsBackup } from '../../settings/useSettingsBackup'
 
 const {
@@ -38,11 +37,11 @@ onMounted(() => {
       <section class="rounded-lg border border-line-subtle bg-surface-2 p-4">
         <div class="flex items-center justify-between">
           <h3 class="text-xs font-medium text-fg-primary">自动备份</h3>
-          <USwitch
-            size="sm"
-            :model-value="backupCfg?.enabled ?? false"
+          <NSwitch
+            size="small"
+            :value="backupCfg?.enabled ?? false"
             aria-label="自动备份"
-            @update:model-value="setBackupEnabled"
+            @update:value="setBackupEnabled"
           />
         </div>
         <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -86,10 +85,8 @@ onMounted(() => {
         </template>
 
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <UButton size="sm" variant="secondary" :loading="backupRunning" @click="onBackupNow">
-            立即备份
-          </UButton>
-          <UButton size="sm" variant="ghost" @click="onOpenBackupDir">打开备份目录</UButton>
+          <NButton size="small" :loading="backupRunning" @click="onBackupNow"> 立即备份 </NButton>
+          <NButton size="small" quaternary @click="onOpenBackupDir">打开备份目录</NButton>
         </div>
         <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
           {{ backupMsg }}
@@ -103,21 +100,21 @@ onMounted(() => {
           并二次确认。恢复出厂会清空数据库后重启。
         </p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <UButton size="sm" variant="secondary" :loading="dbBusy === 'export'" @click="onExportDb">
+          <NButton size="small" :loading="dbBusy === 'export'" @click="onExportDb">
             导出数据库
-          </UButton>
-          <UButton size="sm" variant="secondary" :loading="dbBusy === 'import'" @click="onImportDb">
+          </NButton>
+          <NButton size="small" :loading="dbBusy === 'import'" @click="onImportDb">
             导入数据库
-          </UButton>
-          <UButton
-            size="sm"
-            variant="ghost"
+          </NButton>
+          <NButton
+            size="small"
+            quaternary
             class="text-danger"
             :loading="dbBusy === 'reset'"
             @click="onFactoryReset"
           >
             恢复出厂…
-          </UButton>
+          </NButton>
         </div>
         <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
           {{ dbMsg }}
@@ -135,22 +132,12 @@ onMounted(() => {
           恢复前校验 SHA256，现有数据改名 `.pre-restore-*` 保留。
         </p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <UButton
-            size="sm"
-            variant="secondary"
-            :loading="dbBusy === 'snapshot'"
-            @click="onCreateSnapshot"
-          >
+          <NButton size="small" :loading="dbBusy === 'snapshot'" @click="onCreateSnapshot">
             创建库快照…
-          </UButton>
-          <UButton
-            size="sm"
-            variant="secondary"
-            :loading="dbBusy === 'restore'"
-            @click="onRestoreSnapshot"
-          >
+          </NButton>
+          <NButton size="small" :loading="dbBusy === 'restore'" @click="onRestoreSnapshot">
             从快照恢复…
-          </UButton>
+          </NButton>
         </div>
       </section>
     </div>

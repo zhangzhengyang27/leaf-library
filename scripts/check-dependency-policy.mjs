@@ -20,7 +20,8 @@ const BASELINE = {
   'vue-router': 4,
   pinia: 2,
   tailwindcss: 3,
-  'better-sqlite3': 13
+  'better-sqlite3': 13,
+  'naive-ui': 2
 }
 
 function major(range) {
@@ -54,7 +55,9 @@ const width = Math.max(...rows.map((r) => r.name.length), 4)
 console.log('J-15 依赖大版本基线')
 for (const r of rows) {
   const status = r.ok ? 'OK ' : 'FAIL'
-  console.log(`  ${status} ${r.name.padEnd(width)} ${String(r.range).padEnd(12)} 基线 >= ${r.minMajor}`)
+  console.log(
+    `  ${status} ${r.name.padEnd(width)} ${String(r.range).padEnd(12)} 基线 >= ${r.minMajor}`
+  )
 }
 
 if (failed) {

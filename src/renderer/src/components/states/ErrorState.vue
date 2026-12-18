@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
+
 /** G-09：统一失败态。说明 + 重试 CTA，避免各视图只弹 toast 后留下空白。 */
 withDefaults(
   defineProps<{
@@ -25,12 +27,8 @@ defineEmits<{ retry: [] }>()
     <p v-if="description" class="max-w-md text-sm leading-6 text-fg-secondary">
       {{ description }}
     </p>
-    <button
-      type="button"
-      class="mt-5 rounded-md bg-brand-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-brand-600 focus-visible:shadow-ring-focus focus-visible:outline-none"
-      @click="$emit('retry')"
-    >
+    <NButton type="primary" class="mt-5" @click="$emit('retry')">
       {{ retryLabel }}
-    </button>
+    </NButton>
   </div>
 </template>

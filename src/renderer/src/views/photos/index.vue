@@ -15,7 +15,7 @@
           class="w-56 rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
           @keyup.enter="actions.handleUnlock"
         />
-        <UButton variant="primary" @click="actions.handleUnlock">解锁</UButton>
+        <NButton type="primary" @click="actions.handleUnlock">解锁</NButton>
       </div>
     </div>
 
@@ -276,16 +276,16 @@
     />
 
     <!-- 危险操作二次确认 / prompt 输入框已全局化（App.vue） -->
-    <UContextMenu />
+    <ContextMenu />
   </div>
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { usePhotoContextMenu } from './usePhotoContextMenu'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UContextMenu from '@components/ui/UContextMenu.vue'
+import ContextMenu from '@components/ContextMenu.vue'
 import { useContextMenu } from '@composables/useContextMenu'
 import { useToast } from '../../composables/useToast'
 import { useRouter } from 'vue-router'

@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { NTooltip } from 'naive-ui'
 /**
  * LibraryPanel · Eagle 式树形侧栏（D-011 + 三轮 G3~G7/G10 对齐 Eagle 实测）
  * 页面逻辑见 ./useLibraryPanel.ts。
  */
 import AppIcon from '@components/AppIcon.vue'
-import UTooltip from '@components/ui/UTooltip.vue'
 import PanelRow from './LibraryPanelRow.vue'
 import AutoTagModal from './AutoTagModal.vue'
 import LibraryHealthModal from './LibraryHealthModal.vue'
@@ -137,16 +137,19 @@ const {
             />
           </button>
           <div class="min-w-2 flex-1" />
-          <UTooltip content="新增智能文件夹" position="right">
-            <button
-              type="button"
-              class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
-              aria-label="新增智能文件夹"
-              @click="actions.openSmartAlbumModal(null)"
-            >
-              <AppIcon icon="ic-sidebar-add" :size="13" />
-            </button>
-          </UTooltip>
+          <NTooltip placement="right">
+            <template #trigger>
+              <button
+                type="button"
+                class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
+                aria-label="新增智能文件夹"
+                @click="actions.openSmartAlbumModal(null)"
+              >
+                <AppIcon icon="ic-sidebar-add" :size="13" />
+              </button>
+            </template>
+            新增智能文件夹
+          </NTooltip>
         </div>
         <template v-if="!collapsedGroups.has('smart')">
           <!-- M4 嵌套智能夹：照文件夹树范式（▸ 逐行折叠 + depth 缩进参考线，无新色值） -->
@@ -219,16 +222,19 @@ const {
             />
           </button>
           <div class="min-w-2 flex-1" />
-          <UTooltip content="新建文件夹" position="right">
-            <button
-              type="button"
-              class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
-              aria-label="新建文件夹"
-              @click="actions.createFolderInline()"
-            >
-              <AppIcon icon="ic-sidebar-add" :size="13" />
-            </button>
-          </UTooltip>
+          <NTooltip placement="right">
+            <template #trigger>
+              <button
+                type="button"
+                class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
+                aria-label="新建文件夹"
+                @click="actions.createFolderInline()"
+              >
+                <AppIcon icon="ic-sidebar-add" :size="13" />
+              </button>
+            </template>
+            新建文件夹
+          </NTooltip>
         </div>
         <template v-if="!collapsedGroups.has('folder')">
           <PanelRow

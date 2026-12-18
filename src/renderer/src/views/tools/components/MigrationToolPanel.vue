@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import UButton from '@components/ui/UButton.vue'
-import UProgress from '@components/ui/UProgress.vue'
+import { NButton, NProgress } from 'naive-ui'
 import { useSettingsMigration } from '../../settings/useSettingsMigration'
 
 const {
@@ -39,14 +38,9 @@ const PHASE_LABEL: Record<string, string> = {
           <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">
             {{ migrationTarget || '尚未选择（请选择 U 盘 / 移动硬盘上的空目录）' }}
           </span>
-          <UButton
-            size="sm"
-            variant="secondary"
-            :disabled="migrationBusy"
-            @click="pickMigrationTarget"
-          >
+          <NButton size="small" :disabled="migrationBusy" @click="pickMigrationTarget">
             选择…
-          </UButton>
+          </NButton>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="w-20 shrink-0 text-xs text-fg-muted">新库名称</span>
@@ -58,18 +52,18 @@ const PHASE_LABEL: Record<string, string> = {
           />
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <UButton
-            size="sm"
-            variant="primary"
+          <NButton
+            size="small"
+            type="primary"
             :loading="migrationBusy"
             :disabled="!migrationTarget || migrationBusy"
             @click="runMigration"
           >
             开始迁移
-          </UButton>
-          <UButton v-if="migratedLibraryId" size="sm" variant="secondary" @click="switchToMigrated">
+          </NButton>
+          <NButton v-if="migratedLibraryId" size="small" @click="switchToMigrated">
             切换到新库并重启
-          </UButton>
+          </NButton>
         </div>
       </div>
 
@@ -78,7 +72,7 @@ const PHASE_LABEL: Record<string, string> = {
           <span>{{ PHASE_LABEL[migrationProgress.phase] ?? migrationProgress.phase }}</span>
           <span>{{ migrationPercent() }}%</span>
         </div>
-        <UProgress :value="migrationPercent()" />
+        <NProgress type="line" :percentage="migrationPercent()" />
         <p v-if="migrationProgress.file" class="mt-1 truncate text-[10px] text-fg-muted">
           {{ migrationProgress.file }}
         </p>

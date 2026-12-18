@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { NButton, NSwitch } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import UButton from '@components/ui/UButton.vue'
-import USwitch from '@components/ui/USwitch.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   telemetryOptions,
@@ -57,7 +56,7 @@ const {
     </div>
     <div class="flex items-center justify-between py-1.5">
       <span class="text-xs text-fg-secondary">导出日志</span>
-      <UButton size="sm" variant="secondary" @click="onOpenLogPreview">预览并导出</UButton>
+      <NButton size="small" @click="onOpenLogPreview">预览并导出</NButton>
     </div>
     <div class="flex items-center justify-between py-1.5">
       <div class="min-w-0">
@@ -66,7 +65,7 @@ const {
           运行环境 + 脱敏日志 + 数据库体量与 quick_check
         </p>
       </div>
-      <UButton size="sm" variant="secondary" @click="onExportDiagnostics">导出</UButton>
+      <NButton size="small" @click="onExportDiagnostics">导出</NButton>
     </div>
     <div class="flex items-start justify-between gap-4 border-t border-line-subtle py-2">
       <div class="min-w-0">
@@ -76,16 +75,16 @@ const {
           份），不上传；可在诊断时随包提供。
         </p>
       </div>
-      <USwitch
-        size="sm"
-        :model-value="crashReporting"
+      <NSwitch
+        size="small"
+        :value="crashReporting"
         aria-label="本地崩溃报告"
-        @update:model-value="onToggleCrashReporting"
+        @update:value="onToggleCrashReporting"
       />
     </div>
     <div class="flex items-center justify-between py-1.5">
       <span class="text-xs text-fg-secondary">崩溃包（{{ crashCount }}）</span>
-      <UButton size="sm" variant="ghost" @click="onOpenCrashDir">打开目录</UButton>
+      <NButton size="small" quaternary @click="onOpenCrashDir">打开目录</NButton>
     </div>
   </section>
 
@@ -98,16 +97,16 @@ const {
           {{ systemInfo?.dbPath || '…' }}
         </p>
       </div>
-      <UButton size="sm" variant="secondary" @click="onOpenDataDir">打开目录</UButton>
+      <NButton size="small" @click="onOpenDataDir">打开目录</NButton>
     </div>
   </section>
 
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="mb-3 flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">性能</h3>
-      <UButton size="sm" variant="ghost" :loading="perfLoading" @click="loadPerfStats">
+      <NButton size="small" quaternary :loading="perfLoading" @click="loadPerfStats">
         刷新
-      </UButton>
+      </NButton>
     </div>
     <div v-if="perfStats" class="grid grid-cols-2 gap-2 text-[11px] text-fg-secondary">
       <div class="rounded-md bg-surface-1 px-3 py-2">
@@ -138,7 +137,7 @@ const {
     >
       <div class="mb-1 flex items-center justify-between">
         <span class="text-fg-tertiary">视频引擎（FFmpeg）</span>
-        <UButton size="sm" variant="ghost" @click="loadFfmpegInfo">重新探测</UButton>
+        <NButton size="small" quaternary @click="loadFfmpegInfo">重新探测</NButton>
       </div>
       <p v-if="ffmpegInfo">
         {{ ffmpegInfo.version ? `v${ffmpegInfo.version}` : '未识别版本' }} · AV1 解码{{

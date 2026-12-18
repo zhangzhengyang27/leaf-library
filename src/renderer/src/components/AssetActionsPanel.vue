@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * AssetActionsPanel · 素材动作宏面板（与 ActionsModal 共用，可内嵌工具箱）
  *
@@ -8,7 +9,6 @@
  */
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 import { useAssetMacros, type AssetMacro, type MacroStep } from '@composables/useAssetMacros'
 import { usePhotoData } from '@views/photos/composables/usePhotoData'
 import { usePhotoSelection } from '@views/photos/composables/usePhotoSelection'
@@ -219,10 +219,10 @@ async function run(m: AssetMacro): Promise<void> {
       </select>
     </div>
     <div class="flex justify-end gap-2">
-      <UButton variant="ghost" @click="editing = null">取消</UButton>
-      <UButton :disabled="!nameDraft.trim() || stepsDraft.length === 0" @click="saveDraft">
+      <NButton quaternary @click="editing = null">取消</NButton>
+      <NButton :disabled="!nameDraft.trim() || stepsDraft.length === 0" @click="saveDraft">
         保存动作
-      </UButton>
+      </NButton>
     </div>
   </div>
 
@@ -234,7 +234,7 @@ async function run(m: AssetMacro): Promise<void> {
       <p class="max-w-[16rem] text-[11px] text-fg-tertiary">
         把常用的整理流程（重命名、打标签、评分、转格式、归组）串成动作，对选中素材一键执行。
       </p>
-      <UButton class="mt-1" @click="startCreate">建立动作</UButton>
+      <NButton class="mt-1" @click="startCreate">建立动作</NButton>
     </div>
     <div v-else class="space-y-1.5">
       <div
@@ -248,9 +248,9 @@ async function run(m: AssetMacro): Promise<void> {
             {{ m.steps.map(stepSummary).join(' → ') }}
           </p>
         </div>
-        <UButton size="sm" :disabled="selectedIds.length === 0" @click="run(m)">
+        <NButton size="small" :disabled="selectedIds.length === 0" @click="run(m)">
           运行{{ selectedIds.length ? `(${selectedIds.length})` : '' }}
-        </UButton>
+        </NButton>
         <button
           type="button"
           class="shrink-0 text-[10px] text-fg-muted opacity-0 transition-opacity hover:text-fg-primary group-hover:opacity-100"
@@ -276,7 +276,7 @@ async function run(m: AssetMacro): Promise<void> {
           <AppIcon icon="context-menu/ic-file-delete-permanently" :size="13" />
         </button>
       </div>
-      <UButton variant="ghost" class="w-full" @click="startCreate">+ 新建动作</UButton>
+      <NButton quaternary class="w-full" @click="startCreate">+ 新建动作</NButton>
     </div>
     <p class="mt-2 text-[10px] text-fg-tertiary">
       运行对象 = 当前选中的 {{ selectedIds.length }} 项素材；步骤按序执行，失败即中断。

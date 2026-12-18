@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="md" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic_smart-folder" />
         {{ album ? '编辑智能文件夹' : '新增智能文件夹' }}
@@ -221,23 +231,22 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton
-        variant="primary"
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton
+        type="primary"
         :disabled="!name.trim() || hasRegexError"
         :title="hasRegexError ? '存在非法正则表达式' : ''"
         @click="handleSave"
       >
         {{ album ? '保存' : '创建' }}
-      </UButton>
+      </NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import ColorPalette from './ColorPalette.vue'
 import SmartAlbumAdvancedFields from './SmartAlbumAdvancedFields.vue'
 import SmartAlbumGroupEditor from './SmartAlbumGroupEditor.vue'

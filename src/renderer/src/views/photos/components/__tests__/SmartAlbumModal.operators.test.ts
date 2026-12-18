@@ -21,9 +21,9 @@ const apiMocks = vi.hoisted(() => ({
 
 const globalStubs = {
   stubs: {
-    UModal: {
+    Modal: {
       template:
-        '<div class="u-modal-stub"><slot name="title" /><slot /><slot name="footer" /></div>'
+        '<div class="u-modal-stub"><slot name="header" /><slot name="title" /><slot /><slot name="footer" /></div>'
     },
     ColorPalette: true
   }

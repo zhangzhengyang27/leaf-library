@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NSwitch } from 'naive-ui'
 /**
  * LayoutPopover · 布局弹层（D-012，对齐 Eagle 实测布局弹层）
  *
@@ -7,7 +8,6 @@
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import USwitch from '../ui/USwitch.vue'
 import { useLibraryUI } from '@composables/useLibraryUI'
 import {
   useLibraryTabs,
@@ -250,11 +250,11 @@ function refreshView(): void {
                 {{ o.label }}
               </option>
             </select>
-            <USwitch
-              size="sm"
-              :model-value="flagOf(s.key)"
+            <NSwitch
+              size="small"
+              :value="flagOf(s.key)"
               :aria-label="s.label"
-              @update:model-value="(v: boolean) => toggleSwitch(s.key, v)"
+              @update:value="(v: boolean) => toggleSwitch(s.key, v)"
             />
           </div>
         </div>

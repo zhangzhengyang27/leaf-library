@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { NButton, NTag } from 'naive-ui'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import UBadge from '@components/ui/UBadge.vue'
-import UButton from '@components/ui/UButton.vue'
 import {
   IMAGE_COMPRESS_PRESETS,
   isCleanableImageFile,
@@ -165,14 +164,14 @@ async function runTool(): Promise<void> {
       <p class="mt-2 text-xs leading-6 text-fg-secondary">{{ meta.description }}</p>
 
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <UBadge :variant="selectedCount > 0 ? 'brand' : 'neutral'">
+        <NTag :type="selectedCount > 0 ? 'primary' : 'default'" size="small">
           已选 {{ selectedCount }} 项
-        </UBadge>
-        <UBadge v-if="eligiblePhotos.length > 0" variant="success">
+        </NTag>
+        <NTag v-if="eligiblePhotos.length > 0" type="success" size="small">
           可处理 {{ eligiblePhotos.length }} 项
-        </UBadge>
-        <UBadge v-if="skippedCount > 0" variant="warning">{{ skippedCount }} 项将跳过</UBadge>
-        <UButton size="sm" variant="ghost" @click="goLibrary">去素材库选择</UButton>
+        </NTag>
+        <NTag v-if="skippedCount > 0" type="warning" size="small">{{ skippedCount }} 项将跳过</NTag>
+        <NButton size="small" quaternary @click="goLibrary">去素材库选择</NButton>
       </div>
 
       <!-- 图片压缩选项 -->
@@ -361,7 +360,7 @@ async function runTool(): Promise<void> {
       </div>
 
       <div class="mt-5 flex flex-wrap items-center gap-2">
-        <UButton variant="primary" :loading="running" :disabled="!canRun" @click="runTool">
+        <NButton type="primary" :loading="running" :disabled="!canRun" @click="runTool">
           {{
             running
               ? activeJob?.state === 'queued'
@@ -371,7 +370,7 @@ async function runTool(): Promise<void> {
                   : '处理中…'
               : meta.actionLabel
           }}
-        </UButton>
+        </NButton>
         <span v-if="activeJob" class="text-[11px] text-fg-tertiary">
           任务在后台队列中运行，切换工具页不会中断。
         </span>

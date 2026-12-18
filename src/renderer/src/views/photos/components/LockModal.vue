@@ -1,6 +1,6 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal :show="true" preset="card" :bordered="false" :style="{ width: '400px' }" @update:show="(v: boolean) => { if (!v) $emit('close') }">
+    <template #header>
       <span class="flex items-center gap-2">
         <span>🔒</span>
         素材库密码
@@ -43,33 +43,30 @@
           />
         </div>
         <div class="flex items-center gap-2">
-          <UButton variant="primary" size="sm" @click="$emit('lock')">立即锁定</UButton>
-          <UButton variant="danger" size="sm" :loading="busy" @click="handleRemove"
-            >移除密码锁</UButton
-          >
+          <NButton type="primary" size="small" @click="$emit('lock')">立即锁定</NButton>
+          <NButton type="error" ghost size="small" :loading="busy" @click="handleRemove"
+            >移除密码锁</NButton>
         </div>
       </template>
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">关闭</UButton>
-      <UButton
-        v-if="!enabled"
-        variant="primary"
+      <NButton quaternary @click="$emit('close')">关闭</NButton>
+      <NButton
+        v-if="!enabled" type="primary"
         :disabled="!password || password !== confirm"
         :loading="busy"
         @click="handleSet"
       >
         启用
-      </UButton>
+      </NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { ref, onMounted } from 'vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { useToast } from '@composables/useToast'
 
 const emit = defineEmits<{

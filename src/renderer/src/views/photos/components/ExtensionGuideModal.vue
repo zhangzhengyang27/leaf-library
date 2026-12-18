@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="md" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic_earth" />
         安装浏览器扩展（Chrome / Edge）
@@ -42,18 +52,17 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">关闭</UButton>
-      <UButton variant="secondary" :disabled="!extDir" @click="reveal">在访达中显示</UButton>
-      <UButton variant="primary" :disabled="!token" @click="copyToken">复制 Token</UButton>
+      <NButton quaternary @click="$emit('close')">关闭</NButton>
+      <NButton :disabled="!extDir" @click="reveal">在访达中显示</NButton>
+      <NButton type="primary" :disabled="!token" @click="copyToken">复制 Token</NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { useToast } from '@composables/useToast'
 
 defineEmits<{ close: [] }>()

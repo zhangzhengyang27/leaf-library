@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed } from 'vue'
-import UButton from '@components/ui/UButton.vue'
 import type { MediaJobProgress } from '@shared/mediaTools'
 
 const props = defineProps<{ job: MediaJobProgress | null }>()
@@ -39,15 +39,15 @@ const visible = computed(
   >
     <div class="flex items-center justify-between gap-2">
       <p class="min-w-0 truncate text-xs text-fg-secondary">{{ statusText }}</p>
-      <UButton
+      <NButton
         v-if="!job.cancelling"
-        size="sm"
-        variant="ghost"
+        size="small"
+        quaternary
         data-testid="media-tool-cancel"
         @click="emit('cancel', job.jobId)"
       >
         取消
-      </UButton>
+      </NButton>
     </div>
     <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-3">
       <div

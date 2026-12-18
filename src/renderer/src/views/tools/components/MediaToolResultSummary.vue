@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed } from 'vue'
-import UButton from '@components/ui/UButton.vue'
 import { formatByteSize, type MediaJobProgress } from '@shared/mediaTools'
 import { useMediaToolOutputActions, type MediaToolStats } from '../useMediaTools'
 
@@ -45,22 +45,17 @@ const cancelled = computed(() => props.job?.state === 'cancelled')
       }}<span v-if="stats.processedCount > stats.outputNames.length"> 等</span>
     </p>
     <div v-if="primaryOutput" class="mt-2 flex flex-wrap items-center gap-2">
-      <UButton
-        size="sm"
-        variant="secondary"
-        data-testid="media-tool-view-output"
-        @click="viewOutput(primaryOutput)"
-      >
+      <NButton size="small" data-testid="media-tool-view-output" @click="viewOutput(primaryOutput)">
         在素材库查看
-      </UButton>
-      <UButton
-        size="sm"
-        variant="ghost"
+      </NButton>
+      <NButton
+        size="small"
+        quaternary
         data-testid="media-tool-open-folder"
         @click="openOutputFolder(primaryOutput)"
       >
         打开所在文件夹
-      </UButton>
+      </NButton>
     </div>
     <ul v-if="stats.failedCount > 0" class="mt-1 space-y-0.5 text-warning">
       <li v-for="item in stats.failed.slice(0, 3)" :key="item.sourceId">

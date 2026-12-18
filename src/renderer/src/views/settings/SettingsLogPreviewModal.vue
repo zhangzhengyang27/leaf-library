@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 /**
  * 导出日志前的脱敏预览模态（I-13）。
  */
 import type { LogPreview } from '@shared/types'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 
 defineProps<{ logPreview: LogPreview | null }>()
 const emit = defineEmits<{ export: [] }>()
@@ -14,7 +13,18 @@ const logOnlyErrorsModel = defineModel<boolean>('logOnlyErrors', { required: tru
 
 <template>
   <!-- I-13：导出前预览。条目在写入日志时已脱敏，这里再让用户肉眼确认一次 -->
-  <UModal v-model="open" title="导出日志前确认" size="md">
+  <NModal
+    :show="open"
+    preset="card"
+    title="导出日志前确认"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        open = v
+      }
+    "
+  >
     <div v-if="logPreview" class="space-y-3 text-xs text-fg-secondary">
       <p>
         内存中最近 <b class="text-fg-primary">{{ logPreview.total }}</b> 条：错误
@@ -43,8 +53,8 @@ const logOnlyErrorsModel = defineModel<boolean>('logOnlyErrors', { required: tru
       </div>
     </div>
     <div class="mt-4 flex justify-end gap-2">
-      <UButton size="sm" variant="secondary" @click="open = false">取消</UButton>
-      <UButton size="sm" variant="primary" @click="emit('export')">导出</UButton>
+      <NButton size="small" @click="open = false">取消</NButton>
+      <NButton size="small" type="primary" @click="emit('export')">导出</NButton>
     </div>
-  </UModal>
+  </NModal>
 </template>

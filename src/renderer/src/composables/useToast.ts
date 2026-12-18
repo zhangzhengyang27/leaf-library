@@ -1,15 +1,21 @@
-import { reactive } from 'vue'
+import { h, reactive } from 'vue'
+import { NButton } from 'naive-ui'
+import { getNaiveMessage } from './naiveFeedback'
 
 /**
- * useToast · 命令式 Toast（全局单例队列）
+ * useToast · 全局命令式提示（D-034：渲染改由 Naive UI 的 NMessageProvider 承担）
  *
- * 用法：
+ * 保留原调用签名，业务侧 200+ 处调用无需改动：
  *   const toast = useToast()
  *   toast.success('已保存')
  *   toast.error('导出失败', { description: '磁盘已满' })
  *   const id = toast.loading('上传中…'); toast.dismiss(id)
  *
- * 渲染端需在 AppShell 挂 <UToastProvider />。
+ * 说明：
+ * - Naive 的 useMessage() 只能在 Provider 子树的 setup 中获取，而这里的调用点
+ *   大量位于事件回调 / 模块级 composable，所以经 naiveFeedback 桥取实例；
+ * - state.items 是给单测与旧调用方保留的镜像队列（Provider 未挂载时也能记录）；
+ * - 带 action（撤销/重试）的提示在 Naive 消息内容里内嵌一个 NButton 文本按钮。
  */
 export interface ToastAction {
   label: string
@@ -34,8 +40,36 @@ interface ToastOptions {
 }
 
 const state = reactive<{ items: ToastItem[] }>({ items: [] })
+const handles = new Map<number, { destroy: () => void }>()
 
 let seq = 1
+
+function buildContent(
+  title: string,
+  opts: ToastOptions | undefined,
+  id: number
+): () => ReturnType<typeof h> {
+  return () =>
+    h('span', { class: 'inline-flex items-center gap-2' }, [
+      h('span', title),
+      opts?.description ? h('span', { class: 'text-xs opacity-70' }, opts.description) : null,
+      opts?.action
+        ? h(
+            NButton,
+            {
+              text: true,
+              size: 'tiny',
+              type: 'primary',
+              onClick: () => {
+                opts.action?.onClick()
+                dismiss(id)
+              }
+            },
+            { default: () => opts.action?.label }
+          )
+        : null
+    ])
+}
 
 function push(
   kind: ToastItem['kind'],
@@ -53,6 +87,24 @@ function push(
     duration,
     action: opts?.action
   })
+
+  const api = getNaiveMessage()
+  if (api) {
+    const content = buildContent(title, opts, id)
+    const options = { duration, keepAliveOnHover: true }
+    const handle =
+      kind === 'success'
+        ? api.success(content, options)
+        : kind === 'error'
+          ? api.error(content, options)
+          : kind === 'warning'
+            ? api.warning(content, options)
+            : kind === 'loading'
+              ? api.loading(content, { duration: 0 })
+              : api.info(content, options)
+    handles.set(id, handle)
+  }
+
   if (duration > 0) {
     window.setTimeout(() => dismiss(id), duration)
   }
@@ -62,6 +114,11 @@ function push(
 export function dismiss(id: number): void {
   const i = state.items.findIndex((t) => t.id === id)
   if (i >= 0) state.items.splice(i, 1)
+  const handle = handles.get(id)
+  if (handle) {
+    handle.destroy()
+    handles.delete(id)
+  }
 }
 
 export interface ToastApi {

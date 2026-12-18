@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { NSwitch } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import USwitch from '@components/ui/USwitch.vue'
 import AppIcon from '@components/AppIcon.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const { notifyMaster, setNotifyMaster, notifyProcessing, setNotify, notifyUpdate } = toRefs(
@@ -13,11 +13,11 @@ const { notifyMaster, setNotifyMaster, notifyProcessing, setNotify, notifyUpdate
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">弹出通知</h3>
-      <USwitch
-        size="sm"
-        :model-value="notifyMaster"
+      <NSwitch
+        size="small"
+        :value="notifyMaster"
         aria-label="启用弹出通知"
-        @update:model-value="setNotifyMaster"
+        @update:value="setNotifyMaster"
       />
     </div>
     <div

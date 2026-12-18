@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UButton from '@components/ui/UButton.vue'
+import { NButton } from 'naive-ui'
 import { useSettingsBackup } from '../../settings/useSettingsBackup'
 
 const { metadataBusy, metadataMsg, onExportMetadata, onImportMetadata } = useSettingsBackup({})
@@ -15,30 +15,15 @@ const { metadataBusy, metadataMsg, onExportMetadata, onImportMetadata } = useSet
         标签，不新建素材、不搬文件夹。CSV 支持中文表头，字段按列名识别。
       </p>
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="metadataBusy === 'csv'"
-          @click="onExportMetadata('csv')"
-        >
+        <NButton size="small" :loading="metadataBusy === 'csv'" @click="onExportMetadata('csv')">
           导出 CSV
-        </UButton>
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="metadataBusy === 'json'"
-          @click="onExportMetadata('json')"
-        >
+        </NButton>
+        <NButton size="small" :loading="metadataBusy === 'json'" @click="onExportMetadata('json')">
           导出 JSON
-        </UButton>
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="metadataBusy === 'import'"
-          @click="onImportMetadata"
-        >
+        </NButton>
+        <NButton size="small" :loading="metadataBusy === 'import'" @click="onImportMetadata">
           导入并回填…
-        </UButton>
+        </NButton>
       </div>
       <p v-if="metadataMsg" class="mt-3 whitespace-pre-wrap text-[11px] text-fg-secondary">
         {{ metadataMsg }}

@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="context-menu/ic-export" />
         转换为{{ FORMAT_LABEL[format] }}（{{ ids.length }} 项）
@@ -74,19 +84,18 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton variant="primary" :loading="converting" @click="handleConvert">
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton type="primary" :loading="converting" @click="handleConvert">
         转换 {{ ids.length }} 项
-      </UButton>
+      </NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { usePhotoActions } from '../composables/usePhotoActions'
 
 const props = defineProps<{

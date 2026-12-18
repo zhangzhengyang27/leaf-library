@@ -57,12 +57,12 @@ function mountModal(photos: Photo[]) {
     props: { photos },
     global: {
       plugins: [createPinia()],
-      // UModal 把内容 teleport 到 body 外面，wrapper 里就只剩注释节点；
+      // NModal 把内容 teleport 到 body 外面，wrapper 里就只剩注释节点；
       // 用透传 stub 把默认槽与 footer 槽渲染回本地，才能点到里面的控件
       stubs: {
         AppIcon: true,
-        UModal: {
-          template: '<div><slot /><div><slot name="footer" /></div></div>',
+        Modal: {
+          template: '<div><slot name="header" /><slot /><div><slot name="footer" /></div></div>',
           inheritAttrs: false
         }
       }

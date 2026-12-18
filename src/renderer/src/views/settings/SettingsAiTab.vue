@@ -1,9 +1,7 @@
 <script setup lang="ts">
+import { NButton, NSwitch, NTag } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import USwitch from '@components/ui/USwitch.vue'
-import UButton from '@components/ui/UButton.vue'
-import UBadge from '@components/ui/UBadge.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   aiCfg,
@@ -113,11 +111,8 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">文字识别（OCR）</h3>
-      <USwitch
-        size="sm"
-        :model-value="ocrStatus?.enabled ?? false"
-        aria-label="文字识别"
-        @update:model-value="toggleOcr"
+      <NSwitch size="small" :value="ocrStatus?.enabled ?? false"
+        aria-label="文字识别" @update:value="toggleOcr"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -162,20 +157,17 @@ const {
       class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"
     >
       <span>待识别 {{ ocrStatus.pendingTotal }} 张</span>
-      <UButton size="sm" variant="secondary" :loading="ocrBusy" @click="runOcrAll">
+      <NButton size="small" :loading="ocrBusy" @click="runOcrAll">
         识别全部缺失
-      </UButton>
+      </NButton>
     </div>
   </section>
   <!-- 文档正文抽取：与 OCR 同一套队列语义（后台低优先级、缺失可批量补） -->
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">文档正文抽取</h3>
-      <USwitch
-        size="sm"
-        :model-value="docTextStatus?.enabled ?? false"
-        aria-label="文档正文抽取"
-        @update:model-value="toggleDocText"
+      <NSwitch size="small" :value="docTextStatus?.enabled ?? false"
+        aria-label="文档正文抽取" @update:value="toggleDocText"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -188,9 +180,9 @@ const {
       class="mt-3 flex items-center gap-2 text-[11px] text-fg-secondary"
     >
       <span>待抽取 {{ docTextStatus.pendingTotal }} 个</span>
-      <UButton size="sm" variant="secondary" :loading="docTextBusy" @click="runDocTextAll">
+      <NButton size="small" :loading="docTextBusy" @click="runDocTextAll">
         抽取全部缺失
-      </UButton>
+      </NButton>
     </div>
   </section>
 
@@ -198,11 +190,11 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">图文向量检索（中文文搜图 + 视觉相似）</h3>
-      <UBadge v-if="vecStatus?.ready" variant="success">
+      <NTag v-if="vecStatus?.ready" type="success" size="small">
         模型就绪 · 已索引 {{ vecStatus.indexed }}
-      </UBadge>
-      <UBadge v-else-if="vecStatus?.installed" variant="warning">模型未通过自检</UBadge>
-      <UBadge v-else variant="neutral">未下载模型</UBadge>
+      </NTag>
+      <NTag v-else-if="vecStatus?.installed" type="warning" size="small">模型未通过自检</NTag>
+      <NTag v-else type="default" size="small">未下载模型</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
       在素材本机跑一个中文图文模型（Chinese-CLIP ViT-B/16，约
@@ -241,22 +233,20 @@ const {
           {{ vecBusy === 'download' ? '下载中…' : '下载模型' }}
         </button>
         <template v-else>
-          <UButton
-            size="sm"
-            variant="secondary"
+          <NButton size="small"
             :loading="vecBusy === 'index'"
             :disabled="vecStatus.pending === 0"
             @click="startIndex(false)"
           >
             补齐缺失（{{ vecStatus.pending }}）
-          </UButton>
-          <UButton size="sm" variant="ghost" @click="startIndex(true)">全量重建</UButton>
-          <UButton size="sm" variant="ghost" @click="clearVectors"> 清空向量 </UButton>
-          <UButton size="sm" variant="ghost" @click="removeVectorModel"> 删除模型 </UButton>
+          </NButton>
+          <NButton size="small" quaternary @click="startIndex(true)">全量重建</NButton>
+          <NButton size="small" quaternary @click="clearVectors"> 清空向量 </NButton>
+          <NButton size="small" quaternary @click="removeVectorModel"> 删除模型 </NButton>
         </template>
-        <UButton v-if="vecBusy === 'index'" size="sm" variant="ghost" @click="cancelIndex">
+        <NButton v-if="vecBusy === 'index'" size="small" quaternary @click="cancelIndex">
           取消
-        </UButton>
+        </NButton>
         <span v-if="vecStatus.progress">
           进度 {{ vecStatus.progress.done }}/{{ vecStatus.progress.total }}
           <template v-if="vecStatus.progress.failed > 0">
@@ -279,10 +269,10 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">文本模型（Provider registry）</h3>
-      <UBadge v-if="aiCfg?.text.keyConfigured" variant="success">
+      <NTag v-if="aiCfg?.text.keyConfigured" type="success" size="small">
         已配置 {{ aiCfg.text.keyHint }}
-      </UBadge>
-      <UBadge v-else variant="neutral">未配置</UBadge>
+      </NTag>
+      <NTag v-else type="default" size="small">未配置</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
       只处理文字：给「有正文或 OCR 文字」的素材生成摘要与标签建议，结果由你确认后写入。 DeepSeek /
@@ -347,9 +337,8 @@ const {
       </label>
     </div>
     <div class="mt-2 flex items-center gap-2">
-      <UButton size="sm" :loading="textProviderBusy" @click="onSaveTextProvider"
-        >保存 provider 配置</UButton
-      >
+      <NButton size="small" :loading="textProviderBusy" @click="onSaveTextProvider"
+        >保存 provider 配置</NButton>
       <span class="text-[10px] text-fg-tertiary">
         {{ aiCfg?.text.requiresKey ? '云端 Key 与端点可分别配置' : '本地 provider 不需要 API Key' }}
       </span>
@@ -362,22 +351,17 @@ const {
         autocomplete="off"
         class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
-      <UButton size="sm" :loading="aiBusy" :disabled="!aiKeyInput.trim()" @click="onSaveAiKey"
-        >保存 Key</UButton
-      >
-      <UButton v-if="aiCfg?.text.keyConfigured" size="sm" variant="ghost" @click="onClearAiKey"
-        >清除</UButton
-      >
+      <NButton size="small" :loading="aiBusy" :disabled="!aiKeyInput.trim()" @click="onSaveAiKey"
+        >保存 Key</NButton>
+      <NButton v-if="aiCfg?.text.keyConfigured" size="small" quaternary @click="onClearAiKey"
+        >清除</NButton>
     </div>
     <div class="mt-2 flex items-center gap-2">
-      <UButton
-        size="sm"
-        variant="secondary"
+      <NButton size="small"
         :loading="aiBusy"
         :disabled="!aiCfg?.configured"
         @click="onTestAi"
-        >测试连接</UButton
-      >
+        >测试连接</NButton>
       <span v-if="aiTest" class="min-w-0 flex-1 truncate text-[11px] text-fg-tertiary">
         {{ aiTest }}
       </span>
@@ -475,8 +459,8 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">视觉打标</h3>
-      <UBadge v-if="aiCfg?.vision.configured" variant="success">已配置</UBadge>
-      <UBadge v-else variant="neutral">未配置</UBadge>
+      <NTag v-if="aiCfg?.vision.configured" type="success" size="small">已配置</NTag>
+      <NTag v-else type="default" size="small">未配置</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
       让模型看图生成摘要与标签（右键「AI 摘要与标签」）。DeepSeek 4.1
@@ -487,14 +471,14 @@ const {
     <div class="mt-3 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
       <span class="text-xs text-fg-secondary">启用</span>
       <div class="flex items-center gap-2">
-        <USwitch v-model="visionEnabledInput" />
+        <NSwitch v-model:value="visionEnabledInput" />
         <span class="text-[11px] text-fg-tertiary">开启后位图素材出现看图打标入口</span>
       </div>
     </div>
     <div class="mt-1 grid grid-cols-[64px_1fr] items-center gap-x-3 py-1">
       <span class="text-xs text-fg-secondary">入库自动</span>
       <div class="flex items-center gap-2">
-        <USwitch v-model="autoVisionInput" :disabled="!visionEnabledInput" />
+        <NSwitch v-model:value="autoVisionInput" :disabled="!visionEnabledInput" />
         <span class="text-[11px] text-fg-tertiary">
           新导入的位图完成后自动打标；每张 1 次视觉调用，按模型实际 token 计费
         </span>
@@ -528,15 +512,12 @@ const {
       Studio 等）。
     </p>
     <div class="mt-2 flex items-center gap-2">
-      <UButton size="sm" :loading="visionBusy" @click="onSaveVision">保存</UButton>
-      <UButton
-        size="sm"
-        variant="secondary"
+      <NButton size="small" :loading="visionBusy" @click="onSaveVision">保存</NButton>
+      <NButton size="small"
         :loading="visionBusy"
         :disabled="!aiCfg?.vision.configured"
         @click="onTestVision"
-        >测试连接</UButton
-      >
+        >测试连接</NButton>
       <span v-if="visionTest" class="min-w-0 flex-1 truncate text-[11px] text-fg-tertiary">
         {{ visionTest }}
       </span>
@@ -546,9 +527,9 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">调用统计</h3>
-      <UBadge variant="neutral">{{ aiUsage?.calls ?? 0 }} 次</UBadge>
-      <UBadge v-if="aiUsage?.failures" variant="warning"> 失败 {{ aiUsage.failures }} </UBadge>
-      <UBadge v-if="aiUsage?.budgetExceeded" variant="warning">预算已用完</UBadge>
+      <NTag type="default" size="small">{{ aiUsage?.calls ?? 0 }} 次</NTag>
+      <NTag v-if="aiUsage?.failures" type="warning" size="small"> 失败 {{ aiUsage.failures }} </NTag>
+      <NTag v-if="aiUsage?.budgetExceeded" type="warning" size="small">预算已用完</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
       按库记录最近 1,000 次文本/视觉调用（只记 token、耗时、成功与否，不记正文和路径）。
@@ -616,7 +597,7 @@ const {
           开启后停用所有远程文本/视觉请求；OCR、向量索引等本机能力不受影响
         </div>
       </div>
-      <USwitch v-model="aiLocalOnly" @update:model-value="onToggleLocalOnly" />
+      <NSwitch v-model:value="aiLocalOnly" @update:value="onToggleLocalOnly" />
     </div>
     <div class="mt-3 rounded-md bg-surface-0 px-3 py-2">
       <div class="flex items-center justify-between gap-2">
@@ -649,9 +630,9 @@ const {
             本地失败时回退 DeepSeek（会产生远程费用）
           </label>
         </div>
-        <UButton size="sm" :loading="probingLocalModels" @click="onProbeLocalModels">
+        <NButton size="small" :loading="probingLocalModels" @click="onProbeLocalModels">
           检测
-        </UButton>
+        </NButton>
       </div>
       <div v-if="localModels.some((p) => p.available)" class="mt-2 space-y-1">
         <div
@@ -711,7 +692,7 @@ const {
         step="1"
         class="h-7 w-24 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
-      <UButton size="sm" :loading="usageBusy" @click="onSaveAiBudget">保存预算</UButton>
+      <NButton size="small" :loading="usageBusy" @click="onSaveAiBudget">保存预算</NButton>
       <span>0 = 不限额；达到上限后 AI 调用会被拦下</span>
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-fg-tertiary">
@@ -731,13 +712,11 @@ const {
         step="0.01"
         class="h-7 w-20 rounded-md border border-line-default bg-surface-0 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
-      <UButton size="sm" :loading="usageBusy" @click="onSaveAiPricing">保存单价</UButton>
-      <UButton size="sm" variant="secondary" :loading="usageBusy" @click="loadAiUsage"
-        >刷新</UButton
-      >
-      <UButton size="sm" variant="secondary" :loading="usageBusy" @click="onClearAiUsage"
-        >清空记录</UButton
-      >
+      <NButton size="small" :loading="usageBusy" @click="onSaveAiPricing">保存单价</NButton>
+      <NButton size="small" :loading="usageBusy" @click="loadAiUsage"
+        >刷新</NButton>
+      <NButton size="small" :loading="usageBusy" @click="onClearAiUsage"
+        >清空记录</NButton>
     </div>
     <div v-if="aiUsage?.recent.length" class="mt-3 flex flex-col gap-1">
       <div

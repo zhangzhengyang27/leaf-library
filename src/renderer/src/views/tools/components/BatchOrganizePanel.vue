@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { NButton, NTag } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import UBadge from '@components/ui/UBadge.vue'
-import UButton from '@components/ui/UButton.vue'
 import { usePhotoActions } from '../../photos/composables/usePhotoActions'
 import { usePhotoData } from '../../photos/composables/usePhotoData'
 import { usePhotoSelection } from '../../photos/composables/usePhotoSelection'
@@ -73,57 +72,50 @@ async function addTags(): Promise<void> {
       </p>
 
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <UBadge :variant="selectedCount > 0 ? 'brand' : 'neutral'">
+        <NTag :type="selectedCount > 0 ? 'primary' : 'default'" size="small">
           已选 {{ selectedCount }} 项
-        </UBadge>
-        <UButton size="sm" variant="ghost" @click="goLibrary">去素材库选择</UButton>
+        </NTag>
+        <NButton size="small" quaternary @click="goLibrary">去素材库选择</NButton>
       </div>
 
       <div class="mt-5 space-y-4">
         <div>
           <p class="mb-2 text-xs font-medium text-fg-secondary">评分</p>
           <div class="flex flex-wrap items-center gap-1.5">
-            <UButton
+            <NButton
               v-for="rating in 5"
               :key="rating"
-              size="sm"
-              variant="secondary"
+              size="small"
               :disabled="selectedCount === 0"
               :aria-label="`设为 ${rating} 星`"
               @click="setRating(rating)"
             >
               {{ rating }} 星
-            </UButton>
-            <UButton
-              size="sm"
-              variant="ghost"
-              :disabled="selectedCount === 0"
-              @click="setRating(0)"
-            >
+            </NButton>
+            <NButton size="small" quaternary :disabled="selectedCount === 0" @click="setRating(0)">
               清除评分
-            </UButton>
+            </NButton>
           </div>
         </div>
 
         <div>
           <p class="mb-2 text-xs font-medium text-fg-secondary">收藏</p>
           <div class="flex flex-wrap items-center gap-1.5">
-            <UButton
-              size="sm"
-              variant="secondary"
+            <NButton
+              size="small"
               :disabled="selectedCount === 0 || allFavorite"
               @click="setFavorite(true)"
             >
               设为收藏
-            </UButton>
-            <UButton
-              size="sm"
-              variant="ghost"
+            </NButton>
+            <NButton
+              size="small"
+              quaternary
               :disabled="selectedCount === 0"
               @click="setFavorite(false)"
             >
               取消收藏
-            </UButton>
+            </NButton>
           </div>
         </div>
 
@@ -139,15 +131,15 @@ async function addTags(): Promise<void> {
               :disabled="selectedCount === 0 || tagging"
               @keydown.enter.prevent="addTags"
             />
-            <UButton
-              size="sm"
-              variant="primary"
+            <NButton
+              size="small"
+              type="primary"
               :loading="tagging"
               :disabled="selectedCount === 0 || !tagInput.trim()"
               @click="addTags"
             >
               添加标签
-            </UButton>
+            </NButton>
           </div>
         </div>
       </div>

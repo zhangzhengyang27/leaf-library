@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 import { useToast } from '@composables/useToast'
 import { usePhotoData } from '../composables/usePhotoData'
 import { useOperationLog, type OperationLogEntry } from '../composables/useOperationLog'
@@ -113,9 +113,9 @@ function clearAll(): void {
               class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
             />
           </div>
-          <UButton variant="ghost" size="sm" :disabled="entries.length === 0" @click="clearAll">
+          <NButton quaternary size="small" :disabled="entries.length === 0" @click="clearAll">
             清空
-          </UButton>
+          </NButton>
         </div>
 
         <div class="app-scroll min-h-0 flex-1 overflow-y-auto px-3 py-2">
@@ -144,15 +144,9 @@ function clearAll(): void {
               </p>
               <p class="mt-0.5 text-[10px] text-fg-muted">影响 {{ e.affected }} 项</p>
             </div>
-            <UButton
-              v-if="canUndo(e)"
-              variant="secondary"
-              size="sm"
-              :loading="undoing === e.id"
-              @click="undo(e)"
-            >
+            <NButton v-if="canUndo(e)" size="small" :loading="undoing === e.id" @click="undo(e)">
               撤销
-            </UButton>
+            </NButton>
             <span v-else class="mt-1 shrink-0 text-[10px] text-fg-muted">
               {{ e.undoneAt ? '已撤销' : '不可撤销' }}
             </span>

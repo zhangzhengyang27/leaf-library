@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="context-menu/ic-folder-auto-tag" />
         设置自动标签
@@ -86,14 +96,15 @@
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-        <UButton variant="primary" @click="save">保存设置</UButton>
+        <NButton quaternary @click="$emit('close')">取消</NButton>
+        <NButton type="primary" @click="save">保存设置</NButton>
       </div>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 /**
  * AutoTagModal · 文件夹自动标签可视化编辑器（二十四轮，对齐 Eagle 右键
  * 「设置自动标签」对话框：文件夹名称 + 标签胶囊选择器（搜索建议 + 新建）
@@ -105,8 +116,6 @@
  */
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import type { PhotoFolder } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 

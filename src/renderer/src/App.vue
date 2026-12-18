@@ -5,13 +5,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { currentLocale } from './i18n'
 import RouteLoading from './components/RouteLoading.vue'
 import { routeLoadingState } from './router'
+import { NButton, NCheckbox, NConfigProvider, NMessageProvider, NModal, NSpace } from 'naive-ui'
 import AppShell from './components/shell/AppShell.vue'
-import AppIcon from './components/AppIcon.vue'
-import OnboardingWizard from './components/OnboardingWizard.vue'
-import UButton from './components/ui/UButton.vue'
-import UCheckbox from './components/ui/UCheckbox.vue'
-import UModal from './components/ui/UModal.vue'
-import UPromptModal from './components/ui/UPromptModal.vue'
+import NaiveFeedbackBridge from './components/NaiveFeedbackBridge.vue'
+import GlobalPromptModal from './components/GlobalPromptModal.vue'
+import { useNaiveTheme } from './composables/useNaiveTheme'
 import { useAppMenu } from './composables/useAppMenu'
 import { installTrackpadSwipe } from './composables/useTrackpadGesture'
 import { useLibraryUI } from './composables/useLibraryUI'
@@ -31,6 +29,14 @@ const { pendingConfirm, confirmChecked, confirming, runConfirmed } = useDialogs(
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
+
+// D-034：Naive UI 全局主题 / 语言（跟随 html.dark 与 vue-i18n）
+const {
+  theme: naiveTheme,
+  themeOverrides: naiveThemeOverrides,
+  locale: naiveLocale,
+  dateLocale: naiveDateLocale
+} = useNaiveTheme()
 
 /**
  * 哪些路由不显示 AppShell（顶栏 + 侧边栏）：
@@ -391,60 +397,73 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <!-- G-04：路由切换读屏播报（视觉隐藏，不打断当前焦点） -->
-  <div class="sr-only" aria-live="polite" aria-atomic="true">{{ routeAnnouncement }}</div>
-
-  <!-- 沉浸式路由：直接渲染（无壳子） -->
-  <div v-if="!showShell" class="App-router h-screen overflow-auto">
-    <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
-    <router-view v-else />
-  </div>
-
-  <!-- 普通路由：AppShell 包裹（顶栏 + 侧边栏） -->
-  <AppShell v-else>
-    <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
-    <router-view v-else />
-  </AppShell>
-
-  <!-- A-03：首启向导（只在 photos 路由、未完成时出现；跳过也记完成） -->
-  <OnboardingWizard
-    v-if="onboardingOpen"
-    @finish="finishOnboarding"
-    @create-smart="onboardingCreateSmart"
-    @open-ai="onboardingOpenAi"
-  />
-
-  <!-- 全局危险操作二次确认（所有路由共享，替代原生 confirm） -->
-  <!-- overlay-z 1050：必须浮在功能弹窗（插件中心/图片预览等 z-1000）之上，否则确认框被盖住 -->
-  <UModal
-    :model-value="pendingConfirm !== null"
-    size="sm"
-    :overlay-z="1050"
-    @update:model-value="pendingConfirm = null"
+  <NConfigProvider
+    :theme="naiveTheme"
+    :theme-overrides="naiveThemeOverrides"
+    :locale="naiveLocale"
+    :date-locale="naiveDateLocale"
   >
-    <template #title>
-      <span class="flex items-center gap-2 text-danger">
-        <AppIcon icon="ic-modal-status-warning" />
-        {{ pendingConfirm?.title }}
-      </span>
-    </template>
-    <p class="whitespace-pre-line text-sm leading-relaxed text-fg-secondary">
-      {{ pendingConfirm?.body }}
-    </p>
-    <UCheckbox
-      v-if="pendingConfirm?.checkbox"
-      v-model="confirmChecked"
-      :label="pendingConfirm.checkbox.label"
-      class="mt-3"
-    />
-    <template #footer>
-      <UButton variant="ghost" :disabled="confirming" @click="pendingConfirm = null">取消</UButton>
-      <UButton variant="danger" :loading="confirming" @click="runConfirmed">
-        {{ pendingConfirm?.confirmLabel }}
-      </UButton>
-    </template>
-  </UModal>
+    <NMessageProvider>
+      <NaiveFeedbackBridge>
+        <!-- G-04：路由切换读屏播报（视觉隐藏，不打断当前焦点） -->
+        <div class="sr-only" aria-live="polite" aria-atomic="true">{{ routeAnnouncement }}</div>
 
-  <!-- 全局输入弹窗（重命名等） -->
-  <UPromptModal />
+        <!-- 沉浸式路由：直接渲染（无壳子） -->
+        <div v-if="!showShell" class="App-router h-screen overflow-auto">
+          <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
+          <router-view v-else />
+        </div>
+
+        <!-- 普通路由：AppShell 包裹（顶栏 + 侧边栏） -->
+        <AppShell v-else>
+          <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
+          <router-view v-else />
+        </AppShell>
+
+        <!-- A-03：首启向导（只在 photos 路由、未完成时出现；跳过也记完成） -->
+        <OnboardingWizard
+          v-if="onboardingOpen"
+          @finish="finishOnboarding"
+          @create-smart="onboardingCreateSmart"
+          @open-ai="onboardingOpenAi"
+        />
+
+        <!-- 全局危险操作二次确认（所有路由共享，替代原生 confirm；D-034 改用 Naive NModal） -->
+        <NModal
+          :show="pendingConfirm !== null"
+          preset="card"
+          :title="pendingConfirm?.title"
+          :bordered="false"
+          :mask-closable="true"
+          :style="{ width: '420px' }"
+          @update:show="
+            (v: boolean) => {
+              if (!v) pendingConfirm = null
+            }
+          "
+        >
+          <p class="whitespace-pre-line text-sm leading-relaxed">
+            {{ pendingConfirm?.body }}
+          </p>
+          <NCheckbox
+            v-if="pendingConfirm?.checkbox"
+            v-model:checked="confirmChecked"
+            :label="pendingConfirm.checkbox.label"
+            class="mt-3"
+          />
+          <template #footer>
+            <NSpace justify="end">
+              <NButton :disabled="confirming" @click="pendingConfirm = null">取消</NButton>
+              <NButton type="error" :loading="confirming" @click="runConfirmed">
+                {{ pendingConfirm?.confirmLabel }}
+              </NButton>
+            </NSpace>
+          </template>
+        </NModal>
+
+        <!-- 全局输入弹窗（重命名等） -->
+        <GlobalPromptModal />
+      </NaiveFeedbackBridge>
+    </NMessageProvider>
+  </NConfigProvider>
 </template>

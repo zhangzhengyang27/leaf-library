@@ -1,11 +1,17 @@
 <template>
-  <UModal
+  <NModal
     v-if="dialog.open.value"
-    :model-value="true"
-    size="sm"
-    @update:model-value="dialog.close()"
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) dialog.close()
+      }
+    "
   >
-    <template #title>
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="context-menu/ic-export" />
         导出 {{ dialog.ids.value.length }} 项
@@ -138,24 +144,23 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" :disabled="busy" @click="dialog.close()">取消</UButton>
-      <UButton
-        variant="primary"
+      <NButton quaternary :disabled="busy" @click="dialog.close()">取消</NButton>
+      <NButton
+        type="primary"
         :loading="busy"
         :disabled="preset === 'gallery' && passwordError"
         @click="submit"
       >
         导出 {{ dialog.ids.value.length }} 项
-      </UButton>
+      </NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { useExportPreset } from '../composables/useExportPreset'
 import { usePhotoActions } from '../composables/usePhotoActions'
 

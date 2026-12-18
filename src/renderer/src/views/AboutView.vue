@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { NTag } from 'naive-ui'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
-import UBadge from '@components/ui/UBadge.vue'
 
 const router = useRouter()
 
@@ -74,7 +74,7 @@ onMounted(async () => {
           <div>
             <div class="flex items-center gap-2.5">
               <h1 class="text-xl font-semibold tracking-tight text-fg-primary">{{ appName }}</h1>
-              <UBadge variant="brand">v{{ appVersion }}</UBadge>
+              <NTag type="primary" size="small">v{{ appVersion }}</NTag>
             </div>
             <p class="mt-0.5 text-sm text-fg-tertiary">{{ tagline }}</p>
           </div>

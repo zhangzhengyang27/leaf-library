@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <span>🔗</span>
         收藏网址
@@ -130,32 +140,32 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton
         v-if="tab === 'single'"
-        variant="primary"
+        type="primary"
         :disabled="!url.trim()"
         :loading="saving"
         @click="handleSave"
       >
         收藏
-      </UButton>
+      </NButton>
       <template v-else>
-        <UButton v-if="batchRunning" variant="ghost" @click="cancelBatch">停止</UButton>
-        <UButton v-if="batchFailures.length && !batchRunning" variant="ghost" @click="retryFailed">
+        <NButton v-if="batchRunning" quaternary @click="cancelBatch">停止</NButton>
+        <NButton v-if="batchFailures.length && !batchRunning" quaternary @click="retryFailed">
           重试失败 {{ batchFailures.length }} 条
-        </UButton>
-        <UButton
-          variant="primary"
+        </NButton>
+        <NButton
+          type="primary"
           :disabled="!batchText.trim() || batchRunning"
           :loading="batchRunning"
           @click="startBatch"
         >
           开始收藏
-        </UButton>
+        </NButton>
       </template>
     </template>
-  </UModal>
+  </NModal>
 
   <!-- C-05：首次抓取前明确告知“会加载第三方页面并截图”，不静默联网 -->
   <Teleport to="body">
@@ -179,8 +189,8 @@
           以后不再提示
         </label>
         <div class="mt-4 flex justify-end gap-2">
-          <UButton variant="ghost" size="sm" @click="noticeOpen = false">取消</UButton>
-          <UButton variant="primary" size="sm" @click="continueSave">继续收藏</UButton>
+          <NButton quaternary size="small" @click="noticeOpen = false">取消</NButton>
+          <NButton type="primary" size="small" @click="continueSave">继续收藏</NButton>
         </div>
       </div>
     </div>
@@ -188,9 +198,8 @@
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { useToast } from '@composables/useToast'
 
 const emit = defineEmits<{

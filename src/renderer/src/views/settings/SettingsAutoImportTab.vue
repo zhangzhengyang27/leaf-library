@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import { NButton, NSwitch } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import type { ImportDuplicatePolicy } from '@shared/importTypes'
 import { IMPORT_POLICY_OPTIONS } from '../photos/composables/importPolicy'
-import USwitch from '@components/ui/USwitch.vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   watchedEnabled,
@@ -29,11 +28,11 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">启用自动导入</h3>
-      <USwitch
-        size="sm"
-        :model-value="watchedEnabled"
+      <NSwitch
+        size="small"
+        :value="watchedEnabled"
         aria-label="启用自动导入"
-        @update:model-value="toggleWatchedEnabled"
+        @update:value="toggleWatchedEnabled"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -103,11 +102,11 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">监听剪贴板</h3>
-      <USwitch
-        size="sm"
-        :model-value="clipboardWatchEnabled"
+      <NSwitch
+        size="small"
+        :value="clipboardWatchEnabled"
         aria-label="监听剪贴板"
-        @update:model-value="toggleClipboardWatch"
+        @update:value="toggleClipboardWatch"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -123,11 +122,11 @@ const {
           暂停期间复制的内容不会补导入；托盘菜单也可切换。
         </p>
       </div>
-      <USwitch
-        size="sm"
-        :model-value="clipboardWatchPaused"
+      <NSwitch
+        size="small"
+        :value="clipboardWatchPaused"
         aria-label="暂停剪贴板导入"
-        @update:model-value="toggleClipboardPaused"
+        @update:value="toggleClipboardPaused"
       />
     </div>
     <div v-if="clipboardWatchEnabled" class="mt-3 border-t border-line-subtle pt-3">
@@ -144,9 +143,9 @@ const {
         placeholder="KeePassXC&#10;1Password&#10;WeChat"
       />
       <div class="mt-2">
-        <UButton size="sm" :loading="clipboardExcludedBusy" @click="saveClipboardExcludedApps">
+        <NButton size="small" :loading="clipboardExcludedBusy" @click="saveClipboardExcludedApps">
           保存排除清单
-        </UButton>
+        </NButton>
       </div>
     </div>
   </section>

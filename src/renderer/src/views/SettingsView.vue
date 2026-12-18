@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed, reactive, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { currentLocale, setLocale, type LocaleCode } from '@renderer/i18n'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 import { useToast } from '@composables/useToast'
 import { useTheme } from '../composables/useTheme'
 import { usePhotoActions } from './photos/composables/usePhotoActions'
@@ -792,8 +792,8 @@ const ctx = reactive({
 
         <!-- 底部操作条（Eagle 同位同序） -->
         <footer class="flex items-center justify-end gap-2 border-t border-line-default px-4 py-3">
-          <UButton size="sm" variant="primary" @click="onSaveSettings">保存设置</UButton>
-          <UButton size="sm" variant="secondary" @click="goBack">应用</UButton>
+          <NButton size="small" type="primary" @click="onSaveSettings">保存设置</NButton>
+          <NButton size="small" @click="goBack">应用</NButton>
         </footer>
       </section>
     </div>

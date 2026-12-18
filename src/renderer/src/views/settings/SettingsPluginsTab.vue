@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { NTag } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import { PLUGIN_CATEGORY_LABELS } from '@renderer/types/plugin'
-import UBadge from '@components/ui/UBadge.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const { plugins } = toRefs(props.ctx)
 </script>
@@ -11,7 +11,7 @@ const { plugins } = toRefs(props.ctx)
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">已安装插件</h3>
-      <UBadge variant="brand">{{ plugins.length }}</UBadge>
+      <NTag type="primary" size="small">{{ plugins.length }}</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
       插件在隔离沙箱中运行；管理面板见工具栏 ⚡ 入口（可添加自定义插件目录）。

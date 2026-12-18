@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { NButton, NSwitch } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import USwitch from '@components/ui/USwitch.vue'
-import UButton from '@components/ui/UButton.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const { screenshotSettings, patchScreenshot, onPickScreenshotDir } = toRefs(props.ctx)
 </script>
@@ -13,9 +12,9 @@ const { screenshotSettings, patchScreenshot, onPickScreenshotDir } = toRefs(prop
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">截图快捷键</span>
       <div class="flex items-center gap-2">
-        <USwitch
-          :model-value="screenshotSettings?.shortcutEnabled ?? true"
-          @update:model-value="(v: boolean) => patchScreenshot({ shortcutEnabled: v })"
+        <NSwitch
+          :value="screenshotSettings?.shortcutEnabled ?? true"
+          @update:value="(v: boolean) => patchScreenshot({ shortcutEnabled: v })"
         />
         <span class="text-[11px] text-fg-tertiary">⌘⇧A 全局唤起截图</span>
       </div>
@@ -55,15 +54,15 @@ const { screenshotSettings, patchScreenshot, onPickScreenshotDir } = toRefs(prop
         <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">
           {{ screenshotSettings?.saveDir || '当前资源库/screenshots' }}
         </span>
-        <UButton size="sm" variant="secondary" @click="onPickScreenshotDir">选择…</UButton>
+        <NButton size="small" @click="onPickScreenshotDir">选择…</NButton>
       </div>
     </div>
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
       <span class="text-xs text-fg-secondary">自动标签</span>
       <div class="flex items-center gap-2">
-        <USwitch
-          :model-value="screenshotSettings?.autoTag ?? true"
-          @update:model-value="(v: boolean) => patchScreenshot({ autoTag: v })"
+        <NSwitch
+          :value="screenshotSettings?.autoTag ?? true"
+          @update:value="(v: boolean) => patchScreenshot({ autoTag: v })"
         />
         <span class="text-[11px] text-fg-tertiary">入库时自动添加「截图」标签</span>
       </div>

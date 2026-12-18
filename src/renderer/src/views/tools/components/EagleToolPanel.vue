@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UButton from '@components/ui/UButton.vue'
+import { NButton } from 'naive-ui'
 import { useSettingsIntegrations } from '../../settings/useSettingsIntegrations'
 
 const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle, onExportEagle } =
@@ -18,22 +18,12 @@ const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle
       </p>
 
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="eagleBusy === 'import'"
-          @click="onImportEagle(false)"
-        >
+        <NButton size="small" :loading="eagleBusy === 'import'" @click="onImportEagle(false)">
           导入 Eagle 库…
-        </UButton>
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="eagleBusy === 'pack'"
-          @click="onImportEagle(true)"
-        >
+        </NButton>
+        <NButton size="small" :loading="eagleBusy === 'pack'" @click="onImportEagle(true)">
           导入 eaglepack…
-        </UButton>
+        </NButton>
         <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
           <input v-model="eagleConflict" type="radio" value="skip" />
           重复跳过
@@ -45,14 +35,9 @@ const { eagleBusy, eagleMsg, eagleConflict, eagleIncludeOriginals, onImportEagle
       </div>
 
       <div class="mt-3 flex flex-wrap items-center gap-2">
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="eagleBusy === 'export'"
-          @click="onExportEagle"
-        >
+        <NButton size="small" :loading="eagleBusy === 'export'" @click="onExportEagle">
           导出 eaglepack…
-        </UButton>
+        </NButton>
         <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
           <input v-model="eagleIncludeOriginals" type="checkbox" />
           打包原图（关闭则只出清单，体积小、不可直接回导）

@@ -31,7 +31,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Map as MLMap, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
 import Supercluster from 'supercluster'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import EmptyState from '@components/ui/EmptyState.vue'
+import EmptyState from '@components/states/EmptyState.vue'
 import type { Photo } from '../../../types/photo'
 
 const props = defineProps<{

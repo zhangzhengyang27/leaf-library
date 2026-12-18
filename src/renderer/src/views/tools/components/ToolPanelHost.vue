@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed, ref, type Component } from 'vue'
 import { useRouter } from 'vue-router'
-import UButton from '@components/ui/UButton.vue'
 import SettingsView from '../../SettingsView.vue'
 import StatsView from '../../stats/index.vue'
 import TagManagerView from '../../tags/index.vue'
@@ -155,9 +155,9 @@ async function openSmartAlbum(view: {
         <p class="text-xs text-fg-secondary">
           插件在隔离沙箱中运行；管理面板可添加自定义插件目录并启停插件。
         </p>
-        <UButton size="sm" variant="primary" @click="pluginCenterOpen = true">
+        <NButton size="small" type="primary" @click="pluginCenterOpen = true">
           打开插件中心
-        </UButton>
+        </NButton>
       </div>
       <div class="min-h-0 flex-1">
         <SettingsView :key="tool.id" embedded embedded-tab="plugins" />

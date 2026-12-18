@@ -71,6 +71,7 @@
     "markdown-it": "^15.0.3",
     "markdown-it-task-lists": "^2.1.1",
     "marked": "^18.0.13",
+    "naive-ui": "^2.45.3",
     "officeparser": "^8.0.0",
     "onnxruntime-node": "^1.30.0",
     "p-queue": "^9.3.3",

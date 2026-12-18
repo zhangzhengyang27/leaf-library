@@ -9,8 +9,8 @@
  */
 import { computed, ref, watch, nextTick } from 'vue'
 import { pinyin } from 'pinyin-pro'
+import { NModal } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
-import UModal from '@components/ui/UModal.vue'
 import { usePhotoData } from '@views/photos/composables/usePhotoData'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoSelection } from '@views/photos/composables/usePhotoSelection'
@@ -208,7 +208,17 @@ function onKeydown(e: KeyboardEvent): void {
 </script>
 
 <template>
-  <UModal :model-value="modelValue" size="md" :close-on-overlay="true" @update:model-value="close">
+  <NModal
+    :show="modelValue"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) close()
+      }
+    "
+  >
     <div class="flex flex-col" @keydown="onKeydown">
       <!-- 搜索框（Eagle：支持拼音、模糊关键字；Leaf：原文+首字母+全拼匹配） -->
       <input
@@ -276,5 +286,5 @@ function onKeydown(e: KeyboardEvent): void {
         <span class="ml-auto">关闭 <b class="text-fg-secondary">ESC</b></span>
       </div>
     </div>
-  </UModal>
+  </NModal>
 </template>

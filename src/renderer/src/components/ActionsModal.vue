@@ -4,7 +4,7 @@
  *
  * 主体 UI 在 AssetActionsPanel，工具箱页内嵌同一组件，避免两套动作编辑逻辑。
  */
-import UModal from '@components/ui/UModal.vue'
+import { NModal } from 'naive-ui'
 import AssetActionsPanel from './AssetActionsPanel.vue'
 
 defineProps<{ modelValue: boolean }>()
@@ -14,7 +14,18 @@ const close = (): void => emit('update:modelValue', false)
 </script>
 
 <template>
-  <UModal :model-value="modelValue" title="素材动作" size="md" @update:model-value="close">
+  <NModal
+    :show="modelValue"
+    preset="card"
+    title="素材动作"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) close()
+      }
+    "
+  >
     <AssetActionsPanel @done="close" />
-  </UModal>
+  </NModal>
 </template>

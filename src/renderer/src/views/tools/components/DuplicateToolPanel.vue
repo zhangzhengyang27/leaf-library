@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import UButton from '@components/ui/UButton.vue'
 import DuplicateGroupsView from '../../photos/components/DuplicateGroupsView.vue'
 import DuplicateScanModal from '../../photos/components/DuplicateScanModal.vue'
 import { useDuplicateScan } from '../../photos/composables/useDuplicateScan'
@@ -24,23 +24,18 @@ function previewPhoto(photo: Photo): void {
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-0">
     <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line-subtle px-5 py-3">
-      <UButton
-        size="sm"
-        variant="primary"
+      <NButton
+        size="small"
+        type="primary"
         :loading="scan.duplicateLoading.value"
         @click="startScan('phash')"
       >
         相似图片扫描
-      </UButton>
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="scan.duplicateLoading.value"
-        @click="startScan('hash')"
-      >
+      </NButton>
+      <NButton size="small" :loading="scan.duplicateLoading.value" @click="startScan('hash')">
         相同文件扫描
-      </UButton>
-      <UButton size="sm" variant="ghost" @click="scan.openDuplicateScan()"> 扫描设置… </UButton>
+      </NButton>
+      <NButton size="small" quaternary @click="scan.openDuplicateScan()"> 扫描设置… </NButton>
       <span class="ml-auto text-[11px] text-fg-muted">
         全部素材 · pHash 阈值 {{ scan.SIMILARITY_THRESHOLD }}
       </span>

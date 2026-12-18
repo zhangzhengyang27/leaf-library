@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { NTag } from 'naive-ui'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
-import UBadge from '@components/ui/UBadge.vue'
 import TitleBar from '@components/shell/TitleBar.vue'
 import LibraryPanel from '../photos/components/LibraryPanel.vue'
 import { useLibraryUI } from '@renderer/composables/useLibraryUI'
@@ -66,7 +66,7 @@ function openSettings(): void {
               </h1>
               <p class="truncate text-[11px] text-fg-muted">{{ activeTool.description }}</p>
             </div>
-            <UBadge variant="neutral" class="shrink-0">{{ activeCategoryLabel }}</UBadge>
+            <NTag type="default" class="shrink-0" size="small">{{ activeCategoryLabel }}</NTag>
           </header>
 
           <div class="flex min-h-0 flex-1 flex-row">

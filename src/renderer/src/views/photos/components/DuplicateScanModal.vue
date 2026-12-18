@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic_search" />
         相似查重设置
@@ -54,17 +64,16 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton variant="primary" @click="start">开始扫描</UButton>
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton type="primary" @click="start">开始扫描</NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import {
   useDuplicateScan,
   type DuplicateMode,

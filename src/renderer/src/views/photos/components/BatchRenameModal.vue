@@ -1,6 +1,6 @@
 <template>
-  <UModal :model-value="true" size="md" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal :show="true" preset="card" :bordered="false" :style="{ width: '512px' }" @update:show="(v: boolean) => { if (!v) $emit('close') }">
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="context-menu/ic-rename" />
         批量重命名（{{ photos.length }} 项）
@@ -90,14 +90,11 @@
           class="h-8 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
           @keyup.enter="handleAiPattern"
         />
-        <UButton
-          size="sm"
-          variant="secondary"
+        <NButton size="small"
           :loading="aiBusy"
           :disabled="!aiAsk.trim()"
           @click="handleAiPattern"
-          >✨ 生成</UButton
-        >
+          >✨ 生成</NButton>
       </div>
       <p v-if="aiError" class="mt-1 text-xs text-danger">{{ aiError }}</p>
 
@@ -137,24 +134,22 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton
-        variant="primary"
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton type="primary"
         :disabled="!pattern.trim()"
         :loading="renaming"
         @click="handleRename"
       >
         重命名 {{ photos.length }} 项
-      </UButton>
+      </NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { ref, computed, nextTick, onMounted } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import type { Photo } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 import { usePhotoData } from '../composables/usePhotoData'

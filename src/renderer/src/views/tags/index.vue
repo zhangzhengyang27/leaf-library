@@ -66,37 +66,23 @@
               已选 {{ m.selection.value.size }} 个标签
             </span>
             <div class="min-w-2 flex-1" />
-            <UButton size="sm" variant="ghost" @click="m.clearSelection">取消选择</UButton>
-            <UButton size="sm" variant="secondary" @click="m.mergeSelected([...m.selection.value])">
+            <NButton size="small" quaternary @click="m.clearSelection">取消选择</NButton>
+            <NButton size="small" @click="m.mergeSelected([...m.selection.value])">
               合并为一个标签…
-            </UButton>
-            <UButton
-              size="sm"
-              variant="secondary"
-              @click="m.moveTagsToGroup([...m.selection.value], null)"
-            >
+            </NButton>
+            <NButton size="small" @click="m.moveTagsToGroup([...m.selection.value], null)">
               从群组移除
-            </UButton>
-            <UButton size="sm" variant="secondary" @click="openBatchMoveMenu($event)">
-              移动到群组…
-            </UButton>
-            <UButton
-              size="sm"
-              variant="secondary"
-              @click="m.setStarred([...m.selection.value], true)"
-            >
+            </NButton>
+            <NButton size="small" @click="openBatchMoveMenu($event)"> 移动到群组… </NButton>
+            <NButton size="small" @click="m.setStarred([...m.selection.value], true)">
               设为常用
-            </UButton>
-            <UButton
-              size="sm"
-              variant="secondary"
-              @click="m.setStarred([...m.selection.value], false)"
-            >
+            </NButton>
+            <NButton size="small" @click="m.setStarred([...m.selection.value], false)">
               取消常用
-            </UButton>
-            <UButton size="sm" variant="danger" @click="m.deleteTags([...m.selection.value])">
+            </NButton>
+            <NButton size="small" type="error" ghost @click="m.deleteTags([...m.selection.value])">
               删除
-            </UButton>
+            </NButton>
           </div>
 
           <!-- 分节滚动区（空白右键 + 框选容器） -->
@@ -161,11 +147,12 @@
 
     <!-- 右键菜单渲染宿主（useContextMenu 是全局单例状态，本页必须自挂渲染件——
          photos 页同款；缺失时状态被设置但永不渲染，右键看似无效） -->
-    <UContextMenu />
+    <ContextMenu />
   </div>
 </template>
 
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * 标签管理页（028 整页复刻 Eagle tag-manager；D-013 页化继承）
  *
@@ -177,10 +164,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import TitleBar from '@components/shell/TitleBar.vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import EmptyState from '@components/ui/EmptyState.vue'
-import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
-import UContextMenu from '@components/ui/UContextMenu.vue'
+import EmptyState from '@components/states/EmptyState.vue'
+import LoadingSkeleton from '@components/states/LoadingSkeleton.vue'
+import ContextMenu from '@components/ContextMenu.vue'
 import LibraryPanel from '@views/photos/components/LibraryPanel.vue'
 import { useMarquee } from '@views/photos/composables/useMarquee'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'

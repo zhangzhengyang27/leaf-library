@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { NButton, NTag } from 'naive-ui'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import UBadge from '@components/ui/UBadge.vue'
-import UButton from '@components/ui/UButton.vue'
 import BatchRenameModal from '../../photos/components/BatchRenameModal.vue'
 import ConvertModal from '../../photos/components/ConvertModal.vue'
 import ExportPresetModal from '../../photos/components/ExportPresetModal.vue'
@@ -77,13 +76,13 @@ function goLibrary(): void {
         <p class="mt-2 text-xs leading-6 text-fg-secondary">{{ meta.description }}</p>
 
         <div class="mt-4 flex flex-wrap items-center gap-2">
-          <UBadge :variant="selectedCount > 0 ? 'brand' : 'neutral'">
+          <NTag :type="selectedCount > 0 ? 'primary' : 'default'" size="small">
             已选 {{ selectedCount }} 项
-          </UBadge>
-          <UButton size="sm" variant="primary" :disabled="selectedCount === 0" @click="openAction">
+          </NTag>
+          <NButton size="small" type="primary" :disabled="selectedCount === 0" @click="openAction">
             {{ meta.actionLabel }}
-          </UButton>
-          <UButton size="sm" variant="ghost" @click="goLibrary">去素材库选择</UButton>
+          </NButton>
+          <NButton size="small" quaternary @click="goLibrary">去素材库选择</NButton>
         </div>
 
         <p v-if="selectedCount === 0" class="mt-3 text-[11px] leading-5 text-fg-muted">

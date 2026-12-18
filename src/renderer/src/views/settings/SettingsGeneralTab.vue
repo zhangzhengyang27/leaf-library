@@ -1,11 +1,9 @@
 <script setup lang="ts">
+import { NButton, NSwitch, NProgress } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import { SUPPORTED_LOCALES } from '@renderer/i18n'
 import { TRASH_RETENTION_OPTIONS } from '../photos/composables/trashRetention'
-import UProgress from '@components/ui/UProgress.vue'
-import UButton from '@components/ui/UButton.vue'
-import USwitch from '@components/ui/USwitch.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   gotoTab,
@@ -174,36 +172,36 @@ const {
         >
           {{ updateError }}
         </p>
-        <UProgress
+        <NProgress
           v-if="updateStatus === 'downloading'"
-          :value="updateProgress"
+          type="line"
+          :percentage="updateProgress"
           class="mt-2 max-w-60"
         />
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        <UButton
+        <NButton
           v-if="canCheck()"
-          size="sm"
-          variant="secondary"
+          size="small"
           :loading="updateStatus === 'checking'"
           @click="onCheckUpdate"
         >
           {{ updateStatus === 'checking' ? '检查中…' : '检查更新' }}
-        </UButton>
-        <UButton v-if="canDownload()" size="sm" variant="primary" @click="onDownload">
+        </NButton>
+        <NButton v-if="canDownload()" size="small" type="primary" @click="onDownload">
           下载
-        </UButton>
-        <UButton v-if="canInstall()" size="sm" variant="primary" @click="onInstall">
+        </NButton>
+        <NButton v-if="canInstall()" size="small" type="primary" @click="onInstall">
           重启安装
-        </UButton>
-        <UButton
+        </NButton>
+        <NButton
           v-if="updateStatus === 'error'"
-          size="sm"
-          variant="ghost"
+          size="small"
+          quaternary
           @click="openUpdateDownload"
         >
           手动下载
-        </UButton>
+        </NButton>
       </div>
     </div>
   </section>
@@ -217,34 +215,30 @@ const {
       「迁移引用文件入库…」批量拷入（会先给出条数与体积）。
     </p>
     <div class="mt-3 flex items-center gap-2">
-      <UButton size="sm" variant="secondary" :loading="scanningMissing" @click="onScanMissing">
+      <NButton size="small" :loading="scanningMissing" @click="onScanMissing">
         扫描丢失文件
-      </UButton>
-      <UButton size="sm" variant="ghost" @click="onRepairMovedLibrary">
-        库目录已移动？修复…
-      </UButton>
-      <UButton
+      </NButton>
+      <NButton size="small" quaternary @click="onRepairMovedLibrary"> 库目录已移动？修复… </NButton>
+      <NButton
         v-if="missingTotal > 0"
-        size="sm"
-        variant="secondary"
+        size="small"
         :loading="migrating"
         @click="onRelinkMissingFromFolder"
       >
         批量重新定位…
-      </UButton>
+      </NButton>
       <!-- 只有扫出断链才出现：这条入口的存在意义就是处理那一堆 -->
-      <UButton
+      <NButton
         v-if="missingTotal > 0"
-        size="sm"
-        variant="secondary"
+        size="small"
         :loading="migrating"
         @click="onMoveMissingToTrash"
       >
         把 {{ missingTotal }} 个丢失素材移入回收站
-      </UButton>
-      <UButton size="sm" variant="secondary" :loading="migrating" @click="onMigrateConfirm">
+      </NButton>
+      <NButton size="small" :loading="migrating" @click="onMigrateConfirm">
         迁移引用文件入库…
-      </UButton>
+      </NButton>
     </div>
     <p v-if="storageMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
       {{ storageMsg }}
@@ -265,9 +259,9 @@ const {
         placeholder="尚未选择目标文件夹"
         class="h-8 min-w-56 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary placeholder:text-fg-muted focus:border-brand-500 focus:outline-none"
       />
-      <UButton size="sm" variant="secondary" :disabled="migrationBusy" @click="pickMigrationTarget">
+      <NButton size="small" :disabled="migrationBusy" @click="pickMigrationTarget">
         选择文件夹…
-      </UButton>
+      </NButton>
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2">
       <input
@@ -275,10 +269,10 @@ const {
         placeholder="新库名称"
         class="h-8 w-52 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:border-brand-500 focus:outline-none"
       />
-      <UButton size="sm" :loading="migrationBusy" @click="runMigration"> 开始迁移 </UButton>
-      <UButton v-if="migratedLibraryId" size="sm" variant="secondary" @click="switchToMigrated">
+      <NButton size="small" :loading="migrationBusy" @click="runMigration"> 开始迁移 </NButton>
+      <NButton v-if="migratedLibraryId" size="small" @click="switchToMigrated">
         切换并重启
-      </UButton>
+      </NButton>
     </div>
     <div v-if="migrationProgress" class="mt-3">
       <div class="flex justify-between text-[11px] text-fg-tertiary">
@@ -329,11 +323,11 @@ const {
   <section id="settings-backup" class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">自动备份</h3>
-      <USwitch
-        size="sm"
-        :model-value="backupCfg?.enabled ?? false"
+      <NSwitch
+        size="small"
+        :value="backupCfg?.enabled ?? false"
         aria-label="自动备份"
-        @update:model-value="setBackupEnabled"
+        @update:value="setBackupEnabled"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -375,10 +369,8 @@ const {
       </p>
     </template>
     <div class="mt-3 flex items-center gap-2">
-      <UButton size="sm" variant="secondary" :loading="backupRunning" @click="onBackupNow">
-        立即备份
-      </UButton>
-      <UButton size="sm" variant="ghost" @click="onOpenBackupDir">打开备份目录</UButton>
+      <NButton size="small" :loading="backupRunning" @click="onBackupNow"> 立即备份 </NButton>
+      <NButton size="small" quaternary @click="onOpenBackupDir">打开备份目录</NButton>
     </div>
     <div class="mt-3 border-t border-line-subtle pt-3">
       <p class="text-[11px] leading-5 text-fg-tertiary">
@@ -386,21 +378,21 @@ const {
         并二次确认。恢复出厂会清空数据库后重启。
       </p>
       <div class="mt-2 flex flex-wrap items-center gap-2">
-        <UButton size="sm" variant="secondary" :loading="dbBusy === 'export'" @click="onExportDb">
+        <NButton size="small" :loading="dbBusy === 'export'" @click="onExportDb">
           导出数据库
-        </UButton>
-        <UButton size="sm" variant="secondary" :loading="dbBusy === 'import'" @click="onImportDb">
+        </NButton>
+        <NButton size="small" :loading="dbBusy === 'import'" @click="onImportDb">
           导入数据库
-        </UButton>
-        <UButton
-          size="sm"
-          variant="ghost"
+        </NButton>
+        <NButton
+          size="small"
+          quaternary
           class="text-danger"
           :loading="dbBusy === 'reset'"
           @click="onFactoryReset"
         >
           恢复出厂…
-        </UButton>
+        </NButton>
       </div>
       <p v-if="dbMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
         {{ dbMsg }}
@@ -416,22 +408,12 @@ const {
         恢复前校验 SHA256，现有数据改名 `.pre-restore-*` 保留。
       </p>
       <div class="mt-2 flex flex-wrap items-center gap-2">
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="dbBusy === 'snapshot'"
-          @click="onCreateSnapshot"
-        >
+        <NButton size="small" :loading="dbBusy === 'snapshot'" @click="onCreateSnapshot">
           创建库快照…
-        </UButton>
-        <UButton
-          size="sm"
-          variant="secondary"
-          :loading="dbBusy === 'restore'"
-          @click="onRestoreSnapshot"
-        >
+        </NButton>
+        <NButton size="small" :loading="dbBusy === 'restore'" @click="onRestoreSnapshot">
           从快照恢复…
-        </UButton>
+        </NButton>
       </div>
     </div>
     <p v-if="backupMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
@@ -448,30 +430,15 @@ const {
       支持中文表头，字段按列名识别。
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="metadataBusy === 'csv'"
-        @click="onExportMetadata('csv')"
-      >
+      <NButton size="small" :loading="metadataBusy === 'csv'" @click="onExportMetadata('csv')">
         导出 CSV
-      </UButton>
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="metadataBusy === 'json'"
-        @click="onExportMetadata('json')"
-      >
+      </NButton>
+      <NButton size="small" :loading="metadataBusy === 'json'" @click="onExportMetadata('json')">
         导出 JSON
-      </UButton>
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="metadataBusy === 'import'"
-        @click="onImportMetadata"
-      >
+      </NButton>
+      <NButton size="small" :loading="metadataBusy === 'import'" @click="onImportMetadata">
         导入并回填…
-      </UButton>
+      </NButton>
     </div>
     <p v-if="metadataMsg" class="mt-2 whitespace-pre-wrap text-[11px] text-fg-secondary">
       {{ metadataMsg }}
@@ -488,22 +455,12 @@ const {
       store-only zip，可在 Eagle 与其他 Leaf 库之间往返。
     </p>
     <div class="mt-3 flex flex-wrap items-center gap-2">
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="eagleBusy === 'import'"
-        @click="onImportEagle(false)"
-      >
+      <NButton size="small" :loading="eagleBusy === 'import'" @click="onImportEagle(false)">
         导入 Eagle 库…
-      </UButton>
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="eagleBusy === 'pack'"
-        @click="onImportEagle(true)"
-      >
+      </NButton>
+      <NButton size="small" :loading="eagleBusy === 'pack'" @click="onImportEagle(true)">
         导入 eaglepack…
-      </UButton>
+      </NButton>
       <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
         <input v-model="eagleConflict" type="radio" value="skip" />
         重复跳过
@@ -514,14 +471,9 @@ const {
       </label>
     </div>
     <div class="mt-2 flex flex-wrap items-center gap-2">
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="eagleBusy === 'export'"
-        @click="onExportEagle"
-      >
+      <NButton size="small" :loading="eagleBusy === 'export'" @click="onExportEagle">
         导出 eaglepack…
-      </UButton>
+      </NButton>
       <label class="flex items-center gap-1.5 text-[11px] text-fg-secondary">
         <input v-model="eagleIncludeOriginals" type="checkbox" />
         打包原图（关闭则只出清单，体积小、不可直接回导）

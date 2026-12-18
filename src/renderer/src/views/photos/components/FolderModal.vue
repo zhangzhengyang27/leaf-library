@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic_folder-close" />
         文件夹
@@ -50,9 +60,9 @@
             class="min-w-0 flex-1 h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="handleCreate"
           />
-          <UButton variant="primary" :disabled="!newName.trim()" @click="handleCreate">{{
+          <NButton type="primary" :disabled="!newName.trim()" @click="handleCreate">{{
             editFolderId ? '保存' : '新建'
-          }}</UButton>
+          }}</NButton>
         </div>
       </div>
 
@@ -64,16 +74,15 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">关闭</UButton>
+      <NButton quaternary @click="$emit('close')">关闭</NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { computed, ref, onMounted } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import FolderViewSettings, { type FolderViewOverrides } from './FolderViewSettings.vue'
 import type { PhotoFolder } from '../../../types/photo'
 import { useToast } from '@composables/useToast'

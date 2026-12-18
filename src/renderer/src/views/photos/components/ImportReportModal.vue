@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="md" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic-modal-status-warning" />
         导入结果
@@ -79,26 +89,20 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('export')">导出 CSV</UButton>
-      <UButton
-        v-if="retryable.length > 0"
-        variant="secondary"
-        :disabled="busy"
-        @click="$emit('retry')"
-      >
+      <NButton quaternary @click="$emit('export')">导出 CSV</NButton>
+      <NButton v-if="retryable.length > 0" :disabled="busy" @click="$emit('retry')">
         重试失败项（{{ retryable.length }}）
-      </UButton>
-      <UButton variant="primary" @click="$emit('close')">关闭</UButton>
+      </NButton>
+      <NButton type="primary" @click="$emit('close')">关闭</NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { computed } from 'vue'
 import type { ImportReport } from '@shared/importTypes'
 import type { Photo } from '@renderer/types/photo'
-import UModal from '@components/ui/UModal.vue'
-import UButton from '@components/ui/UButton.vue'
 import AppIcon from '@components/AppIcon.vue'
 
 const props = defineProps<{

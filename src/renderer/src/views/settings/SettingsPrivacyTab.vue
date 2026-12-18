@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { NSwitch } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import USwitch from '@components/ui/USwitch.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   actions,
@@ -19,12 +19,12 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">启用密码锁</h3>
-      <USwitch
-        size="sm"
-        :model-value="actions.lockEnabled.value"
+      <NSwitch
+        size="small"
+        :value="actions.lockEnabled.value"
         aria-label="启用密码锁"
         title="前往素材库设置密码锁"
-        @update:model-value="goPrivacySettings"
+        @update:value="goPrivacySettings"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -58,11 +58,11 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">搜索别名与纠错</h3>
-      <USwitch
-        size="sm"
-        :model-value="searchAliasOn"
+      <NSwitch
+        size="small"
+        :value="searchAliasOn"
         aria-label="启用搜索别名与纠错"
-        @update:model-value="toggleSearchAlias"
+        @update:value="toggleSearchAlias"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -74,11 +74,11 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">本地搜索质量记录</h3>
-      <USwitch
-        size="sm"
-        :model-value="searchAnalyticsOn"
+      <NSwitch
+        size="small"
+        :value="searchAnalyticsOn"
         aria-label="记录本地搜索质量"
-        @update:model-value="toggleSearchAnalytics"
+        @update:value="toggleSearchAnalytics"
       />
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">

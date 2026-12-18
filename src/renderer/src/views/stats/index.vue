@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NTag } from 'naive-ui'
 /**
  * StatsView · 素材库统计面板（阶段 4.5）
  *
@@ -9,10 +10,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
-import UBadge from '@components/ui/UBadge.vue'
-import EmptyState from '@components/ui/EmptyState.vue'
-import ErrorState from '@components/ui/ErrorState.vue'
-import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
+import EmptyState from '@components/states/EmptyState.vue'
+import ErrorState from '@components/states/ErrorState.vue'
+import LoadingSkeleton from '@components/states/LoadingSkeleton.vue'
 import { KIND_LABELS } from '@shared/assetTypes'
 
 interface StatsDetail {
@@ -115,7 +115,7 @@ const maxRating = computed(() =>
 
     <div v-if="!props.embedded" class="mb-6 flex items-center gap-2">
       <h1 class="text-lg font-semibold text-fg-primary">素材库统计</h1>
-      <UBadge variant="brand">统计</UBadge>
+      <NTag type="primary" size="small">统计</NTag>
     </div>
 
     <!-- 加载 / 失败 / 空态：G-09 统一骨架、重试与 EmptyState -->

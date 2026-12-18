@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { NButton, NTag } from 'naive-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@composables/useToast'
 import { isEditableImageFile } from '@shared/assetTypes'
-import UBadge from '@components/ui/UBadge.vue'
-import UButton from '@components/ui/UButton.vue'
 import { useDialogs } from '../../photos/composables/useDialogs'
 import { usePhotoData } from '../../photos/composables/usePhotoData'
 import { usePhotoSelection } from '../../photos/composables/usePhotoSelection'
@@ -117,24 +116,23 @@ function runAction(action: TransformAction): void {
       </p>
 
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <UBadge :variant="selectedCount > 0 ? 'brand' : 'neutral'">
+        <NTag :type="selectedCount > 0 ? 'primary' : 'default'" size="small">
           已选 {{ selectedCount }} 项
-        </UBadge>
-        <UBadge v-if="skippedCount > 0" variant="warning">{{ skippedCount }} 项将跳过</UBadge>
-        <UButton size="sm" variant="ghost" @click="goLibrary">去素材库选择</UButton>
+        </NTag>
+        <NTag v-if="skippedCount > 0" type="warning" size="small">{{ skippedCount }} 项将跳过</NTag>
+        <NButton size="small" quaternary @click="goLibrary">去素材库选择</NButton>
       </div>
 
       <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <UButton
+        <NButton
           v-for="action in ACTIONS"
           :key="action.key"
-          variant="secondary"
           :disabled="editablePhotos.length === 0 || processing"
           :title="action.description"
           @click="runAction(action)"
         >
           {{ action.label }}
-        </UButton>
+        </NButton>
       </div>
 
       <p v-if="processing" class="mt-3 text-[11px] text-fg-secondary">

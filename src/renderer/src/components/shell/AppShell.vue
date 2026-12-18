@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import LibraryCommandPalette from './LibraryCommandPalette.vue'
-import UToastProvider from '../ui/UToastProvider.vue'
 import { useModuleShortcuts } from '../../composables/useModuleShortcuts'
 import { useTheme } from '../../composables/useTheme'
 
@@ -25,7 +24,5 @@ const { t } = useI18n()
     </main>
     <!-- 命令面板（⌘K，全局唯一，含库内命令）-->
     <LibraryCommandPalette />
-    <!-- 全局 Toast 容器 -->
-    <UToastProvider />
   </div>
 </template>

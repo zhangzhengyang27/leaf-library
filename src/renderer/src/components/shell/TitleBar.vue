@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NTooltip } from 'naive-ui'
 /**
  * TitleBar · Eagle 式单行工具栏（D-011 布局 + 三轮 G1/G2 对齐 Eagle 实测）
  *
@@ -14,7 +15,6 @@ import { useTitleBarSearch } from './useTitleBarSearch'
 import { useTitleBarViewActions } from './useTitleBarViewActions'
 import { useTitleBarAiControls } from './useTitleBarAiControls'
 import AppIcon from '@components/AppIcon.vue'
-import UTooltip from '../ui/UTooltip.vue'
 import LayoutPopover from './LayoutPopover.vue'
 import DimensionPoolPopover from './DimensionPoolPopover.vue'
 // F6：通知中心重新挂载（组件/事件链路完整，此前缺挂载点导致设置页开关悬空）
@@ -320,22 +320,36 @@ const iconBtn =
       </button>
       <div class="LeafTitleBar-nodrag flex shrink-0 items-center gap-0.5">
         <NotificationCenter />
-        <UTooltip content="导入" position="bottom">
-          <button :class="iconBtn" aria-label="导入" :disabled="!inLibrary" @click="openImportMenu">
-            <AppIcon icon="ic_add" />
-          </button>
-        </UTooltip>
+        <NTooltip placement="bottom">
+          <template #trigger>
+            <button
+              :class="iconBtn"
+              aria-label="导入"
+              :disabled="!inLibrary"
+              @click="openImportMenu"
+            >
+              <AppIcon icon="ic_add" />
+            </button>
+          </template>
+          导入
+        </NTooltip>
         <!-- 十五轮批6：⇄ 快速跳转器（Eagle ic_switch 同位：文件夹/标签/智能文件夹/文档） -->
-        <UTooltip content="快速跳转" position="bottom">
-          <button :class="iconBtn" aria-label="快速跳转" @click="switcherOpen = true">
-            <AppIcon icon="ic_switch" />
-          </button>
-        </UTooltip>
-        <UTooltip content="显示/隐藏侧栏" position="bottom">
-          <button :class="iconBtn" aria-label="显示/隐藏侧栏" @click="togglePanel">
-            <AppIcon icon="ic_toggle-sidebar" />
-          </button>
-        </UTooltip>
+        <NTooltip placement="bottom">
+          <template #trigger>
+            <button :class="iconBtn" aria-label="快速跳转" @click="switcherOpen = true">
+              <AppIcon icon="ic_switch" />
+            </button>
+          </template>
+          快速跳转
+        </NTooltip>
+        <NTooltip placement="bottom">
+          <template #trigger>
+            <button :class="iconBtn" aria-label="显示/隐藏侧栏" @click="togglePanel">
+              <AppIcon icon="ic_toggle-sidebar" />
+            </button>
+          </template>
+          显示/隐藏侧栏
+        </NTooltip>
       </div>
     </div>
 
@@ -501,28 +515,34 @@ const iconBtn =
       >
         <template v-if="inLibrary">
           <!-- 插件（Eagle 拼图同位） -->
-          <UTooltip content="插件" position="bottom">
-            <button :class="iconBtn" aria-label="插件" @click="openPlugins">
-              <AppIcon icon="ic-toolbar-plugin" />
-            </button>
-          </UTooltip>
+          <NTooltip placement="bottom">
+            <template #trigger>
+              <button :class="iconBtn" aria-label="插件" @click="openPlugins">
+                <AppIcon icon="ic-toolbar-plugin" />
+              </button>
+            </template>
+            插件
+          </NTooltip>
           <!-- 十五轮批5：⚡ 动作（Eagle ic-toolbar-action 同位；素材动作宏） -->
-          <UTooltip content="动作" position="bottom">
-            <button :class="iconBtn" aria-label="动作" @click="actionsOpen = true">
-              <AppIcon icon="ic-toolbar-action" />
-            </button>
-          </UTooltip>
+          <NTooltip placement="bottom">
+            <template #trigger>
+              <button :class="iconBtn" aria-label="动作" @click="actionsOpen = true">
+                <AppIcon icon="ic-toolbar-action" />
+              </button>
+            </template>
+            动作
+          </NTooltip>
           <!-- 布局弹层（Eagle 固定分栏图标） -->
           <LayoutPopover :disabled="!inLibrary">
             <template #trigger="{ toggle }">
-              <UTooltip
-                :content="`布局：${LAYOUT_LABEL[tabs.active.layout]}（点击展开）`"
-                position="bottom"
-              >
-                <button :class="iconBtn" aria-label="布局与显示选项" @click="toggle">
-                  <AppIcon :icon="LAYOUT_TOOLBAR_ICON" />
-                </button>
-              </UTooltip>
+              <NTooltip placement="bottom">
+                <template #trigger>
+                  <button :class="iconBtn" aria-label="布局与显示选项" @click="toggle">
+                    <AppIcon :icon="LAYOUT_TOOLBAR_ICON" />
+                  </button>
+                </template>
+                `布局：${LAYOUT_LABEL[tabs.active.layout]}（点击展开）`
+              </NTooltip>
             </template>
           </LayoutPopover>
           <!-- 筛选：维度池（Eagle ic-toolbar-filter 漏斗同位；生效时蓝点角标） -->
@@ -533,18 +553,21 @@ const iconBtn =
             @reorder="reorderPinnedDim"
           >
             <template #default="{ toggle }">
-              <UTooltip content="筛选维度" position="bottom">
-                <button :class="iconBtn" aria-label="筛选维度" @click="toggle">
-                  <span class="relative flex">
-                    <AppIcon icon="ic-toolbar-filter" />
-                    <span
-                      v-if="filters.hasDimensionFilters.value"
-                      class="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-brand-500"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </button>
-              </UTooltip>
+              <NTooltip placement="bottom">
+                <template #trigger>
+                  <button :class="iconBtn" aria-label="筛选维度" @click="toggle">
+                    <span class="relative flex">
+                      <AppIcon icon="ic-toolbar-filter" />
+                      <span
+                        v-if="filters.hasDimensionFilters.value"
+                        class="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-brand-500"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                </template>
+                筛选维度
+              </NTooltip>
             </template>
           </DimensionPoolPopover>
         </template>

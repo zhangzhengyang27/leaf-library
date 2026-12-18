@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * FolderInspector · 文件夹检查器（D-012 二轮 R4，对齐 Eagle 实测）
  *
@@ -7,7 +8,6 @@
  */
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 import type { PhotoFolder } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 
@@ -236,7 +236,7 @@ async function handleExport(): Promise<void> {
           class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
           @keyup.enter="setPassword"
         />
-        <UButton size="sm" variant="primary" @click="setPassword">保存</UButton>
+        <NButton size="small" type="primary" @click="setPassword">保存</NButton>
       </div>
       <div v-if="removePromptOpen" class="mt-2 flex gap-1.5">
         <input
@@ -246,18 +246,18 @@ async function handleExport(): Promise<void> {
           class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
           @keyup.enter="removePassword"
         />
-        <UButton size="sm" variant="danger" @click="removePassword">移除</UButton>
+        <NButton size="small" type="error" ghost @click="removePassword">移除</NButton>
       </div>
     </div>
 
     <!-- 底部：导出文件夹（R4，对齐 Eagle 实测） -->
     <div class="shrink-0 border-t border-line-default p-3">
-      <UButton variant="secondary" class="w-full" @click="handleExport">
+      <NButton class="w-full" @click="handleExport">
         <span class="flex items-center justify-center gap-1.5">
           <AppIcon icon="ic-inspector-export" />
           导出文件夹
         </span>
-      </UButton>
+      </NButton>
     </div>
   </aside>
 </template>

@@ -772,3 +772,36 @@ FFmpeg 已是项目依赖并被缩略图/视频链路使用，薄封装改动面
 **理由**：FFmpeg / Sharp 批处理耗时不可控，阻塞式 IPC 无法取消且切页会丢失结果；串行队列避免多任务争抢 CPU/IO。ExifTool 不新增 npm 依赖、不随安装包默认捆绑以控制体积，未安装时功能不降级为不可用。
 
 **影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolBatchRunner.ts`、`MediaToolJobQueue.ts`、`MediaToolService.ts`、`src/main/ipc/photoMediaToolsIpc.ts`、preload `api.mediaTools`、`useMediaTools.ts`、`ImageToolPanel.vue`、`MediaToolPanel.vue`、`MediaToolProgressPanel.vue`、`MediaToolResultSummary.vue`、相关单测与 `e2e/tools.spec.mjs`、`docs/TOOLS.md`、`CHANGELOG.md`。
+
+## Decision-034 · UI 组件体系统一迁移到 Naive UI（撤自研 U* 套件与页面原生控件）
+
+**日期**：2026-12-18
+
+**决策**：渲染层 UI 控件统一采用 Naive UI（MIT，`naive-ui@2.45.x`），全局替换自研 `components/ui/`
+套件（19 个文件）与页面里的原生 `button` / `input` / `select` 控件；视觉接受 Naive UI 默认外观，
+只把品牌主色三态映射到 `tokens.css` 的 brand 值，并跟随现有亮/暗主题与 `vue-i18n` 语言。
+
+- 新增 `composables/useNaiveTheme.ts`：读 `html.dark` 决定亮/暗（`darkTheme` / 默认亮色），
+  主色以字面量 hex 传入 `themeOverrides.common`（Naive 主题对象在 JS 里派生颜色，不能传 `var(--*)`），
+  `locale` / `dateLocale` 随 `currentLocale()` 在 zh-CN / zh-TW / en / ja 间切换。
+- `App.vue` 包 `NConfigProvider` + `NMessageProvider` + `NaiveFeedbackBridge`；全局确认框改用
+  `NModal preset="card"` + `NCheckbox` + `NButton`，全局输入框改为 `GlobalPromptModal.vue`（Naive 版）。
+- `useToast()` 保留原调用签名与 `items` 镜像队列，真实渲染改由 Naive 全局消息承担（`NaiveFeedbackBridge`
+  把 `useMessage()` 实例注册到 `composables/naiveFeedback.ts`，解决事件回调/单例里无法 inject 的问题；
+  带 action 的提示在消息内容里内嵌 `NButton text`）。删除 `UToastProvider.vue`。
+- 自研 `components/ui/*` 全部删除；`UButton→NButton`、`USwitch→NSwitch`、`UCheckbox→NCheckbox`、
+  `UModal→NModal`、`UTooltip→NTooltip`、`UProgress→NProgress`、`UBadge→NTag`，`UContextMenu`
+  迁到 Naive 的 `NDropdown` 方案，未在页面使用的 `UInput` / `USelect` / `UDrawer` / `UTabs` /
+  `USkeleton` / `UEmpty` 直接删除。
+- 依赖基线：`scripts/check-dependency-policy.mjs` 增加 `naive-ui: 2`；`docs/依赖升级策略.md`
+  兼容矩阵登记 `naive-ui` 行。迁移在独立 worktree（`feat/naive-ui-migration` 分支）进行，避免与在飞工作互相覆盖。
+
+**理由**：自研 UI 套件实际只覆盖按钮/弹窗/开关等少数控件（`UInput`/`USelect` 等 6 个导出零使用），
+页面仍散落 360+ 原生 `button`、170+ `input`、35 个 `select`，弹层焦点管理与复杂控件能力靠手写；
+用户明确要求换成成套组件库并接受库默认外观，选 Naive UI 是因为它 MIT、Vue 3 + TS 原生、90+ 组件、
+tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件。
+
+**影响面**：`package.json` / `pnpm-lock.yaml`、`src/renderer/src/App.vue`、`composables/useNaiveTheme.ts`、
+`composables/naiveFeedback.ts`、`composables/useToast.ts`、`components/NaiveFeedbackBridge.vue`、
+`components/GlobalPromptModal.vue`、`components/shell/AppShell.vue`、删除 `components/ui/**`、
+各页面 `.vue` 控件替换、`docs/COMPONENTS.md`、`CHANGELOG.md`、依赖基线脚本与升级策略文档。

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
-import UButton from './ui/UButton.vue'
 import { usePhotoImport } from '../views/photos/composables/usePhotoImport'
 
 /**
@@ -179,23 +179,23 @@ function finish(): void {
         </div>
 
         <footer class="flex items-center justify-between border-t border-line-subtle px-6 py-3.5">
-          <UButton variant="ghost" size="sm" @click="finish">跳过引导</UButton>
+          <NButton quaternary size="small" @click="finish">跳过引导</NButton>
           <div class="flex items-center gap-2">
             <template v-if="step === 1">
-              <UButton variant="secondary" size="sm" :loading="importing" @click="pickAndImport">
+              <NButton size="small" :loading="importing" @click="pickAndImport">
                 导入我的素材
-              </UButton>
-              <UButton variant="primary" size="sm" @click="skipImport">稍后导入</UButton>
+              </NButton>
+              <NButton type="primary" size="small" @click="skipImport">稍后导入</NButton>
             </template>
             <template v-else-if="step === 2">
-              <UButton variant="secondary" size="sm" @click="step = 1">上一步</UButton>
-              <UButton variant="primary" size="sm" @click="emit('createSmart')">
+              <NButton size="small" @click="step = 1">上一步</NButton>
+              <NButton type="primary" size="small" @click="emit('createSmart')">
                 去创建智能文件夹
-              </UButton>
+              </NButton>
             </template>
             <template v-else>
-              <UButton variant="secondary" size="sm" @click="goAi">去配置 AI</UButton>
-              <UButton variant="primary" size="sm" @click="finish">开始使用</UButton>
+              <NButton size="small" @click="goAi">去配置 AI</NButton>
+              <NButton type="primary" size="small" @click="finish">开始使用</NButton>
             </template>
           </div>
         </footer>

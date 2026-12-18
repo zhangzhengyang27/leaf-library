@@ -134,8 +134,8 @@
 
 <script setup lang="ts">
 import type { Photo } from '../../../types/photo'
-import EmptyState from '@components/ui/EmptyState.vue'
-import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
+import EmptyState from '@components/states/EmptyState.vue'
+import LoadingSkeleton from '@components/states/LoadingSkeleton.vue'
 
 export interface DuplicateGroup {
   photos: Photo[]

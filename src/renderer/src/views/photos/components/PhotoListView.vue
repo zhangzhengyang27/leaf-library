@@ -7,9 +7,9 @@
  */
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import EmptyState from '@components/ui/EmptyState.vue'
-import LoadingSkeleton from '@components/ui/LoadingSkeleton.vue'
-import ErrorState from '@components/ui/ErrorState.vue'
+import EmptyState from '@components/states/EmptyState.vue'
+import LoadingSkeleton from '@components/states/LoadingSkeleton.vue'
+import ErrorState from '@components/states/ErrorState.vue'
 import { getAssetFileVisual, isVideoAsset } from '@shared/assetVisuals'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'

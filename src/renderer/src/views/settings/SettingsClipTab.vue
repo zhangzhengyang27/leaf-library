@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { NButton, NTag } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import UBadge from '@components/ui/UBadge.vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   clipRunning,
@@ -34,8 +33,8 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="flex items-center gap-2">
       <h3 class="text-xs font-medium text-fg-primary">剪藏服务</h3>
-      <UBadge v-if="clipRunning" variant="success">运行中</UBadge>
-      <UBadge v-else variant="neutral">未运行</UBadge>
+      <NTag v-if="clipRunning" type="success" size="small">运行中</NTag>
+      <NTag v-else type="default" size="small">未运行</NTag>
     </div>
     <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
       在 Chrome 扩展（开发者模式加载 extension/ 目录）中填入以下信息，即可右键存图入素材库。
@@ -65,14 +64,9 @@ const {
       >
         <AppIcon icon="preferences/ic-copy" :size="14" />
       </button>
-      <UButton
-        size="sm"
-        variant="secondary"
-        :loading="clipRegenerating"
-        @click="onRegenerateClipToken"
-      >
+      <NButton size="small" :loading="clipRegenerating" @click="onRegenerateClipToken">
         重新生成
-      </UButton>
+      </NButton>
     </div>
 
     <div class="mt-2 flex items-center gap-2">
@@ -129,9 +123,7 @@ const {
             <option :value="null">永久</option>
           </select>
         </div>
-        <UButton size="sm" variant="secondary" :loading="clipCreating" @click="onCreateClipToken">
-          创建
-        </UButton>
+        <NButton size="small" :loading="clipCreating" @click="onCreateClipToken"> 创建 </NButton>
       </div>
 
       <div class="mt-2 flex flex-wrap gap-3">

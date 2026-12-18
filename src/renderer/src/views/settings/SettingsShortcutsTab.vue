@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { NButton, NSwitch } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
-import UButton from '@components/ui/UButton.vue'
-import USwitch from '@components/ui/USwitch.vue'
 import AppIcon from '@components/AppIcon.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
@@ -94,12 +93,12 @@ const {
       }}
     </p>
     <div class="mt-3 flex flex-wrap gap-2">
-      <UButton size="sm" :loading="appShortcutBusy" @click="onSaveAppShortcuts">
+      <NButton size="small" :loading="appShortcutBusy" @click="onSaveAppShortcuts">
         保存并生效
-      </UButton>
-      <UButton size="sm" variant="ghost" @click="onResetAppShortcuts">恢复默认</UButton>
-      <UButton size="sm" variant="ghost" @click="onExportAppShortcuts">导出</UButton>
-      <UButton size="sm" variant="ghost" @click="onImportAppShortcuts">导入</UButton>
+      </NButton>
+      <NButton size="small" quaternary @click="onResetAppShortcuts">恢复默认</NButton>
+      <NButton size="small" quaternary @click="onExportAppShortcuts">导出</NButton>
+      <NButton size="small" quaternary @click="onImportAppShortcuts">导入</NButton>
     </div>
   </section>
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
@@ -116,7 +115,7 @@ const {
         :key="item.key"
         class="flex items-center gap-3 rounded-md bg-surface-0 px-3 py-2"
       >
-        <USwitch v-model="globalShortcuts[item.key].enabled" />
+        <NSwitch v-model:value="globalShortcuts[item.key].enabled" />
         <span class="w-24 text-xs text-fg-primary">{{ item.label }}</span>
         <input
           v-model="globalShortcuts[item.key].accelerator"
@@ -133,9 +132,9 @@ const {
       导入：{{ globalShortcutErrors.importFiles }}
     </p>
     <div class="mt-3">
-      <UButton size="sm" :loading="globalShortcutBusy" @click="onSaveGlobalShortcuts">
+      <NButton size="small" :loading="globalShortcutBusy" @click="onSaveGlobalShortcuts">
         保存并生效
-      </UButton>
+      </NButton>
     </div>
   </section>
   <div class="relative mb-4">
