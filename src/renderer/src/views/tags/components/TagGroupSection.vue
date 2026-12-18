@@ -173,7 +173,7 @@ function onGroupContextMenu(e: MouseEvent): void {
 .tag-group-section {
   padding: 4px 0 10px 6px;
   margin-bottom: 10px;
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .tag-group-section.is-drop-target {
@@ -193,19 +193,19 @@ function onGroupContextMenu(e: MouseEvent): void {
 
 .group-title {
   font-size: 16px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
 }
 
 .group-count {
-  font-family: var(--font-family-mono, ui-monospace);
+  font-family: var(--font-mono, ui-monospace);
   font-size: 12px;
   opacity: 0.5;
 }
 
 .group-kind {
   font-size: 11px;
-  color: var(--fg-tertiary);
-  font-family: var(--font-family-mono, ui-monospace);
+  color: var(--text-tertiary);
+  font-family: var(--font-mono, ui-monospace);
 }
 
 .add-btn {
@@ -215,27 +215,27 @@ function onGroupContextMenu(e: MouseEvent): void {
   width: 23px;
   height: 24px;
   border-radius: 6px;
-  color: var(--fg-secondary);
+  color: var(--text-secondary);
 }
 
 .add-btn:hover {
   background-color: var(--surface-hover);
-  color: var(--fg-primary);
+  color: var(--text-primary);
 }
 
 .group-desc {
   min-height: 20px;
   margin: 2px 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 13px;
   line-height: 1.4;
-  color: var(--fg-secondary);
+  color: var(--text-secondary);
   cursor: text;
 }
 
 .group-desc.is-empty {
-  color: var(--fg-tertiary);
+  color: var(--text-tertiary);
 }
 
 .group-desc:hover {
@@ -252,7 +252,7 @@ function onGroupContextMenu(e: MouseEvent): void {
   border-radius: 0;
   background: transparent;
   font-size: 13px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
   outline: none;
 }
 
@@ -274,6 +274,6 @@ function onGroupContextMenu(e: MouseEvent): void {
 
 .section-empty {
   font-size: 12px;
-  color: var(--fg-tertiary);
+  color: var(--text-tertiary);
 }
 </style>

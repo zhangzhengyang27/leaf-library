@@ -43,7 +43,11 @@ function buildOverrides(isDark: boolean): GlobalThemeOverrides {
       primaryColor: brand.primary,
       primaryColorHover: brand.hover,
       primaryColorPressed: brand.pressed,
-      primaryColorSuppl: brand.hover
+      primaryColorSuppl: brand.hover,
+      // 与 tokens.css 的全局字体栈保持一致（Lato / PingFang / Microsoft YaHei），
+      // 不覆盖时 Naive 组件会退回库默认 system-ui 字体栈，与页面文字不一致。
+      fontFamily: 'var(--font-sans)',
+      fontFamilyMono: 'var(--font-mono)'
     }
   }
 }

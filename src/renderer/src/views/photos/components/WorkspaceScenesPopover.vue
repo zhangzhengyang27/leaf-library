@@ -139,7 +139,7 @@ onBeforeUnmount(close)
           :key="s.id"
           class="group flex items-start gap-2 rounded-md px-1.5 py-1.5 hover:bg-surface-hover"
         >
-          <NButton class="min-w-0 flex-1 text-left" @click="apply(s)">
+          <NButton class="flex min-w-0 flex-1 flex-col items-stretch text-left" @click="apply(s)">
             <span class="block truncate text-xs text-fg-primary">{{ s.name }}</span>
             <span class="mt-0.5 block truncate text-[10px] text-fg-muted">
               {{ summarizeScene(s) }}

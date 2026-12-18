@@ -125,7 +125,7 @@ onBeforeUnmount(close)
           class="group flex items-start gap-1 rounded px-1 py-1 hover:bg-surface-hover"
         >
           <NButton
-            class="min-w-0 flex-1 text-left"
+            class="flex min-w-0 flex-1 flex-col items-stretch text-left"
             :title="`应用：${f.name}`"
             @click="applyFilter(f)"
           >

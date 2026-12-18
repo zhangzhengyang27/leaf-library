@@ -92,7 +92,7 @@ function onDragStart(e: DragEvent): void {
   padding: 0 4px;
   border-radius: 6px;
   font-size: 13px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
   cursor: default;
   user-select: none;
 }
@@ -111,7 +111,7 @@ function onDragStart(e: DragEvent): void {
   height: 5px;
   margin-right: 4px;
   border-radius: 50%;
-  background-color: var(--fg-secondary);
+  background-color: var(--text-secondary);
   opacity: 0.5;
 }
 
@@ -137,14 +137,14 @@ function onDragStart(e: DragEvent): void {
 }
 
 .chip-name b {
-  font-weight: var(--font-weight-bold, 700);
+  font-weight: 700;
   color: var(--brand-500);
 }
 
 .chip-count {
   flex: none;
   margin-left: 6px;
-  font-family: var(--font-family-mono, ui-monospace);
+  font-family: var(--font-mono, ui-monospace);
   font-size: 12px;
   opacity: 0.5;
 }

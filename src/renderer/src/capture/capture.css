@@ -1,0 +1,10 @@
+@import '../styles/tokens.css';
+@import '../styles/naive-ui-compat.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 贴图小窗是独立渲染入口（capture.html），不加载主界面 main.css：
+   这里只引入 tokens + Naive 兼容层 + Tailwind 工具类，避免把主窗口
+   #app / splash 等全局规则带进透明贴图窗。 */

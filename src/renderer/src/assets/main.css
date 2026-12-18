@@ -1,4 +1,5 @@
 @import '../styles/tokens.css';
+@import '../styles/naive-ui-compat.css';
 /* 代码预览的 hljs token 色（全局：PhotoPreview 里那套是 scoped，只盖住 markdown 容器） */
 @import './code-preview.css';
 

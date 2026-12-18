@@ -527,12 +527,12 @@ function jumpToTagFilter(tag: TagSummary): void {
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  color: var(--fg-secondary);
+  color: var(--text-secondary);
 }
 
 .toolbar-btn:hover {
   background-color: var(--surface-hover);
-  color: var(--fg-primary);
+  color: var(--text-primary);
 }
 
 /* Eagle 列表模式由 TagGroupSection 的 listMode prop 承担 */
@@ -557,7 +557,7 @@ function jumpToTagFilter(tag: TagSummary): void {
   height: 20px;
   padding: 0 6px;
   border-radius: 48px;
-  background-color: var(--danger);
+  background-color: var(--color-danger);
   color: rgb(255 255 255);
   font-size: 13px;
   font-weight: 700;
