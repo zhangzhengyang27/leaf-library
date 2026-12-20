@@ -1,8 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { NButton, NInput, NPopconfirm, NSelect, NSwitch, NTag } from 'naive-ui'
+import {
+  NButton,
+  NInput,
+  NModal,
+  NPopconfirm,
+  NProgress,
+  NRadioButton,
+  NRadioGroup,
+  NSelect,
+  NSwitch,
+  NTag
+} from 'naive-ui'
 import { useToast } from '@composables/useToast'
-import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+import type {
+  FrondAppInfo,
+  FrondImportConflictPolicy,
+  FrondImportProgress,
+  FrondImportReport,
+  FrondLauncherConfig
+} from '@shared/frond/types'
 import {
   LAUNCHER_MODULE_COMMANDS,
   launcherPageKey,
@@ -208,6 +225,22 @@ const sourcePath = ref<string>('')
 const picking = ref(false)
 const running = ref(false)
 const report = ref<FrondImportReport | null>(null)
+const conflictPolicy = ref<FrondImportConflictPolicy>('skip')
+const importProgress = ref<FrondImportProgress | null>(null)
+const showOverwriteConfirm = ref(false)
+
+const importProgressPercent = computed(() => {
+  const p = importProgress.value
+  if (!p) return 0
+  if (p.phase === 'done') return 100
+  if (p.phase === 'tables' && p.total && p.total > 0) {
+    return Math.min(95, Math.round(10 + ((p.current ?? 0) / p.total) * 80))
+  }
+  if (p.phase === 'preferences') return 8
+  if (p.phase === 'clipboard') return 92
+  if (p.phase === 'plugins') return 97
+  return 3
+})
 
 const sourceOptions = computed(() => candidates.value.map((p) => ({ label: p, value: p })))
 
@@ -238,17 +271,21 @@ async function runImport(dryRun: boolean): Promise<void> {
     return
   }
   running.value = true
+  importProgress.value = null
   try {
     const res = await window.api.frond.legacyImport.run({
       sourcePath: sourcePath.value.trim(),
-      dryRun
+      dryRun,
+      conflictPolicy: conflictPolicy.value
     })
     report.value = res
     if (res.ok) {
       toast.success(dryRun ? '试运行完成（未写入数据）' : '旧 Frond 数据导入完成', {
         description: `共 ${res.totalRows} 行，偏好 ${res.preferences} 项${
           res.clipboardEntries ? `，剪贴板历史 ${res.clipboardEntries} 条` : ''
-        }${res.warnings && res.warnings.length > 0 ? `（${res.warnings.join('；')}）` : ''}`
+        }${res.plugins ? `，启动器插件 ${res.plugins} 个` : ''}${
+          res.warnings && res.warnings.length > 0 ? `（${res.warnings.join('；')}）` : ''
+        }`
       })
     } else {
       toast.warning('未执行导入', { description: res.skippedReason ?? '未知原因' })
@@ -257,7 +294,25 @@ async function runImport(dryRun: boolean): Promise<void> {
     toast.error('导入失败', { description: (error as Error).message })
   } finally {
     running.value = false
+    importProgress.value = null
   }
+}
+
+function requestImport(): void {
+  if (!sourcePath.value.trim()) {
+    toast.warning('请先选择旧 Frond 数据库文件（frond.db）')
+    return
+  }
+  if (conflictPolicy.value === 'overwrite') {
+    showOverwriteConfirm.value = true
+    return
+  }
+  void runImport(false)
+}
+
+function confirmOverwriteImport(): void {
+  showOverwriteConfirm.value = false
+  void runImport(false)
 }
 
 // ── 应用域信息 ──
@@ -271,6 +326,7 @@ async function loadAppInfo(): Promise<void> {
 }
 
 let offImportDone: (() => void) | null = null
+let offImportProgress: (() => void) | null = null
 onMounted(() => {
   void Promise.all([
     loadConfig(),
@@ -283,10 +339,15 @@ onMounted(() => {
   offImportDone = window.api.frond.legacyImport.onDone((r) => {
     report.value = r
   })
+  offImportProgress = window.api.frond.legacyImport.onProgress((p) => {
+    if (running.value) importProgress.value = p
+  })
 })
 onBeforeUnmount(() => {
   offImportDone?.()
   offImportDone = null
+  offImportProgress?.()
+  offImportProgress = null
 })
 </script>
 
@@ -455,8 +516,8 @@ onBeforeUnmount(() => {
         <h3 class="text-sm font-semibold text-fg-primary">从旧版 Frond 导入数据</h3>
         <p class="mt-0.5 text-xs text-fg-muted">
           只读打开旧版
-          frond.db，将代码片段、番茄钟、笔记、提醒等数据一次性导入到当前应用的独立应用域数据库（leaf-app.db）。
-          导入前会自动备份当前应用域数据库；目标表中已有数据的表会整表跳过，不会覆盖。
+          frond.db，将代码片段、番茄钟、笔记、提醒等数据导入到当前应用的独立应用域数据库（leaf-app.db），并同步迁移旧版剪贴板历史与启动器插件目录。
+          导入前会自动备份当前应用域数据库，数据库写入失败整体回滚；可先「试运行」查看导入计划。
         </p>
       </div>
       <div class="space-y-3">
@@ -476,17 +537,61 @@ onBeforeUnmount(() => {
           已探测到 {{ candidates.length }} 个候选数据库
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <NButton size="small" :loading="running" :disabled="!sourcePath" @click="runImport(true)">
+          <span class="text-xs text-fg-secondary">已有数据处理：</span>
+          <NRadioGroup v-model:value="conflictPolicy" size="small" :disabled="running">
+            <NRadioButton value="skip">跳过（保留当前数据）</NRadioButton>
+            <NRadioButton value="overwrite">覆盖同名记录（以旧库为准）</NRadioButton>
+          </NRadioGroup>
+        </div>
+        <p class="text-xs text-fg-muted">
+          {{
+            conflictPolicy === 'overwrite'
+              ? '覆盖模式：旧库中主键相同的片段、笔记、偏好等会覆盖当前数据；当前库中旧库没有的记录保留。导入前会再次确认。'
+              : '跳过模式：当前表已有数据则整张表跳过，偏好只补缺，适合首次导入或增量补录。'
+          }}
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <NButton
+            size="small"
+            :loading="running"
+            :disabled="!sourcePath"
+            @click="runImport(true)"
+          >
             试运行（不写入）
           </NButton>
-          <NPopconfirm @positive-click="runImport(false)">
+          <NPopconfirm @positive-click="requestImport">
             <template #trigger>
               <NButton size="small" type="primary" :loading="running" :disabled="!sourcePath">
                 开始导入
               </NButton>
             </template>
-            确认将旧版 Frond 数据导入到当前应用？导入前会自动备份。
+            {{
+              conflictPolicy === 'overwrite'
+                ? '将覆盖当前应用中与旧库同名的记录，确认继续？'
+                : '确认将旧版 Frond 数据导入到当前应用？导入前会自动备份。'
+            }}
           </NPopconfirm>
+          <NButton
+            v-if="report && !report.ok"
+            size="small"
+            :disabled="running || !sourcePath"
+            @click="requestImport"
+          >
+            重试导入
+          </NButton>
+        </div>
+
+        <div v-if="running" class="space-y-1.5">
+          <NProgress
+            type="line"
+            :percentage="importProgressPercent"
+            :show-indicator="false"
+            :height="6"
+            processing
+          />
+          <div class="text-xs text-fg-muted">
+            {{ importProgress?.message ?? '正在准备导入…' }}
+          </div>
         </div>
 
         <div v-if="report" class="rounded-lg border border-line-subtle bg-surface-2 p-3">
@@ -496,14 +601,32 @@ onBeforeUnmount(() => {
             </NTag>
             <span class="text-fg-secondary">总行数 {{ report.totalRows }}</span>
             <span class="text-fg-secondary">偏好 {{ report.preferences }}</span>
+            <span v-if="typeof report.clipboardEntries === 'number'" class="text-fg-secondary">
+              剪贴板 {{ report.clipboardEntries }} 条
+            </span>
+            <span v-if="typeof report.plugins === 'number'" class="text-fg-secondary">
+              启动器插件 {{ report.plugins }} 个
+            </span>
+            <NTag v-if="report.conflictPolicy" size="small" :bordered="false">
+              {{ report.conflictPolicy === 'overwrite' ? '覆盖模式' : '跳过模式' }}
+            </NTag>
             <span class="text-fg-muted">耗时 {{ report.durationMs }} ms</span>
           </div>
           <p v-if="report.skippedReason" class="mb-2 text-xs text-amber-600">
             {{ report.skippedReason }}
           </p>
           <p v-if="report.backupPath" class="mb-2 break-all text-2xs text-fg-muted">
-            备份：{{ report.backupPath }}
+            导入前备份：{{ report.backupPath }}
           </p>
+          <div v-if="report.warnings && report.warnings.length > 0" class="mb-2 space-y-1">
+            <p
+              v-for="(w, i) in report.warnings"
+              :key="i"
+              class="break-all text-xs text-amber-600"
+            >
+              {{ w }}
+            </p>
+          </div>
           <div v-if="report.tables.length > 0" class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="text-fg-muted">
@@ -538,6 +661,28 @@ onBeforeUnmount(() => {
           </p>
         </div>
       </div>
+
+      <NModal
+        v-model:show="showOverwriteConfirm"
+        preset="card"
+        class="max-w-md"
+        title="确认覆盖导入"
+      >
+        <p class="text-sm text-fg-secondary">
+          覆盖模式会用旧版 Frond 中主键相同的记录覆盖当前应用的数据（偏好同样以旧库为准），当前库中旧库没有的记录会保留。
+        </p>
+        <p class="mt-2 text-xs text-fg-muted">
+          导入前会自动备份当前应用域数据库（leaf-app.db），如结果不符合预期可从备份恢复。
+        </p>
+        <template #footer>
+          <div class="flex justify-end gap-2">
+            <NButton size="small" @click="showOverwriteConfirm = false">取消</NButton>
+            <NButton size="small" type="warning" @click="confirmOverwriteImport">
+              确认覆盖导入
+            </NButton>
+          </div>
+        </template>
+      </NModal>
     </section>
 
     <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">

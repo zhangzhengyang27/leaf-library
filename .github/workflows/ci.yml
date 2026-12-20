@@ -208,6 +208,7 @@ jobs:
           echo "检查 $ASAR"
           npx --yes @electron/asar list "$ASAR" > /tmp/asar.txt
           for must in \
+            'out/main/index.js' \
             'node_modules/better-sqlite3/package.json' \
             'node_modules/pdfjs-dist/cmaps/UniGB-UCS2-H.bcmap' \
             'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs'; do
@@ -225,6 +226,16 @@ jobs:
               exit 1
             fi
           done
+          # D-035：extraResources 必须真正落到 resources/（插件运行时/剪藏扩展不读 asar）
+          RES=$(ls -d dist/linux*-unpacked/resources | head -1)
+          for must_dir in plugins frond-plugins extension; do
+            [ -d "$RES/$must_dir" ] || { echo "FAIL: extraResources 缺少 $must_dir"; exit 1; }
+          done
+          [ -f "$RES/frond-plugins/com.frond.currency/plugin.json" ] || { echo "FAIL: 缺少内置插件 com.frond.currency"; exit 1; }
+          [ -f "$RES/extension/manifest.json" ] || { echo "FAIL: 缺少 Chrome 剪藏扩展 manifest"; exit 1; }
+          FROND_COUNT=$(find "$RES/frond-plugins" -mindepth 1 -maxdepth 1 -type d | wc -l)
+          [ "$FROND_COUNT" -ge 22 ] || { echo "FAIL: frond-plugins 随包插件不足 22 个（$FROND_COUNT）"; exit 1; }
+          echo "extraResources OK（frond-plugins=$FROND_COUNT）"
           echo "打包结构 OK（$(wc -l < /tmp/asar.txt) 条）"
 
       - name: Upload build artifacts

@@ -2,12 +2,13 @@
 
 本文件是 K-01（macOS 签名/公证）、K-02（Windows 签名/SmartScreen）与 K-04（`leaf://` 协议注册）的落地口径。发布链在 `.github/workflows/release.yml`，打包配置在 `electron-builder.yml`。
 
-## 一、当前状态（2026-12-04）
+## 一、当前状态（2026-12-20）
 
 - **macOS**：`electron-builder.yml` 已开 `hardenedRuntime` 与 `notarize`；CI 不再无条件设置 `CSC_IDENTITY_AUTO_DISCOVERY=false`。
   - 配了 `MAC_CSC_LINK` / `MAC_CSC_KEY_PASSWORD`：electron-builder 用该证书签名；再配 Apple 公证凭据则自动公证。
   - 未配证书：electron-builder 打 warn 并产出**未签名包**，不会伪装成已签名；发布附件会带 `UNSIGNED-BUILD-mac-*.txt`。
 - **Windows**：未配 `WIN_CSC_LINK` 时产出**未签名 NSIS 安装包**，发布附件带 `UNSIGNED-BUILD-win-x64.txt`；配了证书则签名并做 Authenticode 校验。
+- **Linux**：`linux-x64` 矩阵任务在 `ubuntu-latest` 上构建 AppImage / deb / snap（构建前安装 `snapcraft`），不做代码签名；发布附件带 `UNSIGNED-BUILD-linux-x64.txt` 说明。
 - **校验和**：每个平台构建完都会生成 `SHA256SUMS-<target>.txt` 并上传到同一个 GitHub Release。
 - **`leaf://`**：`electron-builder.yml` 的 `protocols` 已声明 `leaf` scheme；安装器写入系统注册表 / LaunchServices 后，冷启动与热启动都走 `src/main/modules/deepLink.ts` 的既有入口。
 
@@ -43,8 +44,9 @@ EV 证书如果只以硬件令牌形式发放，GitHub 托管 runner 无法直�
 1. `pnpm build:<platform> --publish always`：构建并上传安装包到 GitHub Release。
 2. macOS：若 `MAC_CSC_LINK` 存在，`codesign --verify --deep --strict` + `spctl --assess`；不通过则 job 失败。
 3. Windows：若 `WIN_CSC_LINK` 存在，用 `Get-AuthenticodeSignature` 检查 `Status=Valid`；不通过则 job 失败。
-4. 生成 `SHA256SUMS-<target>.txt`；未签名时生成 `UNSIGNED-BUILD-<target>.txt`。
-5. 用 `gh release upload --clobber` 把校验和/未签名说明补到同一个 Release。
+4. Linux：`ubuntu-latest` 安装 `snapcraft` 后执行 `pnpm build:linux --publish always --x64`，产出 AppImage / deb / snap；不涉及签名校验。
+5. 生成 `SHA256SUMS-<target>.txt`；未签名时生成 `UNSIGNED-BUILD-<target>.txt`。
+6. 用 `gh release upload --clobber` 把校验和/未签名说明补到同一个 Release。
 
 ## 四、本地发布前验证
 

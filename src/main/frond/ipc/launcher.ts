@@ -211,12 +211,26 @@ export function registerFrondLauncherIpcHandlers(): void {
     return canceled || filePaths.length === 0 ? null : filePaths[0]!
   })
 
-  safeHandle('frond:import:run', (_e, raw: unknown): FrondImportReport => {
+  safeHandle('frond:import:run', (e, raw: unknown): FrondImportReport => {
     const o = (raw ?? {}) as Record<string, unknown>
     const sourcePath = typeof o.sourcePath === 'string' ? o.sourcePath : undefined
     const dryRun = o.dryRun === true
+    const conflictPolicy = o.conflictPolicy === 'overwrite' ? 'overwrite' : 'skip'
+    const sender = e.sender
     try {
-      const report = frondImportService.run({ sourcePath, dryRun })
+      const report = frondImportService.run({
+        sourcePath,
+        dryRun,
+        conflictPolicy,
+        onProgress: (progress) => {
+          // 进度事件随请求发送方回传，避免打断同步导入主流程
+          try {
+            if (!sender.isDestroyed()) sender.send('frond:import:progress', progress)
+          } catch {
+            /* ignore */
+          }
+        }
+      })
       if (!dryRun) {
         broadcastFrond(FROND_EVENTS.importDone, report)
         broadcastFrond(FROND_EVENTS.snippets)

@@ -75,6 +75,7 @@ import {
   syncDevWatchers
 } from './frond/services/PluginDevService'
 import { pluginMarketService } from './frond/services/PluginMarketService'
+import { pluginRegistryService } from './frond/services/PluginRegistryService'
 import { disposePluginWindows } from './frond/windows/PluginWindowManager'
 import {
   disposeFrondReminderScheduler,
@@ -406,6 +407,12 @@ if (!gotTheLock) {
     focusShieldService.init()
     calendarService.init()
     startAutomationEngine()
+    // D-035：首次启动/升级时把随包内置启动器插件播种到 userData/launcher-plugins
+    try {
+      pluginRegistryService.list(true)
+    } catch (error) {
+      console.error('[Main] 内置启动器插件初始化失败:', error)
+    }
     syncDevWatchers()
     pluginMarketService.startAutoUpdate()
     createTray()

@@ -904,6 +904,12 @@ const api: API = {
         cb(report)
       ipcRenderer.on('frond:import:done', listener)
       return () => ipcRenderer.removeListener('frond:import:done', listener)
+    },
+    onProgress: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent, progress: Parameters<typeof cb>[0]): void =>
+        cb(progress)
+      ipcRenderer.on('frond:import:progress', listener)
+      return () => ipcRenderer.removeListener('frond:import:progress', listener)
     }
   },
   clipboard: {

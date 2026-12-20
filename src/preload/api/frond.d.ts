@@ -36,7 +36,13 @@ import type {
   TaskCompletionStats
 } from '@shared/frond/wire/pomodoro'
 import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
-import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+import type {
+  FrondAppInfo,
+  FrondImportConflictPolicy,
+  FrondImportProgress,
+  FrondImportReport,
+  FrondLauncherConfig
+} from '@shared/frond/types'
 import type { AutomationTaskView, DigestRunSummary } from '@shared/frond/automation'
 import type { ScriptCommandSummary } from '@shared/frond/scriptCommands'
 import type {
@@ -328,8 +334,13 @@ export interface FrondAPI {
     legacyImport: {
       candidates: () => Promise<string[]>
       pickSource: () => Promise<string | null>
-      run: (options?: { sourcePath?: string; dryRun?: boolean }) => Promise<FrondImportReport>
+      run: (options?: {
+        sourcePath?: string
+        dryRun?: boolean
+        conflictPolicy?: FrondImportConflictPolicy
+      }) => Promise<FrondImportReport>
       onDone: (cb: (report: FrondImportReport) => void) => () => void
+      onProgress: (cb: (progress: FrondImportProgress) => void) => () => void
     }
     clipboard: {
       list: (query?: string, limit?: number) => Promise<ClipboardEntry[]>

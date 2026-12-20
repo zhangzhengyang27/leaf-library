@@ -36,6 +36,11 @@ jobs:
             script: build:win
             args: --x64
             target: win-x64
+          # Linux x64（AppImage / deb / snap）
+          - os: ubuntu-latest
+            script: build:linux
+            args: --x64
+            target: linux-x64
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
@@ -60,7 +65,7 @@ jobs:
       # install-app-deps（remote-rebuild 会拉旧 node-gyp / 在 win 扫到 darwin
       # 模块）。electron 二进制由 electron-builder 打包时自取。
       - name: Install dependencies (macOS)
-        if: matrix.target != 'win-x64'
+        if: startsWith(matrix.target, 'mac')
         run: |
           pnpm install --frozen-lockfile --ignore-scripts
           npx electron-rebuild -f -o leaf-macos-share
@@ -69,11 +74,17 @@ jobs:
         if: matrix.target == 'win-x64'
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: Install dependencies (Linux)
+        if: matrix.target == 'linux-x64'
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          sudo snap install snapcraft --classic
+
       # 签名凭据按平台注入：没有 secret 时变量为空，electron-builder 会明确
       # warn「skipped code signing」并产出未签名包；有凭据时才真正签名/公证。
       # 不要设置 CSC_IDENTITY_AUTO_DISCOVERY=false —— 那会连已注入的证书一起跳过。
       - name: Build & publish to GitHub Releases (macOS)
-        if: matrix.target != 'win-x64'
+        if: startsWith(matrix.target, 'mac')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -91,9 +102,15 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: pnpm ${{ matrix.script }} --publish always ${{ matrix.args }}
 
+      - name: Build & publish to GitHub Releases (Linux)
+        if: matrix.target == 'linux-x64'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm ${{ matrix.script }} --publish always ${{ matrix.args }}
+
       # K-01：有证书时必须真的签上；spctl 不过就红灯，不让“以为签了”混过去。
       - name: Verify macOS signature + Gatekeeper
-        if: matrix.target != 'win-x64'
+        if: startsWith(matrix.target, 'mac')
         shell: bash
         env:
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -143,11 +160,24 @@ jobs:
         run: |
           if [ "${{ matrix.target }}" = "win-x64" ]; then
             LINK="$WIN_CSC_LINK"; PLATFORM="Windows"
+          elif [ "${{ matrix.target }}" = "linux-x64" ]; then
+            LINK=""; PLATFORM="Linux"
           else
             LINK="$MAC_CSC_LINK"; PLATFORM="macOS"
           fi
           if [ -n "$LINK" ]; then
             echo "已配置证书，不生成未签名说明"
+            exit 0
+          fi
+          if [ "$PLATFORM" = "Linux" ]; then
+            cat > "dist/UNSIGNED-BUILD-${{ matrix.target }}.txt" <<EOF
+          Leaf ${{ github.ref_name }} · Linux 构建说明
+
+          Linux 构建（AppImage / deb / snap）默认不做代码签名，这是预期行为。
+          请先用同 Release 的 SHA256SUMS-${{ matrix.target }}.txt 核对下载文件，再决定是否运行。
+
+          签名配置说明见 docs/RELEASE_SIGNING.md。
+          EOF
             exit 0
           fi
           cat > "dist/UNSIGNED-BUILD-${{ matrix.target }}.txt" <<EOF

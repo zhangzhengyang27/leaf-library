@@ -11,14 +11,22 @@
 import { app } from 'electron'
 import Database from 'better-sqlite3'
 import { createDecipheriv } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { appDatabase } from '../../db/appDatabase'
 import { backupDatabase } from '../../db/backup'
 import { log } from '../../services/LogService'
 import { decryptText } from '../utils/crypto'
+import { compareSemver } from '@shared/frond/pluginProtocol'
 import { ClipboardHistoryStore } from './ClipboardHistoryService'
-import type { FrondImportReport, FrondImportTableReport } from '@shared/frond/types'
+import { pluginRegistryService } from './PluginRegistryService'
+import type {
+  FrondImportConflictPolicy,
+  FrondImportOptions,
+  FrondImportProgress,
+  FrondImportReport,
+  FrondImportTableReport
+} from '@shared/frond/types'
 
 interface TableMapping {
   source: string
@@ -49,12 +57,6 @@ const TABLE_MAPPINGS: TableMapping[] = [
   { source: 'log_entries', target: 'frond_log_entries' }
 ]
 
-export interface FrondImportOptions {
-  sourcePath?: string
-  /** 由调用方显式传入已打开/已校验的源库路径时使用；缺省自动探测 */
-  dryRun?: boolean
-}
-
 /** 探测旧 Frond 数据库候选位置（存在才返回，按优先级排序） */
 export function findFrondLegacyCandidates(): string[] {
   const candidates = new Set<string>()
@@ -71,9 +73,14 @@ export function findFrondLegacyCandidates(): string[] {
       'frond-desktop',
       'Frond-Desktop',
       'frond-desktop-app',
+      'leaf-desktop',
+      'Leaf',
       'leaf-frond'
     ]) {
-      candidates.add(join(appData, dir, 'frond.db'))
+      const root = join(appData, dir)
+      candidates.add(join(root, 'frond.db'))
+      // 旧品牌（Leaf）目录在未启动过改名迁移前可能仍叫 leaf.db
+      if (dir === 'leaf-desktop' || dir === 'Leaf') candidates.add(join(root, 'leaf.db'))
     }
   } catch {
     /* ignore */
@@ -84,15 +91,61 @@ export function findFrondLegacyCandidates(): string[] {
 const ENC_PREFIX = 'enc:'
 
 function readLegacyKey(sourceDir: string): Buffer | null {
-  const keyPath = join(sourceDir, '.frond-key')
-  if (!existsSync(keyPath)) return null
+  for (const name of ['.frond-key', '.leaf-key']) {
+    const keyPath = join(sourceDir, name)
+    if (!existsSync(keyPath)) continue
+    try {
+      const hex = readFileSync(keyPath, 'utf8').trim()
+      if (!/^[0-9a-fA-F]{64}$/.test(hex)) continue
+      return Buffer.from(hex, 'hex')
+    } catch {
+      /* try next */
+    }
+  }
+  return null
+}
+
+function readJsonFileSafe(path: string): unknown {
   try {
-    const hex = readFileSync(keyPath, 'utf8').trim()
-    if (!/^[0-9a-fA-F]{64}$/.test(hex)) return null
-    return Buffer.from(hex, 'hex')
+    return JSON.parse(readFileSync(path, 'utf8')) as unknown
   } catch {
     return null
   }
+}
+
+/** 读取旧 Frond 启动器插件索引里的启停状态与来源（容错） */
+function readLegacyPluginState(legacyRoot: string): Map<string, { enabled: boolean }> {
+  const states = new Map<string, { enabled: boolean }>()
+  const raw = readJsonFileSafe(join(legacyRoot, 'installed.json'))
+  if (!Array.isArray(raw)) return states
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const id = (item as { id?: unknown }).id
+    if (typeof id !== 'string' || !id) continue
+    states.set(id, { enabled: (item as { enabled?: unknown }).enabled !== false })
+  }
+  return states
+}
+
+/** 读取随包内置插件 id → version（失败时返回空 Map，不阻塞导入） */
+function readBundledPluginVersions(): Map<string, string> {
+  const map = new Map<string, string>()
+  try {
+    const root = pluginRegistryService.resolveBundledRoot()
+    if (!root || !existsSync(root)) return map
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+      const manifest = readJsonFileSafe(join(root, entry.name, 'plugin.json')) as
+        | { id?: unknown; version?: unknown }
+        | null
+      if (typeof manifest?.id === 'string') {
+        map.set(manifest.id, typeof manifest.version === 'string' ? manifest.version : '')
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return map
 }
 
 function decryptLegacyClipboardText(value: string, legacyKey: Buffer | null): string {
@@ -160,6 +213,16 @@ export class FrondImportService {
    */
   run(options: FrondImportOptions = {}): FrondImportReport {
     const startedAt = Date.now()
+    const dryRun = options.dryRun === true
+    const conflictPolicy: FrondImportConflictPolicy =
+      options.conflictPolicy === 'overwrite' ? 'overwrite' : 'skip'
+    const emit = (progress: FrondImportProgress): void => {
+      try {
+        options.onProgress?.(progress)
+      } catch {
+        /* 进度回调失败不影响导入 */
+      }
+    }
     let sourcePath = options.sourcePath?.trim()
     if (!sourcePath) {
       const candidates = findFrondLegacyCandidates()
@@ -183,18 +246,28 @@ export class FrondImportService {
     const target = appDatabase.handle
     const targetPath = appDatabase.resolvePath()
 
-    // 导入前强制快照（即使后续事务回滚，也有一份可人工恢复的副本）
+    // 导入前强制快照（仅真实导入；写库失败会由事务整体回滚，快照用于人工恢复）
     let backupPath: string | undefined
-    try {
-      const result = backupDatabase({
-        dbPath: targetPath,
-        userDataDir: app.getPath('userData'),
-        force: true,
-        label: 'pre-frond-import'
-      })
-      if (result.created) backupPath = result.path
-    } catch (error) {
-      log.warn('frond-import', 'pre-import backup failed', error)
+    if (!dryRun) {
+      emit({ phase: 'backup', message: '正在备份当前应用域数据库…' })
+      try {
+        const result = backupDatabase({
+          dbPath: targetPath,
+          userDataDir: app.getPath('userData'),
+          force: true,
+          label: 'pre-frond-import'
+        })
+        if (!result.created) {
+          throw new Error('备份未创建')
+        }
+        backupPath = result.path
+      } catch (error) {
+        log.warn('frond-import', 'pre-import backup failed', error)
+        throw new FrondImportError(
+          `导入前备份当前应用域数据库失败，已中止导入：${(error as Error).message}`,
+          'backup_failed'
+        )
+      }
     }
 
     let legacy: Database.Database
@@ -217,7 +290,8 @@ export class FrondImportService {
       let prefImported = 0
 
       const doImport = (): void => {
-        // 偏好：只补缺
+        // 偏好：skip=只补缺；overwrite=以旧库为准覆盖同名 key
+        emit({ phase: 'preferences', message: '正在导入应用偏好…' })
         const prefSource = 'pref_preferences'
         if (tableExists(legacy, prefSource)) {
           const targetKeys = new Set(
@@ -229,11 +303,13 @@ export class FrondImportService {
             .prepare(`SELECT key, value, updated_at FROM ${quoteIdent(prefSource)}`)
             .all() as Array<{ key: string; value: string; updated_at?: number }>
           const ins = target.prepare(
-            `INSERT OR IGNORE INTO app_pref_preferences (key, value, updated_at) VALUES (?, ?, ?)`
+            conflictPolicy === 'overwrite'
+              ? `INSERT OR REPLACE INTO app_pref_preferences (key, value, updated_at) VALUES (?, ?, ?)`
+              : `INSERT OR IGNORE INTO app_pref_preferences (key, value, updated_at) VALUES (?, ?, ?)`
           )
           for (const row of rows) {
             if (typeof row.key !== 'string' || typeof row.value !== 'string') continue
-            if (targetKeys.has(row.key)) continue
+            if (conflictPolicy === 'skip' && targetKeys.has(row.key)) continue
             ins.run(
               row.key,
               row.value,
@@ -243,7 +319,14 @@ export class FrondImportService {
           }
         }
 
-        for (const mapping of TABLE_MAPPINGS) {
+        for (let index = 0; index < TABLE_MAPPINGS.length; index += 1) {
+          const mapping = TABLE_MAPPINGS[index]!
+          emit({
+            phase: 'tables',
+            message: `正在导入 ${mapping.source} → ${mapping.target}`,
+            current: index,
+            total: TABLE_MAPPINGS.length
+          })
           if (!tableExists(legacy, mapping.source)) {
             tables.push({
               sourceTable: mapping.source,
@@ -256,7 +339,7 @@ export class FrondImportService {
           }
           const total = countRows(legacy, mapping.source)
           const existing = countRows(target, mapping.target)
-          if (existing > 0) {
+          if (existing > 0 && conflictPolicy === 'skip') {
             tables.push({
               sourceTable: mapping.source,
               targetTable: mapping.target,
@@ -294,7 +377,11 @@ export class FrondImportService {
           const colSql = cols.map(quoteIdent).join(', ')
           const placeholders = cols.map(() => '?').join(', ')
           const selectSql = `SELECT ${colSql} FROM ${quoteIdent(mapping.source)}`
-          const insertSql = `INSERT OR IGNORE INTO ${quoteIdent(mapping.target)} (${colSql}) VALUES (${placeholders})`
+          // overwrite 使用 INSERT OR REPLACE 只覆盖主键相同的记录，保留 Leaf 新建的非冲突数据
+          const insertSql =
+            conflictPolicy === 'overwrite'
+              ? `INSERT OR REPLACE INTO ${quoteIdent(mapping.target)} (${colSql}) VALUES (${placeholders})`
+              : `INSERT OR IGNORE INTO ${quoteIdent(mapping.target)} (${colSql}) VALUES (${placeholders})`
           const readStmt = legacy.prepare(selectSql)
           const writeStmt = target.prepare(insertSql)
           let imported = 0
@@ -354,7 +441,8 @@ export class FrondImportService {
 
       for (const t of tables) summary.totalRows += t.imported
 
-      // ── 剪贴板历史文件迁移（源库同目录 clipboard-history/index.json + .frond-key）──
+      // ── 剪贴板历史文件迁移（源库同目录 clipboard-history/index.json + .frond-key / .leaf-key）──
+      emit({ phase: 'clipboard', message: '正在迁移剪贴板历史…' })
       let clipboardEntries = 0
       const warnings: string[] = []
       try {
@@ -402,14 +490,95 @@ export class FrondImportService {
         warnings.push(`剪贴板历史迁移失败：${(error as Error).message}`)
       }
 
+      // ── 旧启动器插件目录迁移（源库同目录 launcher-plugins/）──
+      emit({ phase: 'plugins', message: '正在迁移启动器插件…' })
+      let pluginsMigrated = 0
+      let pluginsSkipped = 0
+      const legacyPluginsRoot = join(dirname(sourcePath), 'launcher-plugins')
+      if (existsSync(legacyPluginsRoot)) {
+        const legacyStates = readLegacyPluginState(legacyPluginsRoot)
+        const builtinVersions = readBundledPluginVersions()
+        let currentRoot = ''
+        try {
+          if (!dryRun) pluginRegistryService.list(true)
+          currentRoot = pluginRegistryService.resolveRoot()
+        } catch (error) {
+          warnings.push(`启动器插件目录初始化失败：${(error as Error).message}`)
+        }
+        if (currentRoot) {
+          let entries: string[] = []
+          try {
+            entries = readdirSync(legacyPluginsRoot, { withFileTypes: true })
+              .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+              .map((e) => e.name)
+              .sort()
+          } catch (error) {
+            warnings.push(`读取旧启动器插件目录失败：${(error as Error).message}`)
+          }
+          for (const name of entries) {
+            const dir = join(legacyPluginsRoot, name)
+            const manifest = readJsonFileSafe(join(dir, 'plugin.json')) as
+              | { id?: unknown; version?: unknown }
+              | null
+            const id = typeof manifest?.id === 'string' ? manifest.id.trim() : ''
+            if (!id) {
+              warnings.push(`旧插件目录 ${name} 缺少有效 plugin.json，已跳过`)
+              pluginsSkipped += 1
+              continue
+            }
+            // 随包内置插件（同 id 且旧版本不高于随包版本）由内置插件同步负责，不重复导入为本地插件
+            const bundledVersion = builtinVersions.get(id)
+            if (bundledVersion !== undefined) {
+              const legacyVersion = typeof manifest?.version === 'string' ? manifest.version : ''
+              if (!legacyVersion || compareSemver(legacyVersion, bundledVersion) <= 0) {
+                pluginsSkipped += 1
+                continue
+              }
+            }
+            if (dryRun) {
+              if (conflictPolicy === 'skip' && existsSync(join(currentRoot, id))) {
+                pluginsSkipped += 1
+                continue
+              }
+              pluginsMigrated += 1
+              continue
+            }
+            try {
+              const existing = pluginRegistryService.get(id)
+              if (existing && conflictPolicy === 'skip') {
+                pluginsSkipped += 1
+                continue
+              }
+              const res = pluginRegistryService.importFromDir(dir, 'local')
+              if (!res.ok) {
+                warnings.push(`插件 ${id} 迁移失败：${res.error ?? '未知错误'}`)
+                pluginsSkipped += 1
+                continue
+              }
+              pluginsMigrated += 1
+              if (legacyStates.get(id)?.enabled === false) {
+                pluginRegistryService.setEnabled(id, false)
+              }
+            } catch (error) {
+              warnings.push(`插件 ${id} 迁移失败：${(error as Error).message}`)
+              pluginsSkipped += 1
+            }
+          }
+        }
+      }
+
+      emit({ phase: 'done', message: '导入完成' })
       return {
         ok: true,
         sourcePath,
         backupPath,
+        conflictPolicy,
         tables,
         preferences: summary.preferences,
         totalRows: summary.totalRows,
         clipboardEntries,
+        plugins: pluginsMigrated,
+        pluginsSkipped,
         warnings,
         durationMs: Date.now() - startedAt
       }

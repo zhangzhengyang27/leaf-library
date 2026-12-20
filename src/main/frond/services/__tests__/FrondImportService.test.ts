@@ -13,13 +13,15 @@ const userDataDir = vi.hoisted(() => {
 vi.mock('electron', () => ({
   app: {
     isReady: () => true,
+    isPackaged: false,
+    getAppPath: () => userDataDir.value,
     getPath: (name: string) =>
       name === 'userData' || name === 'appData' ? userDataDir.value : userDataDir.value
   }
 }))
 
 vi.mock('../../../db/backup', () => ({
-  backupDatabase: () => ({ created: true, path: 'test-backup.db' }),
+  backupDatabase: vi.fn(() => ({ created: true, path: 'test-backup.db' })),
   restoreDatabaseSnapshot: vi.fn()
 }))
 
@@ -28,8 +30,10 @@ vi.mock('../../../services/LogService', () => ({
 }))
 
 import { appDatabase, setAppDatabasePath, uninstallAppDatabase } from '../../../db/appDatabase'
+import { backupDatabase } from '../../../db/backup'
 import { FrondImportService } from '../FrondImportService'
 import { ClipboardHistoryStore } from '../ClipboardHistoryService'
+import { PluginRegistryService } from '../PluginRegistryService'
 
 function encryptLegacy(key: Buffer, text: string): string {
   const iv = randomBytes(12)
@@ -103,6 +107,8 @@ describe('FrondImportService', () => {
       .prepare('INSERT INTO app_pref_preferences (key, value, updated_at) VALUES (?, ?, ?)')
       .run('app.existing', 'leaf-value', 200)
     sourcePath = createLegacyDb(tempDir)
+    // appDatabase.open 的自动迁移快照也会走 backupDatabase，计数从这里开始
+    vi.mocked(backupDatabase).mockClear()
   })
 
   afterEach(() => {
@@ -111,11 +117,21 @@ describe('FrondImportService', () => {
   })
 
   it('dryRun 只统计不写入', () => {
-    const report = new FrondImportService().run({ sourcePath, dryRun: true })
+    const progress: string[] = []
+    const report = new FrondImportService().run({
+      sourcePath,
+      dryRun: true,
+      onProgress: (p) => progress.push(p.phase)
+    })
     expect(report.ok).toBe(true)
     expect(report.tables.find((t) => t.sourceTable === 'snip_snippets')?.total).toBe(1)
     expect(report.tables.find((t) => t.sourceTable === 'snip_snippets')?.imported).toBe(0)
     expect(report.preferences).toBe(2)
+    expect(report.backupPath).toBeUndefined()
+    expect(vi.mocked(backupDatabase)).not.toHaveBeenCalled()
+    expect(progress).toContain('clipboard')
+    expect(progress).toContain('plugins')
+    expect(progress[progress.length - 1]).toBe('done')
     expect(
       appDatabase.handle.prepare('SELECT COUNT(*) AS n FROM frond_snip_snippets').get()
     ).toEqual({
@@ -216,5 +232,128 @@ describe('FrondImportService', () => {
     // 幂等重跑：同文本不重复导入
     const second = svc.run({ sourcePath })
     expect(second.clipboardEntries).toBe(0)
+  })
+
+  it('overwrite 覆盖同名记录并保留当前库非冲突数据', () => {
+    const svc = new FrondImportService()
+    const first = svc.run({ sourcePath })
+    expect(first.conflictPolicy).toBe('skip')
+    const db = appDatabase.handle
+    db.prepare('UPDATE frond_snip_snippets SET title = ? WHERE id = ?').run('用户改名', 's1')
+    db.prepare(
+      `INSERT INTO frond_notes (id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?)`
+    ).run('n-local', '本地新增', '本地', 3, 4)
+
+    // 修改旧库标题与同名偏好
+    const legacy = new Database(sourcePath)
+    legacy.prepare('UPDATE snip_snippets SET title = ? WHERE id = ?').run('旧库标题', 's1')
+    legacy
+      .prepare('UPDATE pref_preferences SET value = ? WHERE key = ?')
+      .run('legacy-new', 'app.existing')
+    legacy.close()
+
+    const second = svc.run({ sourcePath, conflictPolicy: 'overwrite' })
+    expect(second.ok).toBe(true)
+    expect(second.conflictPolicy).toBe('overwrite')
+    expect(second.tables.find((t) => t.sourceTable === 'snip_snippets')).toMatchObject({
+      total: 1,
+      imported: 1,
+      skipped: 0
+    })
+    expect(db.prepare('SELECT title FROM frond_snip_snippets WHERE id = ?').get('s1')).toEqual({
+      title: '旧库标题'
+    })
+    expect(
+      db.prepare('SELECT value FROM app_pref_preferences WHERE key = ?').get('app.existing')
+    ).toEqual({ value: 'legacy-new' })
+    expect(db.prepare('SELECT title FROM frond_notes WHERE id = ?').get('n-local')).toEqual({
+      title: '本地新增'
+    })
+    expect(db.prepare('SELECT title FROM frond_notes WHERE id = ?').get('n1')).toEqual({
+      title: '笔记一'
+    })
+  })
+
+  it('备份失败时中止导入且不写库', () => {
+    vi.mocked(backupDatabase).mockReturnValueOnce({ created: false, path: '' } as never)
+    const svc = new FrondImportService()
+    expect(() => svc.run({ sourcePath })).toThrow(/备份当前应用域数据库失败/)
+    expect(
+      appDatabase.handle.prepare('SELECT COUNT(*) AS n FROM frond_snip_snippets').get()
+    ).toEqual({ n: 0 })
+  })
+
+  it('迁移旧启动器插件目录：跳过内置、保留停用状态、尊重冲突策略', () => {
+    // 旧 userData 与当前 userData 分属不同目录（真实迁移场景）
+    const legacyDir = join(tempDir, 'legacy-userdata')
+    mkdirSync(legacyDir, { recursive: true })
+    const legacySource = createLegacyDb(legacyDir)
+    const legacyRoot = join(legacyDir, 'launcher-plugins', 'com.probe.legacy')
+    mkdirSync(legacyRoot, { recursive: true })
+    writeFileSync(
+      join(legacyRoot, 'plugin.json'),
+      JSON.stringify({
+        id: 'com.probe.legacy',
+        name: '旧插件',
+        version: '1.0.0',
+        main: 'index.html',
+        commands: [{ code: 'hello', title: 'Hello', mode: 'view' }]
+      })
+    )
+    writeFileSync(join(legacyRoot, 'index.html'), '<!doctype html><html><body>ok</body></html>')
+    // 旧内置插件与当前内置同版本，应跳过（不导入为本地插件）
+    for (const builtinId of ['com.frond.timestamp', 'com.frond.qrcode']) {
+      const builtin = join(legacyDir, 'launcher-plugins', builtinId)
+      mkdirSync(builtin, { recursive: true })
+      writeFileSync(
+        join(builtin, 'plugin.json'),
+        JSON.stringify({ id: builtinId, name: '内置', version: '2.0.0', main: 'index.html' })
+      )
+      writeFileSync(join(builtin, 'index.html'), '<!doctype html>')
+    }
+    writeFileSync(
+      join(legacyDir, 'launcher-plugins', 'installed.json'),
+      JSON.stringify([{ id: 'com.probe.legacy', enabled: false }])
+    )
+
+    const svc = new FrondImportService()
+    const dry = svc.run({ sourcePath: legacySource, dryRun: true })
+    expect(dry.plugins).toBe(1)
+    expect(dry.pluginsSkipped).toBe(2)
+
+    const report = svc.run({ sourcePath: legacySource })
+    expect(report.ok).toBe(true)
+    expect(report.plugins).toBe(1)
+    expect(report.pluginsSkipped).toBe(2)
+
+    const registry = new PluginRegistryService()
+    const plugin = registry.get('com.probe.legacy')
+    expect(plugin).toMatchObject({
+      id: 'com.probe.legacy',
+      enabled: false,
+      version: '1.0.0',
+      installMeta: { origin: 'local' }
+    })
+
+    // 再跑 skip：已安装，跳过
+    const second = svc.run({ sourcePath: legacySource, conflictPolicy: 'skip' })
+    expect(second.plugins).toBe(0)
+    expect(second.pluginsSkipped).toBe(3)
+
+    // 更新旧目录版本后 overwrite：覆盖更新
+    writeFileSync(
+      join(legacyRoot, 'plugin.json'),
+      JSON.stringify({
+        id: 'com.probe.legacy',
+        name: '旧插件',
+        version: '1.1.0',
+        main: 'index.html',
+        commands: [{ code: 'hello', title: 'Hello', mode: 'view' }]
+      })
+    )
+    const third = svc.run({ sourcePath: legacySource, conflictPolicy: 'overwrite' })
+    expect(third.plugins).toBe(1)
+    registry.list(true)
+    expect(registry.get('com.probe.legacy')?.version).toBe('1.1.0')
   })
 })
