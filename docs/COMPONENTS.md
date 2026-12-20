@@ -305,3 +305,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `ScreenshotService` 在 es 截图落盘（`applyEsCapture`）与贴图保存（`applySave` 写文件分支）后调用 `shotIndexService.indexFile`。
   - IPC `frond:shots:{sync,search,latest,stats,open,reveal}`；preload `api.frond.shots`；类型 `src/shared/frond/wire/shots.ts`。
   - 启动器「截图索引」内联页（`LauncherInlinePage.vue`）：进入时先 `sync()` 再按文件名搜索最近 20 张，显示待 OCR 数与扫描目录，点击已索引项用系统默认程序打开。
+
+- **词典与搜索历史**：
+  - `src/main/frond/services/DictionaryService.ts`：`queryDictionary(word)` 请求 `dictionaryapi.dev`（8 秒超时、512KB 响应上限、只保留 word/phonetic/meanings 前 3 条）；`openInDictionary(word)` macOS 走 `dict://`，其它平台打开 Merriam-Webster 页面；单词长度上限 64。
+  - IPC `frond:dictionary:{query,open}`、`frond:searchHistory:{get,add,clear}`（`src/main/frond/ipc/dictionary.ts`）；搜索历史存应用域偏好 `frond.searchHistory`，最多 20 条、忽略大小写去重并提前；preload `api.frond.dictionary` / `api.frond.searchHistory`。
+  - 启动器「词典」内联页（`LauncherInlinePage.vue`）：回车查询，最多显示 12 条释义（点击复制），末尾提供「在词典中打开」。
+  - `LibraryCommandPalette.vue`：打开面板时读取搜索历史；空输入置顶最近 5 条（点击即执行素材搜索）；非空输入首项/次项提供「搜索素材：“原文”」兜底（自然语言搜索指令存在时不重复）；执行搜索写入历史并广播 `leaf:search-text`。

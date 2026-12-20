@@ -9,6 +9,7 @@ import { registerFrondLauncherIpcHandlers } from './launcher'
 import { registerFrondWorkspaceIpcHandlers } from './workspace'
 import { registerFrondPluginIpcHandlers } from './plugins'
 import { registerFrondShotIpcHandlers } from './shots'
+import { registerFrondDictionaryAndHistoryIpcHandlers } from './dictionary'
 import { registerMcpIpc } from '../services/mcp/store'
 
 export function registerFrondIpcHandlers(): void {
@@ -19,6 +20,7 @@ export function registerFrondIpcHandlers(): void {
   registerFrondWorkspaceIpcHandlers()
   registerFrondPluginIpcHandlers()
   registerFrondShotIpcHandlers()
+  registerFrondDictionaryAndHistoryIpcHandlers()
   registerMcpIpc()
 }
 

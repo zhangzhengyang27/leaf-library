@@ -1,3 +1,4 @@
+import type { DictionaryDefinition } from '@shared/frond/wire/dictionary'
 import type { ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 import type {
   Folder,
@@ -269,6 +270,15 @@ export interface FrondAPI {
       stats: () => Promise<ShotIndexSummary>
       open: (path: string) => Promise<boolean>
       reveal: (path: string) => Promise<boolean>
+    }
+    dictionary: {
+      query: (word: string) => Promise<DictionaryDefinition[]>
+      open: (word: string) => Promise<boolean>
+    }
+    searchHistory: {
+      get: () => Promise<string[]>
+      add: (query: string) => Promise<string[]>
+      clear: () => Promise<boolean>
     }
     plugins: {
       list: () => Promise<FrondPluginListResult>

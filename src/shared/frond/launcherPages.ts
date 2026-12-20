@@ -67,7 +67,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   { id: 'kill-process', title: '进程管理', hint: '按资源占用结束进程', phase: 'phase3' },
   { id: 'menu-bar', title: '菜单栏搜索', hint: '查找应用菜单项', phase: 'phase3' },
   { id: 'trash', title: '回收站', hint: '系统回收站与恢复', phase: 'phase3' },
-  { id: 'dictionary', title: '词典', hint: '本地/在线释义查询', phase: 'phase3' },
+  { id: 'dictionary', title: '词典', hint: '英文单词在线释义查询', phase: 'ready' },
   { id: 'emoji', title: 'Emoji 选择', hint: '搜索并复制 Emoji', phase: 'ready' },
   { id: 'system-info', title: '系统信息', hint: '平台、应用域数据库与运行信息', phase: 'ready' },
   {

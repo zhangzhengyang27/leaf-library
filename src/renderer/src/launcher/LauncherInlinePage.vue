@@ -342,6 +342,50 @@ async function load(): Promise<void> {
         }))
         break
       }
+      case 'dictionary': {
+        const word = queryTerm.value.trim()
+        if (!word) {
+          info.value = '输入英文单词后按回车，查询免费在线词典（dictionaryapi.dev）；点击释义可复制'
+          lines.value = []
+          break
+        }
+        info.value = `正在查询 “${word}”…`
+        const defs = await api.dictionary.query(word)
+        if (defs.length === 0) {
+          info.value = `没有找到 “${word}” 的释义，请检查拼写或稍后重试`
+          lines.value = []
+          break
+        }
+        info.value = `${defs[0]?.word ?? word}${defs[0]?.phonetic ? ` ${defs[0].phonetic}` : ''} · 共 ${defs.length} 条词条`
+        const rows: Array<{ id: string; title: string; subtitle?: string; action?: () => void }> = []
+        let n = 0
+        for (const d of defs) {
+          for (const m of d.meanings ?? []) {
+            for (const def of m.definitions ?? []) {
+              const text = def.definition.trim()
+              if (!text) continue
+              n += 1
+              rows.push({
+                id: `def-${n}`,
+                title: text,
+                subtitle: `${m.partOfSpeech ?? '释义'}${def.example ? ` · 例：${def.example}` : ''}`,
+                action: () => copyText(text, '已复制释义')
+              })
+              if (n >= 12) break
+            }
+            if (n >= 12) break
+          }
+          if (n >= 12) break
+        }
+        rows.push({
+          id: 'open-dictionary',
+          title: `在词典中打开 “${word}”`,
+          subtitle: '在系统词典或在线词典页面中打开',
+          action: () => void api.dictionary.open(word)
+        })
+        lines.value = rows
+        break
+      }
       default:
         break
     }
@@ -390,6 +434,7 @@ onMounted(() => void load())
         page.id === 'clipboard' ||
         page.id === 'files' ||
         page.id === 'shots' ||
+        page.id === 'dictionary' ||
         page.id === 'mcp-call' ||
         page.id === 'emoji' ||
         page.id === 'quicklink'
@@ -406,13 +451,18 @@ onMounted(() => void load())
               ? '按文件名搜索已索引文件…'
               : page.id === 'shots'
                 ? '按文件名搜索截图索引（OCR 文本接入后可按内容搜索）…'
+                : page.id === 'dictionary'
+                  ? '输入英文单词后回车查询…'
               : page.id === 'emoji'
                 ? '搜索 Emoji（如 笑 / heart / check）…'
                 : page.id === 'quicklink'
                   ? '输入关键词，点击下方链接即打开…'
                   : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
         "
-        @keyup.enter="(page.id === 'clipboard' || page.id === 'files' || page.id === 'shots') && load()"
+        @keyup.enter="
+          (page.id === 'clipboard' || page.id === 'files' || page.id === 'shots' || page.id === 'dictionary') &&
+            load()
+        "
       />
     </div>
 

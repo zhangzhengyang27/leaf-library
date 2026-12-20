@@ -876,6 +876,15 @@ const api: API = {
     open: (path) => ipcRenderer.invoke('frond:shots:open', path),
     reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path)
   },
+  dictionary: {
+    query: (word) => ipcRenderer.invoke('frond:dictionary:query', word),
+    open: (word) => ipcRenderer.invoke('frond:dictionary:open', word)
+  },
+  searchHistory: {
+    get: () => ipcRenderer.invoke('frond:searchHistory:get'),
+    add: (query) => ipcRenderer.invoke('frond:searchHistory:add', query),
+    clear: () => ipcRenderer.invoke('frond:searchHistory:clear')
+  },
   plugins: {
     list: () => ipcRenderer.invoke('frond:plugins:list'),
     setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),

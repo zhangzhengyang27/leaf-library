@@ -30,6 +30,45 @@ let escScope: symbol | null = null
 const query = ref('')
 const inputRef = ref<HTMLInputElement | null>(null)
 const activeIdx = ref(0)
+const searchHistory = ref<string[]>([])
+
+function refreshSearchHistory(): void {
+  const historyApi = window.api?.frond?.searchHistory
+  if (!historyApi) return
+  void historyApi
+    .get()
+    .then((list) => {
+      searchHistory.value = list
+    })
+    .catch(() => {
+      searchHistory.value = []
+    })
+}
+
+/** 搜索历史 + 写入（fire-and-forget，不阻塞跳转） */
+function recordSearch(term: string): void {
+  const q = term.trim()
+  if (!q) return
+  const historyApi = window.api?.frond?.searchHistory
+  if (!historyApi) return
+  void historyApi
+    .add(q)
+    .then((list) => {
+      searchHistory.value = list
+    })
+    .catch(() => {
+      /* 忽略历史记录失败 */
+    })
+}
+
+function runSearch(term: string): void {
+  recordSearch(term)
+  goView('all', '全部')
+  window.setTimeout(
+    () => window.dispatchEvent(new CustomEvent('leaf:search-text', { detail: term })),
+    30
+  )
+}
 
 interface Cmd {
   id: string
@@ -236,7 +275,15 @@ const commands = computed<Cmd[]>(() => {
     { id: 'go-about', title: '打开：关于', run: () => router.push('/about') }
   ]
   const q = query.value.trim().toLowerCase()
-  if (!q) return list
+  if (!q) {
+    const recent: Cmd[] = searchHistory.value.slice(0, 5).map((term, i) => ({
+      id: `search-history-${i}`,
+      title: `搜索：${term}`,
+      hint: '最近搜索',
+      run: () => runSearch(term)
+    }))
+    return [...recent, ...list]
+  }
   return list.filter((c) => c.title.toLowerCase().includes(q))
 })
 
@@ -262,11 +309,7 @@ function setLayout(layout: 'grid' | 'waterfall' | 'list' | 'auto'): void {
 /** E-19：自然语言只做“一条指令”，搜索走搜索框，写动作走既有确认入口 */
 function runNl(cmd: NlCommand): void {
   if (cmd.kind === 'search') {
-    goView('all', '全部')
-    window.setTimeout(
-      () => window.dispatchEvent(new CustomEvent('leaf:search-text', { detail: cmd.text })),
-      30
-    )
+    runSearch(cmd.text)
     return
   }
   if (cmd.kind !== 'action') return
@@ -293,7 +336,13 @@ const filtered = computed<Cmd[]>(() => {
   if (!raw) return commands.value
   const base = commands.value.filter((c) => c.title.toLowerCase().includes(raw.toLowerCase()))
   const nl = parseNlCommand(raw)
-  if (nl.kind === 'unknown') return base
+  const searchCmd: Cmd = {
+    id: 'search-query',
+    title: `搜索素材：“${raw}”`,
+    hint: '回车搜索',
+    run: () => runSearch(raw)
+  }
+  if (nl.kind === 'unknown') return [searchCmd, ...base]
   return [
     {
       id: 'nl-command',
@@ -301,6 +350,7 @@ const filtered = computed<Cmd[]>(() => {
       hint: '自然语言 · 回车执行',
       run: () => runNl(nl)
     },
+    ...(nl.kind === 'search' ? [] : [searchCmd]),
     ...base
   ]
 })
@@ -356,6 +406,7 @@ watch(
       escScope = pushEscScope()
       query.value = ''
       activeIdx.value = 0
+      refreshSearchHistory()
       await nextTick()
       inputRef.value?.focus()
     } else if (escScope) {
