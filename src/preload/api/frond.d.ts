@@ -32,6 +32,10 @@ import type {
   FileIndexHit,
   FileIndexStatus
 } from '@shared/frond/wire/workspace'
+import type {
+  FrondPluginContext,
+  FrondPluginListResult
+} from '@shared/frond/wire/plugins'
 
 export interface FrondAPI {
   frond: {
@@ -219,6 +223,13 @@ export interface FrondAPI {
       clear: () => Promise<FileIndexStatus>
       reveal: (path: string) => Promise<boolean>
       open: (path: string) => Promise<boolean>
+    }
+    plugins: {
+      list: () => Promise<FrondPluginListResult>
+      setEnabled: (id: string, enabled: boolean) => Promise<boolean>
+      open: (id: string, cmd?: string) => Promise<FrondPluginContext | null>
+      close: () => Promise<boolean>
+      active: () => Promise<{ pluginId: string; name: string; cmd: string | null } | null>
     }
   }
 }

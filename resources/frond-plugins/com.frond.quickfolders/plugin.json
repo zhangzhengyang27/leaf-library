@@ -1,0 +1,33 @@
+{
+  "id": "com.frond.quickfolders",
+  "name": "常用目录",
+  "version": "2.0.0",
+  "description": "保存常用文件夹路径，从启动器直接搜索并打开；支持从剪贴板添加目录",
+  "author": "Frond",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "open",
+      "title": "常用目录",
+      "description": "搜索并打开保存的常用目录"
+    },
+    {
+      "code": "add",
+      "title": "添加常用目录",
+      "description": "从剪贴板读取文件夹路径并加入常用目录"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultFolders",
+      "label": "默认目录（逗号分隔）",
+      "type": "text",
+      "default": "~/Desktop,~/Documents,~/Downloads"
+    }
+  ],
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write",
+    "fs.open"
+  ]
+}

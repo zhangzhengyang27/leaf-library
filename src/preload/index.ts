@@ -858,6 +858,13 @@ const api: API = {
     clear: () => ipcRenderer.invoke('frond:files:clear'),
     reveal: (path) => ipcRenderer.invoke('frond:files:reveal', path),
     open: (path) => ipcRenderer.invoke('frond:files:open', path)
+  },
+  plugins: {
+    list: () => ipcRenderer.invoke('frond:plugins:list'),
+    setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),
+    open: (id, cmd) => ipcRenderer.invoke('frond:plugins:open', id, cmd),
+    close: () => ipcRenderer.invoke('frond:plugins:close'),
+    active: () => ipcRenderer.invoke('frond:plugins:active')
   }
   },
   screenshot: {

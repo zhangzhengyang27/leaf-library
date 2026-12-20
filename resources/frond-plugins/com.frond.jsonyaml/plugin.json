@@ -1,0 +1,31 @@
+{
+  "id": "com.frond.jsonyaml",
+  "name": "JSON↔YAML",
+  "version": "2.0.0",
+  "description": "JSON 与 YAML 互转：从剪贴板读取，自动识别格式，支持缩进配置，一键复制结果",
+  "author": "Frond",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "convert",
+      "title": "JSON↔YAML 转换",
+      "description": "JSON 与 YAML 互相转换"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "indent",
+      "label": "YAML 缩进",
+      "type": "select",
+      "default": "2",
+      "options": [
+        "2",
+        "4"
+      ]
+    }
+  ],
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write"
+  ]
+}

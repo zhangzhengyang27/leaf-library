@@ -26,6 +26,14 @@ export default defineConfig({
       alias: {
         '@preload': resolve('src/preload')
       }
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/preload/index.ts'),
+          plugin: resolve('src/preload/plugin.ts')
+        }
+      }
     }
   },
   renderer: {

@@ -1,0 +1,31 @@
+{
+  "id": "com.frond.contextdemo",
+  "name": "上下文动作示例",
+  "version": "1.0.0",
+  "description": "演示声明式 contextActions：选中文本后总结，宿主执行，插件拿不到原文与 Key",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "about",
+      "title": "上下文动作示例",
+      "description": "说明如何在任意应用里选中内容，用 Quick AI 触发本插件声明的动作"
+    }
+  ],
+  "permissions": ["ai.run"],
+  "contextActions": [
+    {
+      "id": "summarize-selection",
+      "title": "总结选中内容",
+      "contexts": ["text", "clipboard", "note"],
+      "prompt": "用三句话总结下面这段内容，先给结论：\n\n{{selection}}",
+      "output": "preview"
+    },
+    {
+      "id": "explain-selection",
+      "title": "解释选中内容",
+      "contexts": ["text", "url"],
+      "prompt": "解释下面内容的含义、关键概念和用途：\n\n{{selection}}",
+      "output": "preview"
+    }
+  ]
+}

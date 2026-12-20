@@ -1,0 +1,24 @@
+{
+  "id": "com.frond.htmlentity",
+  "name": "HTML 实体编解码",
+  "version": "2.0.0",
+  "description": "HTML 实体编码与解码：特殊字符转义/反转义，支持命名实体和数字实体，从剪贴板读取",
+  "author": "Frond",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "encode",
+      "title": "HTML 编码",
+      "description": "将特殊字符编码为 HTML 实体"
+    },
+    {
+      "code": "decode",
+      "title": "HTML 解码",
+      "description": "将 HTML 实体解码为原始字符"
+    }
+  ],
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write"
+  ]
+}

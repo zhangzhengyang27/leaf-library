@@ -12,6 +12,7 @@ export default defineConfig(
       '**/out',
       'scripts/**',
       'extension/**',
+      'resources/**',
       'native/**',
       'src/main/db/migrations/**'
     ]

@@ -99,6 +99,11 @@ extraResources:
     to: plugins
     filter:
       - '**/*'
+  # D-035：Frond 启动器 22 个内置插件（plugin:// 协议读取，独立于素材插件目录）
+  - from: resources/frond-plugins
+    to: frond-plugins
+    filter:
+      - '**/*'
   # 剪藏扩展：Chrome 无法从 asar 内加载未打包扩展，必须落 extraResources（审查 P2-30）
   - from: extension/chrome
     to: extension

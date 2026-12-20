@@ -117,11 +117,27 @@ async function load(): Promise<void> {
         break
       }
       case 'plugins': {
-        lines.value = PLUGINS.map(([id, title]) => ({
-          id,
-          title,
-          subtitle: 'Phase 5 迁移至启动器插件运行时'
+        const result = await api.plugins.list()
+        info.value = `已安装 ${result.plugins.length} 个启动器插件${
+          result.invalid.length > 0 ? ` · ${result.invalid.length} 个清单无效已跳过` : ''
+        } · 根目录 ${result.rootDir}`
+        lines.value = result.plugins.map((p) => ({
+          id: p.id,
+          title: p.name,
+          subtitle: `${p.enabled ? '已启用' : '已停用'} · v${p.version} · ${p.commands.length} 个命令 · ${p.description || p.id}`,
+          action: p.enabled
+            ? () => {
+                void api.plugins.open(p.id, p.commands[0]?.code)
+              }
+            : undefined
         }))
+        if (lines.value.length === 0) {
+          lines.value = PLUGINS.map(([id, title]) => ({
+            id,
+            title,
+            subtitle: '内置插件资源缺失（resources/frond-plugins）'
+          }))
+        }
         break
       }
       case 'clipboard': {
@@ -231,7 +247,8 @@ onMounted(() => void load())
       <button
         v-for="line in lines"
         :key="line.id"
-        class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover"
+        class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+        :disabled="!line.action"
         @click="line.action?.()"
       >
         <span class="min-w-0 flex-1">
@@ -240,7 +257,6 @@ onMounted(() => void load())
             line.subtitle
           }}</span>
         </span>
-        <span v-if="page.id === 'plugins'" class="shrink-0 text-2xs text-fg-muted">规划中</span>
       </button>
     </div>
 

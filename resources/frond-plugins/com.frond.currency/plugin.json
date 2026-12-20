@@ -1,0 +1,65 @@
+{
+  "id": "com.frond.currency",
+  "name": "汇率转换",
+  "version": "2.0.0",
+  "description": "实时汇率转换（React 标杆）：160+ 货币、收藏货币对、24h 离线缓存、货币选择与金额表单",
+  "author": "Frond",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "convert",
+      "title": "汇率转换",
+      "description": "输入金额和货币对，查看实时汇率并复制结果",
+      "arguments": [
+        {
+          "name": "q",
+          "type": "text",
+          "placeholder": "金额与货币对，如 100 usd cny（可空）"
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "baseCurrency",
+      "label": "基准货币",
+      "type": "select",
+      "default": "CNY",
+      "options": [
+        "CNY",
+        "USD",
+        "EUR",
+        "JPY",
+        "GBP",
+        "HKD",
+        "KRW",
+        "AUD",
+        "CAD",
+        "SGD"
+      ]
+    },
+    {
+      "name": "targetCurrency",
+      "label": "目标货币",
+      "type": "select",
+      "default": "USD",
+      "options": [
+        "USD",
+        "CNY",
+        "EUR",
+        "JPY",
+        "GBP",
+        "HKD",
+        "KRW",
+        "AUD",
+        "CAD",
+        "SGD"
+      ]
+    }
+  ],
+  "permissions": [
+    "net",
+    "clipboard.write"
+  ],
+  "api": "react"
+}

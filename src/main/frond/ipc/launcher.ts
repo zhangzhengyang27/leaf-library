@@ -20,6 +20,7 @@ import {
   showShield,
   toggleShield
 } from '../windows/ShieldWindowManager'
+import { disposePluginWindows } from '../windows/PluginWindowManager'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
 import { broadcastFrond, FROND_EVENTS } from './broadcast'
 import { asRecord, optBool, optString } from './sanitize'
@@ -209,6 +210,7 @@ export function initFrondLauncher(): void {
 
 /** 退出清理（will-quit 调用） */
 export function disposeFrondLauncher(): void {
+  disposePluginWindows()
   disposeShield()
   disposeLauncher()
 }

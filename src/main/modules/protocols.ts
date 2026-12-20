@@ -10,6 +10,7 @@ import { getThumbnailService, type ThumbSize } from '../services/ThumbnailServic
 import { getPdfjsDistRoot, PDFJS_RESOURCE_KINDS } from '../utils/pdfjsResources'
 import { isLibraryLocked } from '../services/PhotosLockService'
 import { activeSubdir } from './libraryRegistry'
+import { pluginRegistryService } from '../frond/services/PluginRegistryService'
 
 import { decodeProtocolPath, resolveAssetPath } from '../utils/assetPath'
 
@@ -25,7 +26,9 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'bookmark', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   // pdfres 辅助资源（CJK cmap/标准字体/wasm 解码器）：渲染端 pdfjs 走 fetch 加载，
   // 本地路径会被拦，注册成 privileged 协议后 cMapUrl 直接用 pdfres://<kind>/
-  { scheme: 'pdfres', privileges: { supportFetchAPI: true } }
+  { scheme: 'pdfres', privileges: { supportFetchAPI: true } },
+  // D-035 启动器插件：plugin://<pluginId>/<file>，仅由主进程白名单解析 resources/frond-plugins
+  { scheme: 'plugin', privileges: { standard: true, secure: true, supportFetchAPI: false } }
 ])
 
 /** 响应透传 + CORS 头（插件沙箱跨源读取缩略图/原图用；协议本身仍校验入库素材） */
@@ -319,6 +322,42 @@ export function registerProtocols(): void {
     } catch (err) {
       console.error('Error handling video protocol:', err)
       return new Response('Internal Error', { status: 500 })
+    }
+  })
+
+  // plugin:// 启动器插件资源（仅允许插件目录内文件，防路径穿越）
+  protocol.handle('plugin', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const id = url.hostname
+      const relative = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      const filePath = pluginRegistryService.resolveAsset(id, relative)
+      if (!filePath) return new Response('Not Found', { status: 404 })
+      const ext = (filePath.match(/\.[A-Za-z0-9]+$/)?.[0] ?? '').toLowerCase()
+      const mime: Record<string, string> = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'text/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.woff2': 'font/woff2'
+      }
+      const headers: Record<string, string> = {
+        'Content-Type': mime[ext] ?? 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff'
+      }
+      if (ext === '.html') {
+        headers['Content-Security-Policy'] =
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      }
+      const buf = await fsp.readFile(filePath)
+      return new Response(buf, { status: 200, headers })
+    } catch (err) {
+      console.error('Error in plugin protocol handler:', request.url, err)
+      return new Response('Not Found', { status: 404 })
     }
   })
 
