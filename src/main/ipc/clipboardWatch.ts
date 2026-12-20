@@ -5,9 +5,21 @@
  */
 
 import { clipboardWatcherService } from '../services/ClipboardWatcherService'
+import {
+  CLIPBOARD_HISTORY_ENABLED_KEY,
+  clipboardHistoryService
+} from '../frond/services/ClipboardHistoryService'
+import { frondPreferencesService } from '../frond/services/FrondPreferencesService'
 
 import { safeHandle } from '../ipc/utils'
 export function registerClipboardWatchIpcHandlers(): void {
+  // 复用同一个 1s 轮询器：既服务 Leaf 素材自动导入，也服务 Frond 剪贴板文本历史
+  clipboardWatcherService.setHistorySink({
+    enabled: () => frondPreferencesService.get(CLIPBOARD_HISTORY_ENABLED_KEY) !== '0',
+    record: (text) => {
+      clipboardHistoryService.addText(text)
+    }
+  })
   clipboardWatcherService.init()
 
   safeHandle('clipboardWatch:getEnabled', (): boolean => clipboardWatcherService.isEnabled())

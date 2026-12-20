@@ -42,6 +42,29 @@ function testLauncher(): void {
   void window.api.frond.launcher.show()
 }
 
+// ── 剪贴板历史自动记录 ──
+const captureEnabled = ref(true)
+const captureSaving = ref(false)
+async function loadCaptureEnabled(): Promise<void> {
+  try {
+    captureEnabled.value = await window.api.frond.clipboard.getCaptureEnabled()
+  } catch {
+    captureEnabled.value = false
+  }
+}
+async function setCaptureEnabled(value: boolean): Promise<void> {
+  captureSaving.value = true
+  try {
+    captureEnabled.value = await window.api.frond.clipboard.setCaptureEnabled(value)
+    toast.success(value ? '已开启剪贴板文本自动记录' : '已关闭剪贴板文本自动记录')
+  } catch (error) {
+    toast.error('保存剪贴板设置失败', { description: (error as Error).message })
+    await loadCaptureEnabled()
+  } finally {
+    captureSaving.value = false
+  }
+}
+
 // ── 旧 Frond 数据导入 ──
 const candidates = ref<string[]>([])
 const sourcePath = ref<string>('')
@@ -112,7 +135,7 @@ async function loadAppInfo(): Promise<void> {
 
 let offImportDone: (() => void) | null = null
 onMounted(() => {
-  void Promise.all([loadConfig(), loadCandidates(), loadAppInfo()])
+  void Promise.all([loadConfig(), loadCandidates(), loadAppInfo(), loadCaptureEnabled()])
   offImportDone = window.api.frond.legacyImport.onDone((r) => {
     report.value = r
   })
@@ -171,6 +194,23 @@ onBeforeUnmount(() => {
       <div class="mt-4 flex items-center gap-2 border-t border-line-subtle pt-3">
         <NButton size="small" @click="testLauncher">测试唤起</NButton>
         <span class="text-xs text-fg-muted">快捷键：{{ config.hotkey }}</span>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h3 class="text-sm font-semibold text-fg-primary">剪贴板历史自动记录</h3>
+          <p class="mt-0.5 text-xs text-fg-muted">
+            与素材自动导入共用同一个 1 秒轮询器，仅记录文本/链接（AES 加密、最多 200
+            条、置顶不淘汰）； 关闭后启动器「剪贴板历史」不再捕获新内容。
+          </p>
+        </div>
+        <NSwitch
+          :value="captureEnabled"
+          :loading="captureSaving"
+          @update:value="(v: boolean) => setCaptureEnabled(v)"
+        />
       </div>
     </section>
 

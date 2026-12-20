@@ -50,4 +50,15 @@ describe('ClipboardWatcherService 暂停状态', () => {
     svc.setEnabled(false)
     expect(svc.getState()).toEqual({ enabled: false, paused: true })
   })
+
+  it('注入剪贴板历史接收器后即启动轮询，移除后停止（另一能力关闭时）', () => {
+    const p = prefs()
+    const svc = new ClipboardWatcherService(p, photos)
+    const timerOf = (): unknown => (svc as unknown as { timer: unknown }).timer
+    expect(timerOf()).toBeNull()
+    svc.setHistorySink({ enabled: () => true, record: vi.fn() })
+    expect(timerOf()).not.toBeNull()
+    svc.setHistorySink(null)
+    expect(timerOf()).toBeNull()
+  })
 })

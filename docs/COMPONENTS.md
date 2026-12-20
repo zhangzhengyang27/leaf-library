@@ -293,3 +293,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `ClipboardHistoryStore.importEntries(items)`：按文本去重，保留 `createdAt` 与 `pinned`，统一使用当前密钥加密后按置顶/时间排序落盘。
   - `FrondImportService.run`：导入数据库后读取 `dirname(sourcePath)/clipboard-history/index.json`，使用源目录 `.frond-key`（AES-256-GCM，iv12+tag16）解密 `kind=text|link` 条目；无旧密钥时回退当前 `decryptText`；解密失败/格式异常写入报告 `warnings`，成功条数写入 `clipboardEntries`；试运行仅统计不写入；重复运行因去重返回 0。忽略图片/文件条目与缺失文件。
   - `SettingsFrondTab` 导入结果提示补充剪贴板块数与警告。单测覆盖旧密钥解密、置顶/时间保留、幂等重跑。
+
+- **剪贴板历史自动捕获**：
+  - `ClipboardWatcherService` 新增 `ClipboardHistorySink`（`enabled()` / `record(text)`）与 `setHistorySink()`、`refresh()`；轮询条件改为 `clipboard:watch` 或历史记录任一开启；`tick()` 在前台应用排除检查之后、素材导入之前记录文本（`snap.text` 非空且历史开启时调用 sink），素材路径/图片导入仍要求 `isEnabled()`；关闭素材监听仅在历史也关闭时停表。
+  - `src/main/ipc/clipboardWatch.ts` 在 `init()` 前注入 sink：`enabled` 读应用域偏好 `frond.clipboardHistory.enabled`（默认开启，`'0'` 关闭），`record` 调用 `clipboardHistoryService.addText`。
+  - IPC `frond:clipboard:getCaptureEnabled` / `setCaptureEnabled`（写入偏好并调用 `clipboardWatcherService.refresh()`）；preload `api.frond.clipboard` 同步；设置 › 效率模块新增「剪贴板历史自动记录」开关。
+  - 真机探针：复制文本后 1.8s 内历史出现；关闭开关后新复制不进入；重新开启后恢复捕获且不补录关闭期间内容。

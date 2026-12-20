@@ -38,16 +38,47 @@ const MAX_PATHS = 200
 /** C-09：单张剪贴板图片上限（避免超大截图长期占内存/磁盘） */
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024
 
+export interface ClipboardHistorySink {
+  /** 是否自动把新复制的文本写入剪贴板历史 */
+  enabled: () => boolean
+  record: (text: string) => void
+}
+
 export class ClipboardWatcherService {
   private timer: ReturnType<typeof setInterval> | null = null
   private lastFingerprint = ''
   private frozenUntil = 0
   private ticking = false
+  private historySink: ClipboardHistorySink | null = null
 
   constructor(
     private readonly prefs: Pick<PrefRepository, 'get' | 'set'> = prefRepository,
     private readonly photos: Pick<PhotoDataStore, 'addPhotos'> = photoStore
   ) {}
+
+  /** 注入剪贴板历史接收器（Frond 剪贴板历史）；注入/清空后自动调整轮询状态 */
+  setHistorySink(sink: ClipboardHistorySink | null): void {
+    this.historySink = sink
+    this.refresh()
+  }
+
+  private isHistoryEnabled(): boolean {
+    try {
+      return this.historySink?.enabled() === true
+    } catch {
+      return false
+    }
+  }
+
+  private shouldPoll(): boolean {
+    return this.isEnabled() || this.isHistoryEnabled()
+  }
+
+  /** 按当前开关重建轮询：任一能力（素材自动导入 / 剪贴板历史）开启即运行 */
+  refresh(): void {
+    if (this.shouldPoll()) this.start()
+    else this.stop()
+  }
 
   isEnabled(): boolean {
     return this.prefs.get(PREF_KEY) === '1'
@@ -89,12 +120,12 @@ export class ClipboardWatcherService {
   setEnabled(on: boolean): void {
     this.prefs.set(PREF_KEY, on ? '1' : '0')
     if (on) this.start()
-    else this.stop()
+    else if (!this.isHistoryEnabled()) this.stop()
   }
 
   /** 启动时按偏好恢复 */
   init(): void {
-    if (this.isEnabled()) this.start()
+    if (this.shouldPoll()) this.start()
   }
 
   start(): void {
@@ -190,6 +221,17 @@ export class ClipboardWatcherService {
 
       // C-09：前台应用在排除清单（如密码管理器/聊天工具）时丢弃这次变化
       if (await this.shouldSkipForForeground()) return
+
+      // Frond 剪贴板历史：仅记录文本（含链接），不依赖素材自动导入开关
+      if (snap.text && this.isHistoryEnabled()) {
+        try {
+          this.historySink?.record(snap.text)
+        } catch (err) {
+          console.error('[ClipboardWatcher] history record failed:', err)
+        }
+      }
+      // 素材自动导入未开启时到此为止
+      if (!this.isEnabled()) return
 
       const paths = snap.text ? extractPathsFromText(snap.text, existsSync, MAX_PATHS) : []
       if (paths.length > 0) {

@@ -854,7 +854,10 @@ const api: API = {
     remove: (id) => ipcRenderer.invoke('frond:clipboard:remove', id),
     togglePin: (id) => ipcRenderer.invoke('frond:clipboard:togglePin', id),
     clear: (keepPinned) => ipcRenderer.invoke('frond:clipboard:clear', keepPinned),
-    stats: () => ipcRenderer.invoke('frond:clipboard:stats')
+    stats: () => ipcRenderer.invoke('frond:clipboard:stats'),
+    getCaptureEnabled: () => ipcRenderer.invoke('frond:clipboard:getCaptureEnabled'),
+    setCaptureEnabled: (enabled) =>
+      ipcRenderer.invoke('frond:clipboard:setCaptureEnabled', enabled)
   },
   files: {
     status: () => ipcRenderer.invoke('frond:files:status'),

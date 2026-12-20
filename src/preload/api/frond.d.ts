@@ -249,6 +249,8 @@ export interface FrondAPI {
       togglePin: (id: string) => Promise<ClipboardEntry | null>
       clear: (keepPinned?: boolean) => Promise<number>
       stats: () => Promise<ClipboardStats>
+      getCaptureEnabled: () => Promise<boolean>
+      setCaptureEnabled: (enabled: boolean) => Promise<boolean>
     }
     files: {
       status: () => Promise<FileIndexStatus>

@@ -240,4 +240,6 @@ export class ClipboardHistoryStore {
   }
 }
 
+export const CLIPBOARD_HISTORY_ENABLED_KEY = 'frond.clipboardHistory.enabled'
+
 export const clipboardHistoryService = new ClipboardHistoryStore()

@@ -1,6 +1,11 @@
 import { BrowserWindow, dialog, shell } from 'electron'
 import { safeHandle } from '../../ipc/utils'
-import { clipboardHistoryService } from '../services/ClipboardHistoryService'
+import { clipboardWatcherService } from '../../services/ClipboardWatcherService'
+import {
+  CLIPBOARD_HISTORY_ENABLED_KEY,
+  clipboardHistoryService
+} from '../services/ClipboardHistoryService'
+import { frondPreferencesService } from '../services/FrondPreferencesService'
 import { fileIndexService } from '../services/FileIndexService'
 
 export function registerFrondWorkspaceIpcHandlers(): void {
@@ -24,6 +29,16 @@ export function registerFrondWorkspaceIpcHandlers(): void {
     clipboardHistoryService.clear(keepPinned !== false)
   )
   safeHandle('frond:clipboard:stats', () => clipboardHistoryService.stats())
+  safeHandle(
+    'frond:clipboard:getCaptureEnabled',
+    () => frondPreferencesService.get(CLIPBOARD_HISTORY_ENABLED_KEY) !== '0'
+  )
+  safeHandle('frond:clipboard:setCaptureEnabled', (_e, enabled: unknown) => {
+    const on = enabled === true
+    frondPreferencesService.set(CLIPBOARD_HISTORY_ENABLED_KEY, on ? '1' : '0')
+    clipboardWatcherService.refresh()
+    return on
+  })
 
   // ── 文件索引 ──
   safeHandle('frond:files:status', () => fileIndexService.status())
