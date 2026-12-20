@@ -347,6 +347,8 @@ async function load(): Promise<void> {
           id: `${c.serverId}:${c.tool}`,
           title: `${c.serverLabel} · ${c.tool}`,
           subtitle: `${c.description || '（无描述）'}${
+            c.policy === 'ask' ? ' · 需确认' : ''
+          }${
             c.args.length > 0
               ? ` · 参数：${c.args.map((a) => `${a.name}${a.required ? '*' : ''}`).join(', ')}`
               : ''

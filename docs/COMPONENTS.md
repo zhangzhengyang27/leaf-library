@@ -338,3 +338,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `ShotIndexService.copyLatest()`：取 `frond_shot_index` 最新一行，校验仍在索引中，`nativeImage.createFromPath` 读取并转 PNG，通过 Electron 44 `clipboard.write([new ClipboardItem({'image/png': ...})])` 写入系统剪贴板，返回 `{ok, fileName?, error?}`；IPC `frond:shots:copyLatest`，preload `api.frond.shots.copyLatest()`；类型 `ShotCopyResult`（`src/shared/frond/wire/shots.ts`）。
   - 启动器模块命令新增「复制最近截图」（`cmd:copy-latest-shot`，`LauncherModuleCommand.action = 'copyLatestShot'`），执行后提示并收起；`LibraryCommandPalette.vue` 新增「复制：最近截图」；`LauncherInlinePage.vue` 截图索引页置顶「复制最近截图到剪贴板」动作，搜索占位提示更新为 `name:/text:/date:` 语法。
   - 真机探针 `scripts/_probes/frond-shot-probe.mjs`：临时资源库写入 1×1 PNG → `sync` 索引 1 张；`name:shot` / `date:today` 命中、`text:发票` 不命中；`copyLatest` 返回 `{ok:true,fileName}` 且 Electron 剪贴板读到 1 个条目；启动器搜索「复制最近截图」命中该模块。
+
+- **MCP 工具策略（allow / ask / disable）**：
+  - `src/main/frond/services/mcp/policy.ts`：`resolveMcpToolPolicy(cfg, toolName, annotations?)` 按「显式 tools[tool] > toolPolicy.default > annotations（只读且非破坏性 allow，其余 ask）」解析；`destructiveHint=true` 强制降级为 `ask`（显式 disable 仍禁用）；新增 `mcpPolicy.test.ts`。
+  - `store.ts`：缓存工具时保留 `annotations`（`cacheTools`/`cacheTool` 双向清洗）；`mcpToolCommands()` 过滤 `disable` 工具并在 `McpToolCommand.policy` 标注 `ask/allow`；`runMcpTool()` 在拿到活会话工具后再次解析策略：`disable` 返回失败、`ask` 弹系统模态确认（`BrowserWindow` 父窗，展示服务器·工具与参数 JSON，取消返回「已取消执行」）、`allow` 直接执行。
+  - `SettingsMcpTab.vue`：草稿服务器新增 `policyText` 字段（编辑/回显 `toolPolicy` JSON），保存前校验必须为 JSON 对象，非法时报错阻止保存；说明文案注明默认需确认与破坏性不可绕过。
+  - `LauncherInlinePage.vue`：MCP 工具行副标题在 `policy === 'ask'` 时追加「需确认」。

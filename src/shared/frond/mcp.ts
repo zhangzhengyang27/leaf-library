@@ -10,6 +10,7 @@
  */
 
 export type McpArgType = 'string' | 'number' | 'integer' | 'boolean'
+export type McpToolCommandPolicy = 'allow' | 'ask'
 
 /** 一个可填参数（`toolArgSpecs` 的输出单元） */
 export interface McpToolArg {
@@ -33,4 +34,6 @@ export interface McpToolCommand {
   args: McpToolArg[]
   /** schema 里被丢掉、界面无从填的参数个数（如实说明「另有 N 个参数不支持」） */
   droppedArgs: number
+  /** 生效策略（disable 的工具不会出现在命令表里） */
+  policy?: McpToolCommandPolicy
 }

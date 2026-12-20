@@ -7,12 +7,14 @@
  * 确认闸兜底——配置自上次用户确认（mcp.confirmedServers）后有变动时，连接弹
  * 系统级模态列出差分，拒绝即不启动任何进程（B40，纯逻辑见 mcpConfirm.ts）。
  */
+import { BrowserWindow, dialog } from 'electron'
 import { existsSync, statSync } from 'node:fs'
 import { frondPreferencesService } from '../FrondPreferencesService'
 import { safeHandle } from '../../../ipc/utils'
 import { callToolOnServer, connectServer, serverViews, stopServer, stopAllServers } from './client'
 import { coerceToolArgs, toolArgSpecs, type McpTool } from './protocol'
 import { confirmMcpConfigChange, diffServers, serversHash } from './mcpConfirm'
+import { resolveMcpToolPolicy } from './policy'
 import type { McpCallResult, McpServerView } from './client'
 import type { McpToolArg, McpToolCommand } from '../../../../shared/frond/mcp'
 
@@ -31,6 +33,7 @@ import { log } from '../LogService'
 import type {
   McpOverview,
   McpServerPublic,
+  McpToolAnnotations,
   McpToolPolicy,
   McpToolPolicyConfig
 } from '../../../../shared/frond/wire/mcp'
@@ -395,6 +398,7 @@ interface CachedTool {
   description: string
   args: McpToolArg[]
   droppedArgs: number
+  annotations?: McpToolAnnotations
 }
 type ToolCache = Record<string, { label: string; cachedAt: number; tools: CachedTool[] }>
 
@@ -425,9 +429,24 @@ function readToolCache(): ToolCache {
 }
 
 /** 逐条清洗缓存里的一条工具（缓存是**我们自己**写进去的，但存储层不是可信边界） */
+function sanitizeAnnotations(raw: unknown): McpToolAnnotations | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const a = raw as { readOnlyHint?: unknown; destructiveHint?: unknown }
+  const out: McpToolAnnotations = {}
+  if (a.readOnlyHint === true) out.readOnlyHint = true
+  if (a.destructiveHint === true) out.destructiveHint = true
+  return out.readOnlyHint || out.destructiveHint ? out : undefined
+}
+
 function cacheTool(raw: unknown): CachedTool | null {
   if (!raw || typeof raw !== 'object') return null
-  const t = raw as { name?: unknown; description?: unknown; args?: unknown; droppedArgs?: unknown }
+  const t = raw as {
+    name?: unknown
+    description?: unknown
+    args?: unknown
+    droppedArgs?: unknown
+    annotations?: unknown
+  }
   if (typeof t.name !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(t.name)) return null
   const args = Array.isArray(t.args)
     ? t.args
@@ -457,11 +476,13 @@ function cacheTool(raw: unknown): CachedTool | null {
         .filter((x): x is McpToolArg => !!x)
         .slice(0, 6)
     : []
+  const annotations = sanitizeAnnotations(t.annotations)
   return {
     name: t.name,
     description: typeof t.description === 'string' ? t.description.slice(0, 300) : '',
     args,
-    droppedArgs: typeof t.droppedArgs === 'number' ? Math.max(0, Math.floor(t.droppedArgs)) : 0
+    droppedArgs: typeof t.droppedArgs === 'number' ? Math.max(0, Math.floor(t.droppedArgs)) : 0,
+    ...(annotations ? { annotations } : {})
   }
 }
 
@@ -477,7 +498,14 @@ export function cacheTools(cfg: { id: string; label: string }, tools: McpTool[])
     cachedAt: Date.now(),
     tools: tools.slice(0, 100).map((t) => {
       const { args, dropped } = toolArgSpecs(t.inputSchema)
-      return { name: t.name, description: t.description.slice(0, 300), args, droppedArgs: dropped }
+      const annotations = sanitizeAnnotations(t.annotations)
+      return {
+        name: t.name,
+        description: t.description.slice(0, 300),
+        args,
+        droppedArgs: dropped,
+        ...(annotations ? { annotations } : {})
+      }
     })
   }
   writeToolCache(cache)
@@ -508,6 +536,8 @@ export function mcpToolCommands(): McpToolCommand[] {
     const cfg = enabled.get(id)
     if (!cfg || !cfg.enabled) continue
     for (const t of entry.tools) {
+      const policy = resolveMcpToolPolicy(cfg, t.name, t.annotations)
+      if (policy === 'disable') continue
       if (out.length >= MAX_TOOL_COMMANDS) break
       out.push({
         serverId: id,
@@ -515,7 +545,8 @@ export function mcpToolCommands(): McpToolCommand[] {
         tool: t.name,
         description: t.description,
         args: t.args,
-        droppedArgs: t.droppedArgs
+        droppedArgs: t.droppedArgs,
+        policy
       })
     }
   }
@@ -545,6 +576,24 @@ export async function runMcpTool(
   if (!view || view.status !== 'ready') return fail(view?.error ?? '连接失败')
   const live = view.tools.find((t) => t.name === tool)
   if (!live) return fail(`服务器上没有工具「${tool}」（可能已改名），去 MCP 设置页重连一次`)
+  const policy = resolveMcpToolPolicy(cfg, tool, live.annotations)
+  if (policy === 'disable') return fail(`工具「${tool}」已被策略禁用`)
+  if (policy === 'ask') {
+    const detailArgs = JSON.stringify(args ?? {}, null, 2).slice(0, 600)
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+    const opts = {
+      type: 'question' as const,
+      title: '确认执行 MCP 工具',
+      message: `${cfg.label || cfg.id} · ${tool}`,
+      detail: `参数：\n${detailArgs}\n\n该工具需要人工确认后才会执行（可在 设置 › MCP 工具 调整工具策略）。`,
+      buttons: ['取消', '允许执行'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    }
+    const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)
+    if (res.response !== 1) return fail('已取消执行')
+  }
   return callToolOnServer(id, tool, coerceToolArgs(toolArgSpecs(live.inputSchema).args, args ?? {}))
 }
 
