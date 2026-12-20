@@ -344,3 +344,10 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `store.ts`：缓存工具时保留 `annotations`（`cacheTools`/`cacheTool` 双向清洗）；`mcpToolCommands()` 过滤 `disable` 工具并在 `McpToolCommand.policy` 标注 `ask/allow`；`runMcpTool()` 在拿到活会话工具后再次解析策略：`disable` 返回失败、`ask` 弹系统模态确认（`BrowserWindow` 父窗，展示服务器·工具与参数 JSON，取消返回「已取消执行」）、`allow` 直接执行。
   - `SettingsMcpTab.vue`：草稿服务器新增 `policyText` 字段（编辑/回显 `toolPolicy` JSON），保存前校验必须为 JSON 对象，非法时报错阻止保存；说明文案注明默认需确认与破坏性不可绕过。
   - `LauncherInlinePage.vue`：MCP 工具行副标题在 `policy === 'ask'` 时追加「需确认」。
+
+- **启动器动作/详情面板与快捷链接管理**：
+  - `LauncherActionPanel.vue`：选中结果后 `Tab` 打开，展示主操作（复制片段/打开插件/打开内联页/执行命令）与「查看详情」「复制标题」「复制标识」；`↑↓` 选择、`Enter` 执行、`Esc` 或继续输入返回搜索。
+  - `LauncherDetailPanel.vue`：`Shift+Enter` 或动作面板「查看详情」进入，展示徽标/标题/副标与元数据列表；`Enter` 直接执行、`Esc` 返回结果列表。`LauncherApp.vue` 为命令/内联页/插件/片段/历史行补充 `meta`，片段通过 `snippets.get` 异步加载语言、内容块数、收藏与内容预览。
+  - 搜索历史：空输入按 `↓` 打开最近面板时合并展示最近搜索（最多 5 条，点击回填搜索词）；执行带查询词的结果或兜底跳转时写入 `frond.searchHistory`；即使没有最近片段、只有历史也可展开面板。
+  - `src/shared/frond/quicklinks.ts`：`parseQuickLinks()` 解析并清洗 `frond.quicklinks`，`addQuickLink()` 校验空名称/非 http(s)/同名或重复模板并返回新数组；`__tests__/quicklinks.test.ts` 覆盖 5 个用例。设置 › 效率模块「快捷链接」区块可添加/删除自定义链接，`LauncherInlinePage.vue` 快捷链接页复用同一解析并显示自定义数量。
+  - 真机探针 `scripts/_probes/frond-launcher-actions-probe.mjs`：设置页添加/删除自定义链接后偏好同步；启动器搜索「快捷链接」进入内联页显示「自定义 1 个」，关闭后 `↓` 展开最近面板可见「历史 快捷链接」；搜索「复制最近截图」后 `Tab` 打开动作面板、`↓ Enter` 进入详情面板、`Esc` 返回、`Tab` 两次 `↓` 执行「复制标题」显示提示；截图 `settings-quicklinks.png` / `launcher-quicklink-custom.png` / `launcher-history.png` / `launcher-action-panel.png` / `launcher-detail-panel.png`。

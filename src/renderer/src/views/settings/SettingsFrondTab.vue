@@ -10,6 +10,7 @@ import {
 } from '@shared/frond/launcherCommands'
 import { LAUNCHER_PAGES } from '@shared/frond/launcherPages'
 import type { CommandAliasMap } from '@shared/frond/wire/launcher'
+import { addQuickLink, parseQuickLinks, type QuickLinkItem } from '@shared/frond/quicklinks'
 
 const toast = useToast()
 
@@ -120,6 +121,63 @@ async function removeAlias(commandKey: string, alias: string): Promise<void> {
   }
 }
 
+// ── 启动器快捷链接 ──
+const quicklinks = ref<QuickLinkItem[]>([])
+const quicklinkName = ref('')
+const quicklinkTemplate = ref('')
+const quicklinkSaving = ref(false)
+
+async function loadQuicklinks(): Promise<void> {
+  try {
+    quicklinks.value = parseQuickLinks(await window.api.frond.prefs.get('frond.quicklinks'))
+  } catch {
+    quicklinks.value = []
+  }
+}
+
+async function saveQuicklinks(next: QuickLinkItem[]): Promise<boolean> {
+  quicklinkSaving.value = true
+  try {
+    const ok = await window.api.frond.prefs.set('frond.quicklinks', JSON.stringify(next))
+    if (!ok) {
+      toast.warning('快捷链接未保存')
+      return false
+    }
+    quicklinks.value = next
+    return true
+  } catch (error) {
+    toast.error('保存快捷链接失败', { description: (error as Error).message })
+    return false
+  } finally {
+    quicklinkSaving.value = false
+  }
+}
+
+async function addQuicklink(): Promise<void> {
+  const res = addQuickLink(quicklinks.value, quicklinkName.value, quicklinkTemplate.value)
+  if (!res.ok) {
+    const message =
+      res.reason === 'empty-name'
+        ? '请输入快捷链接名称'
+        : res.reason === 'invalid-template'
+          ? '链接模板需以 http:// 或 https:// 开头'
+          : '已存在同名或相同地址的快捷链接'
+    toast.warning(message)
+    return
+  }
+  const ok = await saveQuicklinks(res.next)
+  if (!ok) return
+  quicklinkName.value = ''
+  quicklinkTemplate.value = ''
+  toast.success('已添加快捷链接')
+}
+
+async function removeQuicklink(index: number): Promise<void> {
+  const next = quicklinks.value.filter((_, i) => i !== index)
+  const ok = await saveQuicklinks(next)
+  if (ok) toast.success('已删除快捷链接')
+}
+
 // ── 剪贴板历史自动记录 ──
 const captureEnabled = ref(true)
 const captureSaving = ref(false)
@@ -218,7 +276,8 @@ onMounted(() => {
     loadCandidates(),
     loadAppInfo(),
     loadCaptureEnabled(),
-    loadAliases()
+    loadAliases(),
+    loadQuicklinks()
   ])
   offImportDone = window.api.frond.legacyImport.onDone((r) => {
     report.value = r
@@ -320,6 +379,55 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <p v-else class="mt-3 text-xs text-fg-muted">还没有别名。</p>
+    </section>
+
+    <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
+      <div class="mb-3">
+        <h3 class="text-sm font-semibold text-fg-primary">快捷链接</h3>
+        <p class="mt-0.5 text-xs text-fg-muted">
+          在启动器「快捷链接」页输入关键词后点击即可打开；模板中使用 {q} 占位关键词（如
+          https://www.baidu.com/s?wd={q}）。内置 6 个搜索模板始终可用，自定义链接追加显示。
+        </p>
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <NInput
+          v-model:value="quicklinkName"
+          class="min-w-0 sm:w-40"
+          size="small"
+          maxlength="30"
+          placeholder="名称（如 淘宝）"
+        />
+        <NInput
+          v-model:value="quicklinkTemplate"
+          class="min-w-0 flex-1"
+          size="small"
+          placeholder="https://example.com/search?q={q}"
+          @keyup.enter="addQuicklink"
+        />
+        <NButton size="small" type="primary" :loading="quicklinkSaving" @click="addQuicklink">
+          添加
+        </NButton>
+      </div>
+      <div v-if="quicklinks.length > 0" class="mt-3 space-y-1.5">
+        <div
+          v-for="(link, index) in quicklinks"
+          :key="`${link.name}:${link.template}`"
+          class="flex items-center gap-2 rounded-lg border border-line-subtle bg-surface-2 px-2.5 py-1.5"
+        >
+          <span class="shrink-0 text-xs font-medium text-fg-primary">{{ link.name }}</span>
+          <span class="min-w-0 flex-1 truncate text-2xs text-fg-muted">{{ link.template }}</span>
+          <NButton
+            size="tiny"
+            quaternary
+            type="error"
+            :disabled="quicklinkSaving"
+            @click="removeQuicklink(index)"
+          >
+            删除
+          </NButton>
+        </div>
+      </div>
+      <p v-else class="mt-3 text-xs text-fg-muted">还没有自定义快捷链接。</p>
     </section>
 
     <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">

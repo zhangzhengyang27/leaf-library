@@ -2,7 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Snippet } from '@shared/frond/wire/data'
 import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
-import { LAUNCHER_PAGES, type LauncherPageDef } from '@shared/frond/launcherPages'
+import {
+  LAUNCHER_PAGES,
+  LAUNCHER_PAGE_LABELS,
+  type LauncherPageDef
+} from '@shared/frond/launcherPages'
 import {
   LAUNCHER_MODULE_COMMANDS,
   launcherPageKey,
@@ -12,6 +16,20 @@ import { buildPluginCommandEntries, type PluginCommandEntry } from '@shared/fron
 import { computeUsageBoosts, rankLauncherItems } from '@shared/frond/launcherRanking'
 import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
 import LauncherInlinePage from './LauncherInlinePage.vue'
+import LauncherActionPanel from './LauncherActionPanel.vue'
+import LauncherDetailPanel from './LauncherDetailPanel.vue'
+
+interface RowMeta {
+  label: string
+  value: string
+}
+
+interface RowAction {
+  id: string
+  label: string
+  hint?: string
+  run: () => void | Promise<void>
+}
 
 interface CommandItem {
   id: string
@@ -27,16 +45,19 @@ interface SearchEntry {
   subtitle: string
   badge: string
   text: string
-  run: () => void
+  run: () => void | Promise<void>
+  meta: RowMeta[]
 }
 
 interface Row {
   key: string
-  kind: 'command' | 'snippet' | 'plugin'
+  kind: 'command' | 'snippet' | 'plugin' | 'history'
   title: string
   subtitle: string
   badge: string
   run: () => void | Promise<void>
+  meta?: RowMeta[]
+  loadDetail?: () => Promise<RowMeta[]>
 }
 
 const inputEl = ref<HTMLInputElement | null>(null)
@@ -47,12 +68,20 @@ const launcherPlugins = ref<InstalledFrondPlugin[]>([])
 const aliases = ref<CommandAliasMap>({})
 const usageBoosts = ref<Record<string, number>>({})
 const recent = ref<Snippet[]>([])
+const recentSearches = ref<string[]>([])
 const copiedTip = ref('')
 const activePage = ref<LauncherPageDef | null>(null)
 const browsingRecent = ref(false)
+const actionRow = ref<Row | null>(null)
+const actionIndex = ref(0)
+const detailRow = ref<Row | null>(null)
+const detailMeta = ref<RowMeta[]>([])
+const detailLoading = ref(false)
+let detailSeq = 0
 let searchSeq = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let hideTimer: ReturnType<typeof setTimeout> | undefined
+let tipTimer: ReturnType<typeof setTimeout> | undefined
 
 const commandMode = computed(() => query.value.trim().startsWith('>'))
 
@@ -64,7 +93,13 @@ const commandEntries = computed<SearchEntry[]>(() => [
     subtitle: c.hint,
     badge: '模块',
     text: `${c.label} ${c.hint} ${c.id} ${c.route ?? ''}`,
-    run: () => openCommand(c)
+    run: () => openCommand(c),
+    meta: [
+      { label: '类型', value: '模块命令' },
+      { label: '命令标识', value: moduleCommandKey(c.id) },
+      { label: '去向', value: c.route ?? (c.action ? `内置动作：${c.action}` : '聚焦主窗口') },
+      { label: '说明', value: c.hint }
+    ]
   })),
   ...LAUNCHER_PAGES.map((p) => ({
     key: launcherPageKey(p.id),
@@ -72,7 +107,13 @@ const commandEntries = computed<SearchEntry[]>(() => [
     subtitle: p.hint,
     badge: p.phase === 'ready' ? '启动器页' : '规划中',
     text: `${p.title} ${p.hint} ${p.id}`,
-    run: () => openInlinePage(p)
+    run: () => openInlinePage(p),
+    meta: [
+      { label: '类型', value: '启动器内联页' },
+      { label: '命令标识', value: launcherPageKey(p.id) },
+      { label: '阶段', value: LAUNCHER_PAGE_LABELS[p.phase] },
+      { label: '说明', value: p.hint }
+    ]
   }))
 ])
 
@@ -88,7 +129,8 @@ function toRow(entry: SearchEntry): Row {
     title: entry.title,
     subtitle: entry.subtitle,
     badge: entry.badge,
-    run: entry.run
+    run: entry.run,
+    meta: entry.meta
   }
 }
 
@@ -117,41 +159,202 @@ function rankPluginRows(term: string, limit = 8): Row[] {
     title: e.title,
     subtitle: e.description ? `${e.pluginName} · ${e.description}` : e.pluginName,
     badge: '插件',
-    run: () => openPluginEntry(e)
+    run: () => openPluginEntry(e),
+    meta: [
+      { label: '类型', value: '启动器插件命令' },
+      { label: '插件', value: e.pluginName },
+      { label: '插件 ID', value: e.pluginId },
+      { label: '命令', value: e.code ?? '打开插件' },
+      { label: '说明', value: e.description || '（无描述）' },
+      { label: '命令标识', value: `plugin:${e.key}` }
+    ]
   }))
+}
+
+function makeSnippetRow(
+  id: string,
+  name: string,
+  language: string,
+  badge: string,
+  key: string
+): Row {
+  const meta: RowMeta[] = [
+    { label: '类型', value: '代码片段' },
+    { label: '标识', value: key },
+    { label: '语言', value: language || '纯文本' }
+  ]
+  return {
+    key,
+    kind: 'snippet',
+    title: name,
+    subtitle: language || '片段',
+    badge,
+    meta,
+    run: () => copySnippet(id),
+    loadDetail: async () => {
+      try {
+        const full = await window.api.frond.snippets.get(id)
+        if (!full) return meta
+        const preview = full.contents[0]?.value?.replace(/\s+/g, ' ').slice(0, 200) ?? '（无内容）'
+        return [
+          { label: '类型', value: '代码片段' },
+          { label: '标识', value: key },
+          { label: '语言', value: full.contents[0]?.language || language || '纯文本' },
+          { label: '内容块', value: `${full.contents.length} 个` },
+          { label: '收藏', value: full.isFavorites ? '是' : '否' },
+          { label: '预览', value: preview }
+        ]
+      } catch {
+        return meta
+      }
+    }
+  }
 }
 
 const rows = computed<Row[]>(() => {
   if (activePage.value) return []
   const q = query.value.trim()
   if (!q) {
-    return recent.value.map((s) => ({
-      key: `recent:${s.id}`,
-      kind: 'snippet' as const,
-      title: s.name,
-      subtitle: s.contents[0]?.label ?? '片段',
-      badge: s.isFavorites ? '收藏' : '最近',
-      run: () => copySnippet(s.id)
+    const snippetRows = recent.value.map((s) =>
+      makeSnippetRow(
+        s.id,
+        s.name,
+        s.contents[0]?.label ?? '',
+        s.isFavorites ? '收藏' : '最近',
+        `recent:${s.id}`
+      )
+    )
+    const historyRows: Row[] = recentSearches.value.slice(0, 5).map((term) => ({
+      key: `history:${term}`,
+      kind: 'history',
+      title: term,
+      subtitle: '最近搜索',
+      badge: '历史',
+      meta: [
+        { label: '类型', value: '最近搜索' },
+        { label: '搜索词', value: term }
+      ],
+      run: () => {
+        query.value = term
+      }
     }))
+    return [...snippetRows, ...historyRows]
   }
   if (commandMode.value) {
     const term = q.slice(1).trim()
     return [...rankCommandRows(term), ...rankPluginRows(term)]
   }
-  const snippetRows: Row[] = searched.value.map((s) => ({
-    key: `snip:${s.id}`,
-    kind: 'snippet' as const,
-    title: s.name,
-    subtitle: s.language,
-    badge: '片段',
-    run: () => copySnippet(s.id)
-  }))
+  const snippetRows: Row[] = searched.value.map((s) =>
+    makeSnippetRow(s.id, s.name, s.language, '片段', `snip:${s.id}`)
+  )
   return [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6)]
 })
 
 const expanded = computed(
-  () => Boolean(activePage.value) || query.value.trim().length > 0 || browsingRecent.value
+  () =>
+    Boolean(activePage.value) ||
+    Boolean(actionRow.value) ||
+    Boolean(detailRow.value) ||
+    query.value.trim().length > 0 ||
+    browsingRecent.value
 )
+
+const actionItems = computed<RowAction[]>(() => {
+  const row = actionRow.value
+  if (!row) return []
+  const primaryLabel =
+    row.kind === 'snippet'
+      ? '复制片段'
+      : row.kind === 'history'
+        ? '填入搜索框'
+        : row.kind === 'plugin'
+          ? '打开插件'
+          : row.badge === '启动器页' || row.badge === '规划中'
+            ? '打开内联页'
+            : '执行命令'
+  return [
+    { id: 'run', label: primaryLabel, hint: '↵', run: () => executeRow(row) },
+    { id: 'detail', label: '查看详情', hint: 'Shift+↵', run: () => openDetail(row) },
+    { id: 'copy-title', label: '复制标题', run: () => copyPlain(row.title, '已复制标题') },
+    { id: 'copy-key', label: '复制标识', run: () => copyPlain(row.key, '已复制标识') }
+  ]
+})
+
+function openActionPanel(row: Row): void {
+  detailRow.value = null
+  actionRow.value = row
+  actionIndex.value = 0
+}
+
+function closeActionPanel(): void {
+  actionRow.value = null
+  focusInput()
+}
+
+function runAction(action: RowAction): void {
+  actionRow.value = null
+  void action.run()
+}
+
+async function openDetail(row: Row): Promise<void> {
+  actionRow.value = null
+  detailRow.value = row
+  detailMeta.value = row.meta ?? []
+  detailLoading.value = Boolean(row.loadDetail)
+  const seq = ++detailSeq
+  if (!row.loadDetail) return
+  try {
+    const loaded = await row.loadDetail()
+    if (seq === detailSeq && detailRow.value === row) detailMeta.value = loaded
+  } finally {
+    if (seq === detailSeq && detailRow.value === row) detailLoading.value = false
+  }
+}
+
+function closeDetail(): void {
+  detailSeq++
+  detailRow.value = null
+  detailLoading.value = false
+  focusInput()
+}
+
+function runDetail(): void {
+  const row = detailRow.value
+  if (!row) return
+  closeDetail()
+  executeRow(row)
+}
+
+async function copyPlain(text: string, tip: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text)
+    copiedTip.value = tip
+    if (tipTimer) clearTimeout(tipTimer)
+    tipTimer = setTimeout(() => {
+      copiedTip.value = ''
+    }, 1400)
+  } catch {
+    copiedTip.value = '复制失败，请重试'
+  }
+}
+
+function rememberCurrentQuery(): void {
+  const raw = query.value.trim()
+  const term = raw.startsWith('>') ? raw.slice(1).trim() : raw
+  if (!term) return
+  void window.api.frond.searchHistory
+    .add(term)
+    .then(loadSearchHistory)
+    .catch(() => undefined)
+}
+
+async function loadSearchHistory(): Promise<void> {
+  try {
+    recentSearches.value = await window.api.frond.searchHistory.get()
+  } catch {
+    recentSearches.value = []
+  }
+}
 
 function closeInlinePage(): void {
   activePage.value = null
@@ -175,6 +378,8 @@ function openRouteFromPage(route: string): void {
 
 watch(query, (value) => {
   activeIndex.value = 0
+  actionRow.value = null
+  if (detailRow.value) closeDetail()
   if (searchTimer) clearTimeout(searchTimer)
   const q = value.trim()
   if (q) browsingRecent.value = false
@@ -199,6 +404,13 @@ watch(
   () => rows.value.length,
   () => {
     if (activeIndex.value >= rows.value.length) activeIndex.value = 0
+  }
+)
+
+watch(
+  () => actionItems.value.length,
+  (len) => {
+    if (actionIndex.value >= len) actionIndex.value = 0
   }
 )
 
@@ -253,7 +465,10 @@ async function refreshUsage(): Promise<void> {
 }
 
 function executeRow(row: Row): void {
-  if (!row.key.startsWith('recent:')) {
+  if (query.value.trim()) rememberCurrentQuery()
+  actionRow.value = null
+  detailRow.value = null
+  if (!row.key.startsWith('recent:') && row.kind !== 'history') {
     void window.api.frond.usage
       .record(row.key)
       .then(() => refreshUsage())
@@ -342,11 +557,63 @@ function submit(): void {
   }
   if (query.value.trim() && !commandMode.value) {
     // 无匹配片段时给一个明确出口：去素材库/主窗口继续搜索
+    rememberCurrentQuery()
     void window.api.frond.launcher.openRoute('/snippets')
   }
 }
 
 function onKeydown(e: KeyboardEvent): void {
+  if (e.isComposing || e.keyCode === 229) return
+  if (detailRow.value) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      closeDetail()
+      return
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      runDetail()
+    }
+    return
+  }
+  if (actionRow.value) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      closeActionPanel()
+      return
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      const len = actionItems.value.length
+      if (len > 0) actionIndex.value = (actionIndex.value + 1) % len
+      return
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      const len = actionItems.value.length
+      if (len > 0) actionIndex.value = (actionIndex.value - 1 + len) % len
+      return
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      const act = actionItems.value[actionIndex.value]
+      if (act) runAction(act)
+      return
+    }
+    if (e.key === 'Backspace' || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+      actionRow.value = null
+      return
+    }
+    return
+  }
+  if (e.key === 'Tab') {
+    const row = rows.value[activeIndex.value]
+    if (row) {
+      e.preventDefault()
+      openActionPanel(row)
+    }
+    return
+  }
   if (e.key === 'Escape') {
     e.preventDefault()
     if (activePage.value) {
@@ -368,7 +635,7 @@ function onKeydown(e: KeyboardEvent): void {
   }
   if (e.key === 'ArrowDown') {
     e.preventDefault()
-    if (!expanded.value && recent.value.length > 0) {
+    if (!expanded.value && (recent.value.length > 0 || recentSearches.value.length > 0)) {
       browsingRecent.value = true
       activeIndex.value = 0
       void window.api.frond.launcher.setExpanded(true)
@@ -385,6 +652,13 @@ function onKeydown(e: KeyboardEvent): void {
   }
   if (e.key === 'Enter') {
     e.preventDefault()
+    if (e.shiftKey) {
+      const row = rows.value[activeIndex.value]
+      if (row) {
+        void openDetail(row)
+        return
+      }
+    }
     submit()
   }
 }
@@ -401,6 +675,7 @@ onMounted(() => {
   void loadRecent()
   void loadPlugins()
   void loadUsageAndAliases()
+  void loadSearchHistory()
   focusInput()
   unsubs.push(
     window.api.frond.launcher.onVisibility((visible) => {
@@ -409,20 +684,27 @@ onMounted(() => {
       copiedTip.value = ''
       activePage.value = null
       browsingRecent.value = false
+      actionRow.value = null
+      detailSeq++
+      detailRow.value = null
+      detailLoading.value = false
       query.value = ''
       activeIndex.value = 0
       void window.api.frond.launcher.setExpanded(false)
       void loadRecent()
       void loadPlugins()
       void loadUsageAndAliases()
+      void loadSearchHistory()
       focusInput()
     })
   )
   unsubs.push(window.api.frond.snippets.onChanged(() => void loadRecent()))
 })
 onBeforeUnmount(() => {
+  detailSeq++
   if (searchTimer) clearTimeout(searchTimer)
   if (hideTimer) clearTimeout(hideTimer)
+  if (tipTimer) clearTimeout(tipTimer)
   for (const off of unsubs) off()
 })
 </script>
@@ -456,10 +738,10 @@ onBeforeUnmount(() => {
       }}</span>
       <template v-else>
         <span v-if="query.trim()" class="shrink-0 text-2xs text-fg-muted">
-          {{ rows.length }} 项 · ↑↓ 选择 · Enter 确认
+          {{ rows.length }} 项 · ↑↓ 选择 · Tab 动作 · Enter 确认
         </span>
         <span v-else class="shrink-0 text-2xs text-fg-muted">
-          最近 {{ recent.length }} 个片段 · ↓ 浏览 · Esc 收起
+          最近 {{ recent.length }} 个片段 / {{ recentSearches.length }} 条搜索 · ↓ 浏览 · Esc 收起
         </span>
       </template>
     </div>
@@ -475,52 +757,75 @@ onBeforeUnmount(() => {
         @close="closeInlinePage"
         @open-route="openRouteFromPage"
       />
-      <div v-else-if="rows.length > 0">
-        <div v-if="!query.trim()" class="px-3 pb-1 pt-1.5 text-2xs text-fg-muted">
-          最近片段 · 点击即复制
-        </div>
-        <button
-          v-for="(row, index) in rows"
-          :key="row.key"
-          class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors"
-          :class="index === activeIndex ? 'bg-brand-500/15' : 'hover:bg-surface-hover'"
-          @mouseenter="activeIndex = index"
-          @click="executeRow(row)"
-        >
-          <span
-            class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium"
-            :class="
-              row.kind === 'snippet'
-                ? 'bg-surface-2 text-fg-secondary'
-                : 'bg-brand-500/15 text-brand-600'
-            "
-          >
-            {{ row.badge }}
-          </span>
-          <span class="min-w-0 flex-1 truncate text-sm font-medium text-fg-primary">{{
-            row.title
-          }}</span>
-          <span class="max-w-[42%] shrink-0 truncate text-xs text-fg-muted">{{
-            row.subtitle
-          }}</span>
-        </button>
-      </div>
-      <div v-else class="px-4 py-8 text-center">
-        <p class="text-sm text-fg-secondary">
-          {{
-            commandMode
-              ? '没有匹配的模块或插件命令'
-              : `没有找到匹配「${query.trim()}」的片段或插件命令`
-          }}
-        </p>
-        <p class="mt-1 text-xs text-fg-muted">
-          {{
-            commandMode
-              ? '试试 > 代码片段 / > 设置 / > 番茄钟'
-              : '按 Enter 打开代码片段管理页，或换个关键词'
-          }}
-        </p>
-      </div>
+      <template v-else>
+        <LauncherDetailPanel
+          v-if="detailRow"
+          :badge="detailRow.badge"
+          :title="detailRow.title"
+          :subtitle="detailRow.subtitle"
+          :meta="detailMeta"
+          :loading="detailLoading"
+          @close="closeDetail"
+          @run="runDetail"
+        />
+        <template v-else>
+          <LauncherActionPanel
+            v-if="actionRow"
+            :title="actionRow.title"
+            :actions="actionItems"
+            :action-index="actionIndex"
+            @update:action-index="actionIndex = $event"
+            @close="closeActionPanel"
+            @run="runAction"
+          />
+          <div v-if="rows.length > 0">
+            <div v-if="!query.trim()" class="px-3 pb-1 pt-1.5 text-2xs text-fg-muted">
+              最近片段与搜索 · 点击即复制 / 重新搜索
+            </div>
+            <button
+              v-for="(row, index) in rows"
+              :key="row.key"
+              class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors"
+              :class="index === activeIndex ? 'bg-brand-500/15' : 'hover:bg-surface-hover'"
+              @mouseenter="activeIndex = index"
+              @click="executeRow(row)"
+            >
+              <span
+                class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium"
+                :class="
+                  row.kind === 'snippet' || row.kind === 'history'
+                    ? 'bg-surface-2 text-fg-secondary'
+                    : 'bg-brand-500/15 text-brand-600'
+                "
+              >
+                {{ row.badge }}
+              </span>
+              <span class="min-w-0 flex-1 truncate text-sm font-medium text-fg-primary">{{
+                row.title
+              }}</span>
+              <span class="max-w-[42%] shrink-0 truncate text-xs text-fg-muted">{{
+                row.subtitle
+              }}</span>
+            </button>
+          </div>
+          <div v-else class="px-4 py-8 text-center">
+            <p class="text-sm text-fg-secondary">
+              {{
+                commandMode
+                  ? '没有匹配的模块或插件命令'
+                  : `没有找到匹配「${query.trim()}」的片段或插件命令`
+              }}
+            </p>
+            <p class="mt-1 text-xs text-fg-muted">
+              {{
+                commandMode
+                  ? '试试 > 代码片段 / > 设置 / > 番茄钟'
+                  : '按 Enter 打开代码片段管理页，或换个关键词'
+              }}
+            </p>
+          </div>
+        </template>
+      </template>
     </div>
   </div>
 </template>

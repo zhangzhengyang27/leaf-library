@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import type { LauncherPageDef } from '@shared/frond/launcherPages'
 import { LAUNCHER_PAGE_LABELS } from '@shared/frond/launcherPages'
 import { EMOJI_LIST } from '@shared/frond/emojiData'
+import { parseQuickLinks } from '@shared/frond/quicklinks'
 
 const props = defineProps<{ page: LauncherPageDef }>()
 const emit = defineEmits<{ close: []; openRoute: [route: string] }>()
@@ -297,26 +298,14 @@ async function load(): Promise<void> {
         const defaults = DEFAULT_QUICKLINKS.map((q, i) => ({ id: `default-${i}`, ...q }))
         let custom: Array<{ id: string; name: string; template: string }> = []
         try {
-          const raw = await api.prefs.get('frond.quicklinks')
-          const parsed: unknown = raw ? JSON.parse(raw) : []
-          if (Array.isArray(parsed)) {
-            custom = parsed
-              .filter(
-                (item): item is { name: string; template: string } =>
-                  typeof item === 'object' &&
-                  item !== null &&
-                  typeof (item as { name?: unknown }).name === 'string' &&
-                  typeof (item as { template?: unknown }).template === 'string' &&
-                  /^https?:\/\//.test((item as { template: string }).template)
-              )
-              .map((item, i) => ({ id: `custom-${i}`, ...item }))
-          }
+          const parsed = parseQuickLinks(await api.prefs.get('frond.quicklinks'))
+          custom = parsed.map((item, i) => ({ id: `custom-${i}`, ...item }))
         } catch {
           custom = []
         }
         const links = [...defaults, ...custom]
         info.value =
-          '输入关键词后点击链接，在系统默认浏览器打开；自定义可在偏好设置写入 frond.quicklinks（JSON 数组 name/template）'
+          `共 ${links.length} 个链接（自定义 ${custom.length} 个）：输入关键词后点击在系统浏览器打开；自定义可在偏好设置「效率模块 › 快捷链接」管理`
         lines.value = links.map((link) => ({
           id: link.id,
           title: link.name,
