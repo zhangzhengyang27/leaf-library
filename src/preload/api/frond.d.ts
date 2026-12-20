@@ -1,3 +1,4 @@
+import type { ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 import type {
   Folder,
   FolderWithChildren,
@@ -260,6 +261,14 @@ export interface FrondAPI {
       clear: () => Promise<FileIndexStatus>
       reveal: (path: string) => Promise<boolean>
       open: (path: string) => Promise<boolean>
+    }
+    shots: {
+      sync: () => Promise<ShotIndexSummary>
+      search: (query: string, limit?: number) => Promise<ShotIndexEntry[]>
+      latest: () => Promise<ShotIndexEntry | null>
+      stats: () => Promise<ShotIndexSummary>
+      open: (path: string) => Promise<boolean>
+      reveal: (path: string) => Promise<boolean>
     }
     plugins: {
       list: () => Promise<FrondPluginListResult>

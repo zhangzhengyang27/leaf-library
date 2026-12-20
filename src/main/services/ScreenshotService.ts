@@ -21,6 +21,7 @@ import { getAssetProcessingRef } from './assetProcessingRef'
 import { NotificationService } from './NotificationService'
 import { closePinWindow, getPinPayload } from '../modules/screenshotWindows'
 import { getActiveLibrary } from '../modules/libraryRegistry'
+import { shotIndexService } from '../frond/services/ShotIndexService'
 import { screenshotFileName, uniqueFilePath } from '../utils/screenshotFile'
 import { summarizeDisplays } from '../utils/displayLayout'
 import type {
@@ -177,6 +178,7 @@ class ScreenshotService {
       mkdirSync(dir, { recursive: true })
       const filePath = uniqueFilePath(dir, screenshotFileName(), '.png')
       writeFileSync(filePath, buffer)
+      shotIndexService.indexFile(filePath, buffer.length)
 
       await clipboard.write([
         new ClipboardItem({
@@ -242,6 +244,7 @@ class ScreenshotService {
       mkdirSync(dir, { recursive: true })
       filePath = uniqueFilePath(dir, screenshotFileName(), '.png')
       writeFileSync(filePath, decoded.buffer)
+      shotIndexService.indexFile(filePath, decoded.buffer.length)
     }
     if (req.actions.clipboard) {
       await clipboard.write([

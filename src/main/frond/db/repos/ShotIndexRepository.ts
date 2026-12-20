@@ -154,6 +154,13 @@ export class ShotIndexRepository {
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM frond_shot_index').get() as { n: number }
     return Number(row.n)
   }
+
+  hasPath(filePath: string): boolean {
+    const row = this.db
+      .prepare('SELECT 1 AS x FROM frond_shot_index WHERE file_path = ?')
+      .get(filePath) as { x: number } | undefined
+    return !!row
+  }
 }
 
 export const shotIndexRepository = new ShotIndexRepository()

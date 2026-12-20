@@ -868,6 +868,14 @@ const api: API = {
     reveal: (path) => ipcRenderer.invoke('frond:files:reveal', path),
     open: (path) => ipcRenderer.invoke('frond:files:open', path)
   },
+  shots: {
+    sync: () => ipcRenderer.invoke('frond:shots:sync'),
+    search: (query, limit) => ipcRenderer.invoke('frond:shots:search', query, limit),
+    latest: () => ipcRenderer.invoke('frond:shots:latest'),
+    stats: () => ipcRenderer.invoke('frond:shots:stats'),
+    open: (path) => ipcRenderer.invoke('frond:shots:open', path),
+    reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path)
+  },
   plugins: {
     list: () => ipcRenderer.invoke('frond:plugins:list'),
     setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),

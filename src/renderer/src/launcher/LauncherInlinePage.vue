@@ -202,6 +202,36 @@ async function load(): Promise<void> {
         }
         break
       }
+      case 'shots': {
+        const summary = await api.shots.sync()
+        const entries = await api.shots.search(queryTerm.value, 20)
+        info.value =
+          summary.total > 0
+            ? `已索引 ${summary.total} 张截图（待 OCR ${summary.pending} 张）· 扫描目录：${summary.dirs.join('、') || '（无）'}`
+            : `还没有可索引的截图。在 Leaf 中完成一次截图后会立即登记；当前扫描目录：${summary.dirs.join('、') || '（无）'}`
+        lines.value = entries.map((entry) => ({
+          id: entry.filePath,
+          title: entry.fileName,
+          subtitle: `${new Date(entry.capturedAt).toLocaleString()} · ${Math.max(1, Math.round(entry.fileSize / 1024))} KB · ${
+            entry.ocrStatus === 'done' ? '已 OCR' : entry.ocrStatus === 'failed' ? 'OCR 失败' : '待 OCR'
+          }`,
+          action: () => void api.shots.open(entry.filePath)
+        }))
+        if (lines.value.length === 0 && summary.total > 0) {
+          lines.value = [
+            {
+              id: 'no-match-shots',
+              title: '没有匹配的截图',
+              subtitle: '试试其它文件名关键词，或留空显示最近 20 张',
+              action: async () => {
+                queryTerm.value = ''
+                await load()
+              }
+            }
+          ]
+        }
+        break
+      }
       case 'schedule': {
         const all = await api.reminders.list({ isCompleted: false, isDeleted: false })
         const dayStart = new Date()
@@ -359,6 +389,7 @@ onMounted(() => void load())
       v-if="
         page.id === 'clipboard' ||
         page.id === 'files' ||
+        page.id === 'shots' ||
         page.id === 'mcp-call' ||
         page.id === 'emoji' ||
         page.id === 'quicklink'
@@ -373,13 +404,15 @@ onMounted(() => void load())
             ? '搜索剪贴板文本…'
             : page.id === 'files'
               ? '按文件名搜索已索引文件…'
+              : page.id === 'shots'
+                ? '按文件名搜索截图索引（OCR 文本接入后可按内容搜索）…'
               : page.id === 'emoji'
                 ? '搜索 Emoji（如 笑 / heart / check）…'
                 : page.id === 'quicklink'
                   ? '输入关键词，点击下方链接即打开…'
                   : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
         "
-        @keyup.enter="(page.id === 'clipboard' || page.id === 'files') && load()"
+        @keyup.enter="(page.id === 'clipboard' || page.id === 'files' || page.id === 'shots') && load()"
       />
     </div>
 

@@ -299,3 +299,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `src/main/ipc/clipboardWatch.ts` 在 `init()` 前注入 sink：`enabled` 读应用域偏好 `frond.clipboardHistory.enabled`（默认开启，`'0'` 关闭），`record` 调用 `clipboardHistoryService.addText`。
   - IPC `frond:clipboard:getCaptureEnabled` / `setCaptureEnabled`（写入偏好并调用 `clipboardWatcherService.refresh()`）；preload `api.frond.clipboard` 同步；设置 › 效率模块新增「剪贴板历史自动记录」开关。
   - 真机探针：复制文本后 1.8s 内历史出现；关闭开关后新复制不进入；重新开启后恢复捕获且不补录关闭期间内容。
+
+- **截图索引接入**：
+  - `src/main/frond/services/ShotIndexService.ts`：`sync()` 扫描当前资源库 `screenshots/` 与系统图片目录 `Leaf Screenshots`（仅 png/jpg/jpeg/webp，单目录最多 5000 项），批量 upsert 到 `frond_shot_index`；`indexFile(path,size)` 供截图保存后即时登记；`search/latest/stats/open/reveal`；`open/reveal` 要求路径已在索引中。
+  - `ScreenshotService` 在 es 截图落盘（`applyEsCapture`）与贴图保存（`applySave` 写文件分支）后调用 `shotIndexService.indexFile`。
+  - IPC `frond:shots:{sync,search,latest,stats,open,reveal}`；preload `api.frond.shots`；类型 `src/shared/frond/wire/shots.ts`。
+  - 启动器「截图索引」内联页（`LauncherInlinePage.vue`）：进入时先 `sync()` 再按文件名搜索最近 20 张，显示待 OCR 数与扫描目录，点击已索引项用系统默认程序打开。

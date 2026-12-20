@@ -47,7 +47,13 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   },
   { id: 'notes', title: '笔记', hint: '最近笔记', phase: 'ready', route: '/notes' },
   { id: 'reminders', title: '提醒', hint: '未完成提醒', phase: 'ready', route: '/reminders' },
-  { id: 'shots', title: '截图索引', hint: '按内容检索历史截图', phase: 'phase3' },
+  {
+    id: 'shots',
+    title: '截图索引',
+    hint: '检索历史截图（文件名；OCR 文本待接入）',
+    phase: 'ready',
+    route: '/photos'
+  },
   {
     id: 'form',
     title: '表单',
