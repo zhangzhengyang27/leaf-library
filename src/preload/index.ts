@@ -822,6 +822,11 @@ const api: API = {
       return () => ipcRenderer.removeListener('frond:launcher:visibility', listener)
     }
   },
+  shield: {
+    show: () => ipcRenderer.invoke('frond:shield:show'),
+    hide: () => ipcRenderer.invoke('frond:shield:hide'),
+    toggle: () => ipcRenderer.invoke('frond:shield:toggle')
+  },
   app: {
     info: () => ipcRenderer.invoke('frond:app:info'),
     displayInfo: () => ipcRenderer.invoke('frond:app:displayInfo')

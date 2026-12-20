@@ -178,6 +178,11 @@ export interface FrondAPI {
       setConfig: (patch: Partial<FrondLauncherConfig>) => Promise<FrondLauncherConfig>
       onVisibility: (cb: (visible: boolean) => void) => () => void
     }
+    shield: {
+      show: () => Promise<boolean>
+      hide: () => Promise<boolean>
+      toggle: () => Promise<boolean>
+    }
     app: {
       info: () => Promise<FrondAppInfo>
       displayInfo: () => Promise<{

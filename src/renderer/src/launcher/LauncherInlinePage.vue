@@ -1,0 +1,215 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import type { LauncherPageDef } from '@shared/frond/launcherPages'
+import { LAUNCHER_PAGE_LABELS } from '@shared/frond/launcherPages'
+
+const props = defineProps<{ page: LauncherPageDef }>()
+const emit = defineEmits<{ close: []; openRoute: [route: string] }>()
+
+interface Line {
+  id: string
+  title: string
+  subtitle?: string
+  action?: () => void | Promise<void>
+}
+
+const loading = ref(false)
+const lines = ref<Line[]>([])
+const info = ref('')
+const copied = ref('')
+
+const PLUGINS = [
+  ['base64', 'Base64 编码 / 解码'],
+  ['baseconvert', '进制转换'],
+  ['colorpicker', '颜色格式转换与取色'],
+  ['contrast', 'WCAG 对比度计算'],
+  ['cron', 'Cron 表达式解释与下次执行时间'],
+  ['csvjson', 'CSV ↔ JSON 转换'],
+  ['currency', '汇率换算'],
+  ['hash', 'MD5 / SHA 系列摘要'],
+  ['htmlentity', 'HTML 实体编解码'],
+  ['jsonfmt', 'JSON 格式化 / 压缩 / 校验'],
+  ['jsonyaml', 'JSON ↔ YAML 转换'],
+  ['jwt', 'JWT 解码与检查'],
+  ['lorem', '占位文本生成'],
+  ['passwordgen', '强密码生成'],
+  ['qrcode', '二维码生成'],
+  ['quickfolders', '快捷文件夹打开'],
+  ['regex', '正则测试'],
+  ['textstats', '文本字数 / 行数统计'],
+  ['timestamp', '时间戳 ↔ 日期转换'],
+  ['urlcodec', 'URL 编解码'],
+  ['uuid', 'UUID 生成'],
+  ['contextdemo', '上下文动作示例插件']
+]
+
+async function copyText(value: string, label: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(value)
+    copied.value = `已复制：${label}`
+  } catch {
+    copied.value = '复制失败'
+  }
+}
+
+async function load(): Promise<void> {
+  loading.value = true
+  lines.value = []
+  copied.value = ''
+  info.value = ''
+  try {
+    const api = window.api.frond
+    switch (props.page.id) {
+      case 'snippets': {
+        const page = await api.snippets.page(undefined, 6, 0)
+        lines.value = page.items.map((s) => ({
+          id: s.id,
+          title: s.name,
+          subtitle: s.contents[0]?.value?.slice(0, 40) ?? '（空片段）',
+          action: () => emit('openRoute', '/snippets')
+        }))
+        break
+      }
+      case 'notes': {
+        const items = await api.notes.list()
+        lines.value = items.slice(0, 6).map((n) => ({
+          id: n.id,
+          title: n.title || '未命名笔记',
+          subtitle: new Date(n.updatedAt).toLocaleString(),
+          action: () => emit('openRoute', '/notes')
+        }))
+        break
+      }
+      case 'reminders': {
+        const items = await api.reminders.list({ isCompleted: false, isDeleted: false })
+        lines.value = items.slice(0, 10).map((r) => ({
+          id: r.id,
+          title: r.title,
+          subtitle: r.remindAt ? new Date(r.remindAt).toLocaleString() : '无提醒时间',
+          action: () => emit('openRoute', '/reminders')
+        }))
+        break
+      }
+      case 'focus':
+      case 'focus-stats': {
+        const states = await api.pomodoro.timerStates()
+        const stats = await api.pomodoro.statistics()
+        info.value = `今日完成 ${stats.today.total} 个番茄 · 专注 ${stats.today.work} 分钟 · 本周 ${stats.week.total} 个`
+        lines.value = [
+          {
+            id: 'open',
+            title: Object.keys(states).length > 0 ? '继续 / 查看番茄钟' : '打开番茄钟',
+            subtitle: '三模式计时 · 任务管理',
+            action: () => emit('openRoute', '/pomodoro')
+          }
+        ]
+        break
+      }
+      case 'system-info': {
+        const appInfo = await api.app.info()
+        info.value = [
+          `平台 ${appInfo.platform}`,
+          `Electron ${appInfo.versions.electron}`,
+          `应用域数据库 ${appInfo.appDbPath}`,
+          `资源库数据库 ${appInfo.libraryDbPath}`
+        ].join(' · ')
+        break
+      }
+      case 'plugins': {
+        lines.value = PLUGINS.map(([id, title]) => ({
+          id,
+          title,
+          subtitle: 'Phase 5 迁移至启动器插件运行时'
+        }))
+        break
+      }
+      default:
+        break
+    }
+  } catch (e) {
+    info.value = `读取失败：${e instanceof Error ? e.message : String(e)}`
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => void load())
+</script>
+
+<template>
+  <div class="flex h-full flex-col gap-2">
+    <div class="flex shrink-0 items-center gap-2 px-1">
+      <button
+        class="rounded-lg border border-line-subtle px-2 py-1 text-xs text-fg-secondary hover:bg-surface-hover"
+        @click="emit('close')"
+      >
+        ← 返回
+      </button>
+      <div class="min-w-0 flex-1">
+        <div class="truncate text-sm font-semibold text-fg-primary">{{ page.title }}</div>
+        <div class="truncate text-2xs text-fg-muted">{{ page.hint }}</div>
+      </div>
+      <span
+        class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium"
+        :class="
+          page.phase === 'ready' ? 'bg-brand-500/15 text-brand-600' : 'bg-surface-2 text-fg-muted'
+        "
+      >
+        {{ LAUNCHER_PAGE_LABELS[page.phase] }}
+      </span>
+      <button
+        v-if="page.route"
+        class="shrink-0 rounded-lg bg-brand-500 px-2 py-1 text-xs font-medium text-white hover:bg-brand-600"
+        @click="emit('openRoute', page.route)"
+      >
+        打开页面
+      </button>
+    </div>
+
+    <div v-if="copied" class="px-1 text-xs font-medium text-emerald-600">{{ copied }}</div>
+    <div v-if="info" class="rounded-lg bg-surface-2 px-2.5 py-2 text-xs text-fg-secondary">
+      {{ info }}
+    </div>
+
+    <div v-if="loading" class="px-1 py-3 text-xs text-fg-muted">加载中…</div>
+
+    <div v-else-if="lines.length > 0" class="min-h-0 flex-1 space-y-1 overflow-y-auto">
+      <button
+        v-for="line in lines"
+        :key="line.id"
+        class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover"
+        @click="line.action?.()"
+      >
+        <span class="min-w-0 flex-1">
+          <span class="block truncate text-xs font-medium text-fg-primary">{{ line.title }}</span>
+          <span v-if="line.subtitle" class="block truncate text-2xs text-fg-muted">{{
+            line.subtitle
+          }}</span>
+        </span>
+        <span v-if="page.id === 'plugins'" class="shrink-0 text-2xs text-fg-muted">规划中</span>
+      </button>
+    </div>
+
+    <div
+      v-else-if="page.phase !== 'ready'"
+      class="flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-subtle px-4 py-5 text-center"
+    >
+      <p class="text-xs font-medium text-fg-secondary">该页面尚未迁移到 Leaf</p>
+      <p class="text-2xs text-fg-muted">
+        计划阶段：{{ LAUNCHER_PAGE_LABELS[page.phase] }}。主进程能力与 UI 会随对应 Phase 接入，
+        当前不会影响其它模块使用。
+      </p>
+      <button
+        v-if="page.route"
+        class="mt-1 rounded-lg bg-brand-500 px-2.5 py-1 text-xs font-medium text-white"
+        @click="emit('openRoute', page.route!)"
+      >
+        前往现有入口
+      </button>
+    </div>
+
+    <div v-else-if="page.id !== 'system-info'" class="px-1 py-3 text-xs text-fg-muted">
+      暂无数据。{{ page.route ? '点击右上角「打开页面」进入完整管理页。' : '' }}
+    </div>
+  </div>
+</template>

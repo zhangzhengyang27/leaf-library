@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Snippet } from '@shared/frond/wire/data'
+import { LAUNCHER_PAGES, type LauncherPageDef } from '@shared/frond/launcherPages'
+import { fuzzyRank } from '@shared/frond/fuzzy'
+import LauncherInlinePage from './LauncherInlinePage.vue'
 
 interface CommandItem {
   id: string
   label: string
   hint: string
   route?: string
-  action?: 'main' | 'launcher'
+  pageId?: string
 }
 
 const COMMANDS: CommandItem[] = [
@@ -37,6 +40,7 @@ const activeIndex = ref(0)
 const searched = ref<Array<{ id: string; name: string; language: string }>>([])
 const recent = ref<Snippet[]>([])
 const copiedTip = ref('')
+const activePage = ref<LauncherPageDef | null>(null)
 let searchSeq = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -44,12 +48,15 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 const commandMode = computed(() => query.value.trim().startsWith('>'))
 
 const rows = computed<Row[]>(() => {
+  if (activePage.value) return []
   const q = query.value.trim()
   if (!q) return []
   if (commandMode.value) {
-    const term = q.slice(1).trim().toLowerCase()
-    return COMMANDS.filter(
-      (c) => !term || `${c.label} ${c.hint} ${c.route ?? ''}`.toLowerCase().includes(term)
+    const term = q.slice(1).trim()
+    const moduleRows = fuzzyRank(
+      term,
+      COMMANDS,
+      (c) => `${c.label} ${c.hint} ${c.route ?? ''}`
     ).map((c) => ({
       key: `cmd:${c.id}`,
       kind: 'command' as const,
@@ -58,6 +65,17 @@ const rows = computed<Row[]>(() => {
       badge: '模块',
       run: () => openCommand(c)
     }))
+    const pageRows = fuzzyRank(term, LAUNCHER_PAGES, (p) => `${p.title} ${p.hint} ${p.id}`).map(
+      (p) => ({
+        key: `page:${p.id}`,
+        kind: 'command' as const,
+        title: p.title,
+        subtitle: p.hint,
+        badge: p.phase === 'ready' ? '启动器页' : '规划中',
+        run: () => openInlinePage(p)
+      })
+    )
+    return [...moduleRows, ...pageRows]
   }
   return searched.value.map((s) => ({
     key: `snip:${s.id}`,
@@ -69,7 +87,27 @@ const rows = computed<Row[]>(() => {
   }))
 })
 
-const expanded = computed(() => query.value.trim().length > 0)
+const expanded = computed(() => Boolean(activePage.value) || query.value.trim().length > 0)
+
+function closeInlinePage(): void {
+  activePage.value = null
+  query.value = ''
+  void window.api.frond.launcher.setExpanded(false)
+  focusInput()
+}
+
+function openInlinePage(p: LauncherPageDef): void {
+  activePage.value = p
+  query.value = ''
+  void window.api.frond.launcher.setExpanded(true)
+}
+
+function openRouteFromPage(route: string): void {
+  void window.api.frond.launcher.openRoute(route)
+  activePage.value = null
+  query.value = ''
+  void window.api.frond.launcher.hide()
+}
 
 watch(query, (value) => {
   activeIndex.value = 0
@@ -169,6 +207,10 @@ function submit(): void {
 function onKeydown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault()
+    if (activePage.value) {
+      closeInlinePage()
+      return
+    }
     if (query.value) {
       query.value = ''
       void window.api.frond.launcher.setExpanded(false)
@@ -210,6 +252,7 @@ onMounted(() => {
       if (!visible) return
       if (hideTimer) clearTimeout(hideTimer)
       copiedTip.value = ''
+      activePage.value = null
       query.value = ''
       activeIndex.value = 0
       void window.api.frond.launcher.setExpanded(false)
@@ -268,7 +311,13 @@ onBeforeUnmount(() => {
       v-if="expanded"
       class="launcher-panel mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-2xl border p-1.5"
     >
-      <div v-if="rows.length > 0">
+      <LauncherInlinePage
+        v-if="activePage"
+        :page="activePage"
+        @close="closeInlinePage"
+        @open-route="openRouteFromPage"
+      />
+      <div v-else-if="rows.length > 0">
         <button
           v-for="(row, index) in rows"
           :key="row.key"

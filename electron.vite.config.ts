@@ -49,7 +49,8 @@ export default defineConfig({
         input: {
           index: resolve('src/renderer/index.html'),
           capture: resolve('src/renderer/capture.html'),
-          launcher: resolve('src/renderer/launcher.html')
+          launcher: resolve('src/renderer/launcher.html'),
+          shield: resolve('src/renderer/shield.html')
         }
       }
     }

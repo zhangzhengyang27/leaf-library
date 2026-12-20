@@ -14,6 +14,12 @@ import {
   showLauncher,
   toggleLauncher
 } from '../windows/LauncherWindowManager'
+import {
+  disposeShield,
+  hideShield,
+  showShield,
+  toggleShield
+} from '../windows/ShieldWindowManager'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
 import { broadcastFrond, FROND_EVENTS } from './broadcast'
 import { asRecord, optBool, optString } from './sanitize'
@@ -76,7 +82,7 @@ export function registerFrondLauncherIpcHandlers(): void {
     // 启动器窗口没有 parentWindow，按加载的入口 URL 排除，其余顶层窗口视为主窗口
     const launcher = BrowserWindow.getAllWindows().find((w) => {
       const url = w.webContents.getURL()
-      return url.includes('launcher.html')
+      return url.includes('launcher.html') || url.includes('shield.html')
     })
     const target = BrowserWindow.getAllWindows().find(
       (w) => w !== launcher && !w.isDestroyed() && !w.getParentWindow()
@@ -89,6 +95,11 @@ export function registerFrondLauncherIpcHandlers(): void {
     hideLauncher()
     return true
   })
+
+  // ── 专注护盾（占位窗口，Phase 3 接入完整策略） ──
+  safeHandle('frond:shield:show', () => showShield())
+  safeHandle('frond:shield:hide', () => hideShield())
+  safeHandle('frond:shield:toggle', () => toggleShield())
 
   safeHandle('frond:launcher:getConfig', () => frondPreferencesService.getLauncherConfig())
 
@@ -198,5 +209,6 @@ export function initFrondLauncher(): void {
 
 /** 退出清理（will-quit 调用） */
 export function disposeFrondLauncher(): void {
+  disposeShield()
   disposeLauncher()
 }

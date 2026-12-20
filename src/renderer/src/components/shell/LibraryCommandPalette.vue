@@ -224,6 +224,12 @@ const commands = computed<Cmd[]>(() => {
       hint: '效率模块',
       run: () => void window.api.frond.launcher.show()
     },
+    {
+      id: 'open-focus-shield',
+      title: '打开：专注护盾',
+      hint: '效率模块',
+      run: () => void window.api.frond.shield.show()
+    },
     { id: 'go-stats', title: '打开：统计面板', run: () => router.push('/stats') },
     { id: 'go-settings', title: '打开：设置', run: () => router.push('/settings') },
     { id: 'go-help', title: '打开：帮助与快捷键', run: () => router.push('/help') },
