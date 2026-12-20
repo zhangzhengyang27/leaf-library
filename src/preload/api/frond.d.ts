@@ -164,6 +164,8 @@ export interface FrondAPI {
     notes: {
       list: (filter?: NoteFilter) => Promise<Note[]>
       get: (id: string) => Promise<Note | null>
+      openFloating: (id: string) => Promise<boolean>
+      closeFloating: (id: string) => Promise<boolean>
       add: (note: { title?: string; content?: string; folderId?: string | null }) => Promise<Note>
       update: (
         id: string,

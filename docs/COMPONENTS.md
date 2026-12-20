@@ -276,3 +276,8 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - IPC `frond:snippets:exportAll`（保存对话框写入 JSON）、`importFile`（20MB 上限、全库 id 去重、`snippetRepository.importMany`、广播变更）、`importEspanso`（20MB 上限、触发词去重、广播变更）；preload `api.frond.snippets` 同步。代码片段页右上角提供「导入 JSON / 导入 Espanso / 导出 JSON」按钮与结果提示。单测 17 条。
 
 - **启动器最近片段面板**：`LauncherApp.vue` 空查询按 `↓` 展开最近 5 条片段（收藏带「收藏」徽标），点击/Enter 复制（含富文本 `text/html` 双格式），Esc 先收起面板再隐藏；`loadRecent` 由 `snippets.onChanged` 与可见性事件刷新。
+
+- **浮动笔记窗（Phase 3 起步）**：
+  - `src/main/frond/windows/FloatingNoteWindowManager.ts`：按笔记 id 管理多个独立 BrowserWindow（380×460，无边框可缩放、`alwaysOnTop('floating')`，复用主 preload、`sandbox/contextIsolation`、`setWindowOpenHandler` 拒绝新窗、`will-navigate` 仅允许 `note.html`）；`openFloatingNote` 已存在则聚焦、`closeFloatingNote`/`closeAllFloatingNotes`（应用退出清理）。
+  - IPC `frond:notes:openFloating`（校验笔记存在）与 `frond:notes:closeFloating`；preload `api.frond.notes.openFloating/closeFloating`。
+  - 渲染入口 `src/renderer/note.html`（electron.vite renderer input 增加 `note`）+ `src/renderer/src/note/{main.ts,FloatingNoteApp.vue}`：读取 `?noteId=`，标题/正文编辑 500ms 防抖调用 `notes.update`，底部显示保存中/已保存/上次保存时间；自定义拖动标题栏（`-webkit-app-region: drag`），`Esc` 或 × 关闭。主窗口笔记页右上角新增「浮动窗」按钮（编辑中先保存再弹出）。

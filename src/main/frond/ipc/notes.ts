@@ -3,6 +3,7 @@ import { notesRepository } from '../db/repos/NotesRepository'
 import { reminderRepository } from '../db/repos/ReminderRepository'
 import type { NoteFilter, ReminderFilter } from '@shared/frond/wire/data'
 import { broadcastFrond, FROND_EVENTS } from './broadcast'
+import { closeFloatingNote, openFloatingNote } from '../windows/FloatingNoteWindowManager'
 import {
   asRecord,
   optBool,
@@ -37,6 +38,16 @@ function parseReminderFilter(raw: unknown): ReminderFilter {
 export function registerNotesIpcHandlers(): void {
   safeHandle('frond:notes:list', (_e, filter: unknown) =>
     notesRepository.getNotes(parseNoteFilter(filter))
+  )
+
+  safeHandle('frond:notes:openFloating', (_e, id: unknown) => {
+    const noteId = reqString(id, 'id', 200)
+    if (!notesRepository.getNoteById(noteId)) return false
+    return openFloatingNote(noteId)
+  })
+
+  safeHandle('frond:notes:closeFloating', (_e, id: unknown) =>
+    closeFloatingNote(reqString(id, 'id', 200))
   )
 
   safeHandle(

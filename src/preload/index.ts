@@ -760,6 +760,8 @@ const api: API = {
   notes: {
     list: (filter) => ipcRenderer.invoke('frond:notes:list', filter),
     get: (id) => ipcRenderer.invoke('frond:notes:get', id),
+    openFloating: (id) => ipcRenderer.invoke('frond:notes:openFloating', id),
+    closeFloating: (id) => ipcRenderer.invoke('frond:notes:closeFloating', id),
     add: (note) => ipcRenderer.invoke('frond:notes:add', note),
     update: (id, updates) => ipcRenderer.invoke('frond:notes:update', id, updates),
     trash: (id) => ipcRenderer.invoke('frond:notes:trash', id),

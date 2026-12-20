@@ -61,6 +61,7 @@ import { installAppDatabase, uninstallAppDatabase } from './db/appDatabase'
 import { registerFrondIpcHandlers } from './frond/ipc'
 import { disposeFrondLauncher, initFrondLauncher } from './frond/ipc/launcher'
 import { stopAllMcpServers } from './frond/services/mcp/store'
+import { closeAllFloatingNotes } from './frond/windows/FloatingNoteWindowManager'
 import {
   disposeFrondReminderScheduler,
   initFrondReminderScheduler
@@ -419,6 +420,7 @@ if (!gotTheLock) {
       try {
         disposeFrondReminderScheduler()
         disposeFrondLauncher()
+        closeAllFloatingNotes()
         stopAllMcpServers()
       } catch (error) {
         console.error('[Main] 关闭胶囊启动器失败:', error)

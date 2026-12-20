@@ -58,7 +58,8 @@ export default defineConfig({
           index: resolve('src/renderer/index.html'),
           capture: resolve('src/renderer/capture.html'),
           launcher: resolve('src/renderer/launcher.html'),
-          shield: resolve('src/renderer/shield.html')
+          shield: resolve('src/renderer/shield.html'),
+          note: resolve('src/renderer/note.html')
         }
       }
     }

@@ -86,6 +86,21 @@ watch([draftTitle, draftContent, draftFolderId, draftPinned], () => {
   if (selected.value) dirty.value = true
 })
 
+async function openFloating(): Promise<void> {
+  const note = selected.value
+  if (!note || note.isDeleted) {
+    toast.warning('请先选择一条未删除的笔记')
+    return
+  }
+  try {
+    if (dirty.value) await saveNote()
+    const ok = await window.api.frond.notes.openFloating(note.id)
+    if (!ok) toast.error('无法打开浮动窗：笔记不存在')
+  } catch (error) {
+    toast.error('打开浮动窗失败', { description: (error as Error).message })
+  }
+}
+
 async function createNote(): Promise<void> {
   try {
     const note = await window.api.frond.notes.add({
@@ -223,6 +238,9 @@ onBeforeUnmount(() => {
     icon="ic-toolbar-action"
   >
     <template #actions>
+      <NButton size="small" :disabled="!selected || selected.isDeleted" @click="openFloating">
+        浮动窗
+      </NButton>
       <NButton size="small" @click="folderModal = true">管理文件夹</NButton>
       <NButton type="primary" size="small" @click="createNote">新建笔记</NButton>
     </template>
