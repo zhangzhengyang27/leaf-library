@@ -207,7 +207,7 @@ async function load(): Promise<void> {
         const entries = await api.shots.search(queryTerm.value, 20)
         info.value =
           summary.total > 0
-            ? `已索引 ${summary.total} 张截图（待 OCR ${summary.pending} 张）· 扫描目录：${summary.dirs.join('、') || '（无）'}`
+            ? `已索引 ${summary.total} 张截图（待 OCR ${summary.pending} 张 · 已 OCR ${summary.done} 张）· 扫描目录：${summary.dirs.join('、') || '（无）'}`
             : `还没有可索引的截图。在 Leaf 中完成一次截图后会立即登记；当前扫描目录：${summary.dirs.join('、') || '（无）'}`
         lines.value = entries.map((entry) => ({
           id: entry.filePath,
@@ -217,6 +217,19 @@ async function load(): Promise<void> {
           }`,
           action: () => void api.shots.open(entry.filePath)
         }))
+        if (summary.pending > 0) {
+          lines.value.unshift({
+            id: 'ocr-pending',
+            title: `回填 OCR（最多 5 张，当前待处理 ${summary.pending} 张）`,
+            subtitle: '复用 Leaf 本地 tesseract.js 离线识别，完成后可按截图内文字搜索',
+            action: async () => {
+              info.value = '正在识别截图文字…'
+              const res = await api.shots.ocrPending(5)
+              info.value = `OCR 完成：成功 ${res.done} 张，失败 ${res.failed} 张，剩余待处理 ${res.pending} 张`
+              await load()
+            }
+          })
+        }
         if (lines.value.length === 0 && summary.total > 0) {
           lines.value = [
             {
@@ -342,6 +355,37 @@ async function load(): Promise<void> {
         }))
         break
       }
+      case 'ai': {
+        const status = await api.ai.status()
+        const prompt = queryTerm.value.trim()
+        if (!status.configured) {
+          info.value = `未配置 ${status.label} API Key，请先到「设置 › AI」配置文本模型（当前模型 ${status.model}）`
+          lines.value = []
+          break
+        }
+        if (!prompt) {
+          info.value = `当前文本模型：${status.label} · ${status.model}（复用 Leaf 文本 AI 配置）。输入问题后按回车提问。`
+          lines.value = []
+          break
+        }
+        info.value = 'AI 思考中…'
+        const res = await api.ai.ask(prompt)
+        if (!res.ok) {
+          info.value = `AI 请求失败：${res.error ?? '未知错误'}`
+          lines.value = []
+          break
+        }
+        info.value = res.text || '（模型返回空内容）'
+        lines.value = [
+          {
+            id: 'copy-ai-answer',
+            title: '复制回答',
+            subtitle: `${res.provider} · ${res.model}`,
+            action: () => copyText(res.text ?? '', '已复制回答')
+          }
+        ]
+        break
+      }
       case 'dictionary': {
         const word = queryTerm.value.trim()
         if (!word) {
@@ -435,6 +479,7 @@ onMounted(() => void load())
         page.id === 'files' ||
         page.id === 'shots' ||
         page.id === 'dictionary' ||
+        page.id === 'ai' ||
         page.id === 'mcp-call' ||
         page.id === 'emoji' ||
         page.id === 'quicklink'
@@ -453,6 +498,8 @@ onMounted(() => void load())
                 ? '按文件名搜索截图索引（OCR 文本接入后可按内容搜索）…'
                 : page.id === 'dictionary'
                   ? '输入英文单词后回车查询…'
+                  : page.id === 'ai'
+                    ? '输入问题后回车发送给 AI…'
               : page.id === 'emoji'
                 ? '搜索 Emoji（如 笑 / heart / check）…'
                 : page.id === 'quicklink'
@@ -460,7 +507,11 @@ onMounted(() => void load())
                   : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
         "
         @keyup.enter="
-          (page.id === 'clipboard' || page.id === 'files' || page.id === 'shots' || page.id === 'dictionary') &&
+          (page.id === 'clipboard' ||
+            page.id === 'files' ||
+            page.id === 'shots' ||
+            page.id === 'dictionary' ||
+            page.id === 'ai') &&
             load()
         "
       />

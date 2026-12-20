@@ -37,7 +37,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     route: '/photos'
   },
   { id: 'settings', title: '偏好设置', hint: '打开 Leaf 设置', phase: 'ready', route: '/settings' },
-  { id: 'ai', title: 'AI 对话', hint: '流式聊天与上下文动作', phase: 'phase4' },
+  { id: 'ai', title: 'AI 对话', hint: '复用 Leaf 文本 AI 配置的单轮问答', phase: 'ready', route: '/settings' },
   {
     id: 'schedule',
     title: '日程',

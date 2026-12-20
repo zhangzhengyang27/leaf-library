@@ -311,3 +311,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - IPC `frond:dictionary:{query,open}`、`frond:searchHistory:{get,add,clear}`（`src/main/frond/ipc/dictionary.ts`）；搜索历史存应用域偏好 `frond.searchHistory`，最多 20 条、忽略大小写去重并提前；preload `api.frond.dictionary` / `api.frond.searchHistory`。
   - 启动器「词典」内联页（`LauncherInlinePage.vue`）：回车查询，最多显示 12 条释义（点击复制），末尾提供「在词典中打开」。
   - `LibraryCommandPalette.vue`：打开面板时读取搜索历史；空输入置顶最近 5 条（点击即执行素材搜索）；非空输入首项/次项提供「搜索素材：“原文”」兜底（自然语言搜索指令存在时不重复）；执行搜索写入历史并广播 `leaf:search-text`。
+
+- **AI 统一服务与截图 OCR 回填**：
+  - `src/main/frond/services/AIService.ts`：`getAiServiceStatus()` 读取 Leaf `getTextProviderConfig()`（provider/label/kind/model/keyConfigured/keyHint）；`askAi(prompt, system?)` 校验 8000 字上限与 Key 配置后调用 Leaf `deepseekClient.chat`（含用量记账与回退策略），返回 `{ok,text?,error?,provider,model}`。
+  - `src/main/frond/services/OcrService.ts`：`backfillShotOcr(limit=5)` 取 `frond_shot_index` pending 行，读取图片调用 Leaf `ocrService.recognizeImageBuffer`，成功写 `ocr_text`（≤20000 字）并标 done，空结果/异常标 failed；并发闸防止重复进入。
+  - IPC `frond:ai:{status,ask}`、`frond:shots:ocrPending`（`src/main/frond/ipc/ai.ts`）；preload `api.frond.ai` 与 `api.frond.shots.ocrPending`；共享类型 `src/shared/frond/wire/ai.ts`。
+  - 启动器「AI 对话」内联页：未配置时提示去 设置 › AI；输入问题回车发送，回答展示在信息区并可复制；「截图索引」内联页在有待 OCR 条目时置顶「回填 OCR」动作并展示成功/失败/剩余数量。

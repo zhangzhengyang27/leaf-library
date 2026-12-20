@@ -1,3 +1,4 @@
+import type { AiAskResult, AiServiceStatus, ShotOcrBackfillResult } from '@shared/frond/wire/ai'
 import type { DictionaryDefinition } from '@shared/frond/wire/dictionary'
 import type { ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 import type {
@@ -270,6 +271,11 @@ export interface FrondAPI {
       stats: () => Promise<ShotIndexSummary>
       open: (path: string) => Promise<boolean>
       reveal: (path: string) => Promise<boolean>
+      ocrPending: (limit?: number) => Promise<ShotOcrBackfillResult>
+    }
+    ai: {
+      status: () => Promise<AiServiceStatus>
+      ask: (prompt: string, system?: string) => Promise<AiAskResult>
     }
     dictionary: {
       query: (word: string) => Promise<DictionaryDefinition[]>

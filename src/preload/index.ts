@@ -874,7 +874,12 @@ const api: API = {
     latest: () => ipcRenderer.invoke('frond:shots:latest'),
     stats: () => ipcRenderer.invoke('frond:shots:stats'),
     open: (path) => ipcRenderer.invoke('frond:shots:open', path),
-    reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path)
+    reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path),
+    ocrPending: (limit) => ipcRenderer.invoke('frond:shots:ocrPending', limit)
+  },
+  ai: {
+    status: () => ipcRenderer.invoke('frond:ai:status'),
+    ask: (prompt, system) => ipcRenderer.invoke('frond:ai:ask', prompt, system)
   },
   dictionary: {
     query: (word) => ipcRenderer.invoke('frond:dictionary:query', word),
