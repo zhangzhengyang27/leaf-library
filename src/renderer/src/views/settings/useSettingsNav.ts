@@ -24,6 +24,7 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     { id: 'autoimport', label: '自动导入', icon: 'ic_download' },
     { id: 'ai', label: 'AI 模型与任务', icon: 'ic-ai' },
     { id: 'plugins', label: '插件', icon: 'ic-toolbar-plugin' },
+    { id: 'frond', label: '效率模块', icon: 'ic-toolbar-action' },
     { id: 'clip', label: '剪藏', icon: 'ic_chrome' },
     { id: 'developer', label: '开发者选项', icon: 'ic-developer' }
   ]
@@ -70,6 +71,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
       ]
     },
     plugins: { group: 'automation', keywords: ['插件', '扩展', 'plugin'] },
+    frond: {
+      group: 'automation',
+      keywords: ['效率', '模块', '启动器', '胶囊', '导入', 'frond', '代码片段', '番茄钟', '笔记', '提醒']
+    },
     clip: { group: 'collect', keywords: ['剪藏', '浏览器', 'chrome', 'edge', '书签'] },
     developer: { group: 'system', keywords: ['开发者', '日志', '调试', 'devtools'] }
   }

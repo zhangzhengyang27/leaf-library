@@ -48,7 +48,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve('src/renderer/index.html'),
-          capture: resolve('src/renderer/capture.html')
+          capture: resolve('src/renderer/capture.html'),
+          launcher: resolve('src/renderer/launcher.html')
         }
       }
     }

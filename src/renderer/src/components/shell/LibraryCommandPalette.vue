@@ -194,6 +194,36 @@ const commands = computed<Cmd[]>(() => {
       hint: '弹窗',
       run: () => window.dispatchEvent(new CustomEvent('leaf:open-actions'))
     },
+    {
+      id: 'go-snippets',
+      title: '打开：代码片段',
+      hint: '效率模块',
+      run: () => router.push('/snippets')
+    },
+    {
+      id: 'go-pomodoro',
+      title: '打开：番茄钟',
+      hint: '效率模块',
+      run: () => router.push('/pomodoro')
+    },
+    {
+      id: 'go-notes',
+      title: '打开：笔记',
+      hint: '效率模块',
+      run: () => router.push('/notes')
+    },
+    {
+      id: 'go-reminders',
+      title: '打开：提醒',
+      hint: '效率模块',
+      run: () => router.push('/reminders')
+    },
+    {
+      id: 'open-launcher',
+      title: '唤起：胶囊启动器',
+      hint: '效率模块',
+      run: () => void window.api.frond.launcher.show()
+    },
     { id: 'go-stats', title: '打开：统计面板', run: () => router.push('/stats') },
     { id: 'go-settings', title: '打开：设置', run: () => router.push('/settings') },
     { id: 'go-help', title: '打开：帮助与快捷键', run: () => router.push('/help') },

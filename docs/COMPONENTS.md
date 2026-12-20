@@ -241,3 +241,16 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
 - **状态页组件**：`EmptyState` / `ErrorState` / `LoadingSkeleton` 迁至 `src/renderer/src/components/states/`，内部按钮统一为 `NButton`。
 - **表单控件映射**：输入 / 密码 / 搜索 / 多行文本 → `NInput`，数值 → `NInputNumber`，单选下拉 / 多选 → `NSelect`，日期 → `NDatePicker`（`formatted-value` + `value-format="yyyy-MM-dd"` 承接原字符串日期），开关 → `NSwitch`，复选 → `NCheckbox`，滑块 → `NSlider`，按钮 → `NButton`，徽标 → `NTag`，进度 → `NProgress`，提示 → `NTooltip`。
 - **测试约定**：单测挂载 Naive `NModal` 时 stub 键为 `Modal`（组件 name 为 `Modal`），并渲染 `#header` 槽；`NSelect` / `NInputNumber` / `NCheckbox` 不渲染原生 `<select>` / `number` / `checkbox`，交互与断言改用组件实例（`findAllComponents`）或 `role="checkbox"` + `aria-checked`；保留 e2e 依赖的选择器（如 `input[data-rename-input]`、`[data-annotation-editor]`、`#quick-switcher-input`、`#share-watermark`）通过 `input-props` 落到内部 `<input>`。
+
+## Frond 效率模块（D-035 · 2026-12-20）
+
+- **页面与布局**：
+  - `components/frond/FrondPageLayout.vue`：复用 `TitleBar` + `LibraryPanel` 的页面骨架（返回素材库按钮、标题/副标题、`actions` 插槽、内容插槽），`SnippetsPage` / `PomodoroPage` / `NotesPage` / `RemindersPage` 共用。
+  - `views/frond/SnippetsPage.vue`：左侧模式（全部/未分类/收藏/回收站/文件夹）与标签筛选、中间片段列表、右侧详情与多内容块复制；新建/编辑用 `NModal`，新建标签用输入弹窗。
+  - `views/frond/PomodoroPage.vue`：三模式计时（200ms tick）、任务/项目选择、今日/本周统计、设置弹窗（`NInputNumber` 数值项）。
+  - `views/frond/NotesPage.vue`：文件夹侧栏 + 列表 + 标题/文件夹/置顶/正文编辑与回收站。
+  - `views/frond/RemindersPage.vue`：新建提醒（标题/备注/截止/提醒时间）与列表勾选完成/删除。
+  - `views/settings/SettingsFrondTab.vue`：胶囊启动器配置、旧 Frond 数据导入（试运行/正式导入/报告表）、应用域数据库路径信息。
+- **胶囊启动器**：`src/renderer/launcher.html` + `src/renderer/src/launcher/{main.ts,LauncherApp.vue}`，透明无边框窗口（760×68 折叠 / 760×480 展开），主进程 `src/main/frond/windows/LauncherWindowManager.ts` 管理多屏定位、失焦隐藏、`Alt+Space` 全局快捷键与 `frond:launcher:visibility` 广播；输入 `>` 进入模块命令模式，Enter 跳转主窗口路由（`frond:navigate` 事件，`App.vue` 订阅后 `router.push`）。
+- **IPC / 数据**：`window.api.frond.{snippets,folders,tags,pomodoro,notes,reminders,prefs,launcher,app,legacyImport}`；主进程处理器位于 `src/main/frond/ipc/`，入参经 `sanitize.ts` 校验；应用域数据库连接与迁移在 `src/main/db/appDatabase.ts` + `app-migrations/`；仓库在 `src/main/frond/db/repos/`；旧库导入 `src/main/frond/services/FrondImportService.ts`；提醒通知 `FrondReminderScheduler.ts`。
+- **样式**：沿用 Leaf `tokens.css` 语义类（`bg-surface-*`、`border-line-subtle`、`text-fg-*`、`text-brand-600` 等）与 Naive 组件；胶囊窗在 scoped CSS 中用 `--surface-3` / `--border-default` 与毛玻璃阴影，亮暗主题跟随 `html.dark`。

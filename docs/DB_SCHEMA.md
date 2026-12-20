@@ -1,6 +1,6 @@
 # Leaf · 数据库 Schema 设计文档
 
-> 版本：v20（migration 累计到 `036_log_entries`；2026-12-17 与代码对齐）
+> 版本：v21（2026-12-20：新增应用域数据库 `leaf-app.db` 与 19 张 `frond_*` 表，见 §11；资源库域 migration 累计到 `036_log_entries`）
 > 引擎：SQLite via `better-sqlite3`
 > 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL`
 > 路径：`<userData>/leaf.db`（多资源库后为 `<库路径>/library.db`）
@@ -417,3 +417,18 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 单条 INSERT          | < 1ms   | 待测                 |
 | 全文搜索（10k 片段） | < 50ms  | 待测                 |
 | Hub 最近/收藏查询    | < 5ms   | 待测（007 加索引后） |
+| 旧 Frond 导入幂等重跑 | < 50ms  | 单测 2 条（dryRun/完整导入/重跑） |
+
+---
+
+## 11. 应用域数据库 `leaf-app.db`（D-035）
+
+> 路径：`<userData>/leaf-app.db`；代码：`src/main/db/appDatabase.ts`、`src/main/db/app-migrations/`。  
+> 与资源库域 `library.db` 双域单连接：禁止跨域 JOIN，跨域聚合在 service 层完成。
+
+- 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL` + `busy_timeout = 5000`。
+- 迁移表：`app_meta(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`；迁移前强制快照、失败自动回滚；版本高于代码时拒绝启动。
+- 基线：`001_frond_baseline.ts`（version 1）。
+- 表清单：`app_pref_preferences`（全局偏好，`app.*` / `frond.*` 键）、`frond_tag_tags`、`frond_folder_folders`、`frond_snip_snippets`、`frond_snip_snippet_contents`、`frond_snip_tags`、`frond_pom_projects`、`frond_pom_tasks`、`frond_pom_pomodoros`、`frond_note_folders`、`frond_notes`、`frond_reminders`、`frond_usage_records`、`frond_usage_favorites`、`frond_launcher_docs`、`frond_launcher_link_previews`、`frond_shot_index`、`frond_sync_state`、`frond_metrics_events`、`frond_log_entries`；另有 FTS 影子表 `frond_notes_fts` / `frond_reminders_fts`（由触发器同步，导入器不搬运）。
+- 不建表：Frond 已废弃的 `rec_*`、`ss_screenshots`、`photo_*`、`wall_*`、`lib_files`、`music_*`、`om_*`、旧 `snip_snippets_fts`。
+- 旧库导入：`FrondImportService` 只读源库 → 强制应用域快照 → 单事务按列交集 `INSERT OR IGNORE`；目标表非空整表跳过，偏好只补缺，支持 dryRun。

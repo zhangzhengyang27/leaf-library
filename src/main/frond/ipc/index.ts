@@ -1,0 +1,15 @@
+/**
+ * Frond 合并模块主进程 IPC 注册总入口。
+ * 由 src/main/index.ts 在 Leaf 原有 IPC 注册完成后调用一次。
+ */
+import { registerSnippetIpcHandlers } from './snippets'
+import { registerPomodoroIpcHandlers } from './pomodoro'
+import { registerNotesIpcHandlers } from './notes'
+import { registerFrondLauncherIpcHandlers } from './launcher'
+
+export function registerFrondIpcHandlers(): void {
+  registerSnippetIpcHandlers()
+  registerPomodoroIpcHandlers()
+  registerNotesIpcHandlers()
+  registerFrondLauncherIpcHandlers()
+}

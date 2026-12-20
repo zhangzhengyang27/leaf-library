@@ -57,6 +57,7 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: 'layout-next', label: '切换布局', group: '视图', defaultAccelerator: 'CmdOrCtrl+\\' },
   { id: 'map', label: '地图视图', group: '视图', defaultAccelerator: '' },
   { id: 'toggle-theme', label: '切换深色/浅色主题', group: '视图', defaultAccelerator: '' },
+  { id: 'launcher', label: '打开胶囊启动器', group: '视图', defaultAccelerator: 'Alt+Space' },
   ...Array.from({ length: 9 }, (_, i) => ({
     id: `module-${i + 1}`,
     label: `直达模块 ${i + 1}`,

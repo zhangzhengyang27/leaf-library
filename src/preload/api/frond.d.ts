@@ -1,0 +1,196 @@
+import type {
+  Folder,
+  FolderWithChildren,
+  Note,
+  NoteFilter,
+  NoteFolder,
+  Reminder,
+  ReminderFilter,
+  Snippet,
+  SnippetFilter,
+  Tag
+} from '@shared/frond/wire/data'
+import type {
+  DailyTrendPoint,
+  HeatmapCell,
+  PersistedTimerState,
+  PomodoroProject,
+  PomodoroRecord,
+  PomodoroSettings,
+  PomodoroStatistics,
+  PomodoroTask,
+  PomodoroTaskSummary,
+  PomodoroUpdateTaskPayload,
+  ProjectDistributionPoint,
+  ProjectTimerOverrides,
+  TaskCompletionStats
+} from '@shared/frond/wire/pomodoro'
+import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+
+export interface FrondAPI {
+  frond: {
+    snippets: {
+      list: (filters?: SnippetFilter) => Promise<Snippet[]>
+      page: (
+        filters: SnippetFilter | undefined,
+        limit: number,
+        offset: number
+      ) => Promise<{ items: Snippet[]; total: number }>
+      quickSearch: (
+        query: string,
+        limit?: number
+      ) => Promise<Array<{ id: string; name: string; language: string }>>
+      get: (id: string) => Promise<Snippet | null>
+      add: (snippet: Omit<Snippet, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Snippet>
+      update: (id: string, updates: Partial<Snippet>) => Promise<Snippet | null>
+      delete: (id: string) => Promise<boolean>
+      restore: (id: string) => Promise<boolean>
+      permanentDelete: (id: string) => Promise<boolean>
+      duplicate: (id: string) => Promise<Snippet | null>
+      statistics: () => Promise<{ total: number; trash: number }>
+      emptyTrash: () => Promise<number>
+      onChanged: (cb: () => void) => () => void
+    }
+    folders: {
+      list: () => Promise<Folder[]>
+      tree: () => Promise<FolderWithChildren[]>
+      add: (folder: Omit<Folder, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Folder>
+      update: (id: string, updates: Partial<Folder>) => Promise<Folder | null>
+      delete: (id: string) => Promise<boolean>
+      canMove: (id: string, targetParentId: string | null) => Promise<boolean>
+      updateOrder: (id: string, newParentId: string | null, orderIndex: number) => Promise<boolean>
+      onChanged: (cb: () => void) => () => void
+    }
+    tags: {
+      list: () => Promise<Tag[]>
+      add: (
+        name: string,
+        opts?: { color?: string; icon?: string; parentId?: string }
+      ) => Promise<Tag>
+      update: (
+        id: string,
+        updates: Partial<Pick<Tag, 'name' | 'color' | 'icon' | 'parentId'>>
+      ) => Promise<Tag | null>
+      delete: (id: string) => Promise<boolean>
+      onChanged: (cb: () => void) => () => void
+    }
+    pomodoro: {
+      tasks: () => Promise<PomodoroTask[]>
+      addTask: (
+        title: string,
+        options?: {
+          description?: string
+          priority?: number
+          estimateMs?: number | null
+          projectId?: string | null
+        }
+      ) => Promise<PomodoroTask>
+      updateTask: (id: string, updates: PomodoroUpdateTaskPayload) => Promise<PomodoroTask | null>
+      completeTask: (id: string) => Promise<PomodoroTask | null>
+      deleteTask: (id: string) => Promise<boolean>
+      taskSummary: (id: string) => Promise<PomodoroTaskSummary | null>
+      records: () => Promise<PomodoroRecord[]>
+      todayRecords: () => Promise<PomodoroRecord[]>
+      addRecord: (record: Omit<PomodoroRecord, 'id' | 'date'>) => Promise<PomodoroRecord>
+      recordDetail: (
+        id: string
+      ) => Promise<{ record: PomodoroRecord; task: PomodoroTask | null } | null>
+      updateRecordNote: (id: string, note: string) => Promise<PomodoroRecord | null>
+      statistics: () => Promise<PomodoroStatistics>
+      dailyTrend: (days: number) => Promise<DailyTrendPoint[]>
+      focusHeatmap: (days: number) => Promise<HeatmapCell[]>
+      projectDistribution: (from: number, to: number) => Promise<ProjectDistributionPoint[]>
+      taskCompletionStats: (from: number, to: number) => Promise<TaskCompletionStats>
+      settings: () => Promise<PomodoroSettings>
+      saveSettings: (settings: Partial<PomodoroSettings>) => Promise<PomodoroSettings>
+      projects: () => Promise<PomodoroProject[]>
+      addProject: (name: string, color?: string) => Promise<PomodoroProject>
+      deleteProject: (id: string) => Promise<boolean>
+      projectSettings: (projectId: string) => Promise<ProjectTimerOverrides | null>
+      saveProjectSettings: (
+        projectId: string,
+        overrides: ProjectTimerOverrides
+      ) => Promise<ProjectTimerOverrides>
+      timerStates: () => Promise<Record<string, PersistedTimerState>>
+      saveTimerState: (
+        projectId: string,
+        state: PersistedTimerState
+      ) => Promise<PersistedTimerState>
+      deleteTimerState: (projectId: string) => Promise<boolean>
+      onChanged: (cb: () => void) => () => void
+    }
+    notes: {
+      list: (filter?: NoteFilter) => Promise<Note[]>
+      get: (id: string) => Promise<Note | null>
+      add: (note: { title?: string; content?: string; folderId?: string | null }) => Promise<Note>
+      update: (
+        id: string,
+        updates: Partial<Pick<Note, 'title' | 'content' | 'folderId' | 'isPinned'>>
+      ) => Promise<Note | null>
+      trash: (id: string) => Promise<boolean>
+      restore: (id: string) => Promise<boolean>
+      permanentDelete: (id: string) => Promise<boolean>
+      emptyTrash: () => Promise<number>
+      togglePin: (id: string) => Promise<Note | null>
+      statistics: () => Promise<{ total: number; trash: number; pinned: number }>
+      folders: () => Promise<NoteFolder[]>
+      addFolder: (name: string) => Promise<NoteFolder>
+      updateFolder: (id: string, name: string) => Promise<NoteFolder | null>
+      deleteFolder: (id: string) => Promise<boolean>
+      onChanged: (cb: () => void) => () => void
+    }
+    reminders: {
+      list: (filter?: ReminderFilter) => Promise<Reminder[]>
+      get: (id: string) => Promise<Reminder | null>
+      create: (data: {
+        title: string
+        notes?: string
+        dueAt?: number | null
+        remindAt?: number | null
+      }) => Promise<Reminder>
+      update: (
+        id: string,
+        patch: Partial<Pick<Reminder, 'title' | 'notes' | 'dueAt' | 'remindAt'>>
+      ) => Promise<Reminder | null>
+      complete: (id: string) => Promise<Reminder | null>
+      uncomplete: (id: string) => Promise<Reminder | null>
+      remove: (id: string) => Promise<boolean>
+      permanentDelete: (id: string) => Promise<boolean>
+      countActive: () => Promise<number>
+      onChanged: (cb: () => void) => () => void
+    }
+    prefs: {
+      getAll: () => Promise<Array<{ key: string; value: string; updatedAt: number }>>
+      get: (key: string) => Promise<string | null>
+      set: (key: string, value: string) => Promise<boolean>
+      delete: (key: string) => Promise<boolean>
+      onChanged: (cb: () => void) => () => void
+    }
+    launcher: {
+      toggle: () => Promise<boolean>
+      show: () => Promise<boolean>
+      hide: () => Promise<boolean>
+      setExpanded: (expanded: boolean) => Promise<boolean>
+      focusMain: () => Promise<boolean>
+      openRoute: (route: string) => Promise<boolean>
+      onNavigate: (cb: (route: string) => void) => () => void
+      getConfig: () => Promise<FrondLauncherConfig>
+      setConfig: (patch: Partial<FrondLauncherConfig>) => Promise<FrondLauncherConfig>
+      onVisibility: (cb: (visible: boolean) => void) => () => void
+    }
+    app: {
+      info: () => Promise<FrondAppInfo>
+      displayInfo: () => Promise<{
+        workArea: { x: number; y: number; width: number; height: number }
+        scaleFactor: number
+        primary: boolean
+      }>
+    }
+    legacyImport: {
+      candidates: () => Promise<string[]>
+      pickSource: () => Promise<string | null>
+      run: (options?: { sourcePath?: string; dryRun?: boolean }) => Promise<FrondImportReport>
+      onDone: (cb: (report: FrondImportReport) => void) => () => void
+    }
+  }
+}

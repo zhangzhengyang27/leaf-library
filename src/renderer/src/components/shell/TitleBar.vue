@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NTooltip, NButton, NSlider, NInput } from 'naive-ui'
+import { NTooltip, NButton, NSlider, NInput, NDropdown } from 'naive-ui'
 import { vSliderAria } from '@composables/naiveA11y'
 /**
  * TitleBar · Eagle 式单行工具栏（D-011 布局 + 三轮 G1/G2 对齐 Eagle 实测）
@@ -130,6 +130,25 @@ const isMac = computed(() => navigator.userAgent.includes('Mac'))
 const inLibrary = computed(() => String(route.name || '') === 'photos')
 const inTagManager = computed(() => String(route.name || '') === 'tags')
 const inTools = computed(() => String(route.name || '') === 'tools')
+// Frond 效率模块常驻入口（代码片段 / 番茄钟 / 笔记 / 提醒）
+const FROND_ROUTE_LABELS: Record<string, string> = {
+  snippets: '代码片段',
+  pomodoro: '番茄钟',
+  notes: '笔记',
+  reminders: '提醒'
+}
+const frondPageTitle = computed(() => FROND_ROUTE_LABELS[String(route.name || '')] ?? '')
+const frondMenuOpen = ref(false)
+const frondMenuOptions = [
+  { label: '代码片段', key: '/snippets' },
+  { label: '番茄钟', key: '/pomodoro' },
+  { label: '笔记', key: '/notes' },
+  { label: '提醒', key: '/reminders' }
+]
+function onFrondMenuSelect(key: string): void {
+  frondMenuOpen.value = false
+  void router.push(key)
+}
 /** 资源库选择器只在侧栏可见时出现（位于 TitleBar 左段，与顶部图标同一行） */
 const showLibrarySwitcher = computed(
   () => (inLibrary.value && panelVisible.value) || inTagManager.value || inTools.value
@@ -148,6 +167,7 @@ interface Crumb {
 const breadcrumb = computed<Crumb[]>(() => {
   if (inTagManager.value) return [{ label: '标签管理' }]
   if (inTools.value) return [{ label: '工具箱' }]
+  if (frondPageTitle.value) return [{ label: frondPageTitle.value }]
   if (!inLibrary.value) return []
   const segs: Crumb[] = []
   const view = tabs.activeView
@@ -320,6 +340,18 @@ const iconBtn =
       </NButton>
       <div class="LeafTitleBar-nodrag flex shrink-0 items-center gap-0.5">
         <NotificationCenter />
+        <NDropdown
+          :show="frondMenuOpen"
+          :options="frondMenuOptions"
+          trigger="click"
+          placement="bottom-start"
+          @select="onFrondMenuSelect"
+          @update:show="(v: boolean) => (frondMenuOpen = v)"
+        >
+          <NButton :class="iconBtn" aria-label="效率模块">
+            <AppIcon icon="ic-toolbar-action" />
+          </NButton>
+        </NDropdown>
         <NTooltip placement="bottom">
           <template #trigger>
             <NButton
@@ -398,7 +430,7 @@ const iconBtn =
         </template>
       </nav>
       <span
-        v-if="!inLibrary && !inTagManager && !inTools"
+        v-if="!inLibrary && !inTagManager && !inTools && !frondPageTitle"
         class="select-none text-sm font-semibold text-fg-primary"
         >Leaf</span
       >

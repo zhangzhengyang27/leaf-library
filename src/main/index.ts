@@ -57,6 +57,13 @@ import { assetPath } from './utils/assetPath'
 import { isValidWindowRoute } from './utils/windowRoute'
 // SQLite 单例
 import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
+import { installAppDatabase, uninstallAppDatabase } from './db/appDatabase'
+import { registerFrondIpcHandlers } from './frond/ipc'
+import { disposeFrondLauncher, initFrondLauncher } from './frond/ipc/launcher'
+import {
+  disposeFrondReminderScheduler,
+  initFrondReminderScheduler
+} from './frond/services/FrondReminderScheduler'
 import { openDatabaseWithRecovery } from './db/startupRecovery'
 import { log, installGlobalLogHandlers, installConsoleBridge } from './services/LogService'
 import { initShortcutConfig } from './modules/shortcutConfig'
@@ -212,6 +219,15 @@ if (!gotTheLock) {
       }
     }
     markStartup('db-ready')
+
+    // Leaf × Frond：应用域数据库（leaf-app.db），与素材库库文件分离；
+    // 失败不阻断素材库主流程，Frond IPC 会以明确错误返回给调用方
+    try {
+      installAppDatabase()
+      log.info('startup', `app database ready: ${join(app.getPath('userData'), 'leaf-app.db')}`)
+    } catch (error) {
+      log.error('startup', '应用域数据库初始化失败', error)
+    }
     try {
       log.loadTelemetryMode()
     } catch {
@@ -240,6 +256,7 @@ if (!gotTheLock) {
     })
 
     // 注册所有 IPC 处理器（模块化）
+    registerFrondIpcHandlers()
     registerNotificationIpcHandlers()
     registerShortcutIpcHandlers()
     registerVideoIpcHandlers()
@@ -370,6 +387,10 @@ if (!gotTheLock) {
     // D-013：托盘（darwin 常驻；win/linux 亦创建，供快速唤起）
     createTray()
 
+    // Leaf × Frond：胶囊启动器全局快捷键（shortcuts.json 的 launcher 项）
+    initFrondLauncher()
+    initFrondReminderScheduler()
+
     // C-12：恢复上次退出时仍开着的贴图（位置已按当前显示器工作区夹紧）
     restorePinWindows()
 
@@ -394,6 +415,12 @@ if (!gotTheLock) {
     // 应用退出前清理（代码审查 P1：补齐服务停止——旧实现只关 DB）
     app.on('will-quit', () => {
       if (backfillTimer) clearTimeout(backfillTimer)
+      try {
+        disposeFrondReminderScheduler()
+        disposeFrondLauncher()
+      } catch (error) {
+        console.error('[Main] 关闭胶囊启动器失败:', error)
+      }
       unregisterScreenshotShortcut()
       unregisterGlobalShortcuts()
       // C-12：先落盘贴图位置再销毁窗口，重启可恢复
@@ -414,6 +441,11 @@ if (!gotTheLock) {
         getClipServer().stop()
       } catch (error) {
         console.error('[Main] 停止剪藏服务失败:', error)
+      }
+      try {
+        uninstallAppDatabase()
+      } catch (error) {
+        console.error('[Main] 关闭应用域数据库失败:', error)
       }
       try {
         uninstallDatabase()

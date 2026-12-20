@@ -1,0 +1,289 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { NButton, NPopconfirm, NSelect, NSwitch, NTag } from 'naive-ui'
+import { useToast } from '@composables/useToast'
+import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+
+const toast = useToast()
+
+const config = ref<FrondLauncherConfig>({
+  hotkey: 'Alt+Space',
+  showInTray: true,
+  hideOnBlur: true,
+  confirmBeforeQuit: false
+})
+const configLoading = ref(true)
+const saving = ref(false)
+
+async function loadConfig(): Promise<void> {
+  configLoading.value = true
+  try {
+    config.value = await window.api.frond.launcher.getConfig()
+  } catch (error) {
+    toast.error('读取启动器配置失败', { description: (error as Error).message })
+  } finally {
+    configLoading.value = false
+  }
+}
+
+async function patchConfig(patch: Partial<FrondLauncherConfig>): Promise<void> {
+  saving.value = true
+  try {
+    config.value = await window.api.frond.launcher.setConfig(patch)
+  } catch (error) {
+    toast.error('保存启动器配置失败', { description: (error as Error).message })
+    await loadConfig()
+  } finally {
+    saving.value = false
+  }
+}
+
+function testLauncher(): void {
+  void window.api.frond.launcher.show()
+}
+
+// ── 旧 Frond 数据导入 ──
+const candidates = ref<string[]>([])
+const sourcePath = ref<string>('')
+const picking = ref(false)
+const running = ref(false)
+const report = ref<FrondImportReport | null>(null)
+
+const sourceOptions = computed(() => candidates.value.map((p) => ({ label: p, value: p })))
+
+async function loadCandidates(): Promise<void> {
+  try {
+    candidates.value = await window.api.frond.legacyImport.candidates()
+    if (!sourcePath.value && candidates.value.length > 0) sourcePath.value = candidates.value[0]!
+  } catch {
+    candidates.value = []
+  }
+}
+
+async function pickSource(): Promise<void> {
+  picking.value = true
+  try {
+    const picked = await window.api.frond.legacyImport.pickSource()
+    if (picked) sourcePath.value = picked
+  } catch (error) {
+    toast.error('选择数据库文件失败', { description: (error as Error).message })
+  } finally {
+    picking.value = false
+  }
+}
+
+async function runImport(dryRun: boolean): Promise<void> {
+  if (!sourcePath.value.trim()) {
+    toast.warning('请先选择旧 Frond 数据库文件（frond.db）')
+    return
+  }
+  running.value = true
+  try {
+    const res = await window.api.frond.legacyImport.run({
+      sourcePath: sourcePath.value.trim(),
+      dryRun
+    })
+    report.value = res
+    if (res.ok) {
+      toast.success(dryRun ? '试运行完成（未写入数据）' : '旧 Frond 数据导入完成', {
+        description: `共 ${res.totalRows} 行，偏好 ${res.preferences} 项`
+      })
+    } else {
+      toast.warning('未执行导入', { description: res.skippedReason ?? '未知原因' })
+    }
+  } catch (error) {
+    toast.error('导入失败', { description: (error as Error).message })
+  } finally {
+    running.value = false
+  }
+}
+
+// ── 应用域信息 ──
+const appInfo = ref<FrondAppInfo | null>(null)
+async function loadAppInfo(): Promise<void> {
+  try {
+    appInfo.value = await window.api.frond.app.info()
+  } catch {
+    appInfo.value = null
+  }
+}
+
+let offImportDone: (() => void) | null = null
+onMounted(() => {
+  void Promise.all([loadConfig(), loadCandidates(), loadAppInfo()])
+  offImportDone = window.api.frond.legacyImport.onDone((r) => {
+    report.value = r
+  })
+})
+onBeforeUnmount(() => {
+  offImportDone?.()
+  offImportDone = null
+})
+</script>
+
+<template>
+  <div class="space-y-4">
+    <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
+      <div class="mb-3">
+        <h3 class="text-sm font-semibold text-fg-primary">胶囊启动器</h3>
+        <p class="mt-0.5 text-xs text-fg-muted">
+          全局快捷键默认 Alt+Space，可在「快捷键」页签中修改。唤起后可搜索代码片段，输入 &gt;
+          打开模块。
+        </p>
+      </div>
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm text-fg-primary">显示在托盘菜单</div>
+            <div class="text-xs text-fg-muted">托盘菜单中保留启动器入口</div>
+          </div>
+          <NSwitch
+            :value="config.showInTray"
+            :disabled="configLoading || saving"
+            @update:value="(v: boolean) => patchConfig({ showInTray: v })"
+          />
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm text-fg-primary">失焦自动收起</div>
+            <div class="text-xs text-fg-muted">点击启动器外部区域时自动隐藏</div>
+          </div>
+          <NSwitch
+            :value="config.hideOnBlur"
+            :disabled="configLoading || saving"
+            @update:value="(v: boolean) => patchConfig({ hideOnBlur: v })"
+          />
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm text-fg-primary">退出前确认</div>
+            <div class="text-xs text-fg-muted">退出应用前弹出确认提示</div>
+          </div>
+          <NSwitch
+            :value="config.confirmBeforeQuit"
+            :disabled="configLoading || saving"
+            @update:value="(v: boolean) => patchConfig({ confirmBeforeQuit: v })"
+          />
+        </div>
+      </div>
+      <div class="mt-4 flex items-center gap-2 border-t border-line-subtle pt-3">
+        <NButton size="small" @click="testLauncher">测试唤起</NButton>
+        <span class="text-xs text-fg-muted">快捷键：{{ config.hotkey }}</span>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
+      <div class="mb-3">
+        <h3 class="text-sm font-semibold text-fg-primary">从旧版 Frond 导入数据</h3>
+        <p class="mt-0.5 text-xs text-fg-muted">
+          只读打开旧版
+          frond.db，将代码片段、番茄钟、笔记、提醒等数据一次性导入到当前应用的独立应用域数据库（leaf-app.db）。
+          导入前会自动备份当前应用域数据库；目标表中已有数据的表会整表跳过，不会覆盖。
+        </p>
+      </div>
+      <div class="space-y-3">
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <NSelect
+            v-model:value="sourcePath"
+            class="min-w-0 flex-1"
+            size="small"
+            filterable
+            tag
+            :options="sourceOptions"
+            placeholder="选择或粘贴旧 Frond 数据库路径（frond.db）"
+          />
+          <NButton size="small" :loading="picking" @click="pickSource">浏览…</NButton>
+        </div>
+        <div v-if="candidates.length > 0" class="text-xs text-fg-muted">
+          已探测到 {{ candidates.length }} 个候选数据库
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <NButton size="small" :loading="running" :disabled="!sourcePath" @click="runImport(true)">
+            试运行（不写入）
+          </NButton>
+          <NPopconfirm @positive-click="runImport(false)">
+            <template #trigger>
+              <NButton size="small" type="primary" :loading="running" :disabled="!sourcePath">
+                开始导入
+              </NButton>
+            </template>
+            确认将旧版 Frond 数据导入到当前应用？导入前会自动备份。
+          </NPopconfirm>
+        </div>
+
+        <div v-if="report" class="rounded-lg border border-line-subtle bg-surface-2 p-3">
+          <div class="mb-2 flex flex-wrap items-center gap-2 text-xs">
+            <NTag size="small" :type="report.ok ? 'success' : 'warning'" :bordered="false">
+              {{ report.ok ? '执行完成' : '未执行' }}
+            </NTag>
+            <span class="text-fg-secondary">总行数 {{ report.totalRows }}</span>
+            <span class="text-fg-secondary">偏好 {{ report.preferences }}</span>
+            <span class="text-fg-muted">耗时 {{ report.durationMs }} ms</span>
+          </div>
+          <p v-if="report.skippedReason" class="mb-2 text-xs text-amber-600">
+            {{ report.skippedReason }}
+          </p>
+          <p v-if="report.backupPath" class="mb-2 break-all text-2xs text-fg-muted">
+            备份：{{ report.backupPath }}
+          </p>
+          <div v-if="report.tables.length > 0" class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="text-fg-muted">
+                <tr>
+                  <th class="py-1 pr-3 font-medium">源表</th>
+                  <th class="py-1 pr-3 font-medium">目标表</th>
+                  <th class="py-1 pr-3 font-medium">总数</th>
+                  <th class="py-1 pr-3 font-medium">导入</th>
+                  <th class="py-1 font-medium">跳过</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="t in report.tables"
+                  :key="t.sourceTable"
+                  class="border-t border-line-subtle text-fg-secondary"
+                >
+                  <td class="py-1 pr-3">{{ t.sourceTable }}</td>
+                  <td class="py-1 pr-3">{{ t.targetTable }}</td>
+                  <td class="py-1 pr-3">{{ t.total }}</td>
+                  <td class="py-1 pr-3">{{ t.imported }}</td>
+                  <td class="py-1">{{ t.skipped }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p
+            v-if="report.ok && report.totalRows === 0 && report.tables.length > 0"
+            class="text-xs text-fg-muted"
+          >
+            旧库没有需要导入的新数据。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
+      <div class="mb-2">
+        <h3 class="text-sm font-semibold text-fg-primary">应用域数据库</h3>
+        <p class="mt-0.5 text-xs text-fg-muted">
+          Leaf 采用双域单连接：资源库数据（leaf.db）与效率模块数据（leaf-app.db）相互隔离。
+        </p>
+      </div>
+      <div v-if="appInfo" class="space-y-1.5 text-xs">
+        <div class="flex gap-2">
+          <span class="w-20 shrink-0 text-fg-muted">应用域</span>
+          <span class="break-all text-fg-secondary">{{ appInfo.appDbPath }}</span>
+        </div>
+        <div class="flex gap-2">
+          <span class="w-20 shrink-0 text-fg-muted">资源库域</span>
+          <span class="break-all text-fg-secondary">{{ appInfo.libraryDbPath }}</span>
+        </div>
+        <div class="flex gap-2">
+          <span class="w-20 shrink-0 text-fg-muted">平台</span>
+          <span class="text-fg-secondary">{{ appInfo.platform }}</span>
+        </div>
+      </div>
+      <div v-else class="text-xs text-fg-muted">读取中…</div>
+    </section>
+  </div>
+</template>

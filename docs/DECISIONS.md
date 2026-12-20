@@ -806,3 +806,20 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 `composables/naiveFeedback.ts`、`composables/useToast.ts`、`components/NaiveFeedbackBridge.vue`、
 `components/GlobalPromptModal.vue`、`components/shell/AppShell.vue`、`tailwind.config.js`、删除 `components/ui/**`、
 各页面 `.vue` 控件替换、受影响单测、`docs/COMPONENTS.md`、`CHANGELOG.md`、依赖基线脚本与升级策略文档。
+
+## Decision-035 · 合并 Frond 核心效率能力（双域数据库 + Naive UI 重写 + 胶囊启动器）
+
+**日期**：2026-12-20
+
+**决策**：按 `docs/plans/Frond全功能合并-实施计划.md` 以功能级移植方式把 Frond 在用能力合入 Leaf，不引入 Frond 的 Tailwind 4 / 自研 `U*` 组件 / 旧 `frond.db` 单库结构：
+
+- **双域单连接**：新增应用域数据库 `<userData>/leaf-app.db`（`src/main/db/appDatabase.ts` + `app-migrations/`，`app_meta` 记录版本，启动/退出接入 `src/main/index.ts`）。Frond 表统一 `frond_` 前缀（`frond_tag_tags` / `frond_folder_folders` / `frond_snip_*` / `frond_pom_*` / `frond_note*` / `frond_reminders` / `frond_launcher_*` / `frond_usage_*` / `frond_shot_index` / `frond_sync_state` / `frond_metrics_events` / `frond_log_entries`），全局偏好存 `app_pref_preferences`（`app.*` / `frond.*` 命名空间）。不建废弃的 `rec_*` / `ss_screenshots` / `photo_*` / `wall_*` / `music_*` / `om_*` / `lib_files` / `snip_snippets_fts` 等表；库级 `library.db` 与各素材表保持不动。应用域迁移失败自动回滚快照，schema 版本高于代码时拒绝启动。
+- **共享访问层**：`src/main/frond/db/` 提供兼容连接层、类型化 SQL 工具与 12 个 Frond 仓库（片段/文件夹/标签/番茄钟/计时状态/项目/项目设置/笔记/提醒/偏好/使用记录/截图索引）；日志走 `LogService` 适配器；密钥加解密 `src/main/frond/utils/crypto.ts`（AES-256-GCM，`enc:` 前缀）。
+- **IPC / preload 契约**：Frond 能力统一挂在 `window.api.frond.*`（`src/preload/api/frond.d.ts` 声明，`src/preload/index.ts` 实现），主进程处理器在 `src/main/frond/ipc/`（snippets/folders/tags/pomodoro/notes/reminders/launcher/prefs/app/import）；入参经 `sanitize.ts` 校验，写操作通过 `frond:*:changed` 事件广播。IPC 契约由 `scripts/check-ipc-contract.mjs`、`scripts/check-preload-arity.mjs` 校验。
+- **旧数据导入**：`FrondImportService` 只读打开旧 `frond.db`（`quick_check` 校验），导入前强制应用域快照，单事务搬运表并跳过 FTS 影子表；目标表非空整表跳过、偏好 `INSERT OR IGNORE` 只补缺，支持 `dryRun`；设置页「效率模块」提供试运行/导入与结果报告。`FrondReminderScheduler` 每 30 秒扫描到点提醒并发送系统通知。
+- **渲染层**：按 Naive UI + Tailwind 3 + vue-i18n 重写，路由新增 `/snippets`、`/pomodoro`、`/notes`、`/reminders`；`FrondPageLayout` 复用 TitleBar + LibraryPanel 布局；TitleBar 左段新增效率模块菜单与面包屑；设置页新增 `frond`（效率模块）页签；`launcher.html` + `LauncherApp.vue` 实现透明胶囊窗口（搜索代码片段 `quickSearch`、复制富文本/文本、输入 `>` 打开模块、键盘上下选择/Enter/Esc），入口接入 `electron.vite.config.ts` 多 HTML 构建、全局快捷键 `launcher`（默认 `Alt+Space`，仅注册失败写日志不弹系统通知）与主窗口路由事件 `frond:navigate`。
+- **范围说明**：本决策覆盖 Phase 0/1 地基与 Phase 3 核心效率模块（片段/番茄钟/笔记/提醒/胶囊启动器/旧数据导入/设置整合）。计划中的文件索引、剪贴板历史、AI Agent、MCP 客户端、自动化、启动器插件运行时与 22 个内置插件、三平台系统适配器属于后续阶段，按 `docs/BACKLOG.md` 排期推进，不在本次提交中伪造空壳开关。
+
+**理由**：Frond 的全局效率数据与 Leaf 的资源库数据生命周期不同（切库/拷贝库不应带走片段与偏好），双域隔离可回滚且不破坏现有 `library.db`；统一 Naive UI 与 Tailwind 3 避免双组件栈和样式体系冲突；胶囊窗与现有 TitleBar/LibraryPanel 视觉 token 一致。
+
+**影响面**：`src/main/db/appDatabase.ts`、`src/main/db/app-migrations/**`、`src/main/frond/**`、`src/shared/frond/**`、`src/shared/shortcut.ts`、`src/main/index.ts`、`src/preload/api/frond.d.ts`、`src/preload/index.ts`、`src/preload/index.d.ts`、`electron.vite.config.ts`、`src/renderer/launcher.html`、`src/renderer/src/launcher/**`、`src/renderer/src/views/frond/**`、`src/renderer/src/components/frond/**`、`src/renderer/src/views/settings/SettingsFrondTab.vue`、`src/renderer/src/router/index.ts`、`src/renderer/src/App.vue`、`src/renderer/src/components/shell/TitleBar.vue`、`src/renderer/src/views/SettingsView.vue`、`src/renderer/src/views/settings/useSettingsNav.ts`、`src/renderer/src/i18n.ts`、相关单测、`docs/DB_SCHEMA.md`、`docs/COMPONENTS.md`、`docs/SHORTCUTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。

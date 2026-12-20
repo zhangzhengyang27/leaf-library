@@ -1,0 +1,327 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Snippet } from '@shared/frond/wire/data'
+
+interface CommandItem {
+  id: string
+  label: string
+  hint: string
+  route?: string
+  action?: 'main' | 'launcher'
+}
+
+const COMMANDS: CommandItem[] = [
+  { id: 'photos', label: '打开素材库', hint: '主窗口 /photos', route: '/photos' },
+  { id: 'snippets', label: '代码片段', hint: '片段管理', route: '/snippets' },
+  { id: 'pomodoro', label: '番茄钟', hint: '专注计时与任务', route: '/pomodoro' },
+  { id: 'notes', label: '笔记', hint: '笔记与文件夹', route: '/notes' },
+  { id: 'reminders', label: '提醒', hint: '待办提醒', route: '/reminders' },
+  { id: 'tools', label: '工具箱', hint: '素材处理工具', route: '/tools' },
+  { id: 'tags', label: '标签管理', hint: '素材标签', route: '/tags' },
+  { id: 'stats', label: '统计面板', hint: '素材库统计', route: '/stats' },
+  { id: 'settings', label: '偏好设置', hint: '设置', route: '/settings' }
+]
+
+interface Row {
+  key: string
+  kind: 'command' | 'snippet'
+  title: string
+  subtitle: string
+  badge: string
+  run: () => void | Promise<void>
+}
+
+const inputEl = ref<HTMLInputElement | null>(null)
+const query = ref('')
+const activeIndex = ref(0)
+const searched = ref<Array<{ id: string; name: string; language: string }>>([])
+const recent = ref<Snippet[]>([])
+const copiedTip = ref('')
+let searchSeq = 0
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+let hideTimer: ReturnType<typeof setTimeout> | undefined
+
+const commandMode = computed(() => query.value.trim().startsWith('>'))
+
+const rows = computed<Row[]>(() => {
+  const q = query.value.trim()
+  if (!q) return []
+  if (commandMode.value) {
+    const term = q.slice(1).trim().toLowerCase()
+    return COMMANDS.filter(
+      (c) => !term || `${c.label} ${c.hint} ${c.route ?? ''}`.toLowerCase().includes(term)
+    ).map((c) => ({
+      key: `cmd:${c.id}`,
+      kind: 'command' as const,
+      title: c.label,
+      subtitle: c.hint,
+      badge: '模块',
+      run: () => openCommand(c)
+    }))
+  }
+  return searched.value.map((s) => ({
+    key: `snip:${s.id}`,
+    kind: 'snippet' as const,
+    title: s.name,
+    subtitle: s.language,
+    badge: '片段',
+    run: () => copySnippet(s.id)
+  }))
+})
+
+const expanded = computed(() => query.value.trim().length > 0)
+
+watch(query, (value) => {
+  activeIndex.value = 0
+  if (searchTimer) clearTimeout(searchTimer)
+  const q = value.trim()
+  if (!q || q.startsWith('>')) {
+    searched.value = []
+    void window.api.frond.launcher.setExpanded(expanded.value)
+    return
+  }
+  void window.api.frond.launcher.setExpanded(true)
+  searchTimer = setTimeout(() => {
+    void runSearch(q)
+  }, 90)
+})
+
+watch(commandMode, (next) => {
+  if (next && searchTimer) clearTimeout(searchTimer)
+  searched.value = []
+  activeIndex.value = 0
+})
+
+watch(
+  () => rows.value.length,
+  () => {
+    if (activeIndex.value >= rows.value.length) activeIndex.value = 0
+  }
+)
+
+async function runSearch(q: string): Promise<void> {
+  const seq = ++searchSeq
+  try {
+    const res = await window.api.frond.snippets.quickSearch(q, 8)
+    if (seq === searchSeq) searched.value = res
+  } catch {
+    if (seq === searchSeq) searched.value = []
+  }
+}
+
+async function loadRecent(): Promise<void> {
+  try {
+    const page = await window.api.frond.snippets.page(undefined, 5, 0)
+    recent.value = page.items
+  } catch {
+    recent.value = []
+  }
+}
+
+function openCommand(c: CommandItem): void {
+  if (c.route) {
+    void window.api.frond.launcher.openRoute(c.route)
+  } else {
+    void window.api.frond.launcher.focusMain()
+  }
+}
+
+async function copySnippet(id: string): Promise<void> {
+  try {
+    const full = await window.api.frond.snippets.get(id)
+    const content = full?.contents[0]
+    if (!full || !content) return
+    if (content.contentType === 'rich' && typeof ClipboardItem !== 'undefined') {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([content.value], { type: 'text/html' }),
+          'text/plain': new Blob([content.value.replace(/<[^>]+>/g, '')], { type: 'text/plain' })
+        })
+      ])
+    } else {
+      await navigator.clipboard.writeText(content.value)
+    }
+    copiedTip.value = `已复制：${full.name}`
+    query.value = ''
+    void window.api.frond.launcher.setExpanded(false)
+    if (hideTimer) clearTimeout(hideTimer)
+    hideTimer = setTimeout(() => {
+      copiedTip.value = ''
+      void window.api.frond.launcher.hide()
+    }, 650)
+  } catch {
+    copiedTip.value = '复制失败，请重试'
+  }
+}
+
+function submit(): void {
+  const row = rows.value[activeIndex.value]
+  if (row) {
+    void row.run()
+    return
+  }
+  if (query.value.trim() && !commandMode.value) {
+    // 无匹配片段时给一个明确出口：去素材库/主窗口继续搜索
+    void window.api.frond.launcher.openRoute('/snippets')
+  }
+}
+
+function onKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    if (query.value) {
+      query.value = ''
+      void window.api.frond.launcher.setExpanded(false)
+    } else {
+      void window.api.frond.launcher.hide()
+    }
+    return
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    if (rows.value.length > 0) activeIndex.value = (activeIndex.value + 1) % rows.value.length
+    return
+  }
+  if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    if (rows.value.length > 0)
+      activeIndex.value = (activeIndex.value - 1 + rows.value.length) % rows.value.length
+    return
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    submit()
+  }
+}
+
+function focusInput(): void {
+  void nextTick(() => {
+    inputEl.value?.focus()
+    inputEl.value?.select()
+  })
+}
+
+const unsubs: Array<() => void> = []
+onMounted(() => {
+  void loadRecent()
+  focusInput()
+  unsubs.push(
+    window.api.frond.launcher.onVisibility((visible) => {
+      if (!visible) return
+      if (hideTimer) clearTimeout(hideTimer)
+      copiedTip.value = ''
+      query.value = ''
+      activeIndex.value = 0
+      void window.api.frond.launcher.setExpanded(false)
+      void loadRecent()
+      focusInput()
+    })
+  )
+  unsubs.push(window.api.frond.snippets.onChanged(() => void loadRecent()))
+})
+onBeforeUnmount(() => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (hideTimer) clearTimeout(hideTimer)
+  for (const off of unsubs) off()
+})
+</script>
+
+<template>
+  <div class="flex h-screen w-screen flex-col overflow-hidden px-2 pt-1">
+    <!-- 胶囊输入栏 -->
+    <div
+      class="launcher-capsule flex h-14 shrink-0 items-center gap-2.5 rounded-2xl border px-3.5"
+      @mousedown.left.prevent="focusInput"
+    >
+      <span
+        class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-600"
+      >
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+      </span>
+      <input
+        ref="inputEl"
+        v-model="query"
+        class="launcher-input min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg-muted"
+        :placeholder="commandMode ? '输入模块名…' : '搜索代码片段… 输入 > 打开模块'"
+        spellcheck="false"
+        autocomplete="off"
+        @keydown="onKeydown"
+      />
+      <span v-if="copiedTip" class="shrink-0 text-xs font-medium text-emerald-600">{{
+        copiedTip
+      }}</span>
+      <template v-else>
+        <span v-if="query.trim()" class="shrink-0 text-2xs text-fg-muted">
+          {{ rows.length }} 项 · ↑↓ 选择 · Enter 确认
+        </span>
+        <span v-else class="shrink-0 text-2xs text-fg-muted">
+          最近 {{ recent.length }} 个片段 · Esc 收起
+        </span>
+      </template>
+    </div>
+
+    <!-- 结果面板 -->
+    <div
+      v-if="expanded"
+      class="launcher-panel mt-1.5 min-h-0 flex-1 overflow-y-auto rounded-2xl border p-1.5"
+    >
+      <div v-if="rows.length > 0">
+        <button
+          v-for="(row, index) in rows"
+          :key="row.key"
+          class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors"
+          :class="index === activeIndex ? 'bg-brand-500/15' : 'hover:bg-surface-hover'"
+          @mouseenter="activeIndex = index"
+          @click="row.run()"
+        >
+          <span
+            class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium"
+            :class="
+              row.kind === 'command'
+                ? 'bg-brand-500/15 text-brand-600'
+                : 'bg-surface-2 text-fg-secondary'
+            "
+          >
+            {{ row.badge }}
+          </span>
+          <span class="min-w-0 flex-1 truncate text-sm font-medium text-fg-primary">{{
+            row.title
+          }}</span>
+          <span class="max-w-[42%] shrink-0 truncate text-xs text-fg-muted">{{
+            row.subtitle
+          }}</span>
+        </button>
+      </div>
+      <div v-else class="px-4 py-8 text-center">
+        <p class="text-sm text-fg-secondary">
+          {{ commandMode ? '没有匹配的模块' : `没有找到包含「${query.trim()}」的片段` }}
+        </p>
+        <p class="mt-1 text-xs text-fg-muted">
+          {{
+            commandMode
+              ? '试试 > 代码片段 / > 设置 / > 番茄钟'
+              : '按 Enter 打开代码片段管理页，或换个关键词'
+          }}
+        </p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.launcher-capsule,
+.launcher-panel {
+  background: var(--surface-3);
+  border-color: var(--border-default);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+.launcher-input {
+  color: var(--text-primary);
+}
+</style>

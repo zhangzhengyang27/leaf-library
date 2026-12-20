@@ -55,6 +55,10 @@ const ROUTE_LABEL_KEYS: Record<string, string> = {
   tools: 'routes.tools',
   stats: 'routes.stats',
   settings: 'routes.settings',
+  snippets: 'routes.snippets',
+  pomodoro: 'routes.pomodoro',
+  notes: 'routes.notes',
+  reminders: 'routes.reminders',
   duplicateGroups: 'routes.duplicateGroups',
   screenshotCapture: 'routes.screenshotCapture',
   screenRecorderClip: 'routes.screenRecorderClip'
@@ -128,9 +132,13 @@ let unbindScreenshotImported: (() => void) | null = null
 let uninstallTrackpad: (() => void) | null = null
 let uninstallMenuAction: (() => void) | null = null
 let uninstallOpenFiles: (() => void) | null = null
+let uninstallFrondNavigate: (() => void) | null = null
 onMounted(() => {
   void checkOnboarding()
   uninstallAppMenu = useAppMenu().install()
+  uninstallFrondNavigate = window.api.frond.launcher.onNavigate((target) => {
+    void router.push(target)
+  })
 
   // 截图入库联动：遮罩窗是独立渲染进程，主窗口监听入库事件刷新素材池
   unbindScreenshotImported = window.api.screenshot.onImported(() => {
@@ -392,6 +400,8 @@ onBeforeUnmount(() => {
   uninstallMenuAction = null
   uninstallOpenFiles?.()
   uninstallOpenFiles = null
+  uninstallFrondNavigate?.()
+  uninstallFrondNavigate = null
   uninstallTrackpad?.()
   uninstallTrackpad = null
 })

@@ -99,6 +99,26 @@ const router = createRouter({
       component: () => import('../views/presenter/PresenterView.vue')
     },
     {
+      path: '/snippets',
+      name: 'snippets',
+      component: () => import('../views/frond/SnippetsPage.vue')
+    },
+    {
+      path: '/pomodoro',
+      name: 'pomodoro',
+      component: () => import('../views/frond/PomodoroPage.vue')
+    },
+    {
+      path: '/notes',
+      name: 'notes',
+      component: () => import('../views/frond/NotesPage.vue')
+    },
+    {
+      path: '/reminders',
+      name: 'reminders',
+      component: () => import('../views/frond/RemindersPage.vue')
+    },
+    {
       path: '/about',
       name: 'about',
       component: () => import('../views/AboutView.vue')
