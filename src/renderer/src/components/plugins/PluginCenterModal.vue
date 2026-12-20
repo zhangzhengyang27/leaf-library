@@ -67,8 +67,15 @@ onBeforeUnmount(() => {
   themeObserver = null
 })
 
-import { CATEGORIES, catIconOf, slugOf } from './pluginCenterModel'
-import type { CategorySlug, RowItem, RegistryRow } from './pluginCenterModel'
+import {
+  CATEGORIES,
+  catIconOf,
+  describeLauncherPermissions,
+  filterLauncherPlugins,
+  slugOf
+} from './pluginCenterModel'
+import type { CategorySlug, LauncherPluginFilter, RowItem, RegistryRow } from './pluginCenterModel'
+import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
 
 const registryRaw = ref<RegistryRow[]>([])
 
@@ -240,6 +247,120 @@ function switchTab(tab: 'overview' | 'logs'): void {
 const searchRef = ref<HTMLInputElement | null>(null)
 let escScope: symbol | null = null
 
+// ─────────────────────────────────────────────────────────────
+// 插件中心双 Tab：素材插件（Leaf PluginService）/ 启动器插件（Frond PluginRegistry）
+// ─────────────────────────────────────────────────────────────
+const centerTab = ref<'leaf' | 'launcher'>('leaf')
+const launcherPlugins = ref<InstalledFrondPlugin[]>([])
+const launcherInvalid = ref<Array<{ dir: string; reason: string }>>([])
+const launcherRootDir = ref('')
+const launcherLoading = ref(false)
+const launcherFilter = ref<LauncherPluginFilter>('all')
+
+const LAUNCHER_FILTERS: Array<{ key: LauncherPluginFilter; name: string }> = [
+  { key: 'all', name: '全部' },
+  { key: 'enabled', name: '已启用' },
+  { key: 'disabled', name: '已停用' }
+]
+
+const launcherFilterCounts = computed<Record<LauncherPluginFilter, number>>(() => {
+  const total = launcherPlugins.value.length
+  const enabled = launcherPlugins.value.filter((p) => p.enabled).length
+  return { all: total, enabled, disabled: total - enabled }
+})
+
+const launcherRows = computed(() =>
+  filterLauncherPlugins(launcherPlugins.value, query.value, launcherFilter.value)
+)
+
+const launcherDetail = computed<InstalledFrondPlugin | null>(() =>
+  centerTab.value === 'launcher'
+    ? (launcherPlugins.value.find((p) => p.id === selectedId.value) ?? null)
+    : null
+)
+
+const launcherFilterName = computed(
+  () => LAUNCHER_FILTERS.find((f) => f.key === launcherFilter.value)?.name ?? '全部'
+)
+
+async function loadLauncherPlugins(force = false): Promise<void> {
+  launcherLoading.value = true
+  try {
+    const res = await window.api.frond.plugins.list(force)
+    launcherPlugins.value = res.plugins
+    launcherInvalid.value = res.invalid
+    launcherRootDir.value = res.rootDir
+  } catch (error) {
+    toast.error('读取启动器插件失败', { description: (error as Error).message })
+  } finally {
+    launcherLoading.value = false
+  }
+}
+
+function switchCenterTab(tab: 'leaf' | 'launcher'): void {
+  if (centerTab.value === tab) return
+  centerTab.value = tab
+  query.value = ''
+  selectedId.value = null
+  activePage.value = 'list'
+  currentTab.value = 'overview'
+  if (tab === 'launcher') void loadLauncherPlugins(true)
+  void nextTick(() => searchRef.value?.focus())
+}
+
+function refreshCurrent(): void {
+  if (centerTab.value === 'launcher') void loadLauncherPlugins(true)
+  else void refresh()
+}
+
+function openLauncherDetail(p: InstalledFrondPlugin): void {
+  selectedId.value = p.id
+  currentTab.value = 'overview'
+  activePage.value = 'detail'
+  void nextTick(updateTabIndicator)
+}
+
+async function toggleLauncherEnabled(p: InstalledFrondPlugin): Promise<void> {
+  try {
+    const ok = await window.api.frond.plugins.setEnabled(p.id, !p.enabled)
+    if (!ok) {
+      toast.error('启停失败', { description: `未找到启动器插件：${p.id}` })
+      return
+    }
+    await loadLauncherPlugins(false)
+    toast.success(p.enabled ? '已停用启动器插件' : '已启用启动器插件')
+  } catch (error) {
+    toast.error('启停失败', { description: (error as Error).message })
+  }
+}
+
+async function openLauncherPlugin(p: InstalledFrondPlugin, cmd?: string): Promise<void> {
+  if (!p.enabled) {
+    toast.warning('插件已停用，请先启用后再打开')
+    return
+  }
+  try {
+    const ctx = await window.api.frond.plugins.open(p.id, cmd ?? p.commands[0]?.code)
+    if (!ctx) {
+      toast.error('打开插件失败', { description: '插件窗口未能创建' })
+      return
+    }
+    close()
+    toast.success(`已打开：${p.name}`)
+  } catch (error) {
+    toast.error('打开插件失败', { description: (error as Error).message })
+  }
+}
+
+async function openLauncherDir(): Promise<void> {
+  try {
+    const ok = await window.api.frond.plugins.openDir()
+    if (!ok) toast.error('打开插件目录失败')
+  } catch (error) {
+    toast.error('打开插件目录失败', { description: (error as Error).message })
+  }
+}
+
 function close(): void {
   emit('update:modelValue', false)
 }
@@ -269,6 +390,8 @@ watch(
   (open) => {
     if (open) {
       if (!escScope) escScope = pushEscScope()
+      centerTab.value = 'leaf'
+      launcherFilter.value = 'all'
       activePage.value = 'list'
       selectedId.value = null
       currentTab.value = 'overview'
@@ -479,14 +602,40 @@ async function loadRegistry(): Promise<void> {
         <!-- ═══════════ page.list：列表页 ═══════════ -->
         <div class="page list" :class="{ show: activePage === 'list' }">
           <div class="pc-container">
-            <!-- 左栏 198px：标题 + 搜索 + 分类 + 导入（Leaf 独有） -->
+            <!-- 左栏 198px：标题 + 双 Tab + 搜索 + 分类 + 操作 -->
             <aside class="left-panel">
               <div class="title">插件中心</div>
+              <div class="pc-scope-tabs" role="tablist" aria-label="插件类型">
+                <button
+                  type="button"
+                  class="pc-scope-tab"
+                  :class="{ active: centerTab === 'leaf' }"
+                  role="tab"
+                  :aria-selected="centerTab === 'leaf'"
+                  @click="switchCenterTab('leaf')"
+                >
+                  素材插件
+                </button>
+                <button
+                  type="button"
+                  class="pc-scope-tab"
+                  :class="{ active: centerTab === 'launcher' }"
+                  role="tab"
+                  :aria-selected="centerTab === 'launcher'"
+                  @click="switchCenterTab('launcher')"
+                >
+                  启动器插件
+                </button>
+              </div>
               <div class="search-box">
                 <AppIcon icon="ic_search" :size="16" class="search-glyph" />
-                <NInput ref="searchRef" v-model:value="query" placeholder="搜索插件..." />
+                <NInput
+                  ref="searchRef"
+                  v-model:value="query"
+                  :placeholder="centerTab === 'launcher' ? '搜索启动器插件...' : '搜索插件...'"
+                />
               </div>
-              <nav class="plugin-category-list">
+              <nav v-if="centerTab === 'leaf'" class="plugin-category-list">
                 <div
                   v-for="c in CATEGORIES"
                   :key="c.slug"
@@ -499,100 +648,221 @@ async function loadRegistry(): Promise<void> {
                   <div class="badge">{{ categoryCounts[c.slug] ?? 0 }}</div>
                 </div>
               </nav>
-              <NButton
-                class="pc-btn grey import-btn"
-                :disabled="importing || installingIds.has('__registry__')"
-                @click="loadRegistry"
-              >
-                在线目录…
-              </NButton>
-              <NButton class="pc-btn grey import-btn" :disabled="importing" @click="pickAndImport">
-                导入 .leafplugin…
-              </NButton>
+              <nav v-else class="plugin-category-list" aria-label="启动器插件筛选">
+                <div
+                  v-for="f in LAUNCHER_FILTERS"
+                  :key="f.key"
+                  class="plugin-category"
+                  :class="{ active: launcherFilter === f.key }"
+                  @click="launcherFilter = f.key"
+                >
+                  <div class="icon"><AppIcon icon="ic-plugin-type-others" :size="16" /></div>
+                  <div class="name">{{ f.name }}</div>
+                  <div class="badge">{{ launcherFilterCounts[f.key] }}</div>
+                </div>
+                <p
+                  v-if="launcherInvalid.length > 0"
+                  class="launcher-invalid-note"
+                  :title="launcherInvalid.map((x) => `${x.dir}：${x.reason}`).join('\n')"
+                >
+                  {{ launcherInvalid.length }} 个清单异常已跳过
+                </p>
+              </nav>
+              <template v-if="centerTab === 'leaf'">
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :disabled="importing || installingIds.has('__registry__')"
+                  @click="loadRegistry"
+                >
+                  在线目录…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :disabled="importing"
+                  @click="pickAndImport"
+                >
+                  导入 .leafplugin…
+                </NButton>
+              </template>
+              <template v-else>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :disabled="launcherLoading"
+                  @click="openLauncherDir"
+                >
+                  打开插件目录
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherLoading"
+                  @click="loadLauncherPlugins(true)"
+                >
+                  刷新清单
+                </NButton>
+              </template>
             </aside>
 
             <!-- 右栏：header 48 + 空态 / 插件列表 -->
             <section class="right-panel">
               <header class="panel-header">
-                <div class="panel-title">{{ activeCategory.name }}</div>
+                <div class="panel-title">
+                  {{
+                    centerTab === 'leaf'
+                      ? activeCategory.name
+                      : launcherFilter === 'all'
+                        ? '启动器插件'
+                        : `启动器插件 · ${launcherFilterName}`
+                  }}
+                </div>
                 <NButton class="close" aria-label="关闭" @click="close">
                   <AppIcon icon="ic-modal-close" :size="24" />
                 </NButton>
               </header>
 
-              <!-- 空态（Eagle empty-state：搜索无结果 / 无需更新 / 重新加载） -->
-              <div v-if="resultList.length === 0" class="empty-state">
-                <template v-if="query.trim()">
-                  <div class="icon">
-                    <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
-                    <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
-                  </div>
-                  <div class="title">无结果</div>
-                  <p>请尝试其他关键词。</p>
-                </template>
-                <template v-else-if="activeCategory.slug === 'update'">
-                  <div class="icon">
-                    <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
-                    <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
-                  </div>
-                  <div class="title">无需更新</div>
-                  <p>没有需要更新的插件</p>
-                </template>
-                <template v-else>
-                  <NButton class="pc-btn grey" @click="void refresh()"> 重新加载 </NButton>
-                </template>
-              </div>
+              <template v-if="centerTab === 'leaf'">
+                <!-- 空态（Eagle empty-state：搜索无结果 / 无需更新 / 重新加载） -->
+                <div v-if="resultList.length === 0" class="empty-state">
+                  <template v-if="query.trim()">
+                    <div class="icon">
+                      <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
+                      <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
+                    </div>
+                    <div class="title">无结果</div>
+                    <p>请尝试其他关键词。</p>
+                  </template>
+                  <template v-else-if="activeCategory.slug === 'update'">
+                    <div class="icon">
+                      <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
+                      <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
+                    </div>
+                    <div class="title">无需更新</div>
+                    <p>没有需要更新的插件</p>
+                  </template>
+                  <template v-else>
+                    <NButton class="pc-btn grey" @click="void refresh()"> 重新加载 </NButton>
+                  </template>
+                </div>
 
-              <!-- 插件列表（Eagle .plugin-list > .plugin） -->
-              <div v-else class="plugin-list">
-                <div
-                  v-for="row in resultList"
-                  :key="row.id"
-                  class="plugin"
-                  @click="openDetail(row)"
-                >
-                  <div class="logo">
-                    <AppIcon :icon="catIconOf(row.category)" :size="20" class="logo-glyph" />
-                    <!-- 右下 14px 状态圆点：已安装=绿、禁用=灰（去饱和） -->
-                    <div v-if="row.installed" class="status" :class="{ off: !row.enabled }">
-                      <img :src="statusInstalledDot" alt="" />
-                    </div>
-                  </div>
-                  <div class="info">
-                    <div class="info-main">
-                      <div class="name">
-                        {{ row.name }}
-                        <span class="version">{{ row.version }}</span>
+                <!-- 插件列表（Eagle .plugin-list > .plugin） -->
+                <div v-else class="plugin-list">
+                  <div
+                    v-for="row in resultList"
+                    :key="row.id"
+                    class="plugin"
+                    @click="openDetail(row)"
+                  >
+                    <div class="logo">
+                      <AppIcon :icon="catIconOf(row.category)" :size="20" class="logo-glyph" />
+                      <!-- 右下 14px 状态圆点：已安装=绿、禁用=灰（去饱和） -->
+                      <div v-if="row.installed" class="status" :class="{ off: !row.enabled }">
+                        <img :src="statusInstalledDot" alt="" />
                       </div>
-                      <div class="desc">{{ row.description || '该插件没有提供描述。' }}</div>
                     </div>
-                    <div class="more">
-                      <!-- 状态机：正在安装 → 安装（主色） ⇄ 已安装/禁用中（灰，点击启停） -->
-                      <NButton v-if="installingIds.has(row.id)" class="pc-btn grey" disabled>
-                        正在安装
-                      </NButton>
-                      <NButton
-                        v-else-if="!row.installed"
-                        class="pc-btn primary"
-                        @click.stop="installRow(row)"
-                      >
-                        <AppIcon icon="ic-plugin-list-download" :size="16" />
-                        安装
-                      </NButton>
-                      <NButton
-                        v-else-if="row.enabled"
-                        class="pc-btn grey"
-                        @click.stop="toggleEnabled(row)"
-                      >
-                        已安装
-                      </NButton>
-                      <NButton v-else class="pc-btn grey" @click.stop="toggleEnabled(row)">
-                        禁用中
-                      </NButton>
+                    <div class="info">
+                      <div class="info-main">
+                        <div class="name">
+                          {{ row.name }}
+                          <span class="version">{{ row.version }}</span>
+                        </div>
+                        <div class="desc">{{ row.description || '该插件没有提供描述。' }}</div>
+                      </div>
+                      <div class="more">
+                        <!-- 状态机：正在安装 → 安装（主色） ⇄ 已安装/禁用中（灰，点击启停） -->
+                        <NButton v-if="installingIds.has(row.id)" class="pc-btn grey" disabled>
+                          正在安装
+                        </NButton>
+                        <NButton
+                          v-else-if="!row.installed"
+                          class="pc-btn primary"
+                          @click.stop="installRow(row)"
+                        >
+                          <AppIcon icon="ic-plugin-list-download" :size="16" />
+                          安装
+                        </NButton>
+                        <NButton
+                          v-else-if="row.enabled"
+                          class="pc-btn grey"
+                          @click.stop="toggleEnabled(row)"
+                        >
+                          已安装
+                        </NButton>
+                        <NButton v-else class="pc-btn grey" @click.stop="toggleEnabled(row)">
+                          禁用中
+                        </NButton>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </template>
+
+              <template v-else>
+                <div v-if="launcherLoading && launcherPlugins.length === 0" class="empty-state">
+                  <p>读取启动器插件…</p>
+                </div>
+                <div v-else-if="launcherRows.length === 0" class="empty-state">
+                  <template v-if="query.trim()">
+                    <div class="icon">
+                      <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
+                      <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
+                    </div>
+                    <div class="title">无结果</div>
+                    <p>请尝试其他关键词。</p>
+                  </template>
+                  <template v-else>
+                    <div class="title">
+                      {{ launcherPlugins.length === 0 ? '未发现启动器插件' : '没有符合条件的插件' }}
+                    </div>
+                    <p v-if="launcherPlugins.length === 0">
+                      插件目录：{{ launcherRootDir || 'resources/frond-plugins' }}
+                    </p>
+                    <NButton
+                      class="pc-btn grey"
+                      :loading="launcherLoading"
+                      @click="loadLauncherPlugins(true)"
+                    >
+                      重新加载
+                    </NButton>
+                  </template>
+                </div>
+                <div v-else class="plugin-list">
+                  <div
+                    v-for="p in launcherRows"
+                    :key="p.id"
+                    class="plugin launcher-plugin"
+                    @click="openLauncherDetail(p)"
+                  >
+                    <div class="logo">
+                      <AppIcon icon="ic-plugin-type-others" :size="20" class="logo-glyph" />
+                      <div class="status" :class="{ off: !p.enabled }">
+                        <img :src="statusInstalledDot" alt="" />
+                      </div>
+                    </div>
+                    <div class="info">
+                      <div class="info-main">
+                        <div class="name">
+                          {{ p.name }}
+                          <span class="version">{{ p.version }}</span>
+                        </div>
+                        <div class="desc">
+                          {{ p.commands.length }} 个命令 · {{ p.description || p.id }}
+                        </div>
+                      </div>
+                      <div class="more">
+                        <NButton
+                          class="pc-btn primary"
+                          :disabled="!p.enabled"
+                          @click.stop="openLauncherPlugin(p)"
+                        >
+                          打开
+                        </NButton>
+                        <NButton class="pc-btn grey" @click.stop="toggleLauncherEnabled(p)">
+                          {{ p.enabled ? '已启用' : '已停用' }}
+                        </NButton>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
             </section>
           </div>
         </div>
@@ -602,48 +872,122 @@ async function loadRegistry(): Promise<void> {
           <div class="pc-container">
             <!-- 左栏 280px：plugin-card 居中 + props 属性表 -->
             <aside class="left-panel detail-left-panel">
-              <div v-if="detail" class="plugin-detail-info">
+              <template v-if="centerTab === 'leaf'">
+                <div v-if="detail" class="plugin-detail-info">
+                  <div class="plugin-card">
+                    <div class="logo">
+                      <AppIcon :icon="catIconOf(detail.category)" :size="32" class="logo-glyph" />
+                    </div>
+                    <div class="name">{{ detail.name }}</div>
+                    <div class="desc">{{ detail.description || '该插件没有提供描述。' }}</div>
+                    <div class="card-actions">
+                      <NButton
+                        v-if="installingIds.has(detail.id)"
+                        class="pc-btn grey block"
+                        disabled
+                      >
+                        正在安装...
+                      </NButton>
+                      <NButton
+                        v-else-if="!detail.installed"
+                        class="pc-btn primary block"
+                        @click="installRow(detail)"
+                      >
+                        <AppIcon icon="ic-plugin-list-download" :size="16" />
+                        安装
+                      </NButton>
+                      <NButton
+                        v-else-if="detail.enabled"
+                        class="pc-btn grey block"
+                        @click="toggleEnabled(detail)"
+                      >
+                        已安装
+                      </NButton>
+                      <NButton v-else class="pc-btn grey block" @click="toggleEnabled(detail)">
+                        禁用中
+                      </NButton>
+                      <NButton
+                        v-if="detail.installed && detail.source !== 'dev'"
+                        class="pc-btn danger block"
+                        @click="uninstallSelected"
+                      >
+                        卸载
+                      </NButton>
+                    </div>
+                    <p v-if="detail.installed && detail.source === 'dev'" class="dev-hint">
+                      开发者目录插件请在设置中管理（卸载会删除你的工作目录）
+                    </p>
+                  </div>
+                  <!-- props 属性表（Eagle .plugin-props 两列：图标+标签 ｜ 值） -->
+                  <div class="plugin-props">
+                    <div class="props">
+                      <div class="prop">
+                        <div class="icon">
+                          <AppIcon icon="ic-plugin-prop-developer" :size="16" />
+                        </div>
+                        开发者
+                      </div>
+                      <div class="prop">
+                        <div class="icon"><AppIcon icon="ic-plugin-prop-version" :size="16" /></div>
+                        版本
+                      </div>
+                      <div class="prop">
+                        <div class="icon">
+                          <AppIcon :icon="catIconOf(detail.category)" :size="16" />
+                        </div>
+                        分类
+                      </div>
+                      <div class="prop">
+                        <div class="icon">
+                          <AppIcon icon="context-menu/ic-privacy" :size="16" />
+                        </div>
+                        权限
+                      </div>
+                      <div class="prop">
+                        <div class="icon"><AppIcon icon="ic-plugin-local" :size="16" /></div>
+                        入口
+                      </div>
+                    </div>
+                    <div class="values">
+                      <div class="value">{{ SOURCE_LABEL[detail.source] }}</div>
+                      <div class="value mono">{{ detail.version }}</div>
+                      <div class="value">
+                        {{ PLUGIN_CATEGORY_LABELS[detail.category] ?? detail.category }}
+                      </div>
+                      <div class="value" :title="describePluginPermissions(detail.permissions)">
+                        {{ describePluginPermissions(detail.permissions) }}
+                      </div>
+                      <div class="value mono" :title="detail.entry">{{ detail.entry }}</div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else-if="launcherDetail" class="plugin-detail-info">
                 <div class="plugin-card">
                   <div class="logo">
-                    <AppIcon :icon="catIconOf(detail.category)" :size="32" class="logo-glyph" />
+                    <AppIcon icon="ic-plugin-type-others" :size="32" class="logo-glyph" />
                   </div>
-                  <div class="name">{{ detail.name }}</div>
-                  <div class="desc">{{ detail.description || '该插件没有提供描述。' }}</div>
+                  <div class="name">{{ launcherDetail.name }}</div>
+                  <div class="desc">{{ launcherDetail.description || '该插件没有提供描述。' }}</div>
                   <div class="card-actions">
-                    <NButton v-if="installingIds.has(detail.id)" class="pc-btn grey block" disabled>
-                      正在安装...
-                    </NButton>
                     <NButton
-                      v-else-if="!detail.installed"
                       class="pc-btn primary block"
-                      @click="installRow(detail)"
+                      :disabled="!launcherDetail.enabled"
+                      @click="openLauncherPlugin(launcherDetail)"
                     >
-                      <AppIcon icon="ic-plugin-list-download" :size="16" />
-                      安装
+                      打开插件
                     </NButton>
                     <NButton
-                      v-else-if="detail.enabled"
                       class="pc-btn grey block"
-                      @click="toggleEnabled(detail)"
+                      @click="toggleLauncherEnabled(launcherDetail)"
                     >
-                      已安装
-                    </NButton>
-                    <NButton v-else class="pc-btn grey block" @click="toggleEnabled(detail)">
-                      禁用中
-                    </NButton>
-                    <NButton
-                      v-if="detail.installed && detail.source !== 'dev'"
-                      class="pc-btn danger block"
-                      @click="uninstallSelected"
-                    >
-                      卸载
+                      {{ launcherDetail.enabled ? '已启用' : '已停用' }}
                     </NButton>
                   </div>
-                  <p v-if="detail.installed && detail.source === 'dev'" class="dev-hint">
-                    开发者目录插件请在设置中管理（卸载会删除你的工作目录）
+                  <p class="dev-hint">
+                    启动器内置插件随应用分发（resources/frond-plugins），在独立沙箱窗口中运行。
                   </p>
                 </div>
-                <!-- props 属性表（Eagle .plugin-props 两列：图标+标签 ｜ 值） -->
                 <div class="plugin-props">
                   <div class="props">
                     <div class="prop">
@@ -655,9 +999,7 @@ async function loadRegistry(): Promise<void> {
                       版本
                     </div>
                     <div class="prop">
-                      <div class="icon">
-                        <AppIcon :icon="catIconOf(detail.category)" :size="16" />
-                      </div>
+                      <div class="icon"><AppIcon icon="ic-plugin-type-others" :size="16" /></div>
                       分类
                     </div>
                     <div class="prop">
@@ -672,15 +1014,18 @@ async function loadRegistry(): Promise<void> {
                     </div>
                   </div>
                   <div class="values">
-                    <div class="value">{{ SOURCE_LABEL[detail.source] }}</div>
-                    <div class="value mono">{{ detail.version }}</div>
-                    <div class="value">
-                      {{ PLUGIN_CATEGORY_LABELS[detail.category] ?? detail.category }}
+                    <div class="value">{{ launcherDetail.author || 'Frond' }}</div>
+                    <div class="value mono">{{ launcherDetail.version }}</div>
+                    <div class="value">启动器插件</div>
+                    <div
+                      class="value"
+                      :title="describeLauncherPermissions(launcherDetail.permissions)"
+                    >
+                      {{ describeLauncherPermissions(launcherDetail.permissions) }}
                     </div>
-                    <div class="value" :title="describePluginPermissions(detail.permissions)">
-                      {{ describePluginPermissions(detail.permissions) }}
+                    <div class="value mono" :title="launcherDetail.main">
+                      {{ launcherDetail.main }}
                     </div>
-                    <div class="value mono" :title="detail.entry">{{ detail.entry }}</div>
                   </div>
                 </div>
               </div>
@@ -706,7 +1051,7 @@ async function loadRegistry(): Promise<void> {
                     :class="{ active: currentTab === 'logs' }"
                     @click="switchTab('logs')"
                   >
-                    版本记录
+                    {{ centerTab === 'launcher' ? '命令清单' : '版本记录' }}
                   </div>
                 </div>
                 <NButton class="close" aria-label="关闭" @click="close">
@@ -715,16 +1060,51 @@ async function loadRegistry(): Promise<void> {
               </header>
 
               <div v-show="currentTab === 'overview'" class="tabs-container">
-                <div class="plugin-intro">
+                <div v-if="centerTab === 'leaf'" class="plugin-intro">
                   <p>{{ detail?.description || '该插件没有提供描述。' }}</p>
                   <p>插件运行在隔离沙箱中，仅可读取注入的素材数据。</p>
+                </div>
+                <div v-else-if="launcherDetail" class="plugin-intro">
+                  <p>{{ launcherDetail.description || '该插件没有提供描述。' }}</p>
+                  <p>
+                    启动器插件运行在独立沙箱窗口中，仅可调用 plugin.json 中声明的权限；
+                    可在「命令清单」中按命令单独打开。
+                  </p>
                 </div>
               </div>
 
               <div v-show="currentTab === 'logs'" class="tabs-container">
-                <div class="logs">
+                <div v-if="centerTab === 'leaf'" class="logs">
                   <!-- Leaf manifest 无 changelog 字段：有数据时按 .log 结构渲染，当前显示占位 -->
                   <p v-if="detail" class="logs-empty">该插件未提供版本记录。</p>
+                </div>
+                <div v-else-if="launcherDetail" class="logs">
+                  <p v-if="launcherDetail.commands.length === 0" class="logs-empty">
+                    该插件没有声明命令。
+                  </p>
+                  <div
+                    v-for="c in launcherDetail.commands"
+                    :key="c.code"
+                    class="launcher-command-row"
+                  >
+                    <div class="launcher-command-main">
+                      <div class="launcher-command-title">
+                        {{ c.title }}
+                        <span class="launcher-command-code">{{ c.code }}</span>
+                      </div>
+                      <div class="launcher-command-desc">
+                        {{ c.description || '（无说明）' }} ·
+                        {{ c.mode === 'action' ? '动作' : '视图' }}
+                      </div>
+                    </div>
+                    <NButton
+                      size="small"
+                      :disabled="!launcherDetail.enabled"
+                      @click="openLauncherPlugin(launcherDetail, c.code)"
+                    >
+                      打开
+                    </NButton>
+                  </div>
                 </div>
               </div>
             </section>

@@ -891,8 +891,9 @@ const api: API = {
     clear: () => ipcRenderer.invoke('frond:searchHistory:clear')
   },
   plugins: {
-    list: () => ipcRenderer.invoke('frond:plugins:list'),
+    list: (force) => ipcRenderer.invoke('frond:plugins:list', force === true),
     setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),
+    openDir: () => ipcRenderer.invoke('frond:plugins:openDir'),
     open: (id, cmd) => ipcRenderer.invoke('frond:plugins:open', id, cmd),
     close: () => ipcRenderer.invoke('frond:plugins:close'),
     active: () => ipcRenderer.invoke('frond:plugins:active')

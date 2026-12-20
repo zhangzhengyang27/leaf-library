@@ -317,3 +317,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `src/main/frond/services/OcrService.ts`：`backfillShotOcr(limit=5)` 取 `frond_shot_index` pending 行，读取图片调用 Leaf `ocrService.recognizeImageBuffer`，成功写 `ocr_text`（≤20000 字）并标 done，空结果/异常标 failed；并发闸防止重复进入。
   - IPC `frond:ai:{status,ask}`、`frond:shots:ocrPending`（`src/main/frond/ipc/ai.ts`）；preload `api.frond.ai` 与 `api.frond.shots.ocrPending`；共享类型 `src/shared/frond/wire/ai.ts`。
   - 启动器「AI 对话」内联页：未配置时提示去 设置 › AI；输入问题回车发送，回答展示在信息区并可复制；「截图索引」内联页在有待 OCR 条目时置顶「回填 OCR」动作并展示成功/失败/剩余数量。
+
+- **插件中心双 Tab 与启动器插件根搜索**：
+  - `PluginCenterModal.vue`：新增 `centerTab`（`leaf` / `launcher`，每次打开重置为 `leaf`，保持既有素材插件流程与 e2e 稳定）；左栏增加 `.pc-scope-tabs` 切换，启动器 Tab 展示 `api.frond.plugins.list(force)` 结果，支持全部/已启用/已停用筛选、搜索、启停、打开、详情页（开发者/版本/分类/权限/入口 + 命令清单逐命令打开）、刷新清单与打开插件目录。
+  - `pluginCenterModel.ts`：新增 `LauncherPluginFilter`、`LAUNCHER_PERMISSION_LABELS`、`describeLauncherPermissions()`、`filterLauncherPlugins()`（启用优先 + 中文名称序）；新增 `__tests__/pluginCenterModel.test.ts`。
+  - IPC/preload：`frond:plugins:list` 接受 `force` 参数触发重新扫描；新增 `frond:plugins:openDir`（`shell.openPath(resolveRoot())`）；`setEnabled` 停用当前活动插件时调用 `closeActivePlugin()`；preload `api.frond.plugins.list(force?)` / `openDir()` 同步。
+  - `src/shared/frond/pluginCommands.ts`：`buildPluginCommandEntries()` 把已启用插件清单 `commands` 摊平为搜索条目（无命令插件退化为单条）；`LauncherApp.vue` 普通搜索（片段之后最多 6 条）与 `>` 模式（模块/页面之后最多 8 条）合并 `fuzzyRank` 模糊匹配，回车打开对应插件与命令并隐藏启动器；停用插件即从搜索消失。新增 `__tests__/pluginCommands.test.ts`。

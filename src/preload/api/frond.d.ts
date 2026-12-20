@@ -287,8 +287,9 @@ export interface FrondAPI {
       clear: () => Promise<boolean>
     }
     plugins: {
-      list: () => Promise<FrondPluginListResult>
+      list: (force?: boolean) => Promise<FrondPluginListResult>
       setEnabled: (id: string, enabled: boolean) => Promise<boolean>
+      openDir: () => Promise<boolean>
       open: (id: string, cmd?: string) => Promise<FrondPluginContext | null>
       close: () => Promise<boolean>
       active: () => Promise<{ pluginId: string; name: string; cmd: string | null } | null>

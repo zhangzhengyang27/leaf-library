@@ -2,6 +2,7 @@
  * 插件中心 · 分类目录与行模型（从 PluginCenterModal.vue 拆出）。
  */
 import type { PluginCategory } from '@renderer/types/plugin'
+import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
 
 // ─────────────────────────────────────────────────────────────
 // 分类（Eagle slugs 全量 + Leaf 类别映射）
@@ -73,3 +74,52 @@ interface RegistryRow {
 }
 export { CATEGORIES, LEAF_TO_EAGLE_SLUG, slugOf, catIconOf }
 export type { CategorySlug, RowItem, RegistryRow }
+
+// ─────────────────────────────────────────────────────────────
+// 启动器插件（Frond 运行时 · 插件中心第二 Tab）
+// ─────────────────────────────────────────────────────────────
+
+export type LauncherPluginFilter = 'all' | 'enabled' | 'disabled'
+
+export const LAUNCHER_PERMISSION_LABELS: Record<string, string> = {
+  'clipboard.read': '读取剪贴板',
+  'clipboard.write': '写入剪贴板',
+  'fs.open': '打开文件',
+  net: '访问网络',
+  'ai.run': '调用 AI',
+  notifications: '系统通知'
+}
+
+/** 启动器插件权限 → 中文说明（未知权限原样保留，不静默吞掉） */
+export function describeLauncherPermissions(permissions: readonly string[]): string {
+  if (permissions.length === 0) return '无敏感权限'
+  return permissions.map((p) => LAUNCHER_PERMISSION_LABELS[p] ?? p).join('、')
+}
+
+/** 启动器插件列表过滤 + 排序：启用的在前，同组按中文名称序 */
+export function filterLauncherPlugins(
+  plugins: readonly InstalledFrondPlugin[],
+  query: string,
+  filter: LauncherPluginFilter
+): InstalledFrondPlugin[] {
+  const q = query.trim().toLowerCase()
+  return plugins
+    .filter((p) => {
+      if (filter === 'enabled' && !p.enabled) return false
+      if (filter === 'disabled' && p.enabled) return false
+      if (!q) return true
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
+        (p.description ?? '').toLowerCase().includes(q) ||
+        p.commands.some(
+          (c) => c.title.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
+        )
+      )
+    })
+    .slice()
+    .sort((a, b) => {
+      if (a.enabled !== b.enabled) return a.enabled ? -1 : 1
+      return a.name.localeCompare(b.name, 'zh-Hans-CN')
+    })
+}

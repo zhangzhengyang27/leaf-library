@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Snippet } from '@shared/frond/wire/data'
+import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
 import { LAUNCHER_PAGES, type LauncherPageDef } from '@shared/frond/launcherPages'
+import { buildPluginCommandEntries, type PluginCommandEntry } from '@shared/frond/pluginCommands'
 import { fuzzyRank } from '@shared/frond/fuzzy'
 import LauncherInlinePage from './LauncherInlinePage.vue'
 
@@ -27,7 +29,7 @@ const COMMANDS: CommandItem[] = [
 
 interface Row {
   key: string
-  kind: 'command' | 'snippet'
+  kind: 'command' | 'snippet' | 'plugin'
   title: string
   subtitle: string
   badge: string
@@ -38,6 +40,7 @@ const inputEl = ref<HTMLInputElement | null>(null)
 const query = ref('')
 const activeIndex = ref(0)
 const searched = ref<Array<{ id: string; name: string; language: string }>>([])
+const launcherPlugins = ref<InstalledFrondPlugin[]>([])
 const recent = ref<Snippet[]>([])
 const copiedTip = ref('')
 const activePage = ref<LauncherPageDef | null>(null)
@@ -47,6 +50,29 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 
 const commandMode = computed(() => query.value.trim().startsWith('>'))
+
+/** 已启用启动器插件的命令表（清单 commands 直接进根搜索，停用即消失） */
+const pluginEntries = computed<PluginCommandEntry[]>(() =>
+  buildPluginCommandEntries(launcherPlugins.value)
+)
+
+function rankPluginRows(term: string, limit = 8): Row[] {
+  if (!term.trim()) return []
+  return fuzzyRank(
+    term,
+    pluginEntries.value,
+    (e) => `${e.title} ${e.pluginName} ${e.code ?? ''} ${e.description}`
+  )
+    .slice(0, limit)
+    .map((e) => ({
+      key: `plugin:${e.key}`,
+      kind: 'plugin' as const,
+      title: e.title,
+      subtitle: e.description ? `${e.pluginName} · ${e.description}` : e.pluginName,
+      badge: '插件',
+      run: () => openPluginEntry(e)
+    }))
+}
 
 const rows = computed<Row[]>(() => {
   if (activePage.value) return []
@@ -85,9 +111,9 @@ const rows = computed<Row[]>(() => {
         run: () => openInlinePage(p)
       })
     )
-    return [...moduleRows, ...pageRows]
+    return [...moduleRows, ...pageRows, ...rankPluginRows(term)]
   }
-  return searched.value.map((s) => ({
+  const snippetRows: Row[] = searched.value.map((s) => ({
     key: `snip:${s.id}`,
     kind: 'snippet' as const,
     title: s.name,
@@ -95,6 +121,7 @@ const rows = computed<Row[]>(() => {
     badge: '片段',
     run: () => copySnippet(s.id)
   }))
+  return [...snippetRows, ...rankPluginRows(q, 6)]
 })
 
 const expanded = computed(
@@ -166,6 +193,29 @@ async function loadRecent(): Promise<void> {
     recent.value = page.items
   } catch {
     recent.value = []
+  }
+}
+
+async function loadPlugins(): Promise<void> {
+  try {
+    const res = await window.api.frond.plugins.list()
+    launcherPlugins.value = res.plugins
+  } catch {
+    launcherPlugins.value = []
+  }
+}
+
+async function openPluginEntry(entry: PluginCommandEntry): Promise<void> {
+  try {
+    const ctx = await window.api.frond.plugins.open(entry.pluginId, entry.code ?? undefined)
+    if (!ctx) {
+      copiedTip.value = '打开插件失败'
+      return
+    }
+    query.value = ''
+    void window.api.frond.launcher.hide()
+  } catch {
+    copiedTip.value = '打开插件失败'
   }
 }
 
@@ -271,6 +321,7 @@ function focusInput(): void {
 const unsubs: Array<() => void> = []
 onMounted(() => {
   void loadRecent()
+  void loadPlugins()
   focusInput()
   unsubs.push(
     window.api.frond.launcher.onVisibility((visible) => {
@@ -283,6 +334,7 @@ onMounted(() => {
       activeIndex.value = 0
       void window.api.frond.launcher.setExpanded(false)
       void loadRecent()
+      void loadPlugins()
       focusInput()
     })
   )
@@ -314,7 +366,7 @@ onBeforeUnmount(() => {
         ref="inputEl"
         v-model="query"
         class="launcher-input min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg-muted"
-        :placeholder="commandMode ? '输入模块名…' : '搜索代码片段… 输入 > 打开模块'"
+        :placeholder="commandMode ? '输入模块名…' : '搜索片段与插件… 输入 > 打开模块'"
         spellcheck="false"
         autocomplete="off"
         @keydown="onKeydown"
@@ -358,9 +410,9 @@ onBeforeUnmount(() => {
           <span
             class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium"
             :class="
-              row.kind === 'command'
-                ? 'bg-brand-500/15 text-brand-600'
-                : 'bg-surface-2 text-fg-secondary'
+              row.kind === 'snippet'
+                ? 'bg-surface-2 text-fg-secondary'
+                : 'bg-brand-500/15 text-brand-600'
             "
           >
             {{ row.badge }}
@@ -375,7 +427,11 @@ onBeforeUnmount(() => {
       </div>
       <div v-else class="px-4 py-8 text-center">
         <p class="text-sm text-fg-secondary">
-          {{ commandMode ? '没有匹配的模块' : `没有找到包含「${query.trim()}」的片段` }}
+          {{
+            commandMode
+              ? '没有匹配的模块或插件命令'
+              : `没有找到匹配「${query.trim()}」的片段或插件命令`
+          }}
         </p>
         <p class="mt-1 text-xs text-fg-muted">
           {{

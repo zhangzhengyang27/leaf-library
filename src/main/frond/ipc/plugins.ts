@@ -32,10 +32,21 @@ const FETCH_TIMEOUT_MS = 15_000
 
 export function registerFrondPluginIpcHandlers(): void {
   // ── 插件注册表 ──
-  safeHandle('frond:plugins:list', () => pluginRegistryService.list())
+  safeHandle('frond:plugins:list', (_e, force: unknown) =>
+    pluginRegistryService.list(force === true)
+  )
   safeHandle('frond:plugins:setEnabled', (_e, id: unknown, enabled: unknown) => {
     if (typeof id !== 'string') return false
-    return pluginRegistryService.setEnabled(id, enabled === true)
+    const ok = pluginRegistryService.setEnabled(id, enabled === true)
+    if (ok && enabled !== true) {
+      const cur = getActivePlugin()
+      if (cur?.plugin.id === id) closeActivePlugin()
+    }
+    return ok
+  })
+  safeHandle('frond:plugins:openDir', async () => {
+    const error = await shell.openPath(pluginRegistryService.resolveRoot())
+    return error === ''
   })
   safeHandle('frond:plugins:open', (_e, id: unknown, cmd: unknown) => {
     if (typeof id !== 'string') return null

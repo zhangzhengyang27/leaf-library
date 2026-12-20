@@ -124,8 +124,8 @@ export class PluginRegistryService {
     }
   }
 
-  list(): FrondPluginListResult {
-    return this.scan()
+  list(force = false): FrondPluginListResult {
+    return this.scan(force)
   }
 
   get(id: string): InstalledFrondPlugin | null {
