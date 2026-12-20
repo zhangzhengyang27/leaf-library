@@ -15,9 +15,20 @@ import {
 import { buildPluginCommandEntries, type PluginCommandEntry } from '@shared/frond/pluginCommands'
 import { computeUsageBoosts, rankLauncherItems } from '@shared/frond/launcherRanking'
 import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
+import type { McpToolCommand } from '@shared/frond/mcp'
+import type { McpCallResult } from '@shared/frond/wire/mcp'
+import {
+  cleanMcpArgValues,
+  mcpCommandKey,
+  mcpToolArgSummary,
+  mcpToolSearchText,
+  mcpToolSubtitle,
+  missingRequiredMcpArgs
+} from '@shared/frond/mcpCommands'
 import LauncherInlinePage from './LauncherInlinePage.vue'
 import LauncherActionPanel from './LauncherActionPanel.vue'
 import LauncherDetailPanel from './LauncherDetailPanel.vue'
+import LauncherMcpToolPanel from './LauncherMcpToolPanel.vue'
 
 interface RowMeta {
   label: string
@@ -51,7 +62,7 @@ interface SearchEntry {
 
 interface Row {
   key: string
-  kind: 'command' | 'snippet' | 'plugin' | 'history'
+  kind: 'command' | 'snippet' | 'plugin' | 'history' | 'mcp'
   title: string
   subtitle: string
   badge: string
@@ -77,6 +88,12 @@ const actionIndex = ref(0)
 const detailRow = ref<Row | null>(null)
 const detailMeta = ref<RowMeta[]>([])
 const detailLoading = ref(false)
+const mcpCommands = ref<McpToolCommand[]>([])
+const mcpTool = ref<McpToolCommand | null>(null)
+const mcpValues = ref<Record<string, string>>({})
+const mcpError = ref('')
+const mcpLoading = ref(false)
+const mcpResult = ref<McpCallResult | null>(null)
 let detailSeq = 0
 let searchSeq = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -211,6 +228,55 @@ function makeSnippetRow(
   }
 }
 
+function rankMcpRows(term: string, limit = 4): Row[] {
+  if (!term.trim()) return []
+  const entries = mcpCommands.value.map((cmd) => ({ key: mcpCommandKey(cmd), cmd }))
+  const ranked = rankLauncherItems(term, entries, {
+    text: (e) => mcpToolSearchText(e.cmd),
+    aliases: (e) => aliases.value[e.key] ?? [],
+    usageKey: (e) => e.key,
+    boosts: usageBoosts.value
+  })
+  return ranked.slice(0, limit).map(({ key, cmd }) => ({
+    key,
+    kind: 'mcp' as const,
+    title: cmd.tool,
+    subtitle: mcpToolSubtitle(cmd),
+    badge: 'MCP',
+    run: () => openMcpTool(cmd),
+    meta: [
+      { label: '类型', value: 'MCP 工具' },
+      { label: '服务器', value: `${cmd.serverLabel}（${cmd.serverId}）` },
+      { label: '工具名', value: cmd.tool },
+      { label: '参数', value: mcpToolArgSummary(cmd) },
+      ...(cmd.droppedArgs > 0
+        ? [{ label: '不支持参数', value: `${cmd.droppedArgs} 个非标量参数（按未传处理）` }]
+        : []),
+      {
+        label: '审批策略',
+        value:
+          cmd.policy === 'ask'
+            ? '执行前需系统确认（展示服务器、工具与参数 JSON）'
+            : '按当前策略直接执行'
+      },
+      { label: '说明', value: cmd.description || '（无描述）' },
+      { label: '命令标识', value: key }
+    ]
+  }))
+}
+
+/** ASCII 前缀命中的 MCP 工具优先置顶，避免被中文拼音模糊命中淹没 */
+function mergeMcpRows(base: Row[], term: string, limit: number): Row[] {
+  const all = rankMcpRows(term, 8)
+  const q = term.trim().toLowerCase()
+  const promoted = /^[a-z0-9_.-]{2,}$/i.test(q)
+    ? all.filter((r) => r.title.toLowerCase().startsWith(q)).slice(0, 4)
+    : []
+  const promotedKeys = new Set(promoted.map((r) => r.key))
+  const rest = all.filter((r) => !promotedKeys.has(r.key)).slice(0, limit)
+  return [...promoted, ...base, ...rest]
+}
+
 const rows = computed<Row[]>(() => {
   if (activePage.value) return []
   const q = query.value.trim()
@@ -242,12 +308,16 @@ const rows = computed<Row[]>(() => {
   }
   if (commandMode.value) {
     const term = q.slice(1).trim()
-    return [...rankCommandRows(term), ...rankPluginRows(term)]
+    return mergeMcpRows([...rankCommandRows(term), ...rankPluginRows(term)], term, 6)
   }
   const snippetRows: Row[] = searched.value.map((s) =>
     makeSnippetRow(s.id, s.name, s.language, '片段', `snip:${s.id}`)
   )
-  return [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6)]
+  return mergeMcpRows(
+    [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6)],
+    q,
+    4
+  )
 })
 
 const expanded = computed(
@@ -255,6 +325,7 @@ const expanded = computed(
     Boolean(activePage.value) ||
     Boolean(actionRow.value) ||
     Boolean(detailRow.value) ||
+    Boolean(mcpTool.value) ||
     query.value.trim().length > 0 ||
     browsingRecent.value
 )
@@ -269,9 +340,11 @@ const actionItems = computed<RowAction[]>(() => {
         ? '填入搜索框'
         : row.kind === 'plugin'
           ? '打开插件'
-          : row.badge === '启动器页' || row.badge === '规划中'
-            ? '打开内联页'
-            : '执行命令'
+          : row.kind === 'mcp'
+            ? '填写参数并执行'
+            : row.badge === '启动器页' || row.badge === '规划中'
+              ? '打开内联页'
+              : '执行命令'
   return [
     { id: 'run', label: primaryLabel, hint: '↵', run: () => executeRow(row) },
     { id: 'detail', label: '查看详情', hint: 'Shift+↵', run: () => openDetail(row) },
@@ -380,6 +453,7 @@ watch(query, (value) => {
   activeIndex.value = 0
   actionRow.value = null
   if (detailRow.value) closeDetail()
+  if (mcpTool.value) resetMcpTool()
   if (searchTimer) clearTimeout(searchTimer)
   const q = value.trim()
   if (q) browsingRecent.value = false
@@ -439,6 +513,70 @@ async function loadPlugins(): Promise<void> {
     launcherPlugins.value = res.plugins
   } catch {
     launcherPlugins.value = []
+  }
+}
+
+async function loadMcpCommands(): Promise<void> {
+  try {
+    mcpCommands.value = await window.api.frond.mcp.toolCommands()
+  } catch {
+    mcpCommands.value = []
+  }
+}
+
+function resetMcpTool(): void {
+  mcpTool.value = null
+  mcpValues.value = {}
+  mcpError.value = ''
+  mcpLoading.value = false
+  mcpResult.value = null
+}
+
+function openMcpTool(cmd: McpToolCommand): void {
+  actionRow.value = null
+  detailRow.value = null
+  mcpTool.value = cmd
+  mcpValues.value = Object.fromEntries(cmd.args.map((arg) => [arg.name, '']))
+  mcpError.value = ''
+  mcpResult.value = null
+  mcpLoading.value = false
+  if (cmd.args.length === 0) void submitMcpTool()
+}
+
+function closeMcpTool(): void {
+  resetMcpTool()
+  focusInput()
+}
+
+function setMcpValue(name: string, value: string): void {
+  mcpValues.value = { ...mcpValues.value, [name]: value }
+  if (mcpError.value) mcpError.value = ''
+}
+
+async function submitMcpTool(): Promise<void> {
+  const tool = mcpTool.value
+  if (!tool || mcpLoading.value) return
+  const missing = missingRequiredMcpArgs(tool, mcpValues.value)
+  if (missing.length > 0) {
+    mcpError.value = `请填写必填参数：${missing.join('、')}`
+    return
+  }
+  mcpError.value = ''
+  mcpLoading.value = true
+  mcpResult.value = null
+  try {
+    const res = await window.api.frond.mcp.runTool(
+      tool.serverId,
+      tool.tool,
+      cleanMcpArgValues(tool, mcpValues.value)
+    )
+    if (mcpTool.value === tool) mcpResult.value = res
+  } catch (error) {
+    if (mcpTool.value === tool) {
+      mcpError.value = `执行失败：${error instanceof Error ? error.message : String(error)}`
+    }
+  } finally {
+    if (mcpTool.value === tool) mcpLoading.value = false
   }
 }
 
@@ -606,6 +744,18 @@ function onKeydown(e: KeyboardEvent): void {
     }
     return
   }
+  if (mcpTool.value) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      closeMcpTool()
+      return
+    }
+    if (e.key === 'Backspace' || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+      resetMcpTool()
+      return
+    }
+    return
+  }
   if (e.key === 'Tab') {
     const row = rows.value[activeIndex.value]
     if (row) {
@@ -676,6 +826,7 @@ onMounted(() => {
   void loadPlugins()
   void loadUsageAndAliases()
   void loadSearchHistory()
+  void loadMcpCommands()
   focusInput()
   unsubs.push(
     window.api.frond.launcher.onVisibility((visible) => {
@@ -688,6 +839,7 @@ onMounted(() => {
       detailSeq++
       detailRow.value = null
       detailLoading.value = false
+      resetMcpTool()
       query.value = ''
       activeIndex.value = 0
       void window.api.frond.launcher.setExpanded(false)
@@ -695,6 +847,7 @@ onMounted(() => {
       void loadPlugins()
       void loadUsageAndAliases()
       void loadSearchHistory()
+      void loadMcpCommands()
       focusInput()
     })
   )
@@ -767,6 +920,17 @@ onBeforeUnmount(() => {
           :loading="detailLoading"
           @close="closeDetail"
           @run="runDetail"
+        />
+        <LauncherMcpToolPanel
+          v-else-if="mcpTool"
+          :tool="mcpTool"
+          :values="mcpValues"
+          :error="mcpError"
+          :loading="mcpLoading"
+          :result="mcpResult"
+          @update:value="setMcpValue"
+          @submit="submitMcpTool"
+          @close="closeMcpTool"
         />
         <template v-else>
           <LauncherActionPanel
