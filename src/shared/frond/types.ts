@@ -16,6 +16,9 @@ export interface FrondImportReport {
   tables: FrondImportTableReport[]
   preferences: number
   totalRows: number
+  /** 从旧 Frond 剪贴板历史迁移的文本条数 */
+  clipboardEntries?: number
+  warnings?: string[]
   durationMs: number
 }
 

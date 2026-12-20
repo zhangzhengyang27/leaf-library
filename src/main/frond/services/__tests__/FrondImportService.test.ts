@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Database from 'better-sqlite3'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { createCipheriv, randomBytes } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -28,6 +29,14 @@ vi.mock('../../../services/LogService', () => ({
 
 import { appDatabase, setAppDatabasePath, uninstallAppDatabase } from '../../../db/appDatabase'
 import { FrondImportService } from '../FrondImportService'
+import { ClipboardHistoryStore } from '../ClipboardHistoryService'
+
+function encryptLegacy(key: Buffer, text: string): string {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv('aes-256-gcm', key, iv)
+  const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()])
+  return `enc:${Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64')}`
+}
 
 function createLegacyDb(dir: string): string {
   const sourcePath = join(dir, 'frond.db')
@@ -161,5 +170,51 @@ describe('FrondImportService', () => {
     expect(db.prepare('SELECT title FROM frond_snip_snippets WHERE id = ?').get('s1')).toEqual({
       title: '用户改名'
     })
+  })
+
+  it('迁移旧 Frond 剪贴板历史（旧密钥解密、去重、保留置顶与时间）', () => {
+    const legacyKey = randomBytes(32)
+    writeFileSync(join(tempDir, '.frond-key'), legacyKey.toString('hex'), 'utf8')
+    mkdirSync(join(tempDir, 'clipboard-history'), { recursive: true })
+    writeFileSync(
+      join(tempDir, 'clipboard-history', 'index.json'),
+      JSON.stringify([
+        {
+          id: 'old1',
+          kind: 'text',
+          text: encryptLegacy(legacyKey, '旧剪贴板一'),
+          pinned: true,
+          createdAt: 1000
+        },
+        {
+          id: 'old2',
+          kind: 'link',
+          text: encryptLegacy(legacyKey, 'https://example.com'),
+          createdAt: 2000
+        },
+        {
+          id: 'old3',
+          kind: 'image',
+          filePath: 'missing.png',
+          createdAt: 3000
+        }
+      ]),
+      'utf8'
+    )
+
+    const svc = new FrondImportService()
+    const report = svc.run({ sourcePath })
+    expect(report.ok).toBe(true)
+    expect(report.clipboardEntries).toBe(2)
+    expect(report.warnings).toEqual([])
+
+    const store = new ClipboardHistoryStore({ dir: join(tempDir, 'clipboard-history') })
+    const entries = store.list()
+    expect(entries.map((e) => e.text)).toEqual(['旧剪贴板一', 'https://example.com'])
+    expect(entries[0]).toMatchObject({ text: '旧剪贴板一', pinned: true, createdAt: 1000 })
+
+    // 幂等重跑：同文本不重复导入
+    const second = svc.run({ sourcePath })
+    expect(second.clipboardEntries).toBe(0)
   })
 })

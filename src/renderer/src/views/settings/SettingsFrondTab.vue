@@ -86,7 +86,9 @@ async function runImport(dryRun: boolean): Promise<void> {
     report.value = res
     if (res.ok) {
       toast.success(dryRun ? '试运行完成（未写入数据）' : '旧 Frond 数据导入完成', {
-        description: `共 ${res.totalRows} 行，偏好 ${res.preferences} 项`
+        description: `共 ${res.totalRows} 行，偏好 ${res.preferences} 项${
+          res.clipboardEntries ? `，剪贴板历史 ${res.clipboardEntries} 条` : ''
+        }${res.warnings && res.warnings.length > 0 ? `（${res.warnings.join('；')}）` : ''}`
       })
     } else {
       toast.warning('未执行导入', { description: res.skippedReason ?? '未知原因' })

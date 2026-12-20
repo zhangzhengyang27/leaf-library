@@ -10,11 +10,14 @@
  */
 import { app } from 'electron'
 import Database from 'better-sqlite3'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { createDecipheriv } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { appDatabase } from '../../db/appDatabase'
 import { backupDatabase } from '../../db/backup'
 import { log } from '../../services/LogService'
+import { decryptText } from '../utils/crypto'
+import { ClipboardHistoryStore } from './ClipboardHistoryService'
 import type { FrondImportReport, FrondImportTableReport } from '@shared/frond/types'
 
 interface TableMapping {
@@ -62,13 +65,58 @@ export function findFrondLegacyCandidates(): string[] {
   }
   try {
     const appData = app.getPath('appData')
-    for (const dir of ['frond', 'Frond', 'leaf-frond']) {
+    for (const dir of [
+      'frond',
+      'Frond',
+      'frond-desktop',
+      'Frond-Desktop',
+      'frond-desktop-app',
+      'leaf-frond'
+    ]) {
       candidates.add(join(appData, dir, 'frond.db'))
     }
   } catch {
     /* ignore */
   }
   return [...candidates].filter((p) => existsSync(p))
+}
+
+const ENC_PREFIX = 'enc:'
+
+function readLegacyKey(sourceDir: string): Buffer | null {
+  const keyPath = join(sourceDir, '.frond-key')
+  if (!existsSync(keyPath)) return null
+  try {
+    const hex = readFileSync(keyPath, 'utf8').trim()
+    if (!/^[0-9a-fA-F]{64}$/.test(hex)) return null
+    return Buffer.from(hex, 'hex')
+  } catch {
+    return null
+  }
+}
+
+function decryptLegacyClipboardText(value: string, legacyKey: Buffer | null): string {
+  if (!value.startsWith(ENC_PREFIX)) return value
+  if (legacyKey) {
+    try {
+      const raw = Buffer.from(value.slice(ENC_PREFIX.length), 'base64')
+      if (raw.length < 28) return ''
+      const iv = raw.subarray(0, 12)
+      const tag = raw.subarray(12, 28)
+      const encrypted = raw.subarray(28)
+      const decipher = createDecipheriv('aes-256-gcm', legacyKey, iv)
+      decipher.setAuthTag(tag)
+      return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8')
+    } catch {
+      return ''
+    }
+  }
+  // 没有独立旧密钥文件时，尝试当前密钥（旧版与 Leaf 同 userData 目录的兼容情形）
+  try {
+    return decryptText(value)
+  } catch {
+    return ''
+  }
 }
 
 function quoteIdent(name: string): string {
@@ -306,6 +354,54 @@ export class FrondImportService {
 
       for (const t of tables) summary.totalRows += t.imported
 
+      // ── 剪贴板历史文件迁移（源库同目录 clipboard-history/index.json + .frond-key）──
+      let clipboardEntries = 0
+      const warnings: string[] = []
+      try {
+        const clipboardIndex = join(dirname(sourcePath), 'clipboard-history', 'index.json')
+        if (existsSync(clipboardIndex)) {
+          const parsed: unknown = JSON.parse(readFileSync(clipboardIndex, 'utf8'))
+          if (Array.isArray(parsed)) {
+            const legacyKey = readLegacyKey(dirname(sourcePath))
+            let decryptedFailed = 0
+            const candidates: Array<{ text: string; pinned: boolean; createdAt: number }> = []
+            for (const raw of parsed as Array<Record<string, unknown>>) {
+              if (!raw || typeof raw !== 'object') continue
+              if (raw.kind !== 'text' && raw.kind !== 'link') continue
+              if (typeof raw.text !== 'string') continue
+              const text = decryptLegacyClipboardText(raw.text, legacyKey).trim()
+              if (!text) {
+                if (raw.text.startsWith(ENC_PREFIX)) decryptedFailed += 1
+                continue
+              }
+              candidates.push({
+                text,
+                pinned: raw.pinned === true,
+                createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now()
+              })
+            }
+            if (decryptedFailed > 0) {
+              warnings.push(
+                `剪贴板历史有 ${decryptedFailed} 条因缺少旧密钥（.frond-key）无法解密，已跳过`
+              )
+            }
+            if (options.dryRun) {
+              clipboardEntries = candidates.length
+            } else {
+              const store = new ClipboardHistoryStore({
+                dir: join(app.getPath('userData'), 'clipboard-history')
+              })
+              clipboardEntries = store.importEntries(candidates)
+            }
+          } else {
+            warnings.push('剪贴板历史格式无法识别，已跳过')
+          }
+        }
+      } catch (error) {
+        log.warn('frond-import', 'clipboard history migration failed', error)
+        warnings.push(`剪贴板历史迁移失败：${(error as Error).message}`)
+      }
+
       return {
         ok: true,
         sourcePath,
@@ -313,6 +409,8 @@ export class FrondImportService {
         tables,
         preferences: summary.preferences,
         totalRows: summary.totalRows,
+        clipboardEntries,
+        warnings,
         durationMs: Date.now() - startedAt
       }
     } catch (error) {

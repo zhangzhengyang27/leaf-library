@@ -139,7 +139,8 @@ export class ClipboardHistoryStore {
     if (existingIdx >= 0) existingId = entries[existingIdx]!.id
     if (existingIdx >= 0) entries.splice(existingIdx, 1)
     const now = Date.now()
-    const id = existingId ?? createHash('sha1').update(`${now}:${bounded}`).digest('hex').slice(0, 16)
+    const id =
+      existingId ?? createHash('sha1').update(`${now}:${bounded}`).digest('hex').slice(0, 16)
     const next: PersistedEntry = {
       id,
       cipher: this.encrypt(bounded),
@@ -158,6 +159,46 @@ export class ClipboardHistoryStore {
     }
     this.save()
     return this.toEntry(next)
+  }
+
+  /**
+   * 批量导入外部历史（旧版 Frond 迁移用）：按文本去重、保留原时间与置顶标记，
+   * 统一使用当前密钥重新加密，返回新增条数。
+   */
+  importEntries(items: Array<{ text: string; pinned?: boolean; createdAt?: number }>): number {
+    if (items.length === 0) return 0
+    const entries = this.load()
+    const known = new Set<string>()
+    for (const e of entries) {
+      try {
+        known.add(this.decrypt(e.cipher))
+      } catch {
+        /* 损坏条目跳过 */
+      }
+    }
+    let added = 0
+    for (const item of items) {
+      const trimmed = item.text.trim()
+      if (!trimmed) continue
+      const bounded =
+        trimmed.length > this.maxTextLength ? trimmed.slice(0, this.maxTextLength) : trimmed
+      if (known.has(bounded)) continue
+      known.add(bounded)
+      const createdAt = typeof item.createdAt === 'number' ? item.createdAt : Date.now()
+      entries.push({
+        id: createHash('sha1').update(`${createdAt}:${bounded}`).digest('hex').slice(0, 16),
+        cipher: this.encrypt(bounded),
+        createdAt,
+        charCount: bounded.length,
+        pinned: item.pinned === true
+      })
+      added += 1
+    }
+    if (added === 0) return 0
+    const sorted = this.sort(entries)
+    this.entries = sorted.slice(0, this.maxItems)
+    this.save()
+    return added
   }
 
   remove(id: string): boolean {

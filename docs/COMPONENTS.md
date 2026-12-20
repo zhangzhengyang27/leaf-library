@@ -287,3 +287,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - 「日程」内联页：读取未完成提醒，取 `remindAt ?? dueAt` 升序展示前 12 条，标注“已过期 / 今天 / 即将”及“提醒 / 截止”，点击调用 `reminders.complete` 并刷新。
   - 「快捷链接」内联页：内置 百度/必应/Google/Bilibili/GitHub/维基百科 6 个 `{q}` 搜索模板，并合并偏好键 `frond.quicklinks`（JSON 数组 `{name, template}`，仅接受 http/https）；关键词经 `encodeURIComponent` 替换后在系统浏览器打开。主进程新增 IPC `frond:launcher:openExternal`（仅放行 http/https，长度 ≤4096）。
   - `LauncherWindowManager.findMainAppWindow()`：排除 launcher / shield / note / `plugin://` 窗口后定位主窗口；`focusMainWindow` 与 `frond:launcher:openRoute` 均改用该函数，修复存在浮动笔记或插件窗时路由被发往错误窗口的问题。
+
+- **旧 Frond 数据导入增强（Phase 6 起步）**：
+  - `findFrondLegacyCandidates()` 候选目录增加 `frond-desktop`、`Frond-Desktop`、`frond-desktop-app`（对齐 Frond `package.json` name `frond-desktop` / productName `Frond`）。
+  - `ClipboardHistoryStore.importEntries(items)`：按文本去重，保留 `createdAt` 与 `pinned`，统一使用当前密钥加密后按置顶/时间排序落盘。
+  - `FrondImportService.run`：导入数据库后读取 `dirname(sourcePath)/clipboard-history/index.json`，使用源目录 `.frond-key`（AES-256-GCM，iv12+tag16）解密 `kind=text|link` 条目；无旧密钥时回退当前 `decryptText`；解密失败/格式异常写入报告 `warnings`，成功条数写入 `clipboardEntries`；试运行仅统计不写入；重复运行因去重返回 0。忽略图片/文件条目与缺失文件。
+  - `SettingsFrondTab` 导入结果提示补充剪贴板块数与警告。单测覆盖旧密钥解密、置顶/时间保留、幂等重跑。
