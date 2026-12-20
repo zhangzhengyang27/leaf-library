@@ -6,12 +6,13 @@
  * - 新截图落盘时由 ScreenshotService 主动调用 indexFile() 立即登记
  * - OCR 回填目前留待后续 tesseract.js 接入：新条目状态为 pending
  */
-import { app, shell } from 'electron'
+import { app, clipboard, ClipboardItem, nativeImage, shell } from 'electron'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { getActiveLibrary } from '../../modules/libraryRegistry'
 import { shotIndexRepository, type ShotOcrStatus } from '../db/repos/ShotIndexRepository'
-import type { ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
+import { parseShotQuery } from './shotQuery'
+import type { ShotCopyResult, ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp'])
 const MAX_SCAN_FILES = 5000
@@ -109,14 +110,32 @@ class ShotIndexService {
   }
 
   search(query: string, limit = 20): ShotIndexEntry[] {
-    const q = query.trim()
-    const rows = shotIndexRepository.search(q ? { q } : {}, Math.max(1, Math.min(limit, 100)))
+    const raw = query.trim()
+    const { freeText, ...filter } = parseShotQuery(raw)
+    void freeText
+    const rows = shotIndexRepository.search(raw ? filter : {}, Math.max(1, Math.min(limit, 100)))
     return rows.map((r) => ({ ...r, ocrStatus: r.ocrStatus as ShotOcrStatus }))
   }
 
   latest(): ShotIndexEntry | null {
     const row = shotIndexRepository.latest()
     return row ? { ...row, ocrStatus: row.ocrStatus as ShotOcrStatus } : null
+  }
+
+  /** 把最近一张已索引截图写入剪贴板（用户随后可 Ctrl/Cmd+V 粘贴） */
+  async copyLatest(): Promise<ShotCopyResult> {
+    const row = shotIndexRepository.latest()
+    if (!row) return { ok: false, error: '未找到截图，请先完成一次截图或同步索引' }
+    if (!shotIndexRepository.hasPath(row.filePath)) return { ok: false, error: '截图未在索引中' }
+    const image = nativeImage.createFromPath(row.filePath)
+    if (image.isEmpty()) return { ok: false, error: '图片读取失败' }
+    const png = image.toPNG()
+    await clipboard.write([
+      new ClipboardItem({
+        'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' })
+      })
+    ])
+    return { ok: true, fileName: row.fileName }
   }
 
   stats(): ShotIndexSummary {

@@ -217,8 +217,22 @@ async function load(): Promise<void> {
           }`,
           action: () => void api.shots.open(entry.filePath)
         }))
+        const quickActions: typeof lines.value = []
+        if (summary.total > 0) {
+          quickActions.push({
+            id: 'copy-latest-shot',
+            title: '复制最近截图到剪贴板',
+            subtitle: '把最新一张截图写入系统剪贴板，随后可直接粘贴',
+            action: async () => {
+              const res = await api.shots.copyLatest()
+              info.value = res.ok
+                ? `已复制：${res.fileName ?? '最近截图'}（可直接粘贴）`
+                : `复制失败：${res.error ?? '未知错误'}`
+            }
+          })
+        }
         if (summary.pending > 0) {
-          lines.value.unshift({
+          quickActions.push({
             id: 'ocr-pending',
             title: `回填 OCR（最多 5 张，当前待处理 ${summary.pending} 张）`,
             subtitle: '复用 Leaf 本地 tesseract.js 离线识别，完成后可按截图内文字搜索',
@@ -230,6 +244,7 @@ async function load(): Promise<void> {
             }
           })
         }
+        lines.value = [...quickActions, ...lines.value]
         if (lines.value.length === 0 && summary.total > 0) {
           lines.value = [
             {
@@ -495,7 +510,7 @@ onMounted(() => void load())
             : page.id === 'files'
               ? '按文件名搜索已索引文件…'
               : page.id === 'shots'
-                ? '按文件名搜索截图索引（OCR 文本接入后可按内容搜索）…'
+                ? '搜索截图：name:文件名 text:OCR文字 date:today…'
                 : page.id === 'dictionary'
                   ? '输入英文单词后回车查询…'
                   : page.id === 'ai'

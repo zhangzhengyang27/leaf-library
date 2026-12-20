@@ -872,6 +872,7 @@ const api: API = {
     sync: () => ipcRenderer.invoke('frond:shots:sync'),
     search: (query, limit) => ipcRenderer.invoke('frond:shots:search', query, limit),
     latest: () => ipcRenderer.invoke('frond:shots:latest'),
+    copyLatest: () => ipcRenderer.invoke('frond:shots:copyLatest'),
     stats: () => ipcRenderer.invoke('frond:shots:stats'),
     open: (path) => ipcRenderer.invoke('frond:shots:open', path),
     reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path),

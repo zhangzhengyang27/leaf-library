@@ -9,6 +9,7 @@ export function registerFrondShotIpcHandlers(): void {
     return shotIndexService.search(q, n)
   })
   safeHandle('frond:shots:latest', () => shotIndexService.latest())
+  safeHandle('frond:shots:copyLatest', () => shotIndexService.copyLatest())
   safeHandle('frond:shots:stats', () => shotIndexService.stats())
   safeHandle('frond:shots:open', async (_e, filePath: unknown) => {
     if (typeof filePath !== 'string' || !filePath) return false

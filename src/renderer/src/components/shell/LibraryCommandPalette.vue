@@ -269,6 +269,22 @@ const commands = computed<Cmd[]>(() => {
       hint: '效率模块',
       run: () => void window.api.frond.shield.show()
     },
+    {
+      id: 'copy-latest-shot',
+      title: '复制：最近截图',
+      hint: '效率模块',
+      run: () => {
+        void window.api.frond.shots
+          .copyLatest()
+          .then((res) => {
+            if (res.ok) toast.success(`已复制：${res.fileName ?? '最近截图'}（可直接粘贴）`)
+            else toast.warning('未复制最近截图', { description: res.error })
+          })
+          .catch((error: Error) => {
+            toast.error('复制最近截图失败', { description: error.message })
+          })
+      }
+    },
     { id: 'go-stats', title: '打开：统计面板', run: () => router.push('/stats') },
     { id: 'go-settings', title: '打开：设置', run: () => router.push('/settings') },
     { id: 'go-help', title: '打开：帮助与快捷键', run: () => router.push('/help') },

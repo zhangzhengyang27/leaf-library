@@ -1,6 +1,6 @@
 import type { AiAskResult, AiServiceStatus, ShotOcrBackfillResult } from '@shared/frond/wire/ai'
 import type { DictionaryDefinition } from '@shared/frond/wire/dictionary'
-import type { ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
+import type { ShotCopyResult, ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 import type {
   Folder,
   FolderWithChildren,
@@ -279,6 +279,7 @@ export interface FrondAPI {
       sync: () => Promise<ShotIndexSummary>
       search: (query: string, limit?: number) => Promise<ShotIndexEntry[]>
       latest: () => Promise<ShotIndexEntry | null>
+      copyLatest: () => Promise<ShotCopyResult>
       stats: () => Promise<ShotIndexSummary>
       open: (path: string) => Promise<boolean>
       reveal: (path: string) => Promise<boolean>

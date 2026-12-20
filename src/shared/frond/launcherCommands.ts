@@ -6,6 +6,7 @@ export interface LauncherModuleCommand {
   label: string
   hint: string
   route?: string
+  action?: 'copyLatestShot'
 }
 
 /** 命令别名/使用统计使用的稳定 key */
@@ -26,5 +27,11 @@ export const LAUNCHER_MODULE_COMMANDS: LauncherModuleCommand[] = [
   { id: 'tools', label: '工具箱', hint: '素材处理工具', route: '/tools' },
   { id: 'tags', label: '标签管理', hint: '素材标签', route: '/tags' },
   { id: 'stats', label: '统计面板', hint: '素材库统计', route: '/stats' },
+  {
+    id: 'copy-latest-shot',
+    label: '复制最近截图',
+    hint: '把最新截图写入剪贴板，随后可直接粘贴',
+    action: 'copyLatestShot'
+  },
   { id: 'settings', label: '偏好设置', hint: '设置', route: '/settings' }
 ]

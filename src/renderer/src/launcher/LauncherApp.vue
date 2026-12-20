@@ -18,6 +18,7 @@ interface CommandItem {
   label: string
   hint: string
   route?: string
+  action?: 'copyLatestShot'
 }
 
 interface SearchEntry {
@@ -275,7 +276,28 @@ async function openPluginEntry(entry: PluginCommandEntry): Promise<void> {
   }
 }
 
-function openCommand(c: CommandItem): void {
+async function openCommand(c: CommandItem): Promise<void> {
+  if (c.action === 'copyLatestShot') {
+    try {
+      const res = await window.api.frond.shots.copyLatest()
+      if (!res.ok) {
+        copiedTip.value = res.error ?? '复制最近截图失败'
+        return
+      }
+      copiedTip.value = `已复制：${res.fileName ?? '最近截图'}（可直接粘贴）`
+      query.value = ''
+      browsingRecent.value = false
+      void window.api.frond.launcher.setExpanded(false)
+      if (hideTimer) clearTimeout(hideTimer)
+      hideTimer = setTimeout(() => {
+        copiedTip.value = ''
+        void window.api.frond.launcher.hide()
+      }, 900)
+    } catch {
+      copiedTip.value = '复制最近截图失败'
+    }
+    return
+  }
   if (c.route) {
     void window.api.frond.launcher.openRoute(c.route)
   } else {

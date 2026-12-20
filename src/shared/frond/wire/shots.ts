@@ -19,3 +19,9 @@ export interface ShotIndexSummary {
   failed: number
   dirs: string[]
 }
+
+export interface ShotCopyResult {
+  ok: boolean
+  error?: string
+  fileName?: string
+}

@@ -332,3 +332,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `LauncherApp.vue`：挂载与每次显隐时读取别名表与使用统计；普通搜索返回片段 + 最多 4 条模块/内联页 + 最多 6 条插件命令，`>` 模式返回全部模块/内联页 + 插件命令；执行任意非最近片段行后异步记录使用并刷新加权；占位文案更新为「搜索片段、命令与插件… 输入 > 筛选命令」。
   - `SettingsFrondTab.vue`：新增「命令别名」区块（选择模块/启动器页 → 输入别名 → 添加；已设别名以可关闭标签展示），挂载时读取别名表。
   - 真机探针 `scripts/_probes/frond-alias-probe.mjs`：设置别名 `dn` 后设置页可见；启动器输入 `dn` 首条命中「代码片段（模块）」，回车跳转 `#/snippets` 且 `frond_usage_records` 记录 `cmd:snippets` 一次；截图 `settings-alias.png` / `launcher-alias-search.png`。
+
+- **截图索引查询语法与复制最近截图**：
+  - `src/main/frond/services/shotQuery.ts`：`parseShotQuery()` 纯函数解析 `name:` / `text:` / `date:today|yesterday|last week`（支持引号多词值，未知 date 值回退自由文本）；`ShotIndexService.search()` 改用其输出作为 `ShotIndexRepository.search` 过滤条件；新增 `__tests__/shotQuery.test.ts`。
+  - `ShotIndexService.copyLatest()`：取 `frond_shot_index` 最新一行，校验仍在索引中，`nativeImage.createFromPath` 读取并转 PNG，通过 Electron 44 `clipboard.write([new ClipboardItem({'image/png': ...})])` 写入系统剪贴板，返回 `{ok, fileName?, error?}`；IPC `frond:shots:copyLatest`，preload `api.frond.shots.copyLatest()`；类型 `ShotCopyResult`（`src/shared/frond/wire/shots.ts`）。
+  - 启动器模块命令新增「复制最近截图」（`cmd:copy-latest-shot`，`LauncherModuleCommand.action = 'copyLatestShot'`），执行后提示并收起；`LibraryCommandPalette.vue` 新增「复制：最近截图」；`LauncherInlinePage.vue` 截图索引页置顶「复制最近截图到剪贴板」动作，搜索占位提示更新为 `name:/text:/date:` 语法。
+  - 真机探针 `scripts/_probes/frond-shot-probe.mjs`：临时资源库写入 1×1 PNG → `sync` 索引 1 张；`name:shot` / `date:today` 命中、`text:发票` 不命中；`copyLatest` 返回 `{ok:true,fileName}` 且 Electron 剪贴板读到 1 个条目；启动器搜索「复制最近截图」命中该模块。
