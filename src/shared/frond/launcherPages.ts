@@ -28,11 +28,11 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     phase: 'ready',
     route: '/snippets'
   },
-  { id: 'clipboard', title: '剪贴板历史', hint: '历史文本 / 图片检索与粘贴', phase: 'phase3' },
+  { id: 'clipboard', title: '剪贴板历史', hint: '加密文本历史检索与再次复制', phase: 'ready' },
   {
     id: 'files',
     title: '文件搜索',
-    hint: '打开素材库查找本地素材',
+    hint: '本地目录索引与文件名模糊搜索',
     phase: 'ready',
     route: '/photos'
   },

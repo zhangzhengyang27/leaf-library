@@ -26,6 +26,12 @@ import type {
   TaskCompletionStats
 } from '@shared/frond/wire/pomodoro'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+import type {
+  ClipboardEntry,
+  ClipboardStats,
+  FileIndexHit,
+  FileIndexStatus
+} from '@shared/frond/wire/workspace'
 
 export interface FrondAPI {
   frond: {
@@ -196,6 +202,23 @@ export interface FrondAPI {
       pickSource: () => Promise<string | null>
       run: (options?: { sourcePath?: string; dryRun?: boolean }) => Promise<FrondImportReport>
       onDone: (cb: (report: FrondImportReport) => void) => () => void
+    }
+    clipboard: {
+      list: (query?: string, limit?: number) => Promise<ClipboardEntry[]>
+      add: (text: string) => Promise<ClipboardEntry | null>
+      remove: (id: string) => Promise<boolean>
+      togglePin: (id: string) => Promise<ClipboardEntry | null>
+      clear: (keepPinned?: boolean) => Promise<number>
+      stats: () => Promise<ClipboardStats>
+    }
+    files: {
+      status: () => Promise<FileIndexStatus>
+      pickRoots: () => Promise<string[]>
+      indexRoots: (roots: string[]) => Promise<FileIndexStatus>
+      search: (query: string, limit?: number) => Promise<FileIndexHit[]>
+      clear: () => Promise<FileIndexStatus>
+      reveal: (path: string) => Promise<boolean>
+      open: (path: string) => Promise<boolean>
     }
   }
 }

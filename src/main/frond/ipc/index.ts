@@ -6,10 +6,12 @@ import { registerSnippetIpcHandlers } from './snippets'
 import { registerPomodoroIpcHandlers } from './pomodoro'
 import { registerNotesIpcHandlers } from './notes'
 import { registerFrondLauncherIpcHandlers } from './launcher'
+import { registerFrondWorkspaceIpcHandlers } from './workspace'
 
 export function registerFrondIpcHandlers(): void {
   registerSnippetIpcHandlers()
   registerPomodoroIpcHandlers()
   registerNotesIpcHandlers()
   registerFrondLauncherIpcHandlers()
+  registerFrondWorkspaceIpcHandlers()
 }

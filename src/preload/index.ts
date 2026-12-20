@@ -841,6 +841,23 @@ const api: API = {
       ipcRenderer.on('frond:import:done', listener)
       return () => ipcRenderer.removeListener('frond:import:done', listener)
     }
+  },
+  clipboard: {
+    list: (query, limit) => ipcRenderer.invoke('frond:clipboard:list', query, limit),
+    add: (text) => ipcRenderer.invoke('frond:clipboard:add', text),
+    remove: (id) => ipcRenderer.invoke('frond:clipboard:remove', id),
+    togglePin: (id) => ipcRenderer.invoke('frond:clipboard:togglePin', id),
+    clear: (keepPinned) => ipcRenderer.invoke('frond:clipboard:clear', keepPinned),
+    stats: () => ipcRenderer.invoke('frond:clipboard:stats')
+  },
+  files: {
+    status: () => ipcRenderer.invoke('frond:files:status'),
+    pickRoots: () => ipcRenderer.invoke('frond:files:pickRoots'),
+    indexRoots: (roots) => ipcRenderer.invoke('frond:files:indexRoots', roots),
+    search: (query, limit) => ipcRenderer.invoke('frond:files:search', query, limit),
+    clear: () => ipcRenderer.invoke('frond:files:clear'),
+    reveal: (path) => ipcRenderer.invoke('frond:files:reveal', path),
+    open: (path) => ipcRenderer.invoke('frond:files:open', path)
   }
   },
   screenshot: {

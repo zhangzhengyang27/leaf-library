@@ -17,6 +17,7 @@ const loading = ref(false)
 const lines = ref<Line[]>([])
 const info = ref('')
 const copied = ref('')
+const queryTerm = ref('')
 
 const PLUGINS = [
   ['base64', 'Base64 编码 / 解码'],
@@ -123,6 +124,50 @@ async function load(): Promise<void> {
         }))
         break
       }
+      case 'clipboard': {
+        const entries = await api.clipboard.list(queryTerm.value, 30)
+        const stats = await api.clipboard.stats()
+        info.value =
+          stats.total > 0
+            ? `共 ${stats.total} 条剪贴板历史（置顶 ${stats.pinned} 条，AES 加密存储）`
+            : '暂无剪贴板历史。复制文本后由 watcher 或命令写入，这里可搜索并一键再次复制。'
+        lines.value = entries.map((e) => ({
+          id: e.id,
+          title: e.text.replace(/\s+/g, ' ').slice(0, 60) || '（空白）',
+          subtitle: `${new Date(e.createdAt).toLocaleString()} · ${e.charCount} 字${e.pinned ? ' · 已置顶' : ''}`,
+          action: () => copyText(e.text, e.text.slice(0, 20))
+        }))
+        break
+      }
+      case 'files': {
+        const status = await api.files.status()
+        if (status.roots.length === 0) {
+          info.value = '尚未建立文件索引：选择一个或多个目录后即可按文件名模糊搜索。'
+          lines.value = [
+            {
+              id: 'pick-roots',
+              title: '选择目录并建立索引',
+              subtitle: '跳过 node_modules / .git 等噪音目录，最多 8000 项',
+              action: async () => {
+                const roots = await api.files.pickRoots()
+                if (roots.length === 0) return
+                await api.files.indexRoots(roots)
+                await load()
+              }
+            }
+          ]
+        } else {
+          const hits = await api.files.search(queryTerm.value, 20)
+          info.value = `已索引 ${status.indexedCount} 个文件 · ${status.roots.length} 个根目录 · 更新于 ${new Date(status.updatedAt).toLocaleString()}`
+          lines.value = hits.map((h) => ({
+            id: h.path,
+            title: h.name,
+            subtitle: h.dir,
+            action: () => void api.files.open(h.path)
+          }))
+        }
+        break
+      }
       default:
         break
     }
@@ -164,6 +209,15 @@ onMounted(() => void load())
       >
         打开页面
       </button>
+    </div>
+
+    <div v-if="page.id === 'clipboard' || page.id === 'files'" class="shrink-0">
+      <input
+        v-model="queryTerm"
+        class="w-full rounded-lg border border-line-subtle bg-surface-1 px-2.5 py-1.5 text-xs text-fg-primary outline-none placeholder:text-fg-muted focus:border-brand-500"
+        :placeholder="page.id === 'clipboard' ? '搜索剪贴板文本…' : '按文件名搜索已索引文件…'"
+        @keyup.enter="load"
+      />
     </div>
 
     <div v-if="copied" class="px-1 text-xs font-medium text-emerald-600">{{ copied }}</div>
