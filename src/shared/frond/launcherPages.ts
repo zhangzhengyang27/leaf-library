@@ -65,7 +65,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     phase: 'ready',
     route: '/pomodoro'
   },
-  { id: 'mcp-call', title: 'MCP 工具调用', hint: '外部 MCP 工具执行与审批', phase: 'phase4' },
+  { id: 'mcp-call', title: 'MCP 工具调用', hint: '调用已缓存的外部 MCP 服务器工具', phase: 'ready', route: '/settings?tab=mcp' },
   { id: 'calendar', title: '日历', hint: '月视图与事件创建', phase: 'phase3' },
   { id: 'quicklink', title: '快捷链接', hint: '带参数 URL 模板', phase: 'phase4' },
   {
@@ -83,3 +83,4 @@ export const LAUNCHER_PAGE_LABELS: Record<LauncherPagePhase, string> = {
   phase4: 'Phase 4 规划中',
   phase5: 'Phase 5 规划中'
 }
+

@@ -865,6 +865,15 @@ const api: API = {
     open: (id, cmd) => ipcRenderer.invoke('frond:plugins:open', id, cmd),
     close: () => ipcRenderer.invoke('frond:plugins:close'),
     active: () => ipcRenderer.invoke('frond:plugins:active')
+  },
+  mcp: {
+    overview: () => ipcRenderer.invoke('mcp:overview'),
+    setServers: (payload) => ipcRenderer.invoke('mcp:setServers', payload),
+    connect: (id) => ipcRenderer.invoke('mcp:connect', { id }),
+    stop: (id) => ipcRenderer.invoke('mcp:stop', { id }),
+    callTool: (id, tool, args) => ipcRenderer.invoke('mcp:callTool', { id, tool, args }),
+    toolCommands: () => ipcRenderer.invoke('mcp:toolCommands'),
+    runTool: (id, tool, args) => ipcRenderer.invoke('mcp:runTool', { id, tool, args })
   }
   },
   screenshot: {

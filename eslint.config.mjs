@@ -13,6 +13,7 @@ export default defineConfig(
       'scripts/**',
       'extension/**',
       'resources/**',
+      '**/__tests__/fixtures/**',
       'native/**',
       'src/main/db/migrations/**'
     ]

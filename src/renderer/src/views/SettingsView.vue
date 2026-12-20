@@ -31,6 +31,7 @@ import SettingsPluginsTab from './settings/SettingsPluginsTab.vue'
 import SettingsClipTab from './settings/SettingsClipTab.vue'
 import SettingsDeveloperTab from './settings/SettingsDeveloperTab.vue'
 import SettingsFrondTab from './settings/SettingsFrondTab.vue'
+import SettingsMcpTab from './settings/SettingsMcpTab.vue'
 import SettingsNav from './settings/SettingsNav.vue'
 import SettingsLogPreviewModal from './settings/SettingsLogPreviewModal.vue'
 import { useSettingsViewLifecycle } from './settings/useSettingsViewLifecycle'
@@ -54,6 +55,7 @@ const TAB_COMPONENTS: Record<string, Component> = {
   privacy: SettingsPrivacyTab,
   autoimport: SettingsAutoImportTab,
   ai: SettingsAiTab,
+  mcp: SettingsMcpTab,
   plugins: SettingsPluginsTab,
   clip: SettingsClipTab,
   developer: SettingsDeveloperTab,

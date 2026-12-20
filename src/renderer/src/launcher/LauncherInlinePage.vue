@@ -184,6 +184,39 @@ async function load(): Promise<void> {
         }
         break
       }
+      case 'mcp-call': {
+        const commands = await api.mcp.toolCommands()
+        info.value =
+          commands.length > 0
+            ? `已缓存 ${commands.length} 个 MCP 工具（在「设置 › MCP 工具」连接服务器后更新）`
+            : '暂无 MCP 工具：请先在「设置 › MCP 工具」添加并连接服务器。'
+        lines.value = commands.map((c) => ({
+          id: `${c.serverId}:${c.tool}`,
+          title: `${c.serverLabel} · ${c.tool}`,
+          subtitle: `${c.description || '（无描述）'}${
+            c.args.length > 0
+              ? ` · 参数：${c.args.map((a) => `${a.name}${a.required ? '*' : ''}`).join(', ')}`
+              : ''
+          }`,
+          action: async () => {
+            const args: Record<string, string> = {}
+            for (const pair of queryTerm.value.split('&')) {
+              const idx = pair.indexOf('=')
+              if (idx > 0) args[pair.slice(0, idx).trim()] = pair.slice(idx + 1).trim()
+            }
+            info.value = '执行中…'
+            try {
+              const res = await api.mcp.runTool(c.serverId, c.tool, args)
+              info.value = res.ok
+                ? res.text.slice(0, 600) || '（工具无文本输出）'
+                : `执行失败：${res.error ?? '未知错误'}`
+            } catch (e) {
+              info.value = `执行失败：${e instanceof Error ? e.message : String(e)}`
+            }
+          }
+        }))
+        break
+      }
       default:
         break
     }
@@ -227,12 +260,21 @@ onMounted(() => void load())
       </button>
     </div>
 
-    <div v-if="page.id === 'clipboard' || page.id === 'files'" class="shrink-0">
+    <div
+      v-if="page.id === 'clipboard' || page.id === 'files' || page.id === 'mcp-call'"
+      class="shrink-0"
+    >
       <input
         v-model="queryTerm"
         class="w-full rounded-lg border border-line-subtle bg-surface-1 px-2.5 py-1.5 text-xs text-fg-primary outline-none placeholder:text-fg-muted focus:border-brand-500"
-        :placeholder="page.id === 'clipboard' ? '搜索剪贴板文本…' : '按文件名搜索已索引文件…'"
-        @keyup.enter="load"
+        :placeholder="
+          page.id === 'clipboard'
+            ? '搜索剪贴板文本…'
+            : page.id === 'files'
+              ? '按文件名搜索已索引文件…'
+              : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
+        "
+        @keyup.enter="page.id !== 'mcp-call' && load()"
       />
     </div>
 

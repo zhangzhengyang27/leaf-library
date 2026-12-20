@@ -8,6 +8,7 @@ import { registerNotesIpcHandlers } from './notes'
 import { registerFrondLauncherIpcHandlers } from './launcher'
 import { registerFrondWorkspaceIpcHandlers } from './workspace'
 import { registerFrondPluginIpcHandlers } from './plugins'
+import { registerMcpIpc } from '../services/mcp/store'
 
 export function registerFrondIpcHandlers(): void {
   registerSnippetIpcHandlers()
@@ -16,4 +17,6 @@ export function registerFrondIpcHandlers(): void {
   registerFrondLauncherIpcHandlers()
   registerFrondWorkspaceIpcHandlers()
   registerFrondPluginIpcHandlers()
+  registerMcpIpc()
 }
+

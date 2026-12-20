@@ -263,3 +263,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `src/preload/plugin.ts`（独立 preload 入口 `out/preload/plugin.js`）：向插件页注入 `window.launcherApi`（`onEnter/onSubInputChange/onAction/onCallback`、`readText/copyText`、`renderList/popView/clearList`、`setSubInput`、`showHud/notify/alert`、`db/preferences`、`fetch` 等）与 `window.frondPluginHooks.emit`，并自带声明式列表 DOM 宿主与输入框。
   - `src/main/frond/ipc/plugins.ts`：`frond:plugins:{list,setEnabled,open,close,active}` 与 `frond:plugapi:*`；所有 `plugapi` 处理器要求调用方是插件窗口，`clipboard.read/clipboard.write/fs.open/net` 须插件 manifest 显式声明对应权限，`fetch` 仅 http(s)、15s 超时、响应上限 2MB。
   - 启动器「插件」内联页：列出已启用/已停用插件与版本、命令数，点击已启用插件打开其首个命令。
+- **MCP 外部工具客户端（Phase 4 部分）**：
+  - `src/main/frond/utils/netGuard.ts`：`classifyIpRisk`（loopback/lan/blocked/public，纯函数）；`aiEndpointGuard.ts`：AI/MCP 端点 SSRF 守卫（禁元数据/链路本地/保留段与 URL 内嵌凭据，回环与局域网放行）。
+  - `src/shared/frond/wire/mcp.ts` + `src/shared/frond/mcp.ts`：MCP 配置/工具/策略/视图与命令表共享类型。
+  - `src/main/frond/services/mcp/{client,httpClient,protocol,mcpConfirm,store,types}.ts`：从 Frond 迁入的 stdio/HTTP MCP 客户端（换行分帧、工具名清洗、超时、内容上限）、配置清洗（`mcp.servers` 存应用域偏好，凭据只落本机不回显）、配置哈希差分确认（默认取消，`FROND_E2E`/`LEAF_E2E` 可旁路）、工具清单缓存（`mcp.toolCache`）与 `runMcpTool` 活会话校验。IPC：`mcp:overview/setServers/connect/stop/callTool/toolCommands/runTool`，注册于 `registerFrondIpcHandlers`，应用退出时 `stopAllMcpServers()` 清理子进程。单测 45 条（真实 stdio 夹具进程、HTTP、确认逻辑）。
+  - 设置 › MCP 工具：`views/settings/SettingsMcpTab.vue`（新增/删除服务器、stdio/http 切换、参数与环境变量/请求头多行输入、保存、连接/断开、工具标签与错误展示）；`useSettingsNav` 新增 `mcp` 项，`SettingsView` 注册组件。
+  - 启动器「MCP 工具调用」内联页（`LauncherInlinePage.vue`）：列出 `mcp.toolCommands()` 缓存工具，输入 `name=value&...` 后点击执行 `mcp.runTool` 并回显文本结果。

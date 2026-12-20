@@ -36,6 +36,14 @@ import type {
   FrondPluginContext,
   FrondPluginListResult
 } from '@shared/frond/wire/plugins'
+import type {
+  McpCallResult,
+  McpOverview,
+  McpServerConfig,
+  McpServerPublic,
+  McpServerView
+} from '@shared/frond/wire/mcp'
+import type { McpToolCommand } from '@shared/frond/mcp'
 
 export interface FrondAPI {
   frond: {
@@ -231,5 +239,26 @@ export interface FrondAPI {
       close: () => Promise<boolean>
       active: () => Promise<{ pluginId: string; name: string; cmd: string | null } | null>
     }
+    mcp: {
+      overview: () => Promise<McpOverview>
+      setServers: (payload: {
+        servers: Array<
+          Omit<McpServerConfig, 'env' | 'headers'> & {
+            env?: Record<string, string>
+            headers?: Record<string, string>
+          }
+        >
+      }) => Promise<{ servers: McpServerPublic[]; rejected: Array<{ index: number; reason: string }> }>
+      connect: (id: string) => Promise<McpServerView>
+      stop: (id: string) => Promise<boolean>
+      callTool: (
+        id: string,
+        tool: string,
+        args: Record<string, unknown>
+      ) => Promise<McpCallResult>
+      toolCommands: () => Promise<McpToolCommand[]>
+      runTool: (id: string, tool: string, args: Record<string, string>) => Promise<McpCallResult>
+    }
   }
 }
+

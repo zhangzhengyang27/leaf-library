@@ -23,6 +23,7 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     { id: 'privacy', label: '密码保护', icon: 'ic-lock' },
     { id: 'autoimport', label: '自动导入', icon: 'ic_download' },
     { id: 'ai', label: 'AI 模型与任务', icon: 'ic-ai' },
+    { id: 'mcp', label: 'MCP 工具', glyph: '⚙' },
     { id: 'plugins', label: '插件', icon: 'ic-toolbar-plugin' },
     { id: 'frond', label: '效率模块', icon: 'ic-toolbar-action' },
     { id: 'clip', label: '剪藏', icon: 'ic_chrome' },
@@ -69,6 +70,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
         'api key',
         '本地模型'
       ]
+    },
+    mcp: {
+      group: 'automation',
+      keywords: ['mcp', '工具', '外部工具', '模型上下文协议', 'claude', 'stdio', 'http']
     },
     plugins: { group: 'automation', keywords: ['插件', '扩展', 'plugin'] },
     frond: {
