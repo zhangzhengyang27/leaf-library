@@ -3,6 +3,8 @@ import { safeHandle } from '../../ipc/utils'
 import { appDatabase } from '../../db/appDatabase'
 import { database } from '../../db/database'
 import { frondPreferencesService } from '../services/FrondPreferencesService'
+import { aliasService } from '../services/AliasService'
+import { usageRepository } from '../db/repos/UsageRepository'
 import { frondImportService, findFrondLegacyCandidates } from '../services/FrondImportService'
 import {
   disposeLauncher,
@@ -118,6 +120,33 @@ export function registerFrondLauncherIpcHandlers(): void {
     const next = frondPreferencesService.setLauncherConfig(patch)
     // 供后续集成到快捷键面板；目前启动器快捷键走 shortcuts.json 的 launcher 项
     return next
+  })
+
+  // ── 命令别名（启动器搜索时与标题同等匹配） ──
+  safeHandle('frond:aliases:getAll', () => aliasService.getAll())
+  safeHandle('frond:aliases:set', (_e, commandKey: unknown, alias: unknown) => {
+    if (typeof commandKey !== 'string' || typeof alias !== 'string') return false
+    return aliasService.set(commandKey, alias)
+  })
+  safeHandle('frond:aliases:remove', (_e, commandKey: unknown, alias: unknown) => {
+    if (typeof commandKey !== 'string' || typeof alias !== 'string') return false
+    return aliasService.remove(commandKey, alias)
+  })
+
+  // ── 命令使用统计（frecency 排序自学习） ──
+  safeHandle('frond:usage:stats', () =>
+    Object.fromEntries(usageRepository.getUsageStats().entries())
+  )
+  safeHandle('frond:usage:record', (_e, moduleId: unknown) => {
+    if (typeof moduleId !== 'string') return false
+    const id = moduleId.trim()
+    if (!id || id.length > 300) return false
+    usageRepository.recordUse(id)
+    return true
+  })
+  safeHandle('frond:usage:recent', (_e, limit: unknown) => {
+    const n = typeof limit === 'number' && Number.isFinite(limit) ? Math.floor(limit) : 6
+    return usageRepository.getRecent(Math.min(50, Math.max(1, n)))
   })
 
   // ── 应用域偏好 ──

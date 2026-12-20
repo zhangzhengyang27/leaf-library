@@ -3,8 +3,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Snippet } from '@shared/frond/wire/data'
 import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
 import { LAUNCHER_PAGES, type LauncherPageDef } from '@shared/frond/launcherPages'
+import {
+  LAUNCHER_MODULE_COMMANDS,
+  launcherPageKey,
+  moduleCommandKey
+} from '@shared/frond/launcherCommands'
 import { buildPluginCommandEntries, type PluginCommandEntry } from '@shared/frond/pluginCommands'
-import { fuzzyRank } from '@shared/frond/fuzzy'
+import { computeUsageBoosts, rankLauncherItems } from '@shared/frond/launcherRanking'
+import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
 import LauncherInlinePage from './LauncherInlinePage.vue'
 
 interface CommandItem {
@@ -12,20 +18,16 @@ interface CommandItem {
   label: string
   hint: string
   route?: string
-  pageId?: string
 }
 
-const COMMANDS: CommandItem[] = [
-  { id: 'photos', label: '打开素材库', hint: '主窗口 /photos', route: '/photos' },
-  { id: 'snippets', label: '代码片段', hint: '片段管理', route: '/snippets' },
-  { id: 'pomodoro', label: '番茄钟', hint: '专注计时与任务', route: '/pomodoro' },
-  { id: 'notes', label: '笔记', hint: '笔记与文件夹', route: '/notes' },
-  { id: 'reminders', label: '提醒', hint: '待办提醒', route: '/reminders' },
-  { id: 'tools', label: '工具箱', hint: '素材处理工具', route: '/tools' },
-  { id: 'tags', label: '标签管理', hint: '素材标签', route: '/tags' },
-  { id: 'stats', label: '统计面板', hint: '素材库统计', route: '/stats' },
-  { id: 'settings', label: '偏好设置', hint: '设置', route: '/settings' }
-]
+interface SearchEntry {
+  key: string
+  title: string
+  subtitle: string
+  badge: string
+  text: string
+  run: () => void
+}
 
 interface Row {
   key: string
@@ -41,6 +43,8 @@ const query = ref('')
 const activeIndex = ref(0)
 const searched = ref<Array<{ id: string; name: string; language: string }>>([])
 const launcherPlugins = ref<InstalledFrondPlugin[]>([])
+const aliases = ref<CommandAliasMap>({})
+const usageBoosts = ref<Record<string, number>>({})
 const recent = ref<Snippet[]>([])
 const copiedTip = ref('')
 const activePage = ref<LauncherPageDef | null>(null)
@@ -51,27 +55,69 @@ let hideTimer: ReturnType<typeof setTimeout> | undefined
 
 const commandMode = computed(() => query.value.trim().startsWith('>'))
 
+/** 模块 + 内联页统一候选（别名/使用加权与插件一致） */
+const commandEntries = computed<SearchEntry[]>(() => [
+  ...LAUNCHER_MODULE_COMMANDS.map((c) => ({
+    key: moduleCommandKey(c.id),
+    title: c.label,
+    subtitle: c.hint,
+    badge: '模块',
+    text: `${c.label} ${c.hint} ${c.id} ${c.route ?? ''}`,
+    run: () => openCommand(c)
+  })),
+  ...LAUNCHER_PAGES.map((p) => ({
+    key: launcherPageKey(p.id),
+    title: p.title,
+    subtitle: p.hint,
+    badge: p.phase === 'ready' ? '启动器页' : '规划中',
+    text: `${p.title} ${p.hint} ${p.id}`,
+    run: () => openInlinePage(p)
+  }))
+])
+
 /** 已启用启动器插件的命令表（清单 commands 直接进根搜索，停用即消失） */
 const pluginEntries = computed<PluginCommandEntry[]>(() =>
   buildPluginCommandEntries(launcherPlugins.value)
 )
 
+function toRow(entry: SearchEntry): Row {
+  return {
+    key: entry.key,
+    kind: 'command',
+    title: entry.title,
+    subtitle: entry.subtitle,
+    badge: entry.badge,
+    run: entry.run
+  }
+}
+
+function rankCommandRows(term: string, limit?: number): Row[] {
+  if (!term.trim()) return []
+  const ranked = rankLauncherItems(term, commandEntries.value, {
+    text: (e) => e.text,
+    aliases: (e) => aliases.value[e.key] ?? [],
+    usageKey: (e) => e.key,
+    boosts: usageBoosts.value
+  }).map(toRow)
+  return typeof limit === 'number' ? ranked.slice(0, limit) : ranked
+}
+
 function rankPluginRows(term: string, limit = 8): Row[] {
   if (!term.trim()) return []
-  return fuzzyRank(
-    term,
-    pluginEntries.value,
-    (e) => `${e.title} ${e.pluginName} ${e.code ?? ''} ${e.description}`
-  )
-    .slice(0, limit)
-    .map((e) => ({
-      key: `plugin:${e.key}`,
-      kind: 'plugin' as const,
-      title: e.title,
-      subtitle: e.description ? `${e.pluginName} · ${e.description}` : e.pluginName,
-      badge: '插件',
-      run: () => openPluginEntry(e)
-    }))
+  const entries = rankLauncherItems(term, pluginEntries.value, {
+    text: (e) => `${e.title} ${e.pluginName} ${e.code ?? ''} ${e.description}`,
+    aliases: (e) => aliases.value[`plugin:${e.key}`] ?? [],
+    usageKey: (e) => `plugin:${e.key}`,
+    boosts: usageBoosts.value
+  })
+  return entries.slice(0, limit).map((e) => ({
+    key: `plugin:${e.key}`,
+    kind: 'plugin' as const,
+    title: e.title,
+    subtitle: e.description ? `${e.pluginName} · ${e.description}` : e.pluginName,
+    badge: '插件',
+    run: () => openPluginEntry(e)
+  }))
 }
 
 const rows = computed<Row[]>(() => {
@@ -89,29 +135,7 @@ const rows = computed<Row[]>(() => {
   }
   if (commandMode.value) {
     const term = q.slice(1).trim()
-    const moduleRows = fuzzyRank(
-      term,
-      COMMANDS,
-      (c) => `${c.label} ${c.hint} ${c.route ?? ''}`
-    ).map((c) => ({
-      key: `cmd:${c.id}`,
-      kind: 'command' as const,
-      title: c.label,
-      subtitle: c.hint,
-      badge: '模块',
-      run: () => openCommand(c)
-    }))
-    const pageRows = fuzzyRank(term, LAUNCHER_PAGES, (p) => `${p.title} ${p.hint} ${p.id}`).map(
-      (p) => ({
-        key: `page:${p.id}`,
-        kind: 'command' as const,
-        title: p.title,
-        subtitle: p.hint,
-        badge: p.phase === 'ready' ? '启动器页' : '规划中',
-        run: () => openInlinePage(p)
-      })
-    )
-    return [...moduleRows, ...pageRows, ...rankPluginRows(term)]
+    return [...rankCommandRows(term), ...rankPluginRows(term)]
   }
   const snippetRows: Row[] = searched.value.map((s) => ({
     key: `snip:${s.id}`,
@@ -121,7 +145,7 @@ const rows = computed<Row[]>(() => {
     badge: '片段',
     run: () => copySnippet(s.id)
   }))
-  return [...snippetRows, ...rankPluginRows(q, 6)]
+  return [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6)]
 })
 
 const expanded = computed(
@@ -205,6 +229,38 @@ async function loadPlugins(): Promise<void> {
   }
 }
 
+async function loadUsageAndAliases(): Promise<void> {
+  try {
+    const [aliasMap, stats] = await Promise.all([
+      window.api.frond.aliases.getAll(),
+      window.api.frond.usage.stats()
+    ])
+    aliases.value = aliasMap
+    usageBoosts.value = computeUsageBoosts(stats as Record<string, UsageStat>)
+  } catch {
+    /* 别名/使用记录读取失败不阻断搜索 */
+  }
+}
+
+async function refreshUsage(): Promise<void> {
+  try {
+    const stats = await window.api.frond.usage.stats()
+    usageBoosts.value = computeUsageBoosts(stats as Record<string, UsageStat>)
+  } catch {
+    /* ignore */
+  }
+}
+
+function executeRow(row: Row): void {
+  if (!row.key.startsWith('recent:')) {
+    void window.api.frond.usage
+      .record(row.key)
+      .then(() => refreshUsage())
+      .catch(() => undefined)
+  }
+  void row.run()
+}
+
 async function openPluginEntry(entry: PluginCommandEntry): Promise<void> {
   try {
     const ctx = await window.api.frond.plugins.open(entry.pluginId, entry.code ?? undefined)
@@ -259,7 +315,7 @@ async function copySnippet(id: string): Promise<void> {
 function submit(): void {
   const row = rows.value[activeIndex.value]
   if (row) {
-    void row.run()
+    executeRow(row)
     return
   }
   if (query.value.trim() && !commandMode.value) {
@@ -322,6 +378,7 @@ const unsubs: Array<() => void> = []
 onMounted(() => {
   void loadRecent()
   void loadPlugins()
+  void loadUsageAndAliases()
   focusInput()
   unsubs.push(
     window.api.frond.launcher.onVisibility((visible) => {
@@ -335,6 +392,7 @@ onMounted(() => {
       void window.api.frond.launcher.setExpanded(false)
       void loadRecent()
       void loadPlugins()
+      void loadUsageAndAliases()
       focusInput()
     })
   )
@@ -366,7 +424,7 @@ onBeforeUnmount(() => {
         ref="inputEl"
         v-model="query"
         class="launcher-input min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg-muted"
-        :placeholder="commandMode ? '输入模块名…' : '搜索片段与插件… 输入 > 打开模块'"
+        :placeholder="commandMode ? '输入模块名或别名…' : '搜索片段、命令与插件… 输入 > 筛选命令'"
         spellcheck="false"
         autocomplete="off"
         @keydown="onKeydown"
@@ -405,7 +463,7 @@ onBeforeUnmount(() => {
           class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors"
           :class="index === activeIndex ? 'bg-brand-500/15' : 'hover:bg-surface-hover'"
           @mouseenter="activeIndex = index"
-          @click="row.run()"
+          @click="executeRow(row)"
         >
           <span
             class="shrink-0 rounded-md px-1.5 py-0.5 text-2xs font-medium"

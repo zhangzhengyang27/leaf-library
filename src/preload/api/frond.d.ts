@@ -28,6 +28,7 @@ import type {
   ProjectTimerOverrides,
   TaskCompletionStats
 } from '@shared/frond/wire/pomodoro'
+import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
 import type {
   ClipboardEntry,
@@ -225,6 +226,16 @@ export interface FrondAPI {
       getConfig: () => Promise<FrondLauncherConfig>
       setConfig: (patch: Partial<FrondLauncherConfig>) => Promise<FrondLauncherConfig>
       onVisibility: (cb: (visible: boolean) => void) => () => void
+    }
+    aliases: {
+      getAll: () => Promise<CommandAliasMap>
+      set: (commandKey: string, alias: string) => Promise<boolean>
+      remove: (commandKey: string, alias: string) => Promise<boolean>
+    }
+    usage: {
+      stats: () => Promise<Record<string, UsageStat>>
+      record: (moduleId: string) => Promise<boolean>
+      recent: (limit?: number) => Promise<string[]>
     }
     shield: {
       show: () => Promise<boolean>

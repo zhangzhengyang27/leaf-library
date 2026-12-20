@@ -323,3 +323,12 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `pluginCenterModel.ts`：新增 `LauncherPluginFilter`、`LAUNCHER_PERMISSION_LABELS`、`describeLauncherPermissions()`、`filterLauncherPlugins()`（启用优先 + 中文名称序）；新增 `__tests__/pluginCenterModel.test.ts`。
   - IPC/preload：`frond:plugins:list` 接受 `force` 参数触发重新扫描；新增 `frond:plugins:openDir`（`shell.openPath(resolveRoot())`）；`setEnabled` 停用当前活动插件时调用 `closeActivePlugin()`；preload `api.frond.plugins.list(force?)` / `openDir()` 同步。
   - `src/shared/frond/pluginCommands.ts`：`buildPluginCommandEntries()` 把已启用插件清单 `commands` 摊平为搜索条目（无命令插件退化为单条）；`LauncherApp.vue` 普通搜索（片段之后最多 6 条）与 `>` 模式（模块/页面之后最多 8 条）合并 `fuzzyRank` 模糊匹配，回车打开对应插件与命令并隐藏启动器；停用插件即从搜索消失。新增 `__tests__/pluginCommands.test.ts`。
+
+- **启动器命令别名与 frecency 排序**：
+  - `src/shared/frond/launcherCommands.ts`：抽出启动器模块命令定义 `LAUNCHER_MODULE_COMMANDS` 与稳定 key 生成（`cmd:<id>` / `page:<id>`），供启动器与设置页共用。
+  - `src/main/frond/services/AliasService.ts`：别名存应用域 `app_pref_preferences` 的 `aliases` 键（沿用旧 Frond 键名，旧库导入直接生效）；别名统一 trim + 小写，单命令上限 8 个、单别名上限 40 字符，重复/非法返回 false；IPC `frond:aliases:{getAll,set,remove}`。
+  - `src/main/frond/ipc/launcher.ts`：新增 `frond:usage:{stats,record,recent}`，复用 `UsageRepository`（`frond_usage_records` / `frond_usage_favorites`，4000 行护栏 + 64 次写入修剪）；命令 key 长度上限 300，recent limit 夹在 1–50。
+  - `src/shared/frond/launcherRanking.ts`：`rankLauncherItems()` 支持别名精确命中（500 分）> 别名模糊（+8）> 主文本模糊，再叠加 `computeUsageBoosts()`（新近 rank0 +40、每名 -4、最低 0；频次 `log2(count)*6` 上限 30，口径对齐 Frond `useUsageBoost`）；新增 `__tests__/launcherRanking.test.ts` 与 `AliasService.test.ts`。
+  - `LauncherApp.vue`：挂载与每次显隐时读取别名表与使用统计；普通搜索返回片段 + 最多 4 条模块/内联页 + 最多 6 条插件命令，`>` 模式返回全部模块/内联页 + 插件命令；执行任意非最近片段行后异步记录使用并刷新加权；占位文案更新为「搜索片段、命令与插件… 输入 > 筛选命令」。
+  - `SettingsFrondTab.vue`：新增「命令别名」区块（选择模块/启动器页 → 输入别名 → 添加；已设别名以可关闭标签展示），挂载时读取别名表。
+  - 真机探针 `scripts/_probes/frond-alias-probe.mjs`：设置别名 `dn` 后设置页可见；启动器输入 `dn` 首条命中「代码片段（模块）」，回车跳转 `#/snippets` 且 `frond_usage_records` 记录 `cmd:snippets` 一次；截图 `settings-alias.png` / `launcher-alias-search.png`。

@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { NButton, NPopconfirm, NSelect, NSwitch, NTag } from 'naive-ui'
+import { NButton, NInput, NPopconfirm, NSelect, NSwitch, NTag } from 'naive-ui'
 import { useToast } from '@composables/useToast'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+import {
+  LAUNCHER_MODULE_COMMANDS,
+  launcherPageKey,
+  moduleCommandKey
+} from '@shared/frond/launcherCommands'
+import { LAUNCHER_PAGES } from '@shared/frond/launcherPages'
+import type { CommandAliasMap } from '@shared/frond/wire/launcher'
 
 const toast = useToast()
 
@@ -40,6 +47,77 @@ async function patchConfig(patch: Partial<FrondLauncherConfig>): Promise<void> {
 
 function testLauncher(): void {
   void window.api.frond.launcher.show()
+}
+
+// ── 命令别名（启动器搜索可输入别名命中） ──
+const aliasMap = ref<CommandAliasMap>({})
+const aliasTarget = ref('cmd:snippets')
+const aliasInput = ref('')
+const aliasSaving = ref(false)
+
+const aliasTargetOptions = computed(() => [
+  ...LAUNCHER_MODULE_COMMANDS.map((c) => ({
+    label: `模块 · ${c.label}`,
+    value: moduleCommandKey(c.id)
+  })),
+  ...LAUNCHER_PAGES.map((p) => ({
+    label: `启动器页 · ${p.title}`,
+    value: launcherPageKey(p.id)
+  }))
+])
+
+const aliasTargetLabels = computed(
+  () => new Map(aliasTargetOptions.value.map((o) => [o.value, o.label]))
+)
+
+const aliasRows = computed(() =>
+  Object.entries(aliasMap.value).flatMap(([commandKey, list]) =>
+    list.map((alias) => ({
+      commandKey,
+      alias,
+      label: aliasTargetLabels.value.get(commandKey) ?? commandKey
+    }))
+  )
+)
+
+async function loadAliases(): Promise<void> {
+  try {
+    aliasMap.value = await window.api.frond.aliases.getAll()
+  } catch {
+    aliasMap.value = {}
+  }
+}
+
+async function addAlias(): Promise<void> {
+  const alias = aliasInput.value.trim()
+  if (!alias) {
+    toast.warning('请输入别名')
+    return
+  }
+  aliasSaving.value = true
+  try {
+    const ok = await window.api.frond.aliases.set(aliasTarget.value, alias)
+    if (!ok) {
+      toast.warning('别名未保存', { description: '可能重复、过长或该命令别名已达上限（8 个）' })
+      return
+    }
+    aliasInput.value = ''
+    await loadAliases()
+    toast.success('已添加命令别名')
+  } catch (error) {
+    toast.error('保存别名失败', { description: (error as Error).message })
+  } finally {
+    aliasSaving.value = false
+  }
+}
+
+async function removeAlias(commandKey: string, alias: string): Promise<void> {
+  try {
+    const ok = await window.api.frond.aliases.remove(commandKey, alias)
+    if (ok) await loadAliases()
+  } catch (error) {
+    toast.error('删除别名失败', { description: (error as Error).message })
+  }
 }
 
 // ── 剪贴板历史自动记录 ──
@@ -135,7 +213,13 @@ async function loadAppInfo(): Promise<void> {
 
 let offImportDone: (() => void) | null = null
 onMounted(() => {
-  void Promise.all([loadConfig(), loadCandidates(), loadAppInfo(), loadCaptureEnabled()])
+  void Promise.all([
+    loadConfig(),
+    loadCandidates(),
+    loadAppInfo(),
+    loadCaptureEnabled(),
+    loadAliases()
+  ])
   offImportDone = window.api.frond.legacyImport.onDone((r) => {
     report.value = r
   })
@@ -195,6 +279,47 @@ onBeforeUnmount(() => {
         <NButton size="small" @click="testLauncher">测试唤起</NButton>
         <span class="text-xs text-fg-muted">快捷键：{{ config.hotkey }}</span>
       </div>
+    </section>
+
+    <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
+      <div class="mb-3">
+        <h3 class="text-sm font-semibold text-fg-primary">命令别名</h3>
+        <p class="mt-0.5 text-xs text-fg-muted">
+          为启动器模块或内联页设置别名（如给「代码片段」设为 ch），唤起启动器后直接输入别名即可命中。
+        </p>
+      </div>
+      <div class="flex flex-col gap-2 sm:flex-row">
+        <NSelect
+          v-model:value="aliasTarget"
+          class="min-w-0 sm:w-56"
+          size="small"
+          filterable
+          :options="aliasTargetOptions"
+          placeholder="选择命令"
+        />
+        <NInput
+          v-model:value="aliasInput"
+          class="min-w-0 flex-1"
+          size="small"
+          maxlength="40"
+          placeholder="输入别名（不区分大小写）"
+          @keyup.enter="addAlias"
+        />
+        <NButton size="small" type="primary" :loading="aliasSaving" @click="addAlias">添加</NButton>
+      </div>
+      <div v-if="aliasRows.length > 0" class="mt-3 flex flex-wrap gap-2">
+        <div
+          v-for="row in aliasRows"
+          :key="`${row.commandKey}:${row.alias}`"
+          class="flex items-center gap-1.5 rounded-lg border border-line-subtle bg-surface-2 px-2 py-1"
+        >
+          <span class="text-2xs text-fg-muted">{{ row.label }}</span>
+          <NTag size="small" closable :bordered="false" @close="removeAlias(row.commandKey, row.alias)">
+            {{ row.alias }}
+          </NTag>
+        </div>
+      </div>
+      <p v-else class="mt-3 text-xs text-fg-muted">还没有别名。</p>
     </section>
 
     <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">

@@ -898,6 +898,16 @@ const api: API = {
     close: () => ipcRenderer.invoke('frond:plugins:close'),
     active: () => ipcRenderer.invoke('frond:plugins:active')
   },
+  aliases: {
+    getAll: () => ipcRenderer.invoke('frond:aliases:getAll'),
+    set: (commandKey, alias) => ipcRenderer.invoke('frond:aliases:set', commandKey, alias),
+    remove: (commandKey, alias) => ipcRenderer.invoke('frond:aliases:remove', commandKey, alias)
+  },
+  usage: {
+    stats: () => ipcRenderer.invoke('frond:usage:stats'),
+    record: (moduleId) => ipcRenderer.invoke('frond:usage:record', moduleId),
+    recent: (limit) => ipcRenderer.invoke('frond:usage:recent', limit)
+  },
   mcp: {
     overview: () => ipcRenderer.invoke('mcp:overview'),
     setServers: (payload) => ipcRenderer.invoke('mcp:setServers', payload),
