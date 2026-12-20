@@ -269,3 +269,10 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `src/main/frond/services/mcp/{client,httpClient,protocol,mcpConfirm,store,types}.ts`：从 Frond 迁入的 stdio/HTTP MCP 客户端（换行分帧、工具名清洗、超时、内容上限）、配置清洗（`mcp.servers` 存应用域偏好，凭据只落本机不回显）、配置哈希差分确认（默认取消，`FROND_E2E`/`LEAF_E2E` 可旁路）、工具清单缓存（`mcp.toolCache`）与 `runMcpTool` 活会话校验。IPC：`mcp:overview/setServers/connect/stop/callTool/toolCommands/runTool`，注册于 `registerFrondIpcHandlers`，应用退出时 `stopAllMcpServers()` 清理子进程。单测 45 条（真实 stdio 夹具进程、HTTP、确认逻辑）。
   - 设置 › MCP 工具：`views/settings/SettingsMcpTab.vue`（新增/删除服务器、stdio/http 切换、参数与环境变量/请求头多行输入、保存、连接/断开、工具标签与错误展示）；`useSettingsNav` 新增 `mcp` 项，`SettingsView` 注册组件。
   - 启动器「MCP 工具调用」内联页（`LauncherInlinePage.vue`）：列出 `mcp.toolCommands()` 缓存工具，输入 `name=value&...` 后点击执行 `mcp.runTool` 并回显文本结果。
+
+- **片段导入导出（Phase 3 起步）**：
+  - `src/main/frond/services/SnippetTransferService.ts`：纯逻辑 —— `buildExportPayload`（`{app:'frond',kind:'snippets',version:1,exportedAt,snippets[]}`，与 `Snippet` 字段对齐）、`parseImportPayload`（文件级错误/条目级丢弃分离）、`partitionForImport`（按全库 id 含回收站去重）。
+  - `src/main/frond/services/EspansoImportService.ts`：`parseEspansoYaml`（`matches[].trigger/replace/vars`；`date` 型按 strftime→dayjs 常用 token 映射为 `{date:格式}`，未知 token 保留并告警；`clipboard` → `{clipboard}`；其余变量降级为手动输入参数并告警）与 `espansoItemsToSnippets`。
+  - IPC `frond:snippets:exportAll`（保存对话框写入 JSON）、`importFile`（20MB 上限、全库 id 去重、`snippetRepository.importMany`、广播变更）、`importEspanso`（20MB 上限、触发词去重、广播变更）；preload `api.frond.snippets` 同步。代码片段页右上角提供「导入 JSON / 导入 Espanso / 导出 JSON」按钮与结果提示。单测 17 条。
+
+- **启动器最近片段面板**：`LauncherApp.vue` 空查询按 `↓` 展开最近 5 条片段（收藏带「收藏」徽标），点击/Enter 复制（含富文本 `text/html` 双格式），Esc 先收起面板再隐藏；`loadRecent` 由 `snippets.onChanged` 与可见性事件刷新。

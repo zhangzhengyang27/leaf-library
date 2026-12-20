@@ -685,6 +685,9 @@ const api: API = {
     duplicate: (id) => ipcRenderer.invoke('frond:snippets:duplicate', id),
     statistics: () => ipcRenderer.invoke('frond:snippets:statistics'),
     emptyTrash: () => ipcRenderer.invoke('frond:snippets:emptyTrash'),
+    exportAll: () => ipcRenderer.invoke('frond:snippets:exportAll'),
+    importFile: () => ipcRenderer.invoke('frond:snippets:importFile'),
+    importEspanso: () => ipcRenderer.invoke('frond:snippets:importEspanso'),
     onChanged: (cb) => {
       const listener = (): void => cb()
       ipcRenderer.on('frond:snippets:changed', listener)

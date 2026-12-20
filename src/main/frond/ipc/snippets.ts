@@ -1,5 +1,17 @@
+import { BrowserWindow, dialog } from 'electron'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { safeHandle } from '../../ipc/utils'
 import { snippetRepository } from '../db/repos/SnippetRepository'
+import {
+  buildExportPayload,
+  parseImportPayload,
+  partitionForImport
+} from '../services/SnippetTransferService'
+import {
+  espansoItemsToSnippets,
+  parseEspansoYaml,
+  type EspansoParseOutcome
+} from '../services/EspansoImportService'
 import { folderRepository } from '../db/repos/FolderRepository'
 import { tagRepository } from '../db/repos/TagRepository'
 import type { Folder, Snippet, SnippetContent, SnippetFilter } from '@shared/frond/wire/data'
@@ -78,6 +90,9 @@ function parseSnippetUpdates(raw: unknown): Partial<Snippet> {
   return updates
 }
 
+/** 导入文件大小上限：超大 JSON/YAML 在主进程同步解析会冻结全应用 */
+const SNIPPET_IMPORT_MAX_BYTES = 20 * 1024 * 1024
+
 export function registerSnippetIpcHandlers(): void {
   safeHandle('frond:snippets:list', (_e, rawFilter: unknown) =>
     snippetRepository.getSnippets(parseFilter(rawFilter))
@@ -151,6 +166,130 @@ export function registerSnippetIpcHandlers(): void {
     const n = snippetRepository.emptyTrash()
     if (n > 0) broadcastFrond(FROND_EVENTS.snippets)
     return n
+  })
+
+  // ── 片段导入导出（对话框绑定发起方窗口）──
+  safeHandle('frond:snippets:exportAll', async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const snippets = snippetRepository.getSnippets({ isDeleted: false })
+    const payload = buildExportPayload(snippets)
+    const opts = {
+      title: '导出代码片段',
+      defaultPath: `leaf-snippets-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.json`,
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    }
+    const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true }
+    try {
+      await writeFile(res.filePath, JSON.stringify(payload, null, 2), 'utf-8')
+    } catch (error) {
+      return { ok: false, error: `写入文件失败：${(error as Error).message}` }
+    }
+    return { ok: true, filePath: res.filePath, count: snippets.length }
+  })
+
+  safeHandle('frond:snippets:importFile', async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const fail = (error: string): Record<string, unknown> => ({
+      ok: false,
+      error,
+      imported: 0,
+      skipped: 0,
+      total: 0
+    })
+    const opts = {
+      title: '导入代码片段',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile' as const]
+    }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    if (res.canceled || res.filePaths.length === 0) {
+      return { ok: false, canceled: true, imported: 0, skipped: 0, total: 0 }
+    }
+    let jsonText: string
+    try {
+      const filePath = res.filePaths[0]!
+      const info = await stat(filePath)
+      if (info.size > SNIPPET_IMPORT_MAX_BYTES) {
+        return fail(`文件超过 ${SNIPPET_IMPORT_MAX_BYTES / 1024 / 1024}MB 上限`)
+      }
+      jsonText = await readFile(filePath, 'utf-8')
+    } catch (error) {
+      return fail(`读取文件失败：${(error as Error).message}`)
+    }
+    const parsed = parseImportPayload(jsonText)
+    if (!parsed.ok) return fail(parsed.error)
+    const existingIds = new Set(snippetRepository.getSnippets().map((s) => s.id))
+    const { toImport, skipped } = partitionForImport(parsed.snippets, existingIds)
+    if (toImport.length > 0) {
+      const imported = snippetRepository.importMany(toImport as unknown as Snippet[])
+      broadcastFrond(FROND_EVENTS.snippets)
+      return { ok: true, imported, skipped, total: parsed.snippets.length }
+    }
+    return { ok: true, imported: 0, skipped, total: parsed.snippets.length }
+  })
+
+  safeHandle('frond:snippets:importEspanso', async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    const fail = (error: string): Record<string, unknown> => ({
+      ok: false,
+      error,
+      imported: 0,
+      skipped: 0,
+      total: 0,
+      warnings: []
+    })
+    const opts = {
+      title: '从 Espanso 导入片段',
+      filters: [{ name: 'YAML', extensions: ['yml', 'yaml'] }],
+      properties: ['openFile' as const]
+    }
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    if (res.canceled || res.filePaths.length === 0) {
+      return { ok: false, canceled: true, imported: 0, skipped: 0, total: 0, warnings: [] }
+    }
+    let yamlText: string
+    try {
+      const filePath = res.filePaths[0]!
+      const info = await stat(filePath)
+      if (info.size > SNIPPET_IMPORT_MAX_BYTES) {
+        return fail(`文件超过 ${SNIPPET_IMPORT_MAX_BYTES / 1024 / 1024}MB 上限`)
+      }
+      yamlText = await readFile(filePath, 'utf-8')
+    } catch (error) {
+      return fail(`读取文件失败：${(error as Error).message}`)
+    }
+    let parsed: EspansoParseOutcome
+    try {
+      parsed = parseEspansoYaml(yamlText)
+    } catch (error) {
+      return fail((error as Error).message)
+    }
+    const existingTriggers = new Set(
+      snippetRepository
+        .getSnippets()
+        .map((s) => s.trigger)
+        .filter((t): t is string => !!t)
+    )
+    const seen = new Set<string>()
+    const toImport = parsed.items.filter((item) => {
+      if (existingTriggers.has(item.trigger) || seen.has(item.trigger)) return false
+      seen.add(item.trigger)
+      return true
+    })
+    if (toImport.length > 0) {
+      snippetRepository.importMany(
+        espansoItemsToSnippets(toImport, Date.now()) as unknown as Snippet[]
+      )
+      broadcastFrond(FROND_EVENTS.snippets)
+    }
+    return {
+      ok: true,
+      imported: toImport.length,
+      skipped: parsed.items.length - toImport.length,
+      total: parsed.items.length,
+      warnings: parsed.warnings
+    }
   })
 
   // ── 片段文件夹 ──

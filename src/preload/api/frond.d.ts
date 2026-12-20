@@ -67,6 +67,30 @@ export interface FrondAPI {
       duplicate: (id: string) => Promise<Snippet | null>
       statistics: () => Promise<{ total: number; trash: number }>
       emptyTrash: () => Promise<number>
+      exportAll: () => Promise<{
+        ok: boolean
+        canceled?: boolean
+        filePath?: string
+        count?: number
+        error?: string
+      }>
+      importFile: () => Promise<{
+        ok: boolean
+        canceled?: boolean
+        imported: number
+        skipped: number
+        total: number
+        error?: string
+      }>
+      importEspanso: () => Promise<{
+        ok: boolean
+        canceled?: boolean
+        imported: number
+        skipped: number
+        total: number
+        warnings: string[]
+        error?: string
+      }>
       onChanged: (cb: () => void) => () => void
     }
     folders: {

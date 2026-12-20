@@ -41,6 +41,7 @@ const searched = ref<Array<{ id: string; name: string; language: string }>>([])
 const recent = ref<Snippet[]>([])
 const copiedTip = ref('')
 const activePage = ref<LauncherPageDef | null>(null)
+const browsingRecent = ref(false)
 let searchSeq = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let hideTimer: ReturnType<typeof setTimeout> | undefined
@@ -50,7 +51,16 @@ const commandMode = computed(() => query.value.trim().startsWith('>'))
 const rows = computed<Row[]>(() => {
   if (activePage.value) return []
   const q = query.value.trim()
-  if (!q) return []
+  if (!q) {
+    return recent.value.map((s) => ({
+      key: `recent:${s.id}`,
+      kind: 'snippet' as const,
+      title: s.name,
+      subtitle: s.contents[0]?.label ?? '片段',
+      badge: s.isFavorites ? '收藏' : '最近',
+      run: () => copySnippet(s.id)
+    }))
+  }
   if (commandMode.value) {
     const term = q.slice(1).trim()
     const moduleRows = fuzzyRank(
@@ -87,7 +97,9 @@ const rows = computed<Row[]>(() => {
   }))
 })
 
-const expanded = computed(() => Boolean(activePage.value) || query.value.trim().length > 0)
+const expanded = computed(
+  () => Boolean(activePage.value) || query.value.trim().length > 0 || browsingRecent.value
+)
 
 function closeInlinePage(): void {
   activePage.value = null
@@ -113,6 +125,7 @@ watch(query, (value) => {
   activeIndex.value = 0
   if (searchTimer) clearTimeout(searchTimer)
   const q = value.trim()
+  if (q) browsingRecent.value = false
   if (!q || q.startsWith('>')) {
     searched.value = []
     void window.api.frond.launcher.setExpanded(expanded.value)
@@ -181,6 +194,7 @@ async function copySnippet(id: string): Promise<void> {
     }
     copiedTip.value = `已复制：${full.name}`
     query.value = ''
+    browsingRecent.value = false
     void window.api.frond.launcher.setExpanded(false)
     if (hideTimer) clearTimeout(hideTimer)
     hideTimer = setTimeout(() => {
@@ -211,6 +225,11 @@ function onKeydown(e: KeyboardEvent): void {
       closeInlinePage()
       return
     }
+    if (browsingRecent.value) {
+      browsingRecent.value = false
+      void window.api.frond.launcher.setExpanded(false)
+      return
+    }
     if (query.value) {
       query.value = ''
       void window.api.frond.launcher.setExpanded(false)
@@ -221,6 +240,12 @@ function onKeydown(e: KeyboardEvent): void {
   }
   if (e.key === 'ArrowDown') {
     e.preventDefault()
+    if (!expanded.value && recent.value.length > 0) {
+      browsingRecent.value = true
+      activeIndex.value = 0
+      void window.api.frond.launcher.setExpanded(true)
+      return
+    }
     if (rows.value.length > 0) activeIndex.value = (activeIndex.value + 1) % rows.value.length
     return
   }
@@ -253,6 +278,7 @@ onMounted(() => {
       if (hideTimer) clearTimeout(hideTimer)
       copiedTip.value = ''
       activePage.value = null
+      browsingRecent.value = false
       query.value = ''
       activeIndex.value = 0
       void window.api.frond.launcher.setExpanded(false)
@@ -301,7 +327,7 @@ onBeforeUnmount(() => {
           {{ rows.length }} 项 · ↑↓ 选择 · Enter 确认
         </span>
         <span v-else class="shrink-0 text-2xs text-fg-muted">
-          最近 {{ recent.length }} 个片段 · Esc 收起
+          最近 {{ recent.length }} 个片段 · ↓ 浏览 · Esc 收起
         </span>
       </template>
     </div>
@@ -318,6 +344,9 @@ onBeforeUnmount(() => {
         @open-route="openRouteFromPage"
       />
       <div v-else-if="rows.length > 0">
+        <div v-if="!query.trim()" class="px-3 pb-1 pt-1.5 text-2xs text-fg-muted">
+          最近片段 · 点击即复制
+        </div>
         <button
           v-for="(row, index) in rows"
           :key="row.key"

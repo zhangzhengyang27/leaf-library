@@ -88,6 +88,68 @@ watch(search, () => {
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(() => void loadSnippets(), 180)
 })
+
+const transferring = ref(false)
+
+async function exportSnippets(): Promise<void> {
+  transferring.value = true
+  try {
+    const res = await window.api.frond.snippets.exportAll()
+    if (res.canceled) return
+    if (res.ok) {
+      toast.success(`已导出 ${res.count ?? 0} 个片段`, { description: res.filePath })
+    } else {
+      toast.error('导出失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('导出失败', { description: (error as Error).message })
+  } finally {
+    transferring.value = false
+  }
+}
+
+async function importSnippets(): Promise<void> {
+  transferring.value = true
+  try {
+    const res = await window.api.frond.snippets.importFile()
+    if (res.canceled) return
+    if (res.ok) {
+      toast.success(`已导入 ${res.imported} 个片段`, {
+        description: `跳过 ${res.skipped} 个（重复或无效），文件共 ${res.total} 个`
+      })
+      await refreshAll()
+    } else {
+      toast.error('导入失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('导入失败', { description: (error as Error).message })
+  } finally {
+    transferring.value = false
+  }
+}
+
+async function importEspanso(): Promise<void> {
+  transferring.value = true
+  try {
+    const res = await window.api.frond.snippets.importEspanso()
+    if (res.canceled) return
+    if (res.ok) {
+      toast.success(`已从 Espanso 导入 ${res.imported} 个片段`, {
+        description:
+          res.warnings.length > 0
+            ? `跳过 ${res.skipped} 个；${res.warnings.slice(0, 2).join('；')}${res.warnings.length > 2 ? '…' : ''}`
+            : `跳过 ${res.skipped} 个（触发词重复或无效）`
+      })
+      await refreshAll()
+    } else {
+      toast.error('Espanso 导入失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('Espanso 导入失败', { description: (error as Error).message })
+  } finally {
+    transferring.value = false
+  }
+}
 watch([mode, folderId, tagId], () => void loadSnippets())
 
 const unsubs: Array<() => void> = []
@@ -317,10 +379,15 @@ async function confirmCreateTag(): Promise<void> {
     icon="ic-toolbar-action"
   >
     <template #actions>
-      <NButton type="primary" size="small" @click="openCreate">
-        <template #icon><AppIcon icon="ic_add" :size="14" /></template>
-        新建片段
-      </NButton>
+      <div class="flex items-center gap-2">
+        <NButton size="small" :disabled="transferring" @click="importSnippets">导入 JSON</NButton>
+        <NButton size="small" :disabled="transferring" @click="importEspanso">导入 Espanso</NButton>
+        <NButton size="small" :disabled="transferring" @click="exportSnippets">导出 JSON</NButton>
+        <NButton type="primary" size="small" @click="openCreate">
+          <template #icon><AppIcon icon="ic_add" :size="14" /></template>
+          新建片段
+        </NButton>
+      </div>
     </template>
 
     <div class="flex h-full min-h-0">
