@@ -217,6 +217,7 @@ export interface FrondAPI {
       setExpanded: (expanded: boolean) => Promise<boolean>
       focusMain: () => Promise<boolean>
       openRoute: (route: string) => Promise<boolean>
+      openExternal: (url: string) => Promise<boolean>
       onNavigate: (cb: (route: string) => void) => () => void
       getConfig: () => Promise<FrondLauncherConfig>
       setConfig: (patch: Partial<FrondLauncherConfig>) => Promise<FrondLauncherConfig>

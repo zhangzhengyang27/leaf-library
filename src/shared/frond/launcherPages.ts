@@ -38,7 +38,13 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   },
   { id: 'settings', title: '偏好设置', hint: '打开 Leaf 设置', phase: 'ready', route: '/settings' },
   { id: 'ai', title: 'AI 对话', hint: '流式聊天与上下文动作', phase: 'phase4' },
-  { id: 'schedule', title: '日程', hint: '今日日程与提醒安排', phase: 'phase3' },
+  {
+    id: 'schedule',
+    title: '日程',
+    hint: '已安排时间的提醒与完成操作',
+    phase: 'ready',
+    route: '/reminders'
+  },
   { id: 'notes', title: '笔记', hint: '最近笔记', phase: 'ready', route: '/notes' },
   { id: 'reminders', title: '提醒', hint: '未完成提醒', phase: 'ready', route: '/reminders' },
   { id: 'shots', title: '截图索引', hint: '按内容检索历史截图', phase: 'phase3' },
@@ -56,7 +62,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   { id: 'menu-bar', title: '菜单栏搜索', hint: '查找应用菜单项', phase: 'phase3' },
   { id: 'trash', title: '回收站', hint: '系统回收站与恢复', phase: 'phase3' },
   { id: 'dictionary', title: '词典', hint: '本地/在线释义查询', phase: 'phase3' },
-  { id: 'emoji', title: 'Emoji 选择', hint: '搜索并复制 Emoji', phase: 'phase3' },
+  { id: 'emoji', title: 'Emoji 选择', hint: '搜索并复制 Emoji', phase: 'ready' },
   { id: 'system-info', title: '系统信息', hint: '平台、应用域数据库与运行信息', phase: 'ready' },
   {
     id: 'focus-stats',
@@ -65,9 +71,20 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     phase: 'ready',
     route: '/pomodoro'
   },
-  { id: 'mcp-call', title: 'MCP 工具调用', hint: '调用已缓存的外部 MCP 服务器工具', phase: 'ready', route: '/settings?tab=mcp' },
+  {
+    id: 'mcp-call',
+    title: 'MCP 工具调用',
+    hint: '调用已缓存的外部 MCP 服务器工具',
+    phase: 'ready',
+    route: '/settings?tab=mcp'
+  },
   { id: 'calendar', title: '日历', hint: '月视图与事件创建', phase: 'phase3' },
-  { id: 'quicklink', title: '快捷链接', hint: '带参数 URL 模板', phase: 'phase4' },
+  {
+    id: 'quicklink',
+    title: '快捷链接',
+    hint: '带参数 URL 模板，输入关键词后直接打开',
+    phase: 'ready'
+  },
   {
     id: 'capsule',
     title: '胶囊外观',
@@ -83,4 +100,3 @@ export const LAUNCHER_PAGE_LABELS: Record<LauncherPagePhase, string> = {
   phase4: 'Phase 4 规划中',
   phase5: 'Phase 5 规划中'
 }
-

@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, screen } from 'electron'
+import { BrowserWindow, dialog, screen, shell } from 'electron'
 import { safeHandle } from '../../ipc/utils'
 import { appDatabase } from '../../db/appDatabase'
 import { database } from '../../db/database'
@@ -6,6 +6,7 @@ import { frondPreferencesService } from '../services/FrondPreferencesService'
 import { frondImportService, findFrondLegacyCandidates } from '../services/FrondImportService'
 import {
   disposeLauncher,
+  findMainAppWindow,
   focusMainWindow,
   hideLauncher,
   initLauncherShortcut,
@@ -14,12 +15,7 @@ import {
   showLauncher,
   toggleLauncher
 } from '../windows/LauncherWindowManager'
-import {
-  disposeShield,
-  hideShield,
-  showShield,
-  toggleShield
-} from '../windows/ShieldWindowManager'
+import { disposeShield, hideShield, showShield, toggleShield } from '../windows/ShieldWindowManager'
 import { disposePluginWindows } from '../windows/PluginWindowManager'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
 import { broadcastFrond, FROND_EVENTS } from './broadcast'
@@ -80,20 +76,27 @@ export function registerFrondLauncherIpcHandlers(): void {
     if (typeof route !== 'string' || !ALLOWED_ROUTES.has(route)) {
       throw new Error('无效的启动器跳转路由')
     }
-    // 启动器窗口没有 parentWindow，按加载的入口 URL 排除，其余顶层窗口视为主窗口
-    const launcher = BrowserWindow.getAllWindows().find((w) => {
-      const url = w.webContents.getURL()
-      return url.includes('launcher.html') || url.includes('shield.html')
-    })
-    const target = BrowserWindow.getAllWindows().find(
-      (w) => w !== launcher && !w.isDestroyed() && !w.getParentWindow()
-    )
+    const target = findMainAppWindow()
     if (!target) return false
     if (target.isMinimized()) target.restore()
     target.show()
     target.focus()
     target.webContents.send('frond:navigate', route)
     hideLauncher()
+    return true
+  })
+
+  // 仅允许 http/https 外链，由系统默认浏览器打开（供快捷链接等内联页使用）
+  safeHandle('frond:launcher:openExternal', async (_e, rawUrl: unknown) => {
+    if (typeof rawUrl !== 'string' || rawUrl.length > 4096) return false
+    let parsed: URL
+    try {
+      parsed = new URL(rawUrl)
+    } catch {
+      return false
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false
+    await shell.openExternal(parsed.toString())
     return true
   })
 

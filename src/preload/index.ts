@@ -814,6 +814,7 @@ const api: API = {
     setExpanded: (expanded) => ipcRenderer.invoke('frond:launcher:setExpanded', expanded),
     focusMain: () => ipcRenderer.invoke('frond:launcher:focusMain'),
     openRoute: (route) => ipcRenderer.invoke('frond:launcher:openRoute', route),
+    openExternal: (url) => ipcRenderer.invoke('frond:launcher:openExternal', url),
     onNavigate: (cb) => {
       const listener = (_e: Electron.IpcRendererEvent, route: string): void => cb(route)
       ipcRenderer.on('frond:navigate', listener)

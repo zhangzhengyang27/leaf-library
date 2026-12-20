@@ -172,10 +172,31 @@ export function setLauncherExpanded(next: boolean): boolean {
   return expanded
 }
 
-export function focusMainWindow(): void {
-  const main = BrowserWindow.getAllWindows().find(
-    (w) => w !== getLauncherWindow() && !w.isDestroyed() && !w.getParentWindow()
+/**
+ * 定位主应用窗口：排除启动器、护盾、浮动笔记与插件窗口，避免辅助窗口被误当作主窗。
+ */
+export function findMainAppWindow(): BrowserWindow | null {
+  const launcher = getLauncherWindow()
+  return (
+    BrowserWindow.getAllWindows().find((w) => {
+      if (w === launcher || w.isDestroyed() || w.getParentWindow()) return false
+      const url = w.webContents.getURL()
+      if (!url) return false
+      if (
+        url.includes('launcher.html') ||
+        url.includes('shield.html') ||
+        url.includes('note.html')
+      ) {
+        return false
+      }
+      if (url.startsWith('plugin://')) return false
+      return true
+    }) ?? null
   )
+}
+
+export function focusMainWindow(): void {
+  const main = findMainAppWindow()
   if (!main) return
   if (main.isMinimized()) main.restore()
   main.show()

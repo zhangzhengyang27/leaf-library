@@ -281,3 +281,9 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `src/main/frond/windows/FloatingNoteWindowManager.ts`：按笔记 id 管理多个独立 BrowserWindow（380×460，无边框可缩放、`alwaysOnTop('floating')`，复用主 preload、`sandbox/contextIsolation`、`setWindowOpenHandler` 拒绝新窗、`will-navigate` 仅允许 `note.html`）；`openFloatingNote` 已存在则聚焦、`closeFloatingNote`/`closeAllFloatingNotes`（应用退出清理）。
   - IPC `frond:notes:openFloating`（校验笔记存在）与 `frond:notes:closeFloating`；preload `api.frond.notes.openFloating/closeFloating`。
   - 渲染入口 `src/renderer/note.html`（electron.vite renderer input 增加 `note`）+ `src/renderer/src/note/{main.ts,FloatingNoteApp.vue}`：读取 `?noteId=`，标题/正文编辑 500ms 防抖调用 `notes.update`，底部显示保存中/已保存/上次保存时间；自定义拖动标题栏（`-webkit-app-region: drag`），`Esc` 或 × 关闭。主窗口笔记页右上角新增「浮动窗」按钮（编辑中先保存再弹出）。
+
+- **启动器系统内联页（Phase 3 起步）**：
+  - `src/shared/frond/emojiData.ts`：203 个常用 Emoji（含中英文关键词），`LauncherInlinePage.vue` 以 8 列网格展示，`computed` 实时过滤，点击经 `navigator.clipboard.writeText` 复制。
+  - 「日程」内联页：读取未完成提醒，取 `remindAt ?? dueAt` 升序展示前 12 条，标注“已过期 / 今天 / 即将”及“提醒 / 截止”，点击调用 `reminders.complete` 并刷新。
+  - 「快捷链接」内联页：内置 百度/必应/Google/Bilibili/GitHub/维基百科 6 个 `{q}` 搜索模板，并合并偏好键 `frond.quicklinks`（JSON 数组 `{name, template}`，仅接受 http/https）；关键词经 `encodeURIComponent` 替换后在系统浏览器打开。主进程新增 IPC `frond:launcher:openExternal`（仅放行 http/https，长度 ≤4096）。
+  - `LauncherWindowManager.findMainAppWindow()`：排除 launcher / shield / note / `plugin://` 窗口后定位主窗口；`focusMainWindow` 与 `frond:launcher:openRoute` 均改用该函数，修复存在浮动笔记或插件窗时路由被发往错误窗口的问题。

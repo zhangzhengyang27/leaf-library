@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { LauncherPageDef } from '@shared/frond/launcherPages'
 import { LAUNCHER_PAGE_LABELS } from '@shared/frond/launcherPages'
+import { EMOJI_LIST } from '@shared/frond/emojiData'
 
 const props = defineProps<{ page: LauncherPageDef }>()
 const emit = defineEmits<{ close: []; openRoute: [route: string] }>()
@@ -18,6 +19,23 @@ const lines = ref<Line[]>([])
 const info = ref('')
 const copied = ref('')
 const queryTerm = ref('')
+
+const DEFAULT_QUICKLINKS: Array<{ name: string; template: string }> = [
+  { name: '百度', template: 'https://www.baidu.com/s?wd={q}' },
+  { name: '必应', template: 'https://www.bing.com/search?q={q}' },
+  { name: 'Google', template: 'https://www.google.com/search?q={q}' },
+  { name: 'Bilibili', template: 'https://search.bilibili.com/all?keyword={q}' },
+  { name: 'GitHub', template: 'https://github.com/search?q={q}' },
+  { name: '维基百科', template: 'https://zh.wikipedia.org/w/index.php?search={q}' }
+]
+
+const emojiResults = computed(() => {
+  const q = queryTerm.value.trim().toLowerCase()
+  if (!q) return EMOJI_LIST
+  return EMOJI_LIST.filter(
+    (e) => e.name.toLowerCase().includes(q) || e.keywords.toLowerCase().includes(q) || e.char === q
+  )
+})
 
 const PLUGINS = [
   ['base64', 'Base64 编码 / 解码'],
@@ -184,6 +202,83 @@ async function load(): Promise<void> {
         }
         break
       }
+      case 'schedule': {
+        const all = await api.reminders.list({ isCompleted: false, isDeleted: false })
+        const dayStart = new Date()
+        dayStart.setHours(0, 0, 0, 0)
+        const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1)
+        const now = Date.now()
+        const scheduled = all
+          .map((r) => ({ ...r, at: r.remindAt ?? r.dueAt ?? 0 }))
+          .filter((r) => r.at > 0)
+          .sort((a, b) => a.at - b.at)
+        info.value =
+          all.length > 0
+            ? `未完成提醒 ${all.length} 条，其中 ${scheduled.length} 条已安排时间`
+            : '暂无未完成的提醒：可在「提醒」页面创建，并在启动器中查看与完成。'
+        lines.value = scheduled.slice(0, 12).map((r) => {
+          const isToday = r.at >= dayStart.getTime() && r.at <= dayEnd.getTime()
+          const when = r.at < now ? '已过期' : isToday ? '今天' : '即将'
+          return {
+            id: r.id,
+            title: r.title,
+            subtitle: `${when} · ${new Date(r.at).toLocaleString()} · ${r.remindAt ? '提醒' : '截止'}`,
+            action: async () => {
+              await api.reminders.complete(r.id)
+              await load()
+            }
+          }
+        })
+        break
+      }
+      case 'emoji': {
+        info.value = `共 ${EMOJI_LIST.length} 个常用 Emoji：输入中文或英文关键词过滤，点击即复制到剪贴板`
+        break
+      }
+      case 'quicklink': {
+        const defaults = DEFAULT_QUICKLINKS.map((q, i) => ({ id: `default-${i}`, ...q }))
+        let custom: Array<{ id: string; name: string; template: string }> = []
+        try {
+          const raw = await api.prefs.get('frond.quicklinks')
+          const parsed: unknown = raw ? JSON.parse(raw) : []
+          if (Array.isArray(parsed)) {
+            custom = parsed
+              .filter(
+                (item): item is { name: string; template: string } =>
+                  typeof item === 'object' &&
+                  item !== null &&
+                  typeof (item as { name?: unknown }).name === 'string' &&
+                  typeof (item as { template?: unknown }).template === 'string' &&
+                  /^https?:\/\//.test((item as { template: string }).template)
+              )
+              .map((item, i) => ({ id: `custom-${i}`, ...item }))
+          }
+        } catch {
+          custom = []
+        }
+        const links = [...defaults, ...custom]
+        info.value =
+          '输入关键词后点击链接，在系统默认浏览器打开；自定义可在偏好设置写入 frond.quicklinks（JSON 数组 name/template）'
+        lines.value = links.map((link) => ({
+          id: link.id,
+          title: link.name,
+          subtitle: link.template,
+          action: async () => {
+            let url = link.template
+            if (url.includes('{q}')) {
+              const q = queryTerm.value.trim()
+              if (!q) {
+                info.value = '请先在上方输入搜索关键词'
+                return
+              }
+              url = url.split('{q}').join(encodeURIComponent(q))
+            }
+            const ok = await api.launcher.openExternal(url)
+            info.value = ok ? `已在浏览器打开：${url}` : '打开失败：仅支持 http/https 链接'
+          }
+        }))
+        break
+      }
       case 'mcp-call': {
         const commands = await api.mcp.toolCommands()
         info.value =
@@ -261,7 +356,13 @@ onMounted(() => void load())
     </div>
 
     <div
-      v-if="page.id === 'clipboard' || page.id === 'files' || page.id === 'mcp-call'"
+      v-if="
+        page.id === 'clipboard' ||
+        page.id === 'files' ||
+        page.id === 'mcp-call' ||
+        page.id === 'emoji' ||
+        page.id === 'quicklink'
+      "
       class="shrink-0"
     >
       <input
@@ -272,9 +373,13 @@ onMounted(() => void load())
             ? '搜索剪贴板文本…'
             : page.id === 'files'
               ? '按文件名搜索已索引文件…'
-              : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
+              : page.id === 'emoji'
+                ? '搜索 Emoji（如 笑 / heart / check）…'
+                : page.id === 'quicklink'
+                  ? '输入关键词，点击下方链接即打开…'
+                  : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
         "
-        @keyup.enter="page.id !== 'mcp-call' && load()"
+        @keyup.enter="(page.id === 'clipboard' || page.id === 'files') && load()"
       />
     </div>
 
@@ -284,6 +389,27 @@ onMounted(() => void load())
     </div>
 
     <div v-if="loading" class="px-1 py-3 text-xs text-fg-muted">加载中…</div>
+
+    <div
+      v-else-if="page.id === 'emoji'"
+      class="grid min-h-0 flex-1 grid-cols-8 content-start gap-1 overflow-y-auto rounded-lg bg-surface-2 p-2"
+    >
+      <button
+        v-for="item in emojiResults"
+        :key="item.char"
+        class="flex h-9 items-center justify-center rounded-md text-lg leading-none hover:bg-surface-hover"
+        :title="`${item.name} · ${item.keywords}`"
+        @click="copyText(item.char, `${item.char} ${item.name}`)"
+      >
+        {{ item.char }}
+      </button>
+      <div
+        v-if="emojiResults.length === 0"
+        class="col-span-8 py-4 text-center text-xs text-fg-muted"
+      >
+        没有匹配的 Emoji
+      </div>
+    </div>
 
     <div v-else-if="lines.length > 0" class="min-h-0 flex-1 space-y-1 overflow-y-auto">
       <button
@@ -320,7 +446,10 @@ onMounted(() => void load())
       </button>
     </div>
 
-    <div v-else-if="page.id !== 'system-info'" class="px-1 py-3 text-xs text-fg-muted">
+    <div
+      v-else-if="page.id !== 'system-info' && page.id !== 'emoji' && !info"
+      class="px-1 py-3 text-xs text-fg-muted"
+    >
       暂无数据。{{ page.route ? '点击右上角「打开页面」进入完整管理页。' : '' }}
     </div>
   </div>
