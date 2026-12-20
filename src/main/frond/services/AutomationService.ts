@@ -4,8 +4,7 @@
  * 调度判据在 shared/frond/automationRules.ts（纯函数，单测覆盖）；本文件负责：
  * - 应用域偏好 `frond.automations.tasks` / `frond.automations.lastDigest` 读写
  * - 30s 心跳 + 手动 runNow
- * - 动作执行：ai / aiDigest / copyText / openUrl / app / system（脚本命令）
- *   `plugin` 动作等待完整插件运行时阶段接入（当前返回明确错误）
+ * - 动作执行：ai / aiDigest / copyText / openUrl / app / system（脚本命令）/ plugin（后台 action 命令）
  */
 import { clipboard, shell } from 'electron'
 import { prefRepository } from '../db/repos/PrefRepository'
@@ -18,10 +17,13 @@ import { calendarService } from './CalendarService'
 import { runScriptCommand } from './ScriptCommandsService'
 import { NotificationService, NotificationType } from '../../services/NotificationService'
 import { collectDigestContext, digestAiPrompt, renderDigest } from './automation/digest'
+import { runHeadlessPluginCommand } from '../windows/PluginWindowManager'
 import {
   tick,
   mergeRunHistory,
   sanitizeTasks,
+  planPluginTask,
+  type PluginScheduleInput,
   type TickDeps
 } from '@shared/frond/automationRules'
 import { ownerPluginId } from '@shared/frond/automation'
@@ -181,10 +183,8 @@ async function executeAction(
     return res.ok ? { ok: true } : { ok: false, error: res.error }
   }
   if (action.type === 'plugin') {
-    return {
-      ok: false,
-      error: `插件 ${pluginId ?? '(未知)'} 的后台命令「${action.cmd}」暂不可用：完整插件运行时将在下一阶段接入`
-    }
+    if (!pluginId) return { ok: false, error: '插件命令任务缺少归属插件' }
+    return runHeadlessPluginCommand(pluginId, action.cmd, action.arguments ?? {})
   }
   try {
     switch (action.type) {
@@ -261,4 +261,36 @@ export async function runTaskNow(
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   }
+}
+
+// ─── 插件定时任务（launcherApi.schedule，owner 由 sender 身份决定）───
+
+export function listPluginTasks(pluginId: string): AutomationTask[] {
+  const owner = `plugin:${pluginId}`
+  return readTasks().filter((t) => t.owner === owner)
+}
+
+export function addPluginTask(
+  pluginId: string,
+  input: PluginScheduleInput,
+  isHeadlessCmd: (cmd: string) => boolean
+): { ok: true; task: AutomationTask } | { ok: false; error: string } {
+  const existing = readTasks()
+  const planned = planPluginTask(pluginId, input, existing, isHeadlessCmd)
+  if (!planned.ok) return planned
+  writeTasks([...existing, planned.task])
+  log.info('automation', `插件 ${pluginId} 登记定时任务 ${planned.task.id}`)
+  return planned
+}
+
+export function removePluginTask(
+  pluginId: string,
+  taskId: string
+): { ok: boolean; error?: string } {
+  const owner = `plugin:${pluginId}`
+  const existing = readTasks()
+  const target = existing.find((t) => t.id === taskId && t.owner === owner)
+  if (!target) return { ok: false, error: '没有这个插件任务' }
+  writeTasks(existing.filter((t) => t.id !== taskId))
+  return { ok: true }
 }

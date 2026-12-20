@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Snippet } from '@shared/frond/wire/data'
 import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
+import type { PluginSearchItemStored } from '@shared/frond/pluginProtocol'
 import {
   LAUNCHER_PAGES,
   LAUNCHER_PAGE_LABELS,
@@ -67,7 +68,7 @@ interface SearchEntry {
 
 interface Row {
   key: string
-  kind: 'command' | 'snippet' | 'plugin' | 'history' | 'mcp' | 'script'
+  kind: 'command' | 'snippet' | 'plugin' | 'history' | 'mcp' | 'script' | 'pluginSearch'
   title: string
   subtitle: string
   badge: string
@@ -81,6 +82,7 @@ const query = ref('')
 const activeIndex = ref(0)
 const searched = ref<Array<{ id: string; name: string; language: string }>>([])
 const launcherPlugins = ref<InstalledFrondPlugin[]>([])
+const pluginSearchItems = ref<PluginSearchItemStored[]>([])
 const scriptCommands = ref<ScriptCommandSummary[]>([])
 const aliases = ref<CommandAliasMap>({})
 const usageBoosts = ref<Record<string, number>>({})
@@ -192,6 +194,65 @@ function rankPluginRows(term: string, limit = 8): Row[] {
       { label: '命令标识', value: `plugin:${e.key}` }
     ]
   }))
+}
+
+/** 插件提交的可搜索条目（manifest searchable:true）：普通根搜索命中 */
+function rankPluginSearchRows(term: string, limit = 4): Row[] {
+  if (!term.trim() || pluginSearchItems.value.length === 0) return []
+  const entries = pluginSearchItems.value.map((item, index) => ({
+    key: `plugin-search:${item.pluginId}:${index}`,
+    item
+  }))
+  const ranked = rankLauncherItems(term, entries, {
+    text: (e) =>
+      `${e.item.title} ${e.item.subtitle ?? ''} ${(e.item.keywords ?? []).join(' ')} ${e.item.pluginName}`,
+    aliases: () => [],
+    usageKey: (e) => e.key,
+    boosts: usageBoosts.value
+  })
+  return ranked.slice(0, limit).map(({ key, item }) => ({
+    key,
+    kind: 'pluginSearch' as const,
+    title: item.title,
+    subtitle: item.subtitle ? `${item.pluginName} · ${item.subtitle}` : item.pluginName,
+    badge: item.badge || '插件',
+    run: () => runPluginSearchItem(item),
+    meta: [
+      { label: '类型', value: '插件搜索条目' },
+      { label: '插件', value: item.pluginName },
+      { label: '插件 ID', value: item.pluginId },
+      { label: '动作', value: item.action.label },
+      ...(item.action.payload ? [{ label: '内容', value: item.action.payload.slice(0, 200) }] : []),
+      ...(item.keywords?.length ? [{ label: '关键词', value: item.keywords.join('、') }] : [])
+    ]
+  }))
+}
+
+async function runPluginSearchItem(item: PluginSearchItemStored): Promise<void> {
+  const action = item.action
+  if (action.type === 'copy') {
+    if (typeof action.payload === 'string') await copyPlain(action.payload, '已复制')
+    return
+  }
+  if (action.type === 'open') {
+    if (typeof action.payload === 'string' && /^(https?:|mailto:)/i.test(action.payload)) {
+      await window.api.frond.launcher.openExternal(action.payload)
+      query.value = ''
+      void window.api.frond.launcher.hide()
+    }
+    return
+  }
+  try {
+    const ctx = await window.api.frond.plugins.open(item.pluginId, null)
+    if (!ctx) {
+      copiedTip.value = '打开插件失败'
+      return
+    }
+    query.value = ''
+    void window.api.frond.launcher.hide()
+  } catch {
+    copiedTip.value = '打开插件失败'
+  }
 }
 
 /** 脚本命令目录：userData/scripts 下的 .sh/.ps1 直接进根搜索 */
@@ -353,7 +414,13 @@ const rows = computed<Row[]>(() => {
     makeSnippetRow(s.id, s.name, s.language, '片段', `snip:${s.id}`)
   )
   return mergeMcpRows(
-    [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6), ...rankScriptRows(q, 4)],
+    [
+      ...snippetRows,
+      ...rankCommandRows(q, 4),
+      ...rankPluginRows(q, 6),
+      ...rankPluginSearchRows(q, 4),
+      ...rankScriptRows(q, 4)
+    ],
     q,
     4
   )
@@ -383,6 +450,8 @@ const actionItems = computed<RowAction[]>(() => {
             ? '填写参数并执行'
             : row.kind === 'script'
               ? '运行脚本'
+              : row.kind === 'pluginSearch'
+                ? '执行插件条目'
               : row.badge === '启动器页' || row.badge === '规划中'
               ? '打开内联页'
               : '执行命令'
@@ -550,10 +619,15 @@ async function loadRecent(): Promise<void> {
 
 async function loadPlugins(): Promise<void> {
   try {
-    const res = await window.api.frond.plugins.list()
+    const [res, items] = await Promise.all([
+      window.api.frond.plugins.list(),
+      window.api.frond.plugins.searchItems.list().catch(() => [])
+    ])
     launcherPlugins.value = res.plugins
+    pluginSearchItems.value = items
   } catch {
     launcherPlugins.value = []
+    pluginSearchItems.value = []
   }
 }
 

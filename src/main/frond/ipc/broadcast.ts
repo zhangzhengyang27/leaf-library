@@ -20,6 +20,7 @@ export const FROND_EVENTS = {
   notes: 'frond:notes:changed',
   reminders: 'frond:reminders:changed',
   calendar: 'frond:calendar:changed',
+  plugins: 'frond:plugins:changed',
   preferences: 'frond:preferences:changed',
   importDone: 'frond:import:done'
 } as const

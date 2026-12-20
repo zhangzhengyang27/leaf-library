@@ -14,8 +14,9 @@
 
       api.onEnter(function () {
         api.setSubInput('输入自定义长度（4-128，留空用预置默认）…')
-        api.preferences.get('length').then(function (v) {
-          var n = parseInt(v, 10)
+        api.preferences.get('length').then(function (res) {
+          var raw = res && typeof res === 'object' && 'ok' in res ? (res.ok ? res.value : '') : res
+          var n = parseInt(raw, 10)
           customLength = isNaN(n) ? null : n
         }).catch(function () {}).then(function () { api.renderList(buildItems(), { id: 'root' }) })
       })

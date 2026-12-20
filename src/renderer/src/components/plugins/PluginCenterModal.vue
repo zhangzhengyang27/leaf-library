@@ -75,7 +75,10 @@ import {
   slugOf
 } from './pluginCenterModel'
 import type { CategorySlug, LauncherPluginFilter, RowItem, RegistryRow } from './pluginCenterModel'
-import type { InstalledFrondPlugin } from '@shared/frond/wire/plugins'
+import type {
+  FrondPluginMarketItem,
+  InstalledFrondPlugin
+} from '@shared/frond/wire/plugins'
 
 const registryRaw = ref<RegistryRow[]>([])
 
@@ -256,6 +259,8 @@ const launcherInvalid = ref<Array<{ dir: string; reason: string }>>([])
 const launcherRootDir = ref('')
 const launcherLoading = ref(false)
 const launcherFilter = ref<LauncherPluginFilter>('all')
+const launcherBusy = ref(false)
+const launcherUpdates = ref<Record<string, FrondPluginMarketItem>>({})
 
 const LAUNCHER_FILTERS: Array<{ key: LauncherPluginFilter; name: string }> = [
   { key: 'all', name: '全部' },
@@ -358,6 +363,138 @@ async function openLauncherDir(): Promise<void> {
     if (!ok) toast.error('打开插件目录失败')
   } catch (error) {
     toast.error('打开插件目录失败', { description: (error as Error).message })
+  }
+}
+
+async function importLauncherFolder(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.importFolder()
+    if (res.ok) {
+      toast.success(`已导入：${res.plugin?.name ?? ''}`)
+      await loadLauncherPlugins(true)
+    } else if (res.error !== '已取消') {
+      toast.error('导入目录失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('导入目录失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function importLauncherZip(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.importZip()
+    if (res.ok) {
+      toast.success(`已导入：${res.plugin?.name ?? ''}`)
+      await loadLauncherPlugins(true)
+    } else if (res.error !== '已取消') {
+      toast.error('导入插件包失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('导入插件包失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function checkLauncherUpdates(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.market.checkUpdates()
+    const map: Record<string, FrondPluginMarketItem> = {}
+    for (const item of res.items) map[item.id] = item
+    launcherUpdates.value = map
+    if (res.error) {
+      toast.warning(res.items.length > 0 ? `发现 ${res.items.length} 个更新（远程索引获取失败）` : '检查更新失败', {
+        description: res.error
+      })
+    } else if (res.items.length === 0) {
+      toast.success('启动器插件均为最新版本')
+    } else {
+      toast.success(`发现 ${res.items.length} 个可更新插件`)
+    }
+    await loadLauncherPlugins(true)
+  } catch (error) {
+    toast.error('检查更新失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function updateLauncherPlugin(p: InstalledFrondPlugin): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.market.install(p.id)
+    if (!res.ok) {
+      toast.error('更新失败', { description: res.error })
+      return
+    }
+    const next = { ...launcherUpdates.value }
+    delete next[p.id]
+    launcherUpdates.value = next
+    await loadLauncherPlugins(true)
+    toast.success(`已更新：${p.name}`)
+  } catch (error) {
+    toast.error('更新失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function uninstallLauncherPlugin(p: InstalledFrondPlugin): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.uninstall(p.id)
+    if (!res.ok) {
+      toast.error('卸载失败', { description: res.error })
+      return
+    }
+    if (selectedId.value === p.id) {
+      activePage.value = 'list'
+      selectedId.value = null
+    }
+    await loadLauncherPlugins(true)
+    toast.success(`已卸载：${p.name}`)
+  } catch (error) {
+    toast.error('卸载失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function registerLauncherDevDir(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.dev.register()
+    if (res.ok) {
+      toast.success(`已登记开发插件：${res.pluginId}`)
+      await loadLauncherPlugins(true)
+    } else if (res.error !== '已取消') {
+      toast.error('登记开发目录失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('登记开发目录失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function reloadLauncherDevPlugin(p: InstalledFrondPlugin): Promise<void> {
+  try {
+    const res = await window.api.frond.plugins.dev.reload(p.id)
+    if (res.ok) toast.success('已重载开发插件')
+    else toast.error('重载失败', { description: res.error })
+  } catch (error) {
+    toast.error('重载失败', { description: (error as Error).message })
   }
 }
 
@@ -687,10 +824,38 @@ async function loadRegistry(): Promise<void> {
               <template v-else>
                 <NButton
                   class="pc-btn grey import-btn"
-                  :disabled="launcherLoading"
+                  :disabled="launcherLoading || launcherBusy"
                   @click="openLauncherDir"
                 >
                   打开插件目录
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="importLauncherFolder"
+                >
+                  导入目录…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="importLauncherZip"
+                >
+                  导入 zip…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="checkLauncherUpdates"
+                >
+                  检查更新
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="registerLauncherDevDir"
+                >
+                  登记开发目录…
                 </NButton>
                 <NButton
                   class="pc-btn grey import-btn"
@@ -813,7 +978,7 @@ async function loadRegistry(): Promise<void> {
                       {{ launcherPlugins.length === 0 ? '未发现启动器插件' : '没有符合条件的插件' }}
                     </div>
                     <p v-if="launcherPlugins.length === 0">
-                      插件目录：{{ launcherRootDir || 'resources/frond-plugins' }}
+                      插件目录：{{ launcherRootDir || '用户数据目录/launcher-plugins' }}
                     </p>
                     <NButton
                       class="pc-btn grey"
@@ -983,9 +1148,40 @@ async function loadRegistry(): Promise<void> {
                     >
                       {{ launcherDetail.enabled ? '已启用' : '已停用' }}
                     </NButton>
+                    <NButton
+                      v-if="launcherUpdates[launcherDetail.id]"
+                      class="pc-btn primary block"
+                      :loading="launcherBusy"
+                      @click="updateLauncherPlugin(launcherDetail)"
+                    >
+                      更新到 {{ launcherUpdates[launcherDetail.id]?.version }}
+                    </NButton>
+                    <NButton
+                      v-if="launcherDetail.installMeta?.origin === 'dev'"
+                      class="pc-btn grey block"
+                      @click="reloadLauncherDevPlugin(launcherDetail)"
+                    >
+                      重载开发插件
+                    </NButton>
+                    <NButton
+                      v-if="launcherDetail.installMeta?.origin !== 'builtin'"
+                      class="pc-btn grey block"
+                      :loading="launcherBusy"
+                      @click="uninstallLauncherPlugin(launcherDetail)"
+                    >
+                      卸载
+                    </NButton>
                   </div>
                   <p class="dev-hint">
-                    启动器内置插件随应用分发（resources/frond-plugins），在独立沙箱窗口中运行。
+                    {{
+                      launcherDetail.installMeta?.origin === 'dev'
+                        ? '开发插件原地加载，目录变化自动重载。'
+                        : launcherDetail.installMeta?.origin === 'local'
+                          ? '本地导入插件，安装于用户数据目录 launcher-plugins。'
+                          : launcherDetail.installMeta?.origin === 'market'
+                            ? '市场安装插件，安装于用户数据目录 launcher-plugins。'
+                            : '启动器内置插件随应用分发（resources/frond-plugins），首次启动安装到用户目录 launcher-plugins，在独立沙箱窗口中运行。'
+                    }}
                   </p>
                 </div>
                 <div class="plugin-props">

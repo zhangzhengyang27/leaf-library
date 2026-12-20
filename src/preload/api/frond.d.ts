@@ -45,7 +45,15 @@ import type {
   FileIndexHit,
   FileIndexStatus
 } from '@shared/frond/wire/workspace'
-import type { FrondPluginContext, FrondPluginListResult } from '@shared/frond/wire/plugins'
+import type {
+  FrondPluginContext,
+  FrondPluginDevRegisterResult,
+  FrondPluginInstallResult,
+  FrondPluginListResult,
+  FrondPluginMarketItem,
+  FrondPluginMarketListResult
+} from '@shared/frond/wire/plugins'
+import type { PluginContextActionDef, PluginSearchItemStored } from '@shared/frond/pluginProtocol'
 import type {
   McpCallResult,
   McpOverview,
@@ -369,9 +377,43 @@ export interface FrondAPI {
       list: (force?: boolean) => Promise<FrondPluginListResult>
       setEnabled: (id: string, enabled: boolean) => Promise<boolean>
       openDir: () => Promise<boolean>
-      open: (id: string, cmd?: string) => Promise<FrondPluginContext | null>
+      open: (
+        id: string,
+        cmd?: string | null,
+        args?: Record<string, string>
+      ) => Promise<FrondPluginContext | null>
       close: () => Promise<boolean>
       active: () => Promise<{ pluginId: string; name: string; cmd: string | null } | null>
+      importFolder: (dir?: string) => Promise<FrondPluginInstallResult>
+      importZip: (zipPath?: string) => Promise<FrondPluginInstallResult>
+      uninstall: (id: string) => Promise<{ ok: boolean; error?: string }>
+      market: {
+        list: () => Promise<FrondPluginMarketListResult>
+        refresh: () => Promise<{ ok: boolean; error?: string; count?: number }>
+        install: (
+          id: string,
+          silent?: boolean
+        ) => Promise<
+          FrondPluginInstallResult & { blocked?: boolean; addedPermissions?: string[] }
+        >
+        checkUpdates: () => Promise<{ items: FrondPluginMarketItem[]; error?: string }>
+        getSettings: () => Promise<{ remoteUrl: string; autoUpdate: boolean }>
+        setRemoteUrl: (url: string) => Promise<{ ok: boolean; error?: string }>
+        setAutoUpdate: (enabled: boolean) => Promise<{ ok: boolean }>
+      }
+      dev: {
+        list: () => Promise<Array<{ id: string; dir: string }>>
+        register: (dir?: string) => Promise<FrondPluginDevRegisterResult>
+        unregister: (id: string) => Promise<{ ok: boolean; error?: string }>
+        reload: (id: string) => Promise<{ ok: boolean; error?: string }>
+      }
+      contextActions: {
+        list: () => Promise<PluginContextActionDef[]>
+      }
+      searchItems: {
+        list: () => Promise<PluginSearchItemStored[]>
+      }
+      onChanged: (cb: () => void) => () => void
     }
     mcp: {
       overview: () => Promise<McpOverview>

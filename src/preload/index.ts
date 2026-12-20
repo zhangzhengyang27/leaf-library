@@ -953,9 +953,39 @@ const api: API = {
     list: (force) => ipcRenderer.invoke('frond:plugins:list', force === true),
     setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),
     openDir: () => ipcRenderer.invoke('frond:plugins:openDir'),
-    open: (id, cmd) => ipcRenderer.invoke('frond:plugins:open', id, cmd),
+    open: (id, cmd, args) => ipcRenderer.invoke('frond:plugins:open', id, cmd, args),
     close: () => ipcRenderer.invoke('frond:plugins:close'),
-    active: () => ipcRenderer.invoke('frond:plugins:active')
+    active: () => ipcRenderer.invoke('frond:plugins:active'),
+    importFolder: (dir) => ipcRenderer.invoke('frond:plugins:importFolder', dir),
+    importZip: (zipPath) => ipcRenderer.invoke('frond:plugins:importZip', zipPath),
+    uninstall: (id) => ipcRenderer.invoke('frond:plugins:uninstall', id),
+    market: {
+      list: () => ipcRenderer.invoke('frond:plugins:market:list'),
+      refresh: () => ipcRenderer.invoke('frond:plugins:market:refresh'),
+      install: (id, silent) => ipcRenderer.invoke('frond:plugins:market:install', id, silent === true),
+      checkUpdates: () => ipcRenderer.invoke('frond:plugins:market:checkUpdates'),
+      getSettings: () => ipcRenderer.invoke('frond:plugins:market:getSettings'),
+      setRemoteUrl: (url) => ipcRenderer.invoke('frond:plugins:market:setRemoteUrl', url),
+      setAutoUpdate: (enabled) =>
+        ipcRenderer.invoke('frond:plugins:market:setAutoUpdate', enabled === true)
+    },
+    dev: {
+      list: () => ipcRenderer.invoke('frond:plugins:dev:list'),
+      register: (dir) => ipcRenderer.invoke('frond:plugins:dev:register', dir),
+      unregister: (id) => ipcRenderer.invoke('frond:plugins:dev:unregister', id),
+      reload: (id) => ipcRenderer.invoke('frond:plugins:dev:reload', id)
+    },
+    contextActions: {
+      list: () => ipcRenderer.invoke('frond:plugins:contextActions:list')
+    },
+    searchItems: {
+      list: () => ipcRenderer.invoke('frond:plugins:searchItems:list')
+    },
+    onChanged: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent): void => cb()
+      ipcRenderer.on('frond:plugins:changed', listener)
+      return () => ipcRenderer.removeListener('frond:plugins:changed', listener)
+    }
   },
   aliases: {
     getAll: () => ipcRenderer.invoke('frond:aliases:getAll'),
