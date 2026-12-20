@@ -67,6 +67,7 @@ export function registerFrondLauncherIpcHandlers(): void {
     '/pomodoro',
     '/notes',
     '/reminders',
+    '/calendar',
     '/tools',
     '/tags',
     '/stats',

@@ -135,7 +135,8 @@ const FROND_ROUTE_LABELS: Record<string, string> = {
   snippets: '代码片段',
   pomodoro: '番茄钟',
   notes: '笔记',
-  reminders: '提醒'
+  reminders: '提醒',
+  calendar: '日历'
 }
 const frondPageTitle = computed(() => FROND_ROUTE_LABELS[String(route.name || '')] ?? '')
 const frondMenuOpen = ref(false)
@@ -143,7 +144,8 @@ const frondMenuOptions = [
   { label: '代码片段', key: '/snippets' },
   { label: '番茄钟', key: '/pomodoro' },
   { label: '笔记', key: '/notes' },
-  { label: '提醒', key: '/reminders' }
+  { label: '提醒', key: '/reminders' },
+  { label: '日历', key: '/calendar' }
 ]
 function onFrondMenuSelect(key: string): void {
   frondMenuOpen.value = false

@@ -34,7 +34,8 @@ describe('leaf-app.db 应用域基线迁移', () => {
       'frond_reminders',
       'frond_launcher_docs',
       'frond_shot_index',
-      'frond_usage_records'
+      'frond_usage_records',
+      'frond_calendar_events'
     ]) {
       expect(tables).toContain(expected)
     }
@@ -54,9 +55,9 @@ describe('leaf-app.db 应用域基线迁移', () => {
     expect(tables.filter((t) => !t.startsWith('frond_') && !allowedInfra.has(t))).toEqual([])
   })
 
-  it('记录基线版本并具备关键列', () => {
+  it('记录最新迁移版本并具备关键列', () => {
     const version = db.prepare('SELECT MAX(version) AS v FROM app_meta').get() as { v: number }
-    expect(version.v).toBe(1)
+    expect(version.v).toBe(2)
 
     const snippetCols = (
       db.prepare('PRAGMA table_info(frond_snip_snippets)').all() as Array<{ name: string }>
@@ -74,5 +75,12 @@ describe('leaf-app.db 应用域基线迁移', () => {
       db.prepare('PRAGMA table_info(frond_reminders)').all() as Array<{ name: string }>
     ).map((c) => c.name)
     expect(reminderCols).toContain('notified_at')
+
+    const calendarCols = (
+      db.prepare('PRAGMA table_info(frond_calendar_events)').all() as Array<{ name: string }>
+    ).map((c) => c.name)
+    expect(calendarCols).toEqual(
+      expect.arrayContaining(['id', 'title', 'start_ms', 'end_ms', 'is_all_day', 'location', 'notes', 'url'])
+    )
   })
 })

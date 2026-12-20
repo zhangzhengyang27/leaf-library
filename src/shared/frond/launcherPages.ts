@@ -41,9 +41,9 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   {
     id: 'schedule',
     title: '日程',
-    hint: '已安排时间的提醒与完成操作',
+    hint: '未来 7 天日历事件、会议链接与提醒',
     phase: 'ready',
-    route: '/reminders'
+    route: '/calendar'
   },
   { id: 'notes', title: '笔记', hint: '最近笔记', phase: 'ready', route: '/notes' },
   { id: 'reminders', title: '提醒', hint: '未完成提醒', phase: 'ready', route: '/reminders' },
@@ -84,7 +84,13 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     phase: 'ready',
     route: '/settings?tab=mcp'
   },
-  { id: 'calendar', title: '日历', hint: '月视图与事件创建', phase: 'phase3' },
+  {
+    id: 'calendar',
+    title: '日历',
+    hint: '月视图、事件创建与自动入会',
+    phase: 'ready',
+    route: '/calendar'
+  },
   {
     id: 'quicklink',
     title: '快捷链接',

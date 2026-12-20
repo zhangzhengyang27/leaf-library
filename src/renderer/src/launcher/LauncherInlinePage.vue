@@ -263,6 +263,20 @@ async function load(): Promise<void> {
       }
       case 'schedule': {
         const all = await api.reminders.list({ isCompleted: false, isDeleted: false })
+        let calendarEvents: Array<{
+          id: string
+          title: string
+          startMs: number
+          isAllDay: boolean
+          provider: 'local' | 'system'
+          meeting: { url: string; provider: string } | null
+        }> = []
+        try {
+          const res = await api.calendar.schedule(7)
+          calendarEvents = res.events
+        } catch {
+          calendarEvents = []
+        }
         const dayStart = new Date()
         dayStart.setHours(0, 0, 0, 0)
         const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000 - 1)
@@ -271,23 +285,48 @@ async function load(): Promise<void> {
           .map((r) => ({ ...r, at: r.remindAt ?? r.dueAt ?? 0 }))
           .filter((r) => r.at > 0)
           .sort((a, b) => a.at - b.at)
-        info.value =
-          all.length > 0
-            ? `未完成提醒 ${all.length} 条，其中 ${scheduled.length} 条已安排时间`
-            : '暂无未完成的提醒：可在「提醒」页面创建，并在启动器中查看与完成。'
-        lines.value = scheduled.slice(0, 12).map((r) => {
+        const calendarEntries = calendarEvents.map((ev) => ({
+          at: ev.startMs,
+          line: {
+            id: `cal-${ev.id || ev.startMs}`,
+            title: ev.title,
+            subtitle: `${ev.isAllDay ? '全天' : new Date(ev.startMs).toLocaleString()} · ${
+              ev.provider === 'system' ? '系统日历' : '本地日历'
+            }${ev.meeting ? ` · ${ev.meeting.provider} 会议（点击打开）` : ''}`,
+            ...(ev.meeting
+              ? {
+                  action: async () => {
+                    const ok = await api.launcher.openExternal(ev.meeting!.url)
+                    info.value = ok ? `已打开会议链接：${ev.title}` : '打开会议链接失败'
+                  }
+                }
+              : {})
+          }
+        }))
+        const reminderEntries = scheduled.map((r) => {
           const isToday = r.at >= dayStart.getTime() && r.at <= dayEnd.getTime()
           const when = r.at < now ? '已过期' : isToday ? '今天' : '即将'
           return {
-            id: r.id,
-            title: r.title,
-            subtitle: `${when} · ${new Date(r.at).toLocaleString()} · ${r.remindAt ? '提醒' : '截止'}`,
-            action: async () => {
-              await api.reminders.complete(r.id)
-              await load()
+            at: r.at,
+            line: {
+              id: r.id,
+              title: r.title,
+              subtitle: `${when} · ${new Date(r.at).toLocaleString()} · ${r.remindAt ? '提醒' : '截止'}`,
+              action: async () => {
+                await api.reminders.complete(r.id)
+                await load()
+              }
             }
           }
         })
+        const merged = [...calendarEntries, ...reminderEntries]
+          .sort((a, b) => a.at - b.at)
+          .slice(0, 12)
+        info.value =
+          calendarEvents.length > 0 || all.length > 0
+            ? `未来 7 天日程 ${calendarEvents.length} 条；未完成提醒 ${all.length} 条（其中 ${scheduled.length} 条已安排时间）`
+            : '暂无日程与提醒：可在「日历」或「提醒」页面创建，并在启动器中查看。'
+        lines.value = merged.map((entry) => entry.line)
         break
       }
       case 'emoji': {

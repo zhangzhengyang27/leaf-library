@@ -1,5 +1,12 @@
 import type { AiAskResult, AiServiceStatus, ShotOcrBackfillResult } from '@shared/frond/wire/ai'
 import type { DictionaryDefinition } from '@shared/frond/wire/dictionary'
+import type {
+  CalendarEventInput,
+  CalendarNextResult,
+  CalendarProvider,
+  CalendarRangeResult,
+  CalendarStatus
+} from '@shared/frond/calendar'
 import type { ShotCopyResult, ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 import type {
   Folder,
@@ -216,6 +223,21 @@ export interface FrondAPI {
       remove: (id: string) => Promise<boolean>
       permanentDelete: (id: string) => Promise<boolean>
       countActive: () => Promise<number>
+      onChanged: (cb: () => void) => () => void
+    }
+    calendar: {
+      status: () => Promise<CalendarStatus>
+      requestAccess: () => Promise<{ fired: boolean }>
+      next: () => Promise<CalendarNextResult>
+      schedule: (days?: number) => Promise<CalendarRangeResult>
+      range: (fromMs: number, toMs: number) => Promise<CalendarRangeResult>
+      createEvent: (
+        input: CalendarEventInput,
+        provider?: CalendarProvider
+      ) => Promise<{ ok: boolean; id?: string; error?: string }>
+      updateEvent: (id: string, input: CalendarEventInput) => Promise<{ ok: boolean; error?: string }>
+      deleteEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
+      setAutoJoin: (enabled: boolean) => Promise<boolean>
       onChanged: (cb: () => void) => () => void
     }
     prefs: {

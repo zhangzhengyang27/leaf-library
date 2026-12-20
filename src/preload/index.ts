@@ -816,6 +816,23 @@ const api: API = {
       return () => ipcRenderer.removeListener('frond:reminders:changed', listener)
     }
   },
+  calendar: {
+    status: () => ipcRenderer.invoke('frond:calendar:status'),
+    requestAccess: () => ipcRenderer.invoke('frond:calendar:requestAccess'),
+    next: () => ipcRenderer.invoke('frond:calendar:next'),
+    schedule: (days) => ipcRenderer.invoke('frond:calendar:schedule', days),
+    range: (fromMs, toMs) => ipcRenderer.invoke('frond:calendar:range', fromMs, toMs),
+    createEvent: (input, provider) =>
+      ipcRenderer.invoke('frond:calendar:createEvent', input, provider),
+    updateEvent: (id, input) => ipcRenderer.invoke('frond:calendar:updateEvent', id, input),
+    deleteEvent: (id) => ipcRenderer.invoke('frond:calendar:deleteEvent', id),
+    setAutoJoin: (enabled) => ipcRenderer.invoke('frond:calendar:setAutoJoin', enabled),
+    onChanged: (cb) => {
+      const listener = (): void => cb()
+      ipcRenderer.on('frond:calendar:changed', listener)
+      return () => ipcRenderer.removeListener('frond:calendar:changed', listener)
+    }
+  },
   prefs: {
     getAll: () => ipcRenderer.invoke('frond:prefs:getAll'),
     get: (key) => ipcRenderer.invoke('frond:prefs:get', key),

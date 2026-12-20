@@ -24,6 +24,7 @@ export const LAUNCHER_MODULE_COMMANDS: LauncherModuleCommand[] = [
   { id: 'pomodoro', label: '番茄钟', hint: '专注计时与任务', route: '/pomodoro' },
   { id: 'notes', label: '笔记', hint: '笔记与文件夹', route: '/notes' },
   { id: 'reminders', label: '提醒', hint: '待办提醒', route: '/reminders' },
+  { id: 'calendar', label: '日历', hint: '月视图与日程', route: '/calendar' },
   { id: 'tools', label: '工具箱', hint: '素材处理工具', route: '/tools' },
   { id: 'tags', label: '标签管理', hint: '素材标签', route: '/tags' },
   { id: 'stats', label: '统计面板', hint: '素材库统计', route: '/stats' },

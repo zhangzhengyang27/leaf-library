@@ -19,6 +19,7 @@ export const FROND_EVENTS = {
   pomodoro: 'frond:pomodoro:changed',
   notes: 'frond:notes:changed',
   reminders: 'frond:reminders:changed',
+  calendar: 'frond:calendar:changed',
   preferences: 'frond:preferences:changed',
   importDone: 'frond:import:done'
 } as const

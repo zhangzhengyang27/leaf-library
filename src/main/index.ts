@@ -65,6 +65,7 @@ import { closeAllFloatingNotes } from './frond/windows/FloatingNoteWindowManager
 import { disposeMiniTimerWindow } from './frond/windows/MiniTimerWindowManager'
 import { pomodoroRuntimeService } from './frond/services/PomodoroRuntimeService'
 import { focusShieldService } from './frond/services/FocusShieldService'
+import { calendarService } from './frond/services/CalendarService'
 import {
   disposeFrondReminderScheduler,
   initFrondReminderScheduler
@@ -393,6 +394,7 @@ if (!gotTheLock) {
     // 番茄钟主进程运行态（托盘 / 迷你悬浮窗 / 护盾）需在 createTray 前初始化
     pomodoroRuntimeService.init()
     focusShieldService.init()
+    calendarService.init()
     createTray()
 
     // Leaf × Frond：胶囊启动器全局快捷键（shortcuts.json 的 launcher 项）
@@ -427,6 +429,7 @@ if (!gotTheLock) {
         disposeFrondReminderScheduler()
         focusShieldService.dispose()
         pomodoroRuntimeService.dispose()
+        calendarService.dispose()
         disposeMiniTimerWindow()
         disposeFrondLauncher()
         closeAllFloatingNotes()

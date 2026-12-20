@@ -16,5 +16,6 @@ export interface AppMigration {
 }
 
 import { m001_frondBaseline } from './001_frond_baseline'
+import { m002_frondCalendar } from './002_frond_calendar'
 
-export const appMigrations: AppMigration[] = [m001_frondBaseline]
+export const appMigrations: AppMigration[] = [m001_frondBaseline, m002_frondCalendar]

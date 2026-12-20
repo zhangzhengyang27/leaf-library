@@ -119,6 +119,11 @@ const router = createRouter({
       component: () => import('../views/frond/RemindersPage.vue')
     },
     {
+      path: '/calendar',
+      name: 'calendar',
+      component: () => import('../views/frond/CalendarPage.vue')
+    },
+    {
       path: '/about',
       name: 'about',
       component: () => import('../views/AboutView.vue')

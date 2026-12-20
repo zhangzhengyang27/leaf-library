@@ -258,6 +258,12 @@ const commands = computed<Cmd[]>(() => {
       run: () => router.push('/reminders')
     },
     {
+      id: 'go-calendar',
+      title: '打开：日历',
+      hint: '效率模块',
+      run: () => router.push('/calendar')
+    },
+    {
       id: 'open-launcher',
       title: '唤起：胶囊启动器',
       hint: '效率模块',
