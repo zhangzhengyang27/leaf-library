@@ -6,6 +6,7 @@ import { registerSnippetIpcHandlers } from './snippets'
 import { registerPomodoroIpcHandlers } from './pomodoro'
 import { registerNotesIpcHandlers } from './notes'
 import { registerCalendarIpcHandlers } from './calendar'
+import { registerAutomationIpcHandlers } from './automation'
 import { registerFrondLauncherIpcHandlers } from './launcher'
 import { registerFrondWorkspaceIpcHandlers } from './workspace'
 import { registerFrondPluginIpcHandlers } from './plugins'
@@ -19,6 +20,7 @@ export function registerFrondIpcHandlers(): void {
   registerPomodoroIpcHandlers()
   registerNotesIpcHandlers()
   registerCalendarIpcHandlers()
+  registerAutomationIpcHandlers()
   registerFrondLauncherIpcHandlers()
   registerFrondWorkspaceIpcHandlers()
   registerFrondPluginIpcHandlers()

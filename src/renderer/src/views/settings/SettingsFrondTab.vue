@@ -11,6 +11,7 @@ import {
 import { LAUNCHER_PAGES } from '@shared/frond/launcherPages'
 import type { CommandAliasMap } from '@shared/frond/wire/launcher'
 import { addQuickLink, parseQuickLinks, type QuickLinkItem } from '@shared/frond/quicklinks'
+import SettingsAutomationsPanel from './SettingsAutomationsPanel.vue'
 
 const toast = useToast()
 
@@ -446,6 +447,8 @@ onBeforeUnmount(() => {
         />
       </div>
     </section>
+
+    <SettingsAutomationsPanel />
 
     <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
       <div class="mb-3">

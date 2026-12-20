@@ -13,6 +13,11 @@ import {
   moduleCommandKey
 } from '@shared/frond/launcherCommands'
 import { buildPluginCommandEntries, type PluginCommandEntry } from '@shared/frond/pluginCommands'
+import {
+  scriptCommandKey,
+  scriptCommandSearchText,
+  type ScriptCommandSummary
+} from '@shared/frond/scriptCommands'
 import { computeUsageBoosts, rankLauncherItems } from '@shared/frond/launcherRanking'
 import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
 import type { McpToolCommand } from '@shared/frond/mcp'
@@ -62,7 +67,7 @@ interface SearchEntry {
 
 interface Row {
   key: string
-  kind: 'command' | 'snippet' | 'plugin' | 'history' | 'mcp'
+  kind: 'command' | 'snippet' | 'plugin' | 'history' | 'mcp' | 'script'
   title: string
   subtitle: string
   badge: string
@@ -76,6 +81,7 @@ const query = ref('')
 const activeIndex = ref(0)
 const searched = ref<Array<{ id: string; name: string; language: string }>>([])
 const launcherPlugins = ref<InstalledFrondPlugin[]>([])
+const scriptCommands = ref<ScriptCommandSummary[]>([])
 const aliases = ref<CommandAliasMap>({})
 const usageBoosts = ref<Record<string, number>>({})
 const recent = ref<Snippet[]>([])
@@ -184,6 +190,35 @@ function rankPluginRows(term: string, limit = 8): Row[] {
       { label: '命令', value: e.code ?? '打开插件' },
       { label: '说明', value: e.description || '（无描述）' },
       { label: '命令标识', value: `plugin:${e.key}` }
+    ]
+  }))
+}
+
+/** 脚本命令目录：userData/scripts 下的 .sh/.ps1 直接进根搜索 */
+function rankScriptRows(term: string, limit = 4): Row[] {
+  if (!term.trim()) return []
+  const ranked = rankLauncherItems(
+    term,
+    scriptCommands.value.map((s) => ({ key: scriptCommandKey(s.id), s })),
+    {
+      text: (e) => scriptCommandSearchText(e.s),
+      aliases: (e) => aliases.value[e.key] ?? [],
+      usageKey: (e) => e.key,
+      boosts: usageBoosts.value
+    }
+  )
+  return ranked.slice(0, limit).map(({ key, s }) => ({
+    key,
+    kind: 'script' as const,
+    title: s.name,
+    subtitle: s.description ? `脚本 · ${s.description}` : '脚本命令',
+    badge: '脚本',
+    run: () => runScriptEntry(s),
+    meta: [
+      { label: '类型', value: '脚本命令' },
+      { label: '脚本文件', value: s.id },
+      { label: '说明', value: s.description || '（无描述）' },
+      { label: '命令标识', value: key }
     ]
   }))
 }
@@ -308,13 +343,17 @@ const rows = computed<Row[]>(() => {
   }
   if (commandMode.value) {
     const term = q.slice(1).trim()
-    return mergeMcpRows([...rankCommandRows(term), ...rankPluginRows(term)], term, 6)
+    return mergeMcpRows(
+      [...rankCommandRows(term), ...rankPluginRows(term), ...rankScriptRows(term, 4)],
+      term,
+      6
+    )
   }
   const snippetRows: Row[] = searched.value.map((s) =>
     makeSnippetRow(s.id, s.name, s.language, '片段', `snip:${s.id}`)
   )
   return mergeMcpRows(
-    [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6)],
+    [...snippetRows, ...rankCommandRows(q, 4), ...rankPluginRows(q, 6), ...rankScriptRows(q, 4)],
     q,
     4
   )
@@ -342,7 +381,9 @@ const actionItems = computed<RowAction[]>(() => {
           ? '打开插件'
           : row.kind === 'mcp'
             ? '填写参数并执行'
-            : row.badge === '启动器页' || row.badge === '规划中'
+            : row.kind === 'script'
+              ? '运行脚本'
+              : row.badge === '启动器页' || row.badge === '规划中'
               ? '打开内联页'
               : '执行命令'
   return [
@@ -521,6 +562,35 @@ async function loadMcpCommands(): Promise<void> {
     mcpCommands.value = await window.api.frond.mcp.toolCommands()
   } catch {
     mcpCommands.value = []
+  }
+}
+
+async function loadScripts(): Promise<void> {
+  try {
+    scriptCommands.value = await window.api.frond.scripts.list()
+  } catch {
+    scriptCommands.value = []
+  }
+}
+
+async function runScriptEntry(script: ScriptCommandSummary): Promise<void> {
+  try {
+    const res = await window.api.frond.scripts.run(script.id)
+    if (!res.ok) {
+      copiedTip.value = `脚本执行失败：${res.error ?? '未知错误'}`
+      return
+    }
+    copiedTip.value = `已运行脚本：${script.name}`
+    query.value = ''
+    browsingRecent.value = false
+    void window.api.frond.launcher.setExpanded(false)
+    if (hideTimer) clearTimeout(hideTimer)
+    hideTimer = setTimeout(() => {
+      copiedTip.value = ''
+      void window.api.frond.launcher.hide()
+    }, 900)
+  } catch {
+    copiedTip.value = '脚本执行失败'
   }
 }
 
@@ -827,6 +897,7 @@ onMounted(() => {
   void loadUsageAndAliases()
   void loadSearchHistory()
   void loadMcpCommands()
+  void loadScripts()
   focusInput()
   unsubs.push(
     window.api.frond.launcher.onVisibility((visible) => {
@@ -848,6 +919,7 @@ onMounted(() => {
       void loadUsageAndAliases()
       void loadSearchHistory()
       void loadMcpCommands()
+      void loadScripts()
       focusInput()
     })
   )
@@ -976,8 +1048,8 @@ onBeforeUnmount(() => {
             <p class="text-sm text-fg-secondary">
               {{
                 commandMode
-                  ? '没有匹配的模块或插件命令'
-                  : `没有找到匹配「${query.trim()}」的片段或插件命令`
+                  ? '没有匹配的模块、插件或脚本命令'
+                  : `没有找到匹配「${query.trim()}」的片段、插件或脚本命令`
               }}
             </p>
             <p class="mt-1 text-xs text-fg-muted">

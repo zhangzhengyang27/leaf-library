@@ -37,6 +37,8 @@ import type {
 } from '@shared/frond/wire/pomodoro'
 import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+import type { AutomationTaskView, DigestRunSummary } from '@shared/frond/automation'
+import type { ScriptCommandSummary } from '@shared/frond/scriptCommands'
 import type {
   ClipboardEntry,
   ClipboardStats,
@@ -239,6 +241,21 @@ export interface FrondAPI {
       deleteEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
       setAutoJoin: (enabled: boolean) => Promise<boolean>
       onChanged: (cb: () => void) => () => void
+    }
+    automation: {
+      list: () => Promise<AutomationTaskView[]>
+      save: (tasks: unknown) => Promise<{
+        tasks: AutomationTaskView[]
+        rejected: Array<{ index: number; reason: string }>
+      }>
+      runNow: (id: string) => Promise<{ ok: boolean; error?: string; digest?: DigestRunSummary }>
+      lastDigest: () => Promise<DigestRunSummary | null>
+      setEnabled: (id: string, enabled: boolean) => Promise<AutomationTaskView[]>
+    }
+    scripts: {
+      list: () => Promise<ScriptCommandSummary[]>
+      run: (id: string) => Promise<{ ok: boolean; output?: string; error?: string }>
+      openDir: () => Promise<{ ok: boolean; error?: string }>
     }
     prefs: {
       getAll: () => Promise<Array<{ key: string; value: string; updatedAt: number }>>

@@ -67,6 +67,10 @@ import { pomodoroRuntimeService } from './frond/services/PomodoroRuntimeService'
 import { focusShieldService } from './frond/services/FocusShieldService'
 import { calendarService } from './frond/services/CalendarService'
 import {
+  startAutomationEngine,
+  stopAutomationEngine
+} from './frond/services/AutomationService'
+import {
   disposeFrondReminderScheduler,
   initFrondReminderScheduler
 } from './frond/services/FrondReminderScheduler'
@@ -395,6 +399,7 @@ if (!gotTheLock) {
     pomodoroRuntimeService.init()
     focusShieldService.init()
     calendarService.init()
+    startAutomationEngine()
     createTray()
 
     // Leaf × Frond：胶囊启动器全局快捷键（shortcuts.json 的 launcher 项）
@@ -430,6 +435,7 @@ if (!gotTheLock) {
         focusShieldService.dispose()
         pomodoroRuntimeService.dispose()
         calendarService.dispose()
+        stopAutomationEngine()
         disposeMiniTimerWindow()
         disposeFrondLauncher()
         closeAllFloatingNotes()

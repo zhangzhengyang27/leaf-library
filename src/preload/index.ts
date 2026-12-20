@@ -833,6 +833,18 @@ const api: API = {
       return () => ipcRenderer.removeListener('frond:calendar:changed', listener)
     }
   },
+  automation: {
+    list: () => ipcRenderer.invoke('frond:automation:list'),
+    save: (tasks) => ipcRenderer.invoke('frond:automation:save', tasks),
+    runNow: (id) => ipcRenderer.invoke('frond:automation:runNow', id),
+    lastDigest: () => ipcRenderer.invoke('frond:automation:lastDigest'),
+    setEnabled: (id, enabled) => ipcRenderer.invoke('frond:automation:setEnabled', id, enabled)
+  },
+  scripts: {
+    list: () => ipcRenderer.invoke('frond:scripts:list'),
+    run: (id) => ipcRenderer.invoke('frond:scripts:run', id),
+    openDir: () => ipcRenderer.invoke('frond:scripts:openDir')
+  },
   prefs: {
     getAll: () => ipcRenderer.invoke('frond:prefs:getAll'),
     get: (key) => ipcRenderer.invoke('frond:prefs:get', key),
