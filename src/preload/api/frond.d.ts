@@ -36,10 +36,7 @@ import type {
   FileIndexHit,
   FileIndexStatus
 } from '@shared/frond/wire/workspace'
-import type {
-  FrondPluginContext,
-  FrondPluginListResult
-} from '@shared/frond/wire/plugins'
+import type { FrondPluginContext, FrondPluginListResult } from '@shared/frond/wire/plugins'
 import type {
   McpCallResult,
   McpOverview,
@@ -48,6 +45,8 @@ import type {
   McpServerView
 } from '@shared/frond/wire/mcp'
 import type { McpToolCommand } from '@shared/frond/mcp'
+import type { PomodoroRuntimeCommand, PomodoroRuntimeSnapshot } from '@shared/frond/pomodoroRuntime'
+import type { ShieldConfig, ShieldHitInfo } from '@shared/frond/focusShield'
 
 export interface FrondAPI {
   frond: {
@@ -164,6 +163,18 @@ export interface FrondAPI {
       ) => Promise<PersistedTimerState>
       deleteTimerState: (projectId: string) => Promise<boolean>
       onChanged: (cb: () => void) => () => void
+      runtimeSnapshot: () => Promise<PomodoroRuntimeSnapshot>
+      syncRuntime: (patch: Partial<PomodoroRuntimeSnapshot>) => Promise<PomodoroRuntimeSnapshot>
+      runtimeReady: () => Promise<PomodoroRuntimeCommand[]>
+      runtimeUnready: () => Promise<boolean>
+      runtimeCommand: (command: PomodoroRuntimeCommand) => Promise<boolean>
+      focusMain: () => Promise<boolean>
+      miniShow: () => Promise<boolean>
+      miniHide: () => Promise<boolean>
+      miniToggle: () => Promise<boolean>
+      miniIsVisible: () => Promise<boolean>
+      onMiniUpdate: (cb: (snapshot: PomodoroRuntimeSnapshot) => void) => () => void
+      onCommand: (cb: (command: PomodoroRuntimeCommand) => void) => () => void
     }
     notes: {
       list: (filter?: NoteFilter) => Promise<Note[]>
@@ -241,6 +252,23 @@ export interface FrondAPI {
       show: () => Promise<boolean>
       hide: () => Promise<boolean>
       toggle: () => Promise<boolean>
+      getConfig: () => Promise<
+        ShieldConfig & {
+          supported: boolean
+          websiteBlockSupported: boolean
+          enforcementSupported: boolean
+        }
+      >
+      setConfig: (patch: Partial<ShieldConfig>) => Promise<
+        ShieldConfig & {
+          supported: boolean
+          websiteBlockSupported: boolean
+          enforcementSupported: boolean
+        }
+      >
+      temporaryAllow: () => Promise<boolean>
+      currentInfo: () => Promise<ShieldHitInfo | null>
+      onInfo: (cb: (info: ShieldHitInfo | null) => void) => () => void
     }
     app: {
       info: () => Promise<FrondAppInfo>
@@ -315,17 +343,15 @@ export interface FrondAPI {
             headers?: Record<string, string>
           }
         >
-      }) => Promise<{ servers: McpServerPublic[]; rejected: Array<{ index: number; reason: string }> }>
+      }) => Promise<{
+        servers: McpServerPublic[]
+        rejected: Array<{ index: number; reason: string }>
+      }>
       connect: (id: string) => Promise<McpServerView>
       stop: (id: string) => Promise<boolean>
-      callTool: (
-        id: string,
-        tool: string,
-        args: Record<string, unknown>
-      ) => Promise<McpCallResult>
+      callTool: (id: string, tool: string, args: Record<string, unknown>) => Promise<McpCallResult>
       toolCommands: () => Promise<McpToolCommand[]>
       runTool: (id: string, tool: string, args: Record<string, string>) => Promise<McpCallResult>
     }
   }
 }
-

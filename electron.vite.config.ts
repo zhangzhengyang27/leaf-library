@@ -59,7 +59,8 @@ export default defineConfig({
           capture: resolve('src/renderer/capture.html'),
           launcher: resolve('src/renderer/launcher.html'),
           shield: resolve('src/renderer/shield.html'),
-          note: resolve('src/renderer/note.html')
+          note: resolve('src/renderer/note.html'),
+          'mini-timer': resolve('src/renderer/mini-timer.html')
         }
       }
     }

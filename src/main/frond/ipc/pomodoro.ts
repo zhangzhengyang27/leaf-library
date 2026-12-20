@@ -21,6 +21,61 @@ import {
   reqPositiveInt,
   reqString
 } from './sanitize'
+import { findMainAppWindow, hideLauncher } from '../windows/LauncherWindowManager'
+import {
+  hideMiniTimerWindow,
+  isMiniTimerVisible,
+  showMiniTimerWindow,
+  toggleMiniTimerWindow
+} from '../windows/MiniTimerWindowManager'
+import { getShieldInfo } from '../windows/ShieldWindowManager'
+import { pomodoroRuntimeService } from '../services/PomodoroRuntimeService'
+import { focusShieldService } from '../services/FocusShieldService'
+import type { PomodoroRuntimeCommand } from '@shared/frond/pomodoroRuntime'
+
+function refreshTray(): void {
+  void import('../../modules/tray').then(({ refreshTrayMenu }) => refreshTrayMenu())
+}
+
+const RUNTIME_COMMANDS = new Set<PomodoroRuntimeCommand>(['toggle', 'skip', 'reset'])
+const pendingRuntimeCommands: PomodoroRuntimeCommand[] = []
+let pomodoroRendererReady = false
+
+function focusMainOnPomodoro(): boolean {
+  const target = findMainAppWindow()
+  if (!target || target.isDestroyed()) return false
+  if (target.isMinimized()) target.restore()
+  target.show()
+  target.focus()
+  target.webContents.send('frond:navigate', '/pomodoro')
+  hideLauncher()
+  return true
+}
+
+function dispatchRuntimeCommand(command: PomodoroRuntimeCommand): boolean {
+  if (!RUNTIME_COMMANDS.has(command)) return false
+  if (!pomodoroRendererReady) {
+    pendingRuntimeCommands.push(command)
+    if (pendingRuntimeCommands.length > 8) pendingRuntimeCommands.shift()
+    const navigated = focusMainOnPomodoro()
+    if (!navigated) pendingRuntimeCommands.pop()
+    return navigated
+  }
+  const target = findMainAppWindow()
+  if (!target || target.isDestroyed()) {
+    pendingRuntimeCommands.push(command)
+    return false
+  }
+  if (target.isMinimized()) target.restore()
+  if (!target.isVisible()) target.show()
+  target.webContents.send('frond:pomodoro:command', command)
+  return true
+}
+
+/** 供主进程内部（托盘等）触发番茄钟控制命令；渲染层页面未挂载时自动跳转并排队 */
+export function sendPomodoroRuntimeCommand(command: PomodoroRuntimeCommand): boolean {
+  return dispatchRuntimeCommand(command)
+}
 
 function parseTaskOptions(raw: unknown):
   | {
@@ -257,4 +312,59 @@ export function registerPomodoroIpcHandlers(): void {
     if (ok) broadcastFrond(FROND_EVENTS.pomodoro)
     return ok
   })
+
+  // ── 主进程运行态（托盘 / 迷你悬浮窗 / 护盾消费） ──
+  safeHandle('frond:pomodoro:runtimeSnapshot', () => pomodoroRuntimeService.getSnapshot())
+
+  safeHandle('frond:pomodoro:syncRuntime', (_e, patch: unknown) =>
+    pomodoroRuntimeService.syncFromRenderer(patch)
+  )
+
+  safeHandle('frond:pomodoro:runtimeReady', () => {
+    pomodoroRendererReady = true
+    return pendingRuntimeCommands.splice(0)
+  })
+
+  safeHandle('frond:pomodoro:runtimeUnready', () => {
+    pomodoroRendererReady = false
+    return true
+  })
+
+  safeHandle('frond:pomodoro:runtimeCommand', (_e, rawCommand: unknown) => {
+    const command = reqString(rawCommand, 'command', 20) as PomodoroRuntimeCommand
+    if (!RUNTIME_COMMANDS.has(command)) throw new Error('无效的番茄钟命令')
+    return dispatchRuntimeCommand(command)
+  })
+
+  safeHandle('frond:pomodoro:focusMain', () => focusMainOnPomodoro())
+
+  safeHandle('frond:pomodoro:miniShow', () => {
+    const ok = showMiniTimerWindow()
+    refreshTray()
+    return ok
+  })
+  safeHandle('frond:pomodoro:miniHide', () => {
+    const ok = hideMiniTimerWindow()
+    refreshTray()
+    return ok
+  })
+  safeHandle('frond:pomodoro:miniToggle', () => {
+    const visible = toggleMiniTimerWindow()
+    refreshTray()
+    return visible
+  })
+  safeHandle('frond:pomodoro:miniIsVisible', () => isMiniTimerVisible())
+
+  // ── 专注护盾完整策略 ──
+  safeHandle('frond:shield:getConfig', () => focusShieldService.getConfig())
+  safeHandle('frond:shield:setConfig', (_e, patch: unknown) => {
+    const config = focusShieldService.setConfig(patch)
+    refreshTray()
+    return config
+  })
+  safeHandle('frond:shield:temporaryAllow', () => {
+    focusShieldService.temporaryAllow()
+    return true
+  })
+  safeHandle('frond:shield:currentInfo', () => getShieldInfo())
 }

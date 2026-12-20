@@ -2,7 +2,7 @@
  * Leaf · 托盘（D-013 阶段 3，对齐 Eagle「在系统选单上显示图示」）
  *
  * - 左键/右键：都打开菜单（2026-09-28 定稿：原「一点即截」误触率高，截图走菜单项）
- * - 菜单：显示主窗口 / 搜索 / 快速导入 / 截图 / 退出
+ * - 菜单：番茄钟状态与快捷操作 / 迷你悬浮窗 / 专注护盾 / 显示主窗口 / 搜索 / 快速导入 / 截图 / 退出
  *
  * G-14：搜索与导入复用渲染层既有命令（app:openCommandPalette / app:menu-action），
  * 托盘只负责唤起窗口并转发，不重复实现业务。
@@ -12,12 +12,77 @@ import { assetPath } from '../utils/assetPath'
 import trayIcon from '../../../resources/tray.png?asset'
 import { screenshotService } from '../services/ScreenshotService'
 import { clipboardWatcherService } from '../services/ClipboardWatcherService'
+import { findMainAppWindow } from '../frond/windows/LauncherWindowManager'
+import {
+  hideMiniTimerWindow,
+  isMiniTimerVisible,
+  showMiniTimerWindow
+} from '../frond/windows/MiniTimerWindowManager'
+import { pomodoroRuntimeService } from '../frond/services/PomodoroRuntimeService'
+import { focusShieldService } from '../frond/services/FocusShieldService'
+import { describeTraySnapshot, type PomodoroRuntimeCommand } from '@shared/frond/pomodoroRuntime'
 
 let tray: Tray | null = null
+let unsubscribeRuntime: (() => void) | null = null
+let lastMenuKey = ''
+
+function dispatchPomodoroCommand(command: PomodoroRuntimeCommand): void {
+  void import('../frond/ipc/pomodoro').then(({ sendPomodoroRuntimeCommand }) => {
+    sendPomodoroRuntimeCommand(command)
+  })
+}
 
 function buildTrayMenu(): Menu {
   const clipboardEnabled = clipboardWatcherService.isEnabled()
+  const snapshot = pomodoroRuntimeService.getSnapshot()
+  const status = describeTraySnapshot(snapshot)
+  const shieldEnabled = focusShieldService.getConfig().enabled
+  const toggleLabel =
+    snapshot.status === 'running'
+      ? '暂停专注'
+      : snapshot.status === 'paused'
+        ? '继续专注'
+        : '开始专注'
   return Menu.buildFromTemplate([
+    { label: status.primary, enabled: false },
+    { label: status.secondary, enabled: false },
+    { type: 'separator' },
+    {
+      label: toggleLabel,
+      click: () => dispatchPomodoroCommand('toggle')
+    },
+    {
+      label: '跳过当前阶段',
+      click: () => dispatchPomodoroCommand('skip')
+    },
+    {
+      label: '重置番茄钟',
+      click: () => dispatchPomodoroCommand('reset')
+    },
+    {
+      label: '打开番茄钟',
+      click: () => openPomodoro()
+    },
+    {
+      label: '显示迷你悬浮窗',
+      type: 'checkbox',
+      checked: isMiniTimerVisible(),
+      click: (item) => {
+        if (item.checked) showMiniTimerWindow()
+        else hideMiniTimerWindow()
+        refreshTrayMenu()
+      }
+    },
+    {
+      label: '开启专注护盾',
+      type: 'checkbox',
+      checked: shieldEnabled,
+      click: (item) => {
+        focusShieldService.setConfig({ enabled: item.checked })
+        refreshTrayMenu()
+      }
+    },
+    { type: 'separator' },
     {
       label: '显示主窗口',
       click: () => showMainWindow()
@@ -57,7 +122,7 @@ function buildTrayMenu(): Menu {
       enabled: clipboardEnabled,
       click: (item) => {
         clipboardWatcherService.setPaused(item.checked)
-        tray?.setContextMenu(buildTrayMenu())
+        refreshTrayMenu()
       }
     },
     { type: 'separator' },
@@ -72,6 +137,8 @@ function buildTrayMenu(): Menu {
 }
 
 function mainWindow(): BrowserWindow | null {
+  const found = findMainAppWindow()
+  if (found) return found
   return (
     BrowserWindow.getAllWindows().find((w) => !w.getParentWindow()) ??
     BrowserWindow.getAllWindows()[0] ??
@@ -89,11 +156,34 @@ function showMainWindow(): BrowserWindow | null {
   return target
 }
 
+function openPomodoro(): void {
+  const target = showMainWindow()
+  if (!target || target.isDestroyed()) return
+  target.webContents.send('frond:navigate', '/pomodoro')
+}
+
 /** G-14：托盘动作要等窗口显示后再发，避免隐藏/最小化时事件被渲染层丢掉 */
 function sendAfterShow(channel: string, payload?: unknown): void {
   const win = showMainWindow()
   if (!win || win.isDestroyed()) return
   win.webContents.send(channel, payload)
+}
+
+export function refreshTrayMenu(): void {
+  if (!tray) return
+  const snapshot = pomodoroRuntimeService.getSnapshot()
+  lastMenuKey = describeTraySnapshot(snapshot).menuKey
+  tray.setContextMenu(buildTrayMenu())
+}
+
+function applyRuntimeStatus(forceMenu: boolean): void {
+  if (!tray) return
+  const description = describeTraySnapshot(pomodoroRuntimeService.getSnapshot())
+  tray.setToolTip(description.tooltip)
+  if (forceMenu || description.menuKey !== lastMenuKey) {
+    lastMenuKey = description.menuKey
+    tray.setContextMenu(buildTrayMenu())
+  }
 }
 
 export function createTray(): void {
@@ -107,11 +197,15 @@ export function createTray(): void {
     // 空图会得到一个 16px 宽、0 高的隐形状态项（2026-09-28 排查坑），必须显形
     console.warn(`[tray] 图标加载为空图: ${imgPath}`)
   }
-  tray.setToolTip('Leaf 素材库')
+  tray.setToolTip(describeTraySnapshot(pomodoroRuntimeService.getSnapshot()).tooltip)
+  lastMenuKey = describeTraySnapshot(pomodoroRuntimeService.getSnapshot()).menuKey
   tray.setContextMenu(buildTrayMenu())
+  unsubscribeRuntime = pomodoroRuntimeService.onChange(() => applyRuntimeStatus(false))
 }
 
 export function removeTray(): void {
+  unsubscribeRuntime?.()
+  unsubscribeRuntime = null
   if (tray) {
     tray.destroy()
     tray = null

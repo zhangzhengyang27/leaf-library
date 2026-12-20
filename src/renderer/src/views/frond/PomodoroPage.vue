@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   NButton,
   NCheckbox,
@@ -21,6 +21,14 @@ import type {
   PomodoroStatistics,
   PomodoroTask
 } from '@shared/frond/wire/pomodoro'
+import type { PomodoroRuntimeCommand, PomodoroRuntimeSnapshot } from '@shared/frond/pomodoroRuntime'
+import { parseShieldListText, type ShieldConfig } from '@shared/frond/focusShield'
+
+type ShieldConfigView = ShieldConfig & {
+  supported: boolean
+  websiteBlockSupported: boolean
+  enforcementSupported: boolean
+}
 
 const toast = useToast()
 
@@ -168,6 +176,7 @@ async function startTimer(): Promise<void> {
   targetEnd = Date.now() + timeLeft.value
   status.value = 'running'
   timer = setInterval(tick, 200)
+  void syncRuntime()
   if (settings.value.notificationEnabled) {
     try {
       void window.api.notification.info('番茄钟', `${MODE_LABEL[mode.value]}开始`)
@@ -182,6 +191,7 @@ function pauseTimer(): void {
   timeLeft.value = Math.max(0, targetEnd - Date.now())
   status.value = 'paused'
   stopTicker()
+  void syncRuntime()
   void persistState()
 }
 
@@ -190,6 +200,7 @@ function resetTimer(): void {
   status.value = 'idle'
   timeLeft.value = totalDuration.value
   startedAt.value = null
+  void syncRuntime()
   void persistState()
 }
 
@@ -199,6 +210,7 @@ function switchMode(next: Mode): void {
   status.value = 'idle'
   timeLeft.value = totalDuration.value
   startedAt.value = null
+  void syncRuntime()
   void persistState()
 }
 
@@ -238,6 +250,7 @@ async function finishSession(): Promise<void> {
     startedAt.value = null
     await persistState()
     await loadAll()
+    void syncRuntime()
     if (settings.value.notificationEnabled) {
       try {
         void window.api.notification.pomodoro('complete', `${MODE_LABEL[finishedMode]}结束`)
@@ -259,6 +272,7 @@ function skip(): void {
   startedAt.value = null
   mode.value = mode.value === 'work' ? 'shortBreak' : 'work'
   timeLeft.value = totalDuration.value
+  void syncRuntime()
   void persistState()
 }
 
@@ -307,13 +321,91 @@ async function removeTask(task: PomodoroTask): Promise<void> {
   }
 }
 
+const unsubs: Array<() => void> = []
+let runtimeSyncEnabled = false
+const miniVisible = ref(false)
+
+async function syncRuntime(overrides: Partial<PomodoroRuntimeSnapshot> = {}): Promise<void> {
+  if (!runtimeSyncEnabled) return
+  try {
+    await window.api.frond.pomodoro.syncRuntime({
+      mode: mode.value,
+      status: status.value,
+      timeLeftMs: Math.max(0, Math.round(timeLeft.value)),
+      totalMs: totalDuration.value,
+      taskTitle: activeTask.value?.title ?? '',
+      projectName: activeProject.value?.name ?? '',
+      todayCompleted: todayWorkCount.value,
+      strictMode: false,
+      ...overrides
+    })
+  } catch {
+    /* 主进程状态同步失败不影响本地计时 */
+  }
+}
+
+function handleRuntimeCommand(command: PomodoroRuntimeCommand): void {
+  if (command === 'toggle') {
+    if (status.value === 'running') pauseTimer()
+    else void startTimer()
+  } else if (command === 'skip') {
+    skip()
+  } else if (command === 'reset') {
+    resetTimer()
+  }
+}
+
+async function refreshMiniVisibility(): Promise<void> {
+  try {
+    miniVisible.value = await window.api.frond.pomodoro.miniIsVisible()
+  } catch {
+    /* 忽略查询失败 */
+  }
+}
+
+async function toggleMiniWindow(): Promise<void> {
+  try {
+    miniVisible.value = await window.api.frond.pomodoro.miniToggle()
+  } catch (error) {
+    toast.error('切换迷你悬浮窗失败', { description: (error as Error).message })
+  }
+}
+
 // ── 设置弹窗 ──
 const settingsOpen = ref(false)
 const settingsForm = reactive<PomodoroSettings>({ ...settings.value })
 const newProjectName = ref('')
+const shieldConfig = ref<ShieldConfigView>({
+  enabled: false,
+  apps: [],
+  websites: [],
+  mode: 'remind',
+  supported: true,
+  websiteBlockSupported: false,
+  enforcementSupported: false
+})
+const shieldAppsText = ref('')
+const shieldWebsitesText = ref('')
+const shieldModeOptions = [
+  { label: '仅遮罩提醒', value: 'remind' },
+  { label: '隐藏被屏蔽应用（macOS）', value: 'hide' },
+  { label: '退出被屏蔽应用（macOS）', value: 'quit' }
+]
 
-function openSettings(): void {
+async function loadShieldConfig(): Promise<void> {
+  try {
+    const cfg = await window.api.frond.shield.getConfig()
+    shieldConfig.value = cfg
+    shieldAppsText.value = cfg.apps.join('\n')
+    shieldWebsitesText.value = cfg.websites.join('\n')
+  } catch (error) {
+    toast.error('专注护盾配置加载失败', { description: (error as Error).message })
+  }
+}
+
+async function openSettings(): Promise<void> {
   Object.assign(settingsForm, settings.value)
+  await loadShieldConfig()
   settingsOpen.value = true
 }
 
@@ -329,8 +421,18 @@ async function saveSettings(): Promise<void> {
       autoStartBreak: settingsForm.autoStartBreak,
       autoStartWork: settingsForm.autoStartWork
     })
+    const savedShield = await window.api.frond.shield.setConfig({
+      enabled: shieldConfig.value.enabled,
+      apps: parseShieldListText(shieldAppsText.value),
+      websites: parseShieldListText(shieldWebsitesText.value),
+      mode: shieldConfig.value.mode
+    })
+    shieldConfig.value = savedShield
+    shieldAppsText.value = savedShield.apps.join('\n')
+    shieldWebsitesText.value = savedShield.websites.join('\n')
     if (status.value === 'idle') timeLeft.value = totalDuration.value
     settingsOpen.value = false
+    void syncRuntime()
     toast.success('番茄钟设置已保存')
   } catch (error) {
     toast.error('保存设置失败', { description: (error as Error).message })
@@ -364,7 +466,23 @@ function formatTime(ts: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-const unsubs: Array<() => void> = []
+watch([currentTaskId, currentProjectId], () => {
+  void syncRuntime()
+})
+watch(
+  [
+    () => settings.value.workDuration,
+    () => settings.value.shortBreakDuration,
+    () => settings.value.longBreakDuration,
+    () => settings.value.longBreakInterval
+  ],
+  () => {
+    if (status.value === 'idle') {
+      timeLeft.value = totalDuration.value
+      void syncRuntime()
+    }
+  }
+)
 onMounted(async () => {
   await loadAll()
   try {
@@ -386,13 +504,30 @@ onMounted(async () => {
     /* 无持久状态从默认开始 */
   }
   unsubs.push(window.api.frond.pomodoro.onChanged(() => void loadAll()))
+  unsubs.push(window.api.frond.pomodoro.onCommand(handleRuntimeCommand))
+  window.addEventListener('focus', refreshMiniVisibility)
+  await refreshMiniVisibility()
+  runtimeSyncEnabled = true
+  await syncRuntime()
+  try {
+    const pending = await window.api.frond.pomodoro.runtimeReady()
+    for (const command of pending) handleRuntimeCommand(command)
+  } catch {
+    /* 命令队列不可用时仅丢失挂载前的一次操作 */
+  }
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('focus', refreshMiniVisibility)
+  const wasRunning = status.value === 'running'
+  if (wasRunning) timeLeft.value = Math.max(0, targetEnd - Date.now())
   stopTicker()
-  if (status.value === 'running') {
-    timeLeft.value = Math.max(0, targetEnd - Date.now())
+  if (wasRunning) {
+    status.value = 'paused'
+    void syncRuntime()
   }
+  runtimeSyncEnabled = false
   void persistState()
+  void window.api.frond.pomodoro.runtimeUnready()
   for (const off of unsubs) off()
 })
 </script>
@@ -404,6 +539,9 @@ onBeforeUnmount(() => {
     icon="ic-toolbar-action"
   >
     <template #actions>
+      <NButton size="small" @click="toggleMiniWindow">
+        {{ miniVisible ? '隐藏迷你窗' : '迷你悬浮窗' }}
+      </NButton>
       <NButton size="small" @click="openSettings">设置</NButton>
     </template>
 
@@ -575,7 +713,7 @@ onBeforeUnmount(() => {
       title="番茄钟设置"
       :style="{ width: 'min(520px, 92vw)' }"
     >
-      <div class="space-y-3">
+      <div class="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="mb-1 block text-xs text-fg-secondary">专注时长（分钟）</label>
@@ -623,6 +761,60 @@ onBeforeUnmount(() => {
           <NCheckbox v-model:checked="settingsForm.notificationEnabled">系统通知</NCheckbox>
           <NCheckbox v-model:checked="settingsForm.autoStartBreak">专注后自动开始休息</NCheckbox>
           <NCheckbox v-model:checked="settingsForm.autoStartWork">休息后自动开始专注</NCheckbox>
+        </div>
+
+        <div class="border-t border-line-subtle pt-3">
+          <div class="mb-1 flex items-center justify-between">
+            <div class="text-xs font-semibold text-fg-primary">专注护盾</div>
+            <NCheckbox v-model:checked="shieldConfig.enabled">开启专注护盾</NCheckbox>
+          </div>
+          <p class="mb-2 text-2xs leading-relaxed text-fg-muted">
+            工作计时进行中轮询前台应用，命中下方清单时弹出全屏遮罩；遮罩内可按 Esc 放行 60
+            秒。切换到未被屏蔽的应用后遮罩自动消失。
+          </p>
+          <div class="mb-2">
+            <label class="mb-1 block text-xs text-fg-secondary">拦截方式</label>
+            <NSelect
+              v-model:value="shieldConfig.mode"
+              size="small"
+              :options="shieldModeOptions"
+              :disabled="!shieldConfig.enforcementSupported"
+            />
+            <p v-if="!shieldConfig.enforcementSupported" class="mt-1 text-2xs text-fg-muted">
+              当前平台仅支持遮罩提醒；隐藏 / 退出应用的真拦截能力仅在 macOS 生效。
+            </p>
+          </div>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-xs text-fg-secondary">屏蔽应用（每行一个片段）</label>
+              <NInput
+                v-model:value="shieldAppsText"
+                type="textarea"
+                size="small"
+                :autosize="{ minRows: 2, maxRows: 4 }"
+                placeholder="例如：chrome&#10;steam"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-xs text-fg-secondary">屏蔽网站（仅 macOS）</label>
+              <NInput
+                v-model:value="shieldWebsitesText"
+                type="textarea"
+                size="small"
+                :autosize="{ minRows: 2, maxRows: 4 }"
+                :disabled="!shieldConfig.websiteBlockSupported"
+                :placeholder="
+                  shieldConfig.websiteBlockSupported
+                    ? '例如：youtube.com'
+                    : '当前平台暂不支持网站屏蔽'
+                "
+              />
+            </div>
+          </div>
+          <p class="mt-1 text-2xs text-fg-muted">
+            应用名 / 域名片段不区分大小写，每项最多 50 条；支持 Chrome、Safari、Edge 等浏览器 URL
+            检测（仅 macOS）。
+          </p>
         </div>
 
         <div class="border-t border-line-subtle pt-3">

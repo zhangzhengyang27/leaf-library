@@ -185,7 +185,8 @@ export function findMainAppWindow(): BrowserWindow | null {
       if (
         url.includes('launcher.html') ||
         url.includes('shield.html') ||
-        url.includes('note.html')
+        url.includes('note.html') ||
+        url.includes('mini-timer.html')
       ) {
         return false
       }

@@ -755,6 +755,26 @@ const api: API = {
       const listener = (): void => cb()
       ipcRenderer.on('frond:pomodoro:changed', listener)
       return () => ipcRenderer.removeListener('frond:pomodoro:changed', listener)
+    },
+    runtimeSnapshot: () => ipcRenderer.invoke('frond:pomodoro:runtimeSnapshot'),
+    syncRuntime: (patch) => ipcRenderer.invoke('frond:pomodoro:syncRuntime', patch),
+    runtimeReady: () => ipcRenderer.invoke('frond:pomodoro:runtimeReady'),
+    runtimeUnready: () => ipcRenderer.invoke('frond:pomodoro:runtimeUnready'),
+    runtimeCommand: (command) => ipcRenderer.invoke('frond:pomodoro:runtimeCommand', command),
+    focusMain: () => ipcRenderer.invoke('frond:pomodoro:focusMain'),
+    miniShow: () => ipcRenderer.invoke('frond:pomodoro:miniShow'),
+    miniHide: () => ipcRenderer.invoke('frond:pomodoro:miniHide'),
+    miniToggle: () => ipcRenderer.invoke('frond:pomodoro:miniToggle'),
+    miniIsVisible: () => ipcRenderer.invoke('frond:pomodoro:miniIsVisible'),
+    onMiniUpdate: (cb) => {
+      const listener = (_event, snapshot): void => cb(snapshot)
+      ipcRenderer.on('frond:pomodoro:mini:update', listener)
+      return () => ipcRenderer.removeListener('frond:pomodoro:mini:update', listener)
+    },
+    onCommand: (cb) => {
+      const listener = (_event, command): void => cb(command)
+      ipcRenderer.on('frond:pomodoro:command', listener)
+      return () => ipcRenderer.removeListener('frond:pomodoro:command', listener)
     }
   },
   notes: {
@@ -831,7 +851,16 @@ const api: API = {
   shield: {
     show: () => ipcRenderer.invoke('frond:shield:show'),
     hide: () => ipcRenderer.invoke('frond:shield:hide'),
-    toggle: () => ipcRenderer.invoke('frond:shield:toggle')
+    toggle: () => ipcRenderer.invoke('frond:shield:toggle'),
+    getConfig: () => ipcRenderer.invoke('frond:shield:getConfig'),
+    setConfig: (patch) => ipcRenderer.invoke('frond:shield:setConfig', patch),
+    temporaryAllow: () => ipcRenderer.invoke('frond:shield:temporaryAllow'),
+    currentInfo: () => ipcRenderer.invoke('frond:shield:currentInfo'),
+    onInfo: (cb) => {
+      const listener = (_event, info): void => cb(info)
+      ipcRenderer.on('frond:shield:info', listener)
+      return () => ipcRenderer.removeListener('frond:shield:info', listener)
+    }
   },
   app: {
     info: () => ipcRenderer.invoke('frond:app:info'),
