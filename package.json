@@ -66,6 +66,7 @@
     "heic-decode": "^2.1.0",
     "highlight.js": "^11.12.0",
     "jieba-wasm": "^2.4.0",
+    "jsqr": "^1.4.0",
     "leaf-macos-share": "link:native/macos-share",
     "maplibre-gl": "^6.6.0",
     "markdown-it": "^15.0.3",

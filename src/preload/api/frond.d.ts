@@ -46,8 +46,11 @@ import type {
 import type { AutomationTaskView, DigestRunSummary } from '@shared/frond/automation'
 import type { ScriptCommandSummary } from '@shared/frond/scriptCommands'
 import type {
+  ClipboardDecodeResult,
   ClipboardEntry,
+  ClipboardPasteResult,
   ClipboardStats,
+  ClipboardThumbnailResult,
   FileIndexHit,
   FileIndexStatus
 } from '@shared/frond/wire/workspace'
@@ -405,6 +408,11 @@ export interface FrondAPI {
       stats: () => Promise<ClipboardStats>
       getCaptureEnabled: () => Promise<boolean>
       setCaptureEnabled: (enabled: boolean) => Promise<boolean>
+      copy: (id: string) => Promise<boolean>
+      pasteBack: (id: string) => Promise<ClipboardPasteResult>
+      decodeQr: (id: string) => Promise<ClipboardDecodeResult>
+      ocr: (id: string) => Promise<ClipboardEntry | null>
+      thumbnail: (id: string) => Promise<ClipboardThumbnailResult>
     }
     files: {
       status: () => Promise<FileIndexStatus>

@@ -9,6 +9,7 @@ import QuickSettingsInline from './inline/QuickSettingsInline.vue'
 import CapsuleSettingsInline from './inline/CapsuleSettingsInline.vue'
 import CalendarInline from './inline/CalendarInline.vue'
 import FormInline from './inline/FormInline.vue'
+import ClipboardInline from './inline/ClipboardInline.vue'
 
 const props = defineProps<{ page: LauncherPageDef }>()
 const emit = defineEmits<{ close: []; openRoute: [route: string]; openPage: [id: string] }>()
@@ -181,21 +182,8 @@ async function load(): Promise<void> {
         }
         break
       }
-      case 'clipboard': {
-        const entries = await api.clipboard.list(queryTerm.value, 30)
-        const stats = await api.clipboard.stats()
-        info.value =
-          stats.total > 0
-            ? `共 ${stats.total} 条剪贴板历史（置顶 ${stats.pinned} 条，AES 加密存储）`
-            : '暂无剪贴板历史。复制文本后由 watcher 或命令写入，这里可搜索并一键再次复制。'
-        lines.value = entries.map((e) => ({
-          id: e.id,
-          title: e.text.replace(/\s+/g, ' ').slice(0, 60) || '（空白）',
-          subtitle: `${new Date(e.createdAt).toLocaleString()} · ${e.charCount} 字${e.pinned ? ' · 已置顶' : ''}`,
-          action: () => copyText(e.text, e.text.slice(0, 20))
-        }))
+      case 'clipboard':
         break
-      }
       case 'files': {
         const status = await api.files.status()
         if (status.roots.length === 0) {
@@ -698,6 +686,7 @@ onMounted(() => void load())
       @open-page="emit('openPage', $event)"
     />
     <FormInline v-else-if="page.id === 'form'" @open-route="emit('openRoute', $event)" />
+    <ClipboardInline v-else-if="page.id === 'clipboard'" @open-route="emit('openRoute', $event)" />
 
     <template v-else>
       <div

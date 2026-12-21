@@ -497,8 +497,8 @@ onBeforeUnmount(() => {
         <div>
           <h3 class="text-sm font-semibold text-fg-primary">剪贴板历史自动记录</h3>
           <p class="mt-0.5 text-xs text-fg-muted">
-            与素材自动导入共用同一个 1 秒轮询器，仅记录文本/链接（AES 加密、最多 200
-            条、置顶不淘汰）； 关闭后启动器「剪贴板历史」不再捕获新内容。
+            与素材自动导入共用同一个 1 秒轮询器，记录文本/富文本（HTML/RTF 回写）与图片（离线 OCR、二维码识别），AES
+            加密、最多 200 条、置顶不淘汰； 关闭后启动器「剪贴板历史」不再捕获新内容。
           </p>
         </div>
         <NSwitch

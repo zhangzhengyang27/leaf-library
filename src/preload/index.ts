@@ -956,7 +956,12 @@ const api: API = {
     stats: () => ipcRenderer.invoke('frond:clipboard:stats'),
     getCaptureEnabled: () => ipcRenderer.invoke('frond:clipboard:getCaptureEnabled'),
     setCaptureEnabled: (enabled) =>
-      ipcRenderer.invoke('frond:clipboard:setCaptureEnabled', enabled)
+      ipcRenderer.invoke('frond:clipboard:setCaptureEnabled', enabled),
+    copy: (id) => ipcRenderer.invoke('frond:clipboard:copy', id),
+    pasteBack: (id) => ipcRenderer.invoke('frond:clipboard:pasteBack', id),
+    decodeQr: (id) => ipcRenderer.invoke('frond:clipboard:decodeQr', id),
+    ocr: (id) => ipcRenderer.invoke('frond:clipboard:ocr', id),
+    thumbnail: (id) => ipcRenderer.invoke('frond:clipboard:thumbnail', id)
   },
   files: {
     status: () => ipcRenderer.invoke('frond:files:status'),

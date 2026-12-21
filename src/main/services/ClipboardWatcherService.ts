@@ -37,11 +37,21 @@ const FREEZE_MS = 2500
 const MAX_PATHS = 200
 /** C-09：单张剪贴板图片上限（避免超大截图长期占内存/磁盘） */
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024
+/** 富文本 flavor 单条上限（与 ClipboardHistoryStore 的 MAX_RICH_FLAVOR_LENGTH 对齐） */
+const MAX_RICH_FLAVOR_LENGTH = 100_000
+
+export interface ClipboardRichFlavors {
+  html?: string
+  rtf?: string
+}
 
 export interface ClipboardHistorySink {
-  /** 是否自动把新复制的文本写入剪贴板历史 */
+  /** 是否自动把新复制的文本/图片写入剪贴板历史 */
   enabled: () => boolean
-  record: (text: string) => void
+  /** P-3 Paste-as：rich 为剪贴板里的 text/html、text/rtf flavor（可能缺省） */
+  record: (text: string, rich?: ClipboardRichFlavors) => void
+  /** 图片历史：PNG 原始字节（仅当 historySink 支持且历史开关开启时调用） */
+  recordImage?: (png: Buffer) => void
 }
 
 export class ClipboardWatcherService {
@@ -210,6 +220,39 @@ export class ClipboardWatcherService {
     void this.refreshBaseline()
   }
 
+  /**
+   * 应用自身回写剪贴板（复制历史条目 / 粘贴直达 / 二维码解码）后调用：
+   * 刷新基线并短时冻结，避免把自己的回写当成一次新复制。
+   */
+  markInternalWrite(): void {
+    this.freeze()
+  }
+
+  /** 读取富文本 flavor（text/html、text/rtf）；超长/读取失败忽略 */
+  private async readRichFlavors(): Promise<ClipboardRichFlavors> {
+    const out: ClipboardRichFlavors = {}
+    try {
+      for (const item of await clipboard.read()) {
+        for (const [mime, key] of [
+          ['text/html', 'html'],
+          ['text/rtf', 'rtf']
+        ] as const) {
+          if (out[key] || !item.types.includes(mime)) continue
+          try {
+            const blob = (await item.getType(mime)) as Blob
+            const text = await blob.text()
+            if (text && text.length <= MAX_RICH_FLAVOR_LENGTH) out[key] = text
+          } catch {
+            /* 单个 flavor 读失败忽略 */
+          }
+        }
+      }
+    } catch {
+      /* 剪贴板不支持富文本读取 */
+    }
+    return out
+  }
+
   private async tick(): Promise<void> {
     if (this.isPaused()) return
     if (Date.now() < this.frozenUntil || this.ticking) return
@@ -222,12 +265,21 @@ export class ClipboardWatcherService {
       // C-09：前台应用在排除清单（如密码管理器/聊天工具）时丢弃这次变化
       if (await this.shouldSkipForForeground()) return
 
-      // Frond 剪贴板历史：仅记录文本（含链接），不依赖素材自动导入开关
-      if (snap.text && this.isHistoryEnabled()) {
+      // Frond 剪贴板历史：文本（含富文本 flavor）与图片均入历史，不依赖素材自动导入开关
+      const historyOn = this.isHistoryEnabled()
+      if (snap.text && historyOn) {
         try {
-          this.historySink?.record(snap.text)
+          const rich = await this.readRichFlavors()
+          this.historySink?.record(snap.text, rich)
         } catch (err) {
           console.error('[ClipboardWatcher] history record failed:', err)
+        }
+      }
+      if (snap.png && historyOn) {
+        try {
+          this.historySink?.recordImage?.(snap.png)
+        } catch (err) {
+          console.error('[ClipboardWatcher] history image record failed:', err)
         }
       }
       // 素材自动导入未开启时到此为止

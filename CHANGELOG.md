@@ -22,6 +22,13 @@
   - **应用搜索**：主进程按平台扫描本机应用（Windows 开始菜单 + Program Files，macOS `/Applications` 等目录，Linux `.desktop`），`app.getFileIcon` 生成 24px 图标，结果落盘 `applications-cache-v1.json` 并按 24 小时 TTL 走 stale-while-revalidate；启动前校验绝对路径、应用扩展名（`.app/.exe/.lnk/.desktop`）与存在性。启动器根搜索与 `>` 模式支持应用条目，回车即启动。
   - **系统命令**：三平台统一提供 16 条系统命令并进入启动器根搜索（锁屏、睡眠、屏保、重启、关机、清空回收站、静音切换、显示桌面、播放/暂停、上一首/下一首、音量 0/25/50/75/100%）。macOS 走 `osascript`/`pmset`/`open` 与 JXA 媒体键合成，Windows 走 `rundll32`/`shutdown`/PowerShell（媒体键 `keybd_event`、Core Audio 音量、Shell 显示桌面），Linux 走 `loginctl`/`systemctl`/`pactl`/`amixer`/`playerctl`/`xdotool` 并在工具缺失时返回明确安装提示；全部 `execFile` 参数数组调用，无 shell 拼接。
 
+- **剪贴板历史增强（图片 / OCR / 二维码 / Paste-as / 粘贴直达）**：
+  - **图片与富文本**：剪贴板 watcher 继续复用同一个 1 秒轮询器，新增捕获 PNG 图片（哈希去重、`clipboard-history/images` 落盘、缩略图、删除与容量淘汰时清理文件）与 `text/html`、`text/rtf` flavor（与正文同 AES-256-GCM 加密落盘；200 条上限、置顶不淘汰；兼容 v1 纯文本索引）。应用自身回写剪贴板后刷新基线，避免被误记为一次新复制。
+  - **离线 OCR**：复用 Leaf 既有 Tesseract 引擎（`OcrService.recognizeImageBuffer`）串行识别图片条目（`pending / done / failed`，新图自动入队、启动续跑未完成条目、失败可手动重试），OCR 文本加密存储并参与剪贴板历史搜索。
+  - **二维码与粘贴直达**：集成 jsQR（`nativeImage.toBitmap()` BGRA→RGBA 转换、最长边限制 1500px、R/B 兜底重试）识别图片二维码并复制文本；历史条目可一键写回剪贴板（保留 HTML/RTF flavor）或收起启动器后向前台应用注入 Ctrl/⌘+V（Windows PowerShell SendKeys / macOS osascript / Linux xdotool，注入失败保留剪贴板并提示手动粘贴）。
+  - **启动器内联页**：`ClipboardInline.vue` 替换原通用列表——支持搜索文本与 OCR 内容、图片缩略图、统计（总数 / 置顶 / 图片 / OCR 完成）、复制、粘贴、识别文字、二维码、置顶、删除与清空二次确认；设置页「剪贴板历史自动记录」说明同步更新。
+  - **验证**：新增单测 `clipboardEnhancements.test.ts`、`qrDecode.test.ts`、`pasteKeystroke.test.ts` 共 10 例；真机探针 `scripts/_probes/frond-clipboard-probe.mjs` 通过（富文本捕获与 Paste-as 回写、720×180 文本图自动 OCR 得到 `HELLO LEAF 2026` 且可搜索、缩略图与图片复制、二维码解码 `https://leaf.example/qr-2026`、非二维码/文本条目拒绝、粘贴直达返回 ok、非法 id 防护、启动器内联页渲染），截图 `launcher-clipboard.png`。
+
 ## 2026-12-20
 
 ### 新增

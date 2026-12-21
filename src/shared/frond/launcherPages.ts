@@ -28,7 +28,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     phase: 'ready',
     route: '/snippets'
   },
-  { id: 'clipboard', title: '剪贴板历史', hint: '加密文本历史检索与再次复制', phase: 'ready' },
+  { id: 'clipboard', title: '剪贴板历史', hint: '加密文本/图片历史 · OCR/二维码 · 粘贴直达', phase: 'ready' },
   {
     id: 'files',
     title: '文件搜索',
