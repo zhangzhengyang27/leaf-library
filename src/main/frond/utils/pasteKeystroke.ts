@@ -16,6 +16,12 @@ const execFileAsync = promisify(execFile)
 /** 收起窗口后等焦点落定的延迟 */
 export const PASTE_DELAY_MS = 180
 
+/** 文本扩展直敲判定：短文本且仅含 US 可打印字符与 TAB/换行（否则走剪贴板粘贴） */
+export function isDirectTypable(text: string): boolean {
+  if (text.length === 0 || text.length > 500) return false
+  return /^[\t\n\r\x20-\x7E]*$/.test(text)
+}
+
 export type PastePlan =
   { tool: 'powershell'; script: string } | { tool: 'exec'; command: string; args: string[] }
 

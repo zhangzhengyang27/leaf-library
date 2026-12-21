@@ -16,6 +16,7 @@ import { registerFrondAiAndOcrIpcHandlers } from './ai'
 import { registerFrondSystemToolsIpcHandlers } from './systemTools'
 import { registerFrondApplicationsIpcHandlers } from './applications'
 import { registerFrondSystemCommandsIpcHandlers } from './systemCommands'
+import { registerFrondExpansionIpcHandlers } from './expansion'
 import { registerMcpIpc } from '../services/mcp/store'
 
 export function registerFrondIpcHandlers(): void {
@@ -33,5 +34,6 @@ export function registerFrondIpcHandlers(): void {
   registerFrondSystemToolsIpcHandlers()
   registerFrondApplicationsIpcHandlers()
   registerFrondSystemCommandsIpcHandlers()
+  registerFrondExpansionIpcHandlers()
   registerMcpIpc()
 }

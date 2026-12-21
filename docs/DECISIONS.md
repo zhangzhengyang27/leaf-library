@@ -823,3 +823,20 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 **理由**：Frond 的全局效率数据与 Leaf 的资源库数据生命周期不同（切库/拷贝库不应带走片段与偏好），双域隔离可回滚且不破坏现有 `library.db`；统一 Naive UI 与 Tailwind 3 避免双组件栈和样式体系冲突；胶囊窗与现有 TitleBar/LibraryPanel 视觉 token 一致。
 
 **影响面**：`src/main/db/appDatabase.ts`、`src/main/db/app-migrations/**`、`src/main/frond/**`、`src/shared/frond/**`、`src/shared/shortcut.ts`、`src/main/index.ts`、`src/preload/api/frond.d.ts`、`src/preload/index.ts`、`src/preload/index.d.ts`、`electron.vite.config.ts`、`src/renderer/launcher.html`、`src/renderer/src/launcher/**`、`src/renderer/src/views/frond/**`、`src/renderer/src/components/frond/**`、`src/renderer/src/views/settings/SettingsFrondTab.vue`、`src/renderer/src/router/index.ts`、`src/renderer/src/App.vue`、`src/renderer/src/components/shell/TitleBar.vue`、`src/renderer/src/views/SettingsView.vue`、`src/renderer/src/views/settings/useSettingsNav.ts`、`src/renderer/src/i18n.ts`、相关单测、`docs/DB_SCHEMA.md`、`docs/COMPONENTS.md`、`docs/SHORTCUTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-036 · 引入 uiohook-napi 承载全局按键监听（文本扩展与 Hyper Key）
+
+**日期**：2026-12-21
+
+**决策**：引入 `uiohook-napi@^1.5.5`（MIT，N-API 预编译原生模块）作为主进程全局键盘事件源，供片段文本扩展（键入触发词 + 分隔符展开）与 macOS Hyper Key（F18 单按/组合键判定）共用；封装在 `src/main/frond/modules/globalKeys.ts` 的 `GlobalKeyHookService` 中：
+
+- **惰性加载 + 引用计数**：原生模块仅在存在订阅者时动态 `import` 并 `start()`，最后一个监听注销后 `stop()`；文本扩展只有在总开关开启且片段库确有触发词时才订阅，零触发词用户不常驻系统钩子。
+- **只观察不拦截**：libuiohook 事件仅用于判定触发词/快按行为，按键仍传递给前台应用；注入走既有平台通道（Windows PowerShell SendKeys / macOS osascript / Linux xdotool）与剪贴板粘贴。
+- **优雅降级**：加载或 `start()` 失败（如 macOS 未授予辅助功能权限）时置 `available=false` 并写日志/UI 状态，不影响应用其他功能；权限探测由 `probeGlobalKeys` 提供。
+- **打包**：`electron-builder.yml` 的 `asarUnpack` 解包 `node_modules/uiohook-napi/**`，确保 `prebuilds/**/uiohook-napi.node` 可被 `dlopen`；许可证清单随之更新并受 `pnpm licenses:check` 校验。
+
+**理由**：Electron 的 `globalShortcut` 只能注册固定组合键、无法观察任意字符输入，`robotjs` 等已停维护或不支持 N-API；`uiohook-napi` 提供 N-API 预编译产物（无需 electron-rebuild）、覆盖三平台且只监听不拦截，与 Frond 现有语义一致，可直接复用其 `expansionBuffer`/`expansionTemplate`/`hyperKey` 纯逻辑与测试。Hyper Key 的 Caps Lock→F18 重映射依赖 macOS 自带 `hidutil`，不额外引入原生工具。
+
+**风险与约束**：原生依赖升级需跟随 N-API/Electron 主版本回归；macOS 需辅助功能授权，未授权时监听静默降级；Windows/Linux 的 Hyper Key 明确标注不支持，避免误导用户。
+
+**影响面**：`package.json` / `pnpm-lock.yaml`、`electron-builder.yml`、`src/main/frond/modules/{globalKeys,keycodes,expansionBuffer,expansionTemplate,textExpansion,hyperKey}.ts`、`src/main/frond/utils/{inputBox,pasteKeystroke}.ts`、`src/main/frond/ipc/{expansion,broadcast,index}.ts`、`src/main/index.ts`、`src/preload/index.ts`、`src/preload/api/frond.d.ts`、`src/shared/frond/wire/expansion.ts`、`src/renderer/src/views/settings/{SettingsExpansionPanel,SettingsFrondTab}.vue`、新增单测与探针、`docs/第三方依赖许可证.md`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。

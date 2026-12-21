@@ -66,6 +66,8 @@ import { disposeMiniTimerWindow } from './frond/windows/MiniTimerWindowManager'
 import { pomodoroRuntimeService } from './frond/services/PomodoroRuntimeService'
 import { focusShieldService } from './frond/services/FocusShieldService'
 import { calendarService } from './frond/services/CalendarService'
+import { hyperKeyService, readHyperKeyConfig } from './frond/modules/hyperKey'
+import { textExpansion } from './frond/modules/textExpansion'
 import {
   startAutomationEngine,
   stopAutomationEngine
@@ -420,6 +422,14 @@ if (!gotTheLock) {
     // Leaf × Frond：胶囊启动器全局快捷键（shortcuts.json 的 launcher 项）
     initFrondLauncher()
     initFrondReminderScheduler()
+    // Hyper Key（macOS）：启用态在启动时重申系统重映射（不持久化 LaunchAgent）
+    if (process.platform === 'darwin' && readHyperKeyConfig().enabled) {
+      void hyperKeyService.enable().catch((error) => {
+        console.warn('[HyperKey] 启动重申失败:', error)
+      })
+    }
+    // 片段文本扩展：按配置订阅全局按键（无触发词时不常驻钩子）
+    textExpansion.start()
 
     // C-12：恢复上次退出时仍开着的贴图（位置已按当前显示器工作区夹紧）
     restorePinWindows()
@@ -458,6 +468,8 @@ if (!gotTheLock) {
         disposeFrondLauncher()
         closeAllFloatingNotes()
         stopAllMcpServers()
+        textExpansion.stop()
+        hyperKeyService.disposeSync()
       } catch (error) {
         console.error('[Main] 关闭胶囊启动器失败:', error)
       }

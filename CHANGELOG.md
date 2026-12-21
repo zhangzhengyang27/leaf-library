@@ -46,6 +46,14 @@
   - 存储迁移：索引落盘到 `<userData>/frond-file-index.sqlite`，首次启动自动迁移旧版 `<userData>/frond-file-index.json`（version 1，保留 roots/updatedAt/items）；`LauncherInlinePage.vue` 文件索引提示文案更新为「上限 20 万项，FTS5 索引」。
   - **验证**：新增单测 `src/main/frond/fileIndex/__tests__/engine.test.ts`（5 例：打分、扫描忽略、FTS 中文/短查询/子序列、持久化与 clear、旧 JSON 迁移）与 `serviceClient.test.ts`（2 例：RPC 代理、退出重启退避）；真机探针 `scripts/_probes/frond-file-index-probe.mjs` 通过（旧 JSON 迁移 → 索引 5 项 → `merge` / `merge.md` / `计划` / `项目计` / `fmp` 命中与越界 reveal 拒绝 → 启动器「文件搜索」内联页显示索引摘要并搜索出两条命中 → clear 清空），截图 `launcher-files-index.png`。
 
+- **片段文本扩展与 Hyper Key（Phase 3 收尾）**：
+  - **文本扩展**：新增全局按键监听基础设施（`globalKeys.ts` 惰性加载 `uiohook-napi@^1.5.5`，N-API 预编译、不拦截系统按键）与键码/字符映射（`keycodes.ts` US 布局）。仅在总开关开启且片段库存在触发词时订阅钩子；片段增删改经广播自动刷新触发词缓存并重评估订阅。键入触发词（如 `;log`）加空格 / 回车 / Tab 后，输入缓冲按最长触发词后缀匹配、退格回滚、修饰键与空闲 3 秒重置、词中不误触发；展开时按平台注入退格删掉触发词与分隔符，再把内容写回前台应用——短 ASCII 直接键入，其余走剪贴板粘贴并在 600ms 后仅在内容未被用户改写时还原旧剪贴板（Electron 44 异步 MIME `ClipboardItem` 兼容文本/图片/富文本 flavor）；Leaf 自身窗口聚焦时不触发。
+  - **模板占位符**：支持 `{date}`、`{time}`、`{datetime}`、`{date:YYYY-MM-DD +7d}` 等格式与偏移、`{clipboard}`、`{cursor}`（按码点定位光标）与 `{{参数}}`；富文本片段以 `text/html + text/plain` 写入剪贴板；macOS 额外通过系统输入框询问动态参数（非 macOS 保持占位原文）。
+  - **Hyper Key（仅 macOS）**：将 Caps Lock 经 `hidutil` 系统级重映射为 F18，按住配合字母触发快捷命令（Leaf 暂无两段式 chord 绑定时为空操作），单按在 300ms 内执行可配置行为（切换启动器 / 发送 ESC / 发送 Caps Lock / 无动作）；启动时按已存启用态重申重映射，退出或停用自动还原；非 macOS 明确提示不支持并不允许开启。
+  - **设置与 IPC**：设置 › 效率模块新增「片段文本扩展」与「Hyper Key」区块（开关、触发词数量、监听/钩子状态、提示音、按键探测与辅助功能设置入口、快按行为选择与平台限制说明）；新增 IPC `frond:expansion:{getConfig,setConfig,probe,openAccessibility}` 与 `frond:hyperKey:{getConfig,setEnabled,setQuickPress}`，preload 与 `api/frond.d.ts` 同步。
+  - **打包与依赖**：`electron-builder.yml` 的 `asarUnpack` 增加 `node_modules/uiohook-napi/**`；`docs/第三方依赖许可证.md` 重新生成（245 个生产依赖，uiohook-napi 为 MIT）。
+  - **验证**：新增单测 `src/main/frond/modules/__tests__/{expansion,hyperKey}.test.ts` 共 12 例（键码对齐、缓冲匹配/退格/空闲重置、模板日期/偏移/光标/动态参数、三平台注入计划、订阅状态机、触发词→平台注入链路、Hyper Key 快按判定与平台限制）；真机探针 `scripts/_probes/frond-expansion-probe.mjs` 通过（0 触发词不订阅 → 添加片段即监听 → 配置关闭/开启往返 → 探测 4s 超时 → Hyper Key 平台限制与快按保存 → 设置页 UI 与截图 `settings-expansion.png` / `settings-hyperkey.png` → 独立 WinForms 文本框真实键入 `;probe ` 展开为 `HELLO-2026-12-21-OK `）；打包版 `dist/win-unpacked/Leaf.exe` 复跑同一探针通过（`app.asar.unpacked/node_modules/uiohook-napi` 已解包）。
+
 ## 2026-12-20
 
 ### 新增

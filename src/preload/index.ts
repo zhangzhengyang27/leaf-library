@@ -877,6 +877,17 @@ const api: API = {
       return () => ipcRenderer.removeListener('frond:launcher:visibility', listener)
     }
   },
+  expansion: {
+    getConfig: () => ipcRenderer.invoke('frond:expansion:getConfig'),
+    setConfig: (patch) => ipcRenderer.invoke('frond:expansion:setConfig', patch),
+    probe: () => ipcRenderer.invoke('frond:expansion:probe'),
+    openAccessibility: () => ipcRenderer.invoke('frond:expansion:openAccessibility')
+  },
+  hyperKey: {
+    getConfig: () => ipcRenderer.invoke('frond:hyperKey:getConfig'),
+    setEnabled: (enabled) => ipcRenderer.invoke('frond:hyperKey:setEnabled', enabled),
+    setQuickPress: (action) => ipcRenderer.invoke('frond:hyperKey:setQuickPress', action)
+  },
   shield: {
     show: () => ipcRenderer.invoke('frond:shield:show'),
     hide: () => ipcRenderer.invoke('frond:shield:hide'),

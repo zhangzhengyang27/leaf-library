@@ -9,6 +9,14 @@ import type {
 } from '@shared/frond/calendar'
 import type { ShotCopyResult, ShotIndexEntry, ShotIndexSummary } from '@shared/frond/wire/shots'
 import type {
+  ExpansionConfig,
+  ExpansionProbeResult,
+  ExpansionStatus,
+  HyperKeySetResult,
+  HyperKeyStatus,
+  QuickPressAction
+} from '@shared/frond/wire/expansion'
+import type {
   Folder,
   FolderWithChildren,
   Note,
@@ -308,6 +316,17 @@ export interface FrondAPI {
       getConfig: () => Promise<FrondLauncherConfig>
       setConfig: (patch: Partial<FrondLauncherConfig>) => Promise<FrondLauncherConfig>
       onVisibility: (cb: (visible: boolean) => void) => () => void
+    }
+    expansion: {
+      getConfig: () => Promise<ExpansionStatus>
+      setConfig: (patch: Partial<ExpansionConfig>) => Promise<ExpansionStatus>
+      probe: () => Promise<ExpansionProbeResult>
+      openAccessibility: () => Promise<boolean>
+    }
+    hyperKey: {
+      getConfig: () => Promise<HyperKeyStatus>
+      setEnabled: (enabled: boolean) => Promise<HyperKeySetResult>
+      setQuickPress: (action: QuickPressAction) => Promise<HyperKeySetResult>
     }
     aliases: {
       getAll: () => Promise<CommandAliasMap>
