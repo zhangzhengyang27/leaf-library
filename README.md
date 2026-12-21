@@ -51,7 +51,8 @@
 - **组织**：日期分组、收藏、评分、全局标签（颜色 + 分组树）、智能收藏夹（含类型条件）、文件夹分组、回收站 + 撤销；`docs/DECISIONS.md` D-008
 - **检索**：关键词、AI 语义搜索（Chinese-CLIP 中文文搜图 + 以图搜图，模型就绪前优雅降级，D-021）、pHash 以图搜图、相似查重（MIH 多索引哈希，5 万+ 库秒级）、9 色相桶、格式/分辨率/时间快筛、类型 chips
 - **体验**：Eagle 式布局（D-011：单行工具栏 + 树形侧栏 + 卡片常驻元信息），瀑布流/方格/列表三布局 + 排序，右键菜单、键盘导航（方向键/⌘A/⌘F）、拖拽入文件夹/标签、⌘/Shift 连选、空格快速预览、视频悬停即播 + 逐帧步进/倍速、EXIF 地图（城市反解）、密码锁（safeStorage）
-- **收集**：浏览器剪藏插件（MV3，`extension/`）+ 本地 MCP 接入（`/mcp`，JSON-RPC：只读 `leaf_photos_search` / `leaf_photo_detail` / `leaf_library_stats` / `leaf_get_image`（返回图片内容，外部 AI 客户端可看图打标）+ 可写 `leaf_add_tags` / `leaf_import_paths` / `leaf_add_bookmark`）
+- **收集**：浏览器剪藏插件（MV3，`extension/`）+ 本地 MCP 接入（`/mcp`，JSON-RPC：只读 `leaf_photos_search` / `leaf_photo_detail` / `leaf_library_stats` / `leaf_get_image`（返回图片内容，外部 AI 客户端可看图打标）+ 可写 `leaf_add_tags` / `leaf_import_paths` / `leaf_add_bookmark`；支持最小权限 Token、过期与撤销，统一在「设置 › MCP 工具」管理）
+- **效率模块（Frond 合并）**：`Alt+Space` 胶囊启动器（应用/文件/剪贴板/片段/日程/窗口/进程/回收站/系统命令/MCP 工具搜索）、代码片段（CodeMirror 编辑器）、番茄钟（统计热力图 + 声景 + 迷你悬浮窗 + 专注护盾）、笔记/提醒/日历、自动化与脚本命令、文本扩展与 Hyper Key、启动器插件运行时与插件中心、主窗口 `/ai` 多轮对话与 Agent 逐次审批；也支持在「设置 › 效率模块」导入旧 Frond 数据（`docs/PLUGIN_DEVELOPMENT.md`）
 
 ## 开发
 
@@ -61,7 +62,9 @@ pnpm dev          # 开发
 pnpm build        # typecheck + 构建
 pnpm test         # vitest 全量单测（用例数以本次输出为准）
 pnpm test:e2e:smoke   # Electron 启动冒烟
+pnpm exec playwright test e2e/frond-merge.spec.mjs   # 设置统一 / AI 页回归
 pnpm exec playwright test e2e/extension-real.spec.mjs   # 剪藏插件真机验证
+pnpm plugin init my-plugin   # 插件开发 CLI（init / pack / publish）
 node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 ```
 
@@ -95,7 +98,7 @@ node scripts/check-ai-env.mjs   # AI（onnxruntime）环境自查
 ## 文档
 
 - 新用户：[用户手册](docs/用户手册.md) · [常见问题](docs/FAQ.md)
-- 接入：[MCP 接入](docs/MCP接入.md) · [插件开发](docs/插件开发.md)
+- 接入：[MCP 接入](docs/MCP接入.md) · [插件开发](docs/PLUGIN_DEVELOPMENT.md) · [第三方依赖许可证](THIRD_PARTY_NOTICES.md)
 - 规划：[公开路线图](docs/ROADMAP.md) · [Backlog](docs/BACKLOG.md)
 - 快捷键：[docs/SHORTCUTS.md](docs/SHORTCUTS.md)；数据库结构：[docs/DB_SCHEMA.md](docs/DB_SCHEMA.md)
 

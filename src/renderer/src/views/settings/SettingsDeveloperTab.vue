@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { NButton, NSwitch } from 'naive-ui'
+import { NButton } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
-  telemetryOptions,
-  telemetryMode,
-  onSelectTelemetry,
   onOpenLogPreview,
   onExportDiagnostics,
-  crashReporting,
-  onToggleCrashReporting,
   crashCount,
   onOpenCrashDir,
+  gotoTab,
   systemInfo,
   onOpenDataDir,
   perfLoading,
@@ -27,33 +23,16 @@ const {
 
 <template>
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-    <h3 class="mb-3 text-xs font-medium text-fg-primary">日志</h3>
-    <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
-      <span class="text-xs text-fg-secondary">日志模式</span>
-      <div class="flex items-center gap-10">
-        <NButton
-          v-for="opt in telemetryOptions"
-          :key="opt.id"
-          role="radio"
-          :aria-checked="telemetryMode === opt.id"
-          class="flex items-center gap-1.5 text-xs text-fg-primary"
-          :title="opt.description"
-          @click="onSelectTelemetry(opt.id)"
-        >
-          <span
-            class="flex size-3.5 items-center justify-center rounded-full border"
-            :class="telemetryMode === opt.id ? 'border-brand-500' : 'border-line-strong'"
-          >
-            <span
-              class="size-1.5 rounded-full"
-              :class="telemetryMode === opt.id ? 'bg-brand-500' : ''"
-            />
-          </span>
-          {{ opt.label }}
-        </NButton>
-      </div>
+    <h3 class="mb-3 text-xs font-medium text-fg-primary">日志与诊断</h3>
+    <div
+      class="flex items-center justify-between gap-4 rounded-md border border-line-subtle bg-surface-1 px-3 py-2"
+    >
+      <p class="text-2xs leading-5 text-fg-tertiary">
+        日志模式与本地崩溃报告开关已统一到「隐私与数据」页管理（本地优先、默认不上报）。
+      </p>
+      <NButton size="small" @click="gotoTab('privacy')">前往隐私与数据</NButton>
     </div>
-    <div class="flex items-center justify-between py-1.5">
+    <div class="mt-2 flex items-center justify-between py-1.5">
       <span class="text-xs text-fg-secondary">导出日志</span>
       <NButton size="small" @click="onOpenLogPreview">预览并导出</NButton>
     </div>
@@ -65,21 +44,6 @@ const {
         </p>
       </div>
       <NButton size="small" @click="onExportDiagnostics">导出</NButton>
-    </div>
-    <div class="flex items-start justify-between gap-4 border-t border-line-subtle py-2">
-      <div class="min-w-0">
-        <span class="text-xs text-fg-secondary">本地崩溃报告</span>
-        <p class="mt-0.5 text-2xs leading-5 text-fg-tertiary">
-          默认关闭。开启后主进程崩溃只写本地 JSON（错误栈 + 最近 100 条脱敏日志， 保留 10
-          份），不上传；可在诊断时随包提供。
-        </p>
-      </div>
-      <NSwitch
-        size="small"
-        :value="crashReporting"
-        aria-label="本地崩溃报告"
-        @update:value="onToggleCrashReporting"
-      />
     </div>
     <div class="flex items-center justify-between py-1.5">
       <span class="text-xs text-fg-secondary">崩溃包（{{ crashCount }}）</span>

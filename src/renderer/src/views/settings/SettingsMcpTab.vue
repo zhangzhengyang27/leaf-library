@@ -3,6 +3,10 @@ import { onMounted, ref } from 'vue'
 import { NButton, NInput, NPopconfirm, NSelect, NSwitch, NTag } from 'naive-ui'
 import { useToast } from '@composables/useToast'
 import type { McpOverview } from '@shared/frond/wire/mcp'
+import type { SettingsCtx } from './settingsCtx'
+import SettingsMcpLocalSection from './SettingsMcpLocalSection.vue'
+
+defineProps<{ ctx: SettingsCtx }>()
 
 interface DraftServer {
   id: string
@@ -209,14 +213,18 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="space-y-4" data-testid="settings-mcp">
+    <SettingsMcpLocalSection :ctx="ctx" />
+
     <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
       <div class="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h3 class="text-sm font-semibold text-fg-primary">MCP 客户端（外部工具服务器）</h3>
+          <h3 class="text-sm font-semibold text-fg-primary">外部 MCP 客户端（连接工具服务器）</h3>
           <p class="mt-0.5 text-xs text-fg-muted">
-            连接自有的 MCP 服务器（stdio 本地进程或 HTTP 端点），服务器工具可在胶囊启动器输入 &gt;
-            搜索并执行。首次连接或配置变更后会弹出系统确认，确认后才启动进程；单次工具调用默认需人工确认（可在每个服务器的工具策略 JSON 按工具设置 allow/ask/disable，破坏性工具不可绕过审批）。
+            连接自有的 MCP 服务器（stdio 本地进程或 HTTP 端点），服务器工具可在胶囊启动器输入
+            &gt;
+            搜索并执行。首次连接或配置变更后会弹出系统确认，确认后才启动进程；单次工具调用默认需人工确认（可在每个服务器的工具策略
+            JSON 按工具设置 allow/ask/disable，破坏性工具不可绕过审批）。
           </p>
         </div>
         <div class="flex shrink-0 items-center gap-2">

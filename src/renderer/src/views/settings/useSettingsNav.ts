@@ -8,6 +8,7 @@ import {
   setSearchAnalyticsEnabled
 } from '@renderer/utils/searchAnalytics'
 import { isSearchAliasEnabled, setSearchAliasEnabled } from '@renderer/utils/searchAliasPref'
+import { searchSettingsItems, type SettingsItemEntry } from './settingsItemIndex'
 
 export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
   const { route } = ctx
@@ -20,7 +21,7 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     { id: 'shortcuts', label: '快捷键', glyph: '⌘' },
     { id: 'screenshot', label: '截图', glyph: '✂' },
     { id: 'notification', label: '通知', icon: 'ic_notification' },
-    { id: 'privacy', label: '密码保护', icon: 'ic-lock' },
+    { id: 'privacy', label: '隐私与数据', icon: 'ic-lock' },
     { id: 'autoimport', label: '自动导入', icon: 'ic_download' },
     { id: 'ai', label: 'AI 模型与任务', icon: 'ic-ai' },
     { id: 'mcp', label: 'MCP 工具', glyph: '⚙' },
@@ -52,7 +53,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     shortcuts: { group: 'preview', keywords: ['快捷键', '键盘', 'hotkey'] },
     screenshot: { group: 'collect', keywords: ['截图', '截屏', '屏幕'] },
     notification: { group: 'system', keywords: ['通知', '提醒', '声音'] },
-    privacy: { group: 'system', keywords: ['密码', '锁', '隐私', '加密'] },
+    privacy: {
+      group: 'system',
+      keywords: ['密码', '锁', '隐私', '加密', '数据', '日志', '上报', '遥测', '崩溃', '诊断']
+    },
     autoimport: { group: 'collect', keywords: ['导入', '监控文件夹', '自动导入', 'watch'] },
     ai: {
       group: 'retrieve',
@@ -73,7 +77,20 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     },
     mcp: {
       group: 'automation',
-      keywords: ['mcp', '工具', '外部工具', '模型上下文协议', 'claude', 'stdio', 'http']
+      keywords: [
+        'mcp',
+        '工具',
+        '外部工具',
+        '模型上下文协议',
+        '服务端',
+        '客户端',
+        '令牌',
+        'token',
+        '审批',
+        'claude',
+        'stdio',
+        'http'
+      ]
     },
     plugins: { group: 'automation', keywords: ['插件', '扩展', 'plugin'] },
     frond: {
@@ -121,6 +138,14 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     })
   })
 
+  const navItemResults = computed(() => {
+    if (!navQuery.value.trim()) return []
+    return searchSettingsItems(navQuery.value).map((item) => ({
+      ...item,
+      tabLabel: NAV.find((n) => n.id === item.tab)?.label ?? item.tab
+    }))
+  })
+
   const navSections = computed(() => {
     if (navQuery.value.trim()) {
       return [
@@ -163,6 +188,12 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     }
   }
 
+  /** 搜索结果点具体设置项：跳到所属页签并滚动到页内锚点（若有） */
+  function gotoSettingItem(item: Pick<SettingsItemEntry, 'tab' | 'anchor'>): void {
+    if (item.anchor) gotoAnchor(item.tab, item.anchor)
+    else gotoTab(item.tab)
+  }
+
   /** 设置页内定位（如“自动备份”在常用页中间，搜索/推荐卡片点进来要滚到位置） */
   function gotoAnchor(tab: string, anchor: string): void {
     gotoTab(tab)
@@ -183,12 +214,14 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     activeNav,
     navQuery,
     filteredNav,
+    navItemResults,
     navSections,
     RECENT_TABS_KEY,
     loadRecentTabs,
     recentTabs,
     recentNav,
     gotoTab,
-    gotoAnchor
+    gotoAnchor,
+    gotoSettingItem
   }
 }

@@ -5,7 +5,16 @@
 
 ## 2026-12-21
 
+### 变更
+
+- **设置页信息架构收口**：
+  - 「设置 › MCP 工具」统一为两个分区：**本地 MCP 服务端（Leaf）**（运行状态、服务地址/主 Token、最小权限 Token 创建与撤销、鉴权与来源审计）与 **外部 MCP 客户端（连接工具服务器）**（stdio/HTTP 服务器与工具策略）；「剪藏」页不再重复管理 MCP 令牌，改为提示跳转。
+  - 「设置 › 隐私与数据」新增 **上报与诊断** 分区：日志模式（本地 / 关闭 / 远程占位）与本地崩溃报告开关（默认关闭、只写本地 JSON，不上传）；「开发者选项」页保留日志导出、诊断包与崩溃包目录入口并引导到隐私页。
+  - 偏好设置左侧搜索现在同时搜索 **具体设置项**（24 条索引，覆盖 14 个页签）：例如搜「备份」「遥测」「令牌」「快捷链接」会列出对应设置项，点击直接跳到所属页签与页内位置。
+
 ### 新增
+
+- **Frond 合并回归与安全复查**：新增 `e2e/frond-merge.spec.mjs`（MCP 双分区、隐私诊断区、设置项搜索跳转、`/ai` 页）；补充 i18n 缺失 key 回退简体中文单测；新增 `docs/安全复查-2026-12-Frond合并.md` 记录协议白名单、插件沙箱、MCP 审批、密钥存储、日志脱敏与导出排除明文密钥的复查结论与残余风险；README / FAQ / 用户手册 / MCP 接入指南同步效率模块、MCP 双分区与插件开发入口。
 
 - **插件开发 CLI / React SDK / Raycast 兼容层迁入仓库**：
   - 新增 pnpm workspace 子包 `packages/frond-plugin-cli`（零依赖 CLI：`pnpm plugin init / pack / publish`，校验逻辑 `lib/pluginRelease.mjs` 与主进程 `PluginMarketService` 同口径；Windows 打包对路径做 PowerShell 单引号转义并兼容含撇号/空格目录）、`packages/frond-plugin-sdk`（`react-reconciler` 序列化 React 视图树，导出 `start / render / List / Detail / ActionPanel / Form / useNavigation` 与平台 API）与 `packages/frond-raycast-api`（`@raycast/api` 组件形态适配层），沿用原包名与 `window.launcherApi` / `frondPluginHooks` 运行时契约，既有插件模板与内置插件不受影响。

@@ -481,3 +481,10 @@ singleOfficeDoc/singleThumbable`，纯类型多选 `allAudio/allFonts/allBookmar
   - `packages/frond-raycast-api`：`src/index.ts` 将 Raycast 组件形态（`List` 的 `items` / `actions` / `accessories`、`Form`、`Detail`、`ActionPanel`、`Toast`、`LocalStorage` 等）适配到 SDK；不支持的 API 经 `notSupported()` 首次告警并列入 `docs/PLUGIN_DEVELOPMENT.md` 的兼容性契约，由 `__tests__/raycast-api.test.ts` 与源码双向校验。
   - ESLint：`eslint.config.mjs` 对 `packages/frond-plugin-cli/**/*.mjs` 关闭 `@typescript-eslint/explicit-function-return-type`（纯 JS 无返回类型注解）；`src/renderer/src/views/tools/devScripts.ts` 与 `docs/TOOLS.md` 登记 `build-plugin-packages.mjs`。
   - 验证：三包单测 51 例（CLI 8 / SDK 30 / Raycast 13）；`pnpm build:packages`、`pnpm lint`、`pnpm lint:css`、`pnpm typecheck`、`pnpm test`（278 files / 1714 passed）、`pnpm build`、`pnpm test:e2e:smoke`（8 passed）、`pnpm licenses:check` 全绿；临时目录 CLI 冒烟（目录名含撇号与空格）走通 `init → pack → publish`（zip 根即 `plugin.json`、sha256 与索引条目正确、非 https 与 `sys.` 非法 id 被拒）。
+
+- **设置页信息架构收口（Phase 4/6 收尾）**：
+  - `src/renderer/src/views/settings/SettingsMcpLocalSection.vue`：本地 MCP 服务端分区（运行状态、服务地址/端口、主 Token 显示/复制/重新生成、最小权限 Token 创建/有效期/作用域/撤销、鉴权与来源审计），数据全部来自既有 `clipServer` ctx/API；`SettingsMcpTab.vue` 在其下保留外部 MCP 客户端服务器与工具策略，`SettingsClipTab.vue` 只留浏览器扩展需要的信息与跳转提示。
+  - `SettingsPrivacyTab.vue`：新增「上报与诊断」分区（日志模式 radio、本地崩溃报告开关与数量说明，本地优先/不上报）；`SettingsDeveloperTab.vue` 保留日志预览导出、诊断包与崩溃包目录，引导到隐私页。
+  - `settingsItemIndex.ts` + `useSettingsNav.ts` + `SettingsNav.vue`：设置项级搜索索引（24 条，覆盖 14 个页签），`searchSettingsItems` 纯函数单测 4 例；左侧搜索在页签结果之外列出具体设置项，点击 `gotoSettingItem` 定位页签/锚点。
+  - `useSettingsNav.ts`：`privacy` 页签显示名改为「隐私与数据」，关键词补日志/上报/崩溃/诊断；`mcp` 关键词补服务端/客户端/令牌/审批。
+  - 验证：`e2e/frond-merge.spec.mjs` 真机断言 MCP 双分区、隐私诊断区、设置项搜索跳转与 `/ai` 页；`i18n.test.ts` 新增 fallback 用例。

@@ -7,7 +7,7 @@
  * 确认闸兜底——配置自上次用户确认（mcp.confirmedServers）后有变动时，连接弹
  * 系统级模态列出差分，拒绝即不启动任何进程（B40，纯逻辑见 mcpConfirm.ts）。
  */
-import { BrowserWindow, dialog } from 'electron'
+import { BrowserWindow, dialog, safeStorage } from 'electron'
 import { existsSync, statSync } from 'node:fs'
 import { frondPreferencesService } from '../FrondPreferencesService'
 import { safeHandle } from '../../../ipc/utils'
@@ -210,18 +210,50 @@ export function sanitizeMcpServers(raw: unknown): {
   return { servers, rejected }
 }
 
+function canEncryptStore(): boolean {
+  try {
+    return typeof safeStorage?.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 安全存储编码：环境变量/HTTP 头可能带 token 或 API Key，落盘前用系统密钥环加密。
+ * 系统不支持密钥环时退回明文（与 ClipServer 同口径），保证功能可用。
+ */
+function encodeMcpStoreValue(json: string): string {
+  if (!canEncryptStore()) return json
+  try {
+    return `enc:v1:${safeStorage.encryptString(json).toString('base64')}`
+  } catch {
+    return json
+  }
+}
+
+function decodeMcpStoreValue(raw: string): string {
+  if (!raw.startsWith('enc:v1:')) return raw
+  if (!canEncryptStore()) return ''
+  try {
+    return safeStorage.decryptString(Buffer.from(raw.slice('enc:v1:'.length), 'base64'))
+  } catch {
+    return ''
+  }
+}
+
 export function readMcpServers(): McpServerConfig[] {
   const raw = frondPreferencesService.get(MCP_PREF_KEY)
   if (!raw) return []
   try {
-    return sanitizeMcpServers(JSON.parse(raw)).servers
+    const json = decodeMcpStoreValue(raw)
+    return json ? sanitizeMcpServers(JSON.parse(json)).servers : []
   } catch {
     return []
   }
 }
 
 export function writeMcpServers(list: McpServerConfig[]): void {
-  frondPreferencesService.set(MCP_PREF_KEY, JSON.stringify(list))
+  frondPreferencesService.set(MCP_PREF_KEY, encodeMcpStoreValue(JSON.stringify(list)))
 }
 
 /** 上次用户在系统模态里确认过的配置快照（B40 差分确认的对照基准） */
@@ -231,14 +263,15 @@ export function readConfirmedMcpServers(): McpServerConfig[] {
   const raw = frondPreferencesService.get(CONFIRMED_PREF_KEY)
   if (!raw) return []
   try {
-    return sanitizeMcpServers(JSON.parse(raw)).servers
+    const json = decodeMcpStoreValue(raw)
+    return json ? sanitizeMcpServers(JSON.parse(json)).servers : []
   } catch {
     return []
   }
 }
 
 export function writeConfirmedMcpServers(list: McpServerConfig[]): void {
-  frondPreferencesService.set(CONFIRMED_PREF_KEY, JSON.stringify(list))
+  frondPreferencesService.set(CONFIRMED_PREF_KEY, encodeMcpStoreValue(JSON.stringify(list)))
 }
 
 export function toPublic(cfg: McpServerConfig): McpServerPublic {

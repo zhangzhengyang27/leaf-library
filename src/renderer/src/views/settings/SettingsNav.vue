@@ -18,16 +18,27 @@ export interface SettingsNavSection {
   items: SettingsNavItem[]
 }
 
+export interface SettingsNavItemResult {
+  id: string
+  title: string
+  tab: string
+  tabLabel: string
+  anchor?: string
+  keywords: string[]
+}
+
 const props = defineProps<{
   navQuery: string
   recentNav: SettingsNavItem[]
   navSections: SettingsNavSection[]
   activeTab: string
   filteredNav: SettingsNavItem[]
+  itemResults: SettingsNavItemResult[]
 }>()
 const emit = defineEmits<{
   'update:navQuery': [value: string]
   gotoTab: [id: string]
+  gotoItem: [item: SettingsNavItemResult]
 }>()
 const navQueryModel = computed({
   get: () => props.navQuery,
@@ -112,7 +123,32 @@ const navQueryModel = computed({
           <span class="min-w-0 flex-1 truncate">{{ n.label }}</span>
         </NButton>
       </template>
-      <p v-if="filteredNav.length === 0" class="px-2 py-1 text-2xs text-fg-muted">无匹配的页签</p>
+      <template v-if="navQuery.trim() && itemResults.length > 0">
+        <p class="px-2 pb-1 pt-2 text-3xs font-medium uppercase tracking-wide text-fg-muted">
+          设置项 · {{ itemResults.length }}
+        </p>
+        <NButton
+          quaternary
+          v-for="item in itemResults"
+          :key="`item-${item.id}`"
+          class="flex w-full items-start gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
+          :title="`${item.tabLabel} › ${item.title}`"
+          @click="emit('gotoItem', item)"
+        >
+          <AppIcon icon="ic_search" :size="12" class="mt-0.5 shrink-0 text-fg-muted" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-fg-primary">{{ item.title }}</span>
+            <span class="block truncate text-3xs text-fg-muted">{{ item.tabLabel }}</span>
+          </span>
+        </NButton>
+      </template>
+
+      <p
+        v-if="filteredNav.length === 0 && itemResults.length === 0"
+        class="px-2 py-1 text-2xs text-fg-muted"
+      >
+        无匹配的页签
+      </p>
     </nav>
   </aside>
 </template>

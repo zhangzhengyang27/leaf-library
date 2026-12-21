@@ -104,13 +104,15 @@ const {
   activeNav,
   navQuery,
   filteredNav,
+  navItemResults,
   navSections,
   RECENT_TABS_KEY,
   loadRecentTabs,
   recentTabs,
   recentNav,
   gotoTab,
-  gotoAnchor
+  gotoAnchor,
+  gotoSettingItem
 } = useSettingsNavState
 
 if (props.embedded && props.embeddedTab && TAB_COMPONENTS[props.embeddedTab]) {
@@ -466,6 +468,7 @@ const ctx = reactive({
   activeNav,
   navQuery,
   filteredNav,
+  navItemResults,
   navSections,
   RECENT_TABS_KEY,
   loadRecentTabs,
@@ -473,6 +476,7 @@ const ctx = reactive({
   recentNav,
   gotoTab,
   gotoAnchor,
+  gotoSettingItem,
   themeSwatches,
   onSelectTheme,
   dblClickAction,
@@ -770,7 +774,9 @@ const ctx = reactive({
         :nav-sections="navSections"
         :active-tab="activeTab"
         :filtered-nav="filteredNav"
+        :item-results="navItemResults"
         @goto-tab="gotoTab"
+        @goto-item="gotoSettingItem"
       />
 
       <!-- ── 右侧内容 ── -->

@@ -11,7 +11,13 @@ const {
   searchAnalyticsOn,
   toggleSearchAnalytics,
   searchAnalyticsStats,
-  resetSearchAnalytics
+  resetSearchAnalytics,
+  telemetryOptions,
+  telemetryMode,
+  onSelectTelemetry,
+  crashReporting,
+  onToggleCrashReporting,
+  crashCount
 } = toRefs(props.ctx)
 </script>
 
@@ -122,5 +128,60 @@ const {
     >
       清空本地记录
     </NButton>
+  </section>
+
+  <section
+    class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4"
+    data-testid="privacy-diagnostics"
+  >
+    <h3 class="text-xs font-medium text-fg-primary">上报与诊断</h3>
+    <p class="mt-2 text-2xs leading-5 text-fg-tertiary">
+      Leaf 采用本地优先策略：日志与错误分析默认只保存在本机，不上传到任何服务器；
+      崩溃报告默认关闭，开启后也只写本地文件；「远程」模式当前为占位，行为等同本地，不会联网上报。
+    </p>
+    <div class="mt-3 grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
+      <span class="text-xs text-fg-secondary">日志模式</span>
+      <div
+        class="flex flex-wrap items-center gap-x-6 gap-y-2"
+        role="radiogroup"
+        aria-label="日志模式"
+      >
+        <NButton
+          v-for="opt in telemetryOptions"
+          :key="opt.id"
+          role="radio"
+          :aria-checked="telemetryMode === opt.id"
+          class="flex items-center gap-1.5 text-xs text-fg-primary"
+          :title="opt.description"
+          @click="onSelectTelemetry(opt.id)"
+        >
+          <span
+            class="flex size-3.5 items-center justify-center rounded-full border"
+            :class="telemetryMode === opt.id ? 'border-brand-500' : 'border-line-strong'"
+          >
+            <span
+              class="size-1.5 rounded-full"
+              :class="telemetryMode === opt.id ? 'bg-brand-500' : ''"
+            />
+          </span>
+          {{ opt.label }}
+        </NButton>
+      </div>
+    </div>
+    <div class="mt-1 flex items-start justify-between gap-4 border-t border-line-subtle py-2">
+      <div class="min-w-0">
+        <span class="text-xs text-fg-secondary">本地崩溃报告（默认关闭）</span>
+        <p class="mt-0.5 text-2xs leading-5 text-fg-tertiary">
+          开启后主进程崩溃只写本地 JSON（错误栈 + 最近 100 条脱敏日志，保留 10
+          份），不上传；当前已生成 {{ crashCount }} 份，可在「开发者选项」中打开目录或随诊断包提供。
+        </p>
+      </div>
+      <NSwitch
+        size="small"
+        :value="crashReporting"
+        aria-label="本地崩溃报告"
+        @update:value="onToggleCrashReporting"
+      />
+    </div>
   </section>
 </template>

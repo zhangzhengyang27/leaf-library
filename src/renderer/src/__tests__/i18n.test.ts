@@ -44,6 +44,21 @@ describe('L-11 · i18n 框架', () => {
     expect(formatSelected(2)).toBe('已选 2 项')
   })
 
+  it('缺失 key 时回退简体中文（fallbackLocale）', () => {
+    expect(i18n.global.fallbackLocale.value).toBe('zh-CN')
+    const prev = messages.en
+    try {
+      // 模拟英文翻译尚未补齐某个 key
+      i18n.global.setLocaleMessage('en', {
+        routes: { photos: 'Library' }
+      } as unknown as typeof messages.en)
+      setLocale('en')
+      expect(i18n.global.t('routes.snippets')).toBe('代码片段')
+    } finally {
+      i18n.global.setLocaleMessage('en', prev)
+    }
+  })
+
   it('日期/数字按 locale 格式化（不手拼 YYYY-MM-DD）', () => {
     setLocale('en')
     expect(formatDate(new Date(2026, 0, 2))).toContain('2026')

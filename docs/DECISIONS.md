@@ -876,3 +876,20 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 **风险与约束**：SDK 关闭 `noImplicitAny`（`react-reconciler` 0.34 无类型声明）；`react` / `react-reconciler` 只作为包 devDependencies 安装，不进入主应用生产依赖/第三方许可清单；若未来要发布 npm 包，需改用 workspace 协议与正式版本号；CLI `pack` 依赖系统 `zip`（macOS/Linux）或 PowerShell（Windows）。
 
 **影响面**：`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`package.json`、`vitest.config.mts`、`vitest.global-setup.ts`、`eslint.config.mjs`、`scripts/build-plugin-packages.mjs`、`src/renderer/src/views/tools/devScripts.ts`、`docs/PLUGIN_DEVELOPMENT.md`、`docs/TOOLS.md`、`packages/frond-plugin-cli/**`、`packages/frond-plugin-sdk/**`、`packages/frond-raycast-api/**`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-039 · 设置页信息架构收口：MCP 服务端/客户端分区、上报开关归入隐私与数据、设置项搜索索引
+
+**日期**：2026-12-21
+
+**决策**：把 Frond 合并后的设置入口按「用户意图」而不是「来源模块」重新收口：
+
+- **MCP 工具页双分区**：`SettingsMcpTab.vue` 新增「本地 MCP 服务端（Leaf）」分区（`SettingsMcpLocalSection.vue`），复用 `ClipServer` / `api.photos.clipServer` 的状态、主 Token、最小权限 Token 与鉴权审计；下方保留「外部 MCP 客户端（连接工具服务器）」（`api.frond.mcp` 的 stdio/HTTP 服务器与工具策略）。`SettingsClipTab.vue` 仅保留浏览器扩展需要的服务地址/主 Token，并提示前往 MCP 页管理令牌，不再重复渲染令牌与审计控件。
+- **上报与诊断归入隐私与数据**：`useSettingsNav.ts` 将 `privacy` 页签更名为「隐私与数据」（id 不变，深链兼容）并扩充关键词；日志模式与本地崩溃报告开关从开发者选项页移到 `SettingsPrivacyTab.vue` 的「上报与诊断」分区（默认本地/关闭、不联网上报）；`SettingsDeveloperTab.vue` 保留日志预览导出、诊断包与崩溃包目录入口，并提供跳转按钮，避免两处重复开关。
+- **设置项级搜索**：新增 `settingsItemIndex.ts`（纯数据 + `searchSettingsItems`），`useSettingsNav` 在左侧搜索框同时返回页签 `filteredNav` 与具体设置项 `navItemResults`；`SettingsNav.vue` 显示「设置项」分组，点击经 `gotoSettingItem` 跳到对应页签，带锚点的项（如 `settings-backup`）滚动定位。
+- **i18n 边界**：现有界面以简体中文为完整语言，本次补充 `fallbackLocale` 回退单测；Frond 页面全量文案迁入 `i18n.ts` 的剩余工作登记在 `docs/BACKLOG.md`，不阻塞功能合并。
+
+**理由**：合并后同一能力常有两套入口（剪藏页与 MCP 页都管 Token、开发者选项与隐私页都可能放上报开关），用户不知道去哪找；按「连接外部工具」「隐私与上报」收口后职责清晰，同时保持旧页签 id 与深链不变，避免破坏既有用户路径和测试。
+
+**风险与约束**：页签名称变化可能影响外部文档/截图（已同步 `MCP接入.md`、`FAQ.md`、`用户手册.md`）；`settingsCtx` 仍为宽松 `Record<string, any>`，后续可逐步类型化。
+
+**影响面**：`src/renderer/src/views/settings/{SettingsMcpTab,SettingsMcpLocalSection,SettingsClipTab,SettingsPrivacyTab,SettingsDeveloperTab,SettingsNav,settingsItemIndex,useSettingsNav}.ts/vue`、`src/renderer/src/views/SettingsView.vue`、`src/renderer/src/__tests__/i18n.test.ts`、`src/renderer/src/views/settings/__tests__/settingsItemIndex.test.ts`、`e2e/frond-merge.spec.mjs`、`README.md`、`docs/{COMPONENTS,DECISIONS,BACKLOG,FAQ,用户手册,MCP接入}.md`、`CHANGELOG.md`。
