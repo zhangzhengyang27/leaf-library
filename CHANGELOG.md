@@ -7,6 +7,11 @@
 
 ### 新增
 
+- **插件开发 CLI / React SDK / Raycast 兼容层迁入仓库**：
+  - 新增 pnpm workspace 子包 `packages/frond-plugin-cli`（零依赖 CLI：`pnpm plugin init / pack / publish`，校验逻辑 `lib/pluginRelease.mjs` 与主进程 `PluginMarketService` 同口径；Windows 打包对路径做 PowerShell 单引号转义并兼容含撇号/空格目录）、`packages/frond-plugin-sdk`（`react-reconciler` 序列化 React 视图树，导出 `start / render / List / Detail / ActionPanel / Form / useNavigation` 与平台 API）与 `packages/frond-raycast-api`（`@raycast/api` 组件形态适配层），沿用原包名与 `window.launcherApi` / `frondPluginHooks` 运行时契约，既有插件模板与内置插件不受影响。
+  - 根脚本新增 `pnpm build:packages`（依次编译 SDK → Raycast 到各自 `dist/`），并接入 `pnpm typecheck` / `pnpm build`；Vitest 全局 setup 每次测试前重建两包 `dist/` 并收录三包 51 条单测（CLI 8、SDK 30、Raycast 13），保证全新检出无需手工预构建即可 `pnpm test`。
+  - CLI 生成页面与提示文案对齐 Leaf（插件中心 → 启动器插件 → 导入目录… / 重载开发插件），迁入并重写插件开发文档 `docs/PLUGIN_DEVELOPMENT.md`（运行模型、API 分组、Raycast 兼容性契约）；`pnpm lint` / `pnpm lint:css` / `pnpm typecheck` / `pnpm test`（1714 passed）/ `pnpm build` / `pnpm test:e2e:smoke`（8 passed）/ `pnpm licenses:check` 全绿，CLI `init → pack → publish` 实跑冒烟通过。
+
 - **AI 主窗口对话与 Agent 工具审批（Phase 4 AI 统一）**：主窗口新增 `/ai`「AI 对话」页（TitleBar 效率模块菜单与命令面板可直达），完全复用 Leaf 现有文本 Provider 配置（DeepSeek / OpenAI / Ollama / LM Studio、Key、预算与「仅本地处理」开关）：
   - **多轮对话**：流式输出（SSE，自动兼容非流式 JSON 响应）、会话侧栏与本地历史（最多 50 条，持久化在应用域偏好）、重命名/删除/清空、停止生成（已输出内容保留且不报错）、未配置时引导跳转「设置 › AI」。
   - **上下文动作**：总结 / 翻译 / 润色 / 解释 / 提取待办五个快捷动作；上下文可选无、剪贴板文本、最近一条笔记、前台窗口（Screen Awareness 第一层，仅 macOS，其它平台明确提示不支持）。

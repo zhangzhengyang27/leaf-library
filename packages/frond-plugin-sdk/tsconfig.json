@@ -1,0 +1,19 @@
+{
+  // type=module、main=./dist/index.js、types=./dist/index.d.ts
+  // → 必须 declaration:true + outDir:dist；构建命令为 `tsc -p tsconfig.json`。
+  // noImplicitAny 关闭：react-reconciler 0.34 不自带类型声明，且未引入
+  // @types/react-reconciler；其余 strict 检查保持开启。
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true,
+    "declaration": true,
+    "outDir": "dist",
+    "moduleDetection": "force"
+  },
+  "include": ["src"]
+}

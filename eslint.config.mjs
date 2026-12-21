@@ -49,6 +49,13 @@ export default defineConfig(
     }
   },
   {
+    // CLI 是零依赖纯 JS（.mjs），没有 TS 类型注解可写返回类型，关闭该规则。
+    files: ['packages/frond-plugin-cli/**/*.mjs'],
+    rules: {
+      '@typescript-eslint/explicit-function-return-type': 'off'
+    }
+  },
+  {
     files: ['**/*.{ts,mts,tsx,vue}'],
     rules: {
       'vue/require-default-prop': 'off',

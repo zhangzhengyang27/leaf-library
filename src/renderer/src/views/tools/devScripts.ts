@@ -166,6 +166,11 @@ export const DEV_SCRIPT_GROUPS: DevScriptGroup[] = [
         name: 'compare-builds',
         command: 'node scripts/compare-builds.mjs',
         description: '比较两次构建产物差异'
+      },
+      {
+        name: 'build-plugin-packages',
+        command: 'node scripts/build-plugin-packages.mjs',
+        description: '构建插件 SDK 与 Raycast 兼容层（packages/* → dist）'
       }
     ]
   },

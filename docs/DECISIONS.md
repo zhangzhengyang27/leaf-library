@@ -858,3 +858,21 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 **风险与约束**：流式响应依赖 Provider 的 OpenAI 兼容 `/chat/completions` 协议（Ollama / LM Studio / OpenAI / DeepSeek 均支持；不支持工具调用的本地小模型在 Agent 模式下可能只回复文本而不发起工具调用）；Agent 任务进度仅保存在当前页面内存，未写入会话历史；非 macOS 前台窗口上下文不可用；审批期间关闭窗口或退出会按停止/拒绝处理。
 
 **影响面**：`src/shared/frond/aiChat.ts`、`src/main/frond/services/ai/{client,tools}.ts`、`src/main/frond/services/{AiChatService,AiAgentService}.ts`、`src/main/frond/utils/screenAwareness.ts`、`src/main/frond/ipc/{aiChat,index}.ts`、`src/preload/{index.ts,api/frond.d.ts}`、`src/renderer/src/views/frond/AiChatPage.vue`、`src/renderer/src/router/index.ts`、`src/renderer/src/components/shell/{TitleBar,LibraryCommandPalette}.vue`、新增单测与 `scripts/_probes/frond-ai-chat-probe.mjs`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-038 · 插件开发 CLI / React SDK / Raycast 兼容层以 pnpm workspace 子包迁入本仓
+
+**日期**：2026-12-21
+
+**决策**：按用户确认选择「迁移并接入仓库」，把 Frond 的三个组件开发包原样迁入 `packages/`，保留原包名、协议与运行时契约，作为仓库内 workspace 子包维护而不是合并进 Electron 应用源码：
+
+- **包边界**：`packages/frond-plugin-cli`（零依赖作者 CLI，`pnpm plugin` 根别名）、`packages/frond-plugin-sdk`（`react-reconciler` 序列化 React 视图树）、`packages/frond-raycast-api`（`@raycast/api` 形状适配层）。宿主运行时仍由 `src/main/frond/services/Plugin*`、`src/main/frond/windows/PluginWindowManager.ts` 与 `src/preload/plugin.ts` 提供，本次不改协议。
+- **Workspace 接入**：新增 `pnpm-workspace.yaml`（仅 `packages/*`），`pnpm install` 为 SDK/Raycast 安装 devDependencies 并链接 `frond-plugin-sdk`；根生产依赖不变，许可证清单不受影响。`scripts/build-plugin-packages.mjs` 用根 TypeScript 编译 SDK → Raycast，被 `pnpm build:packages`、`pnpm typecheck` 与 Vitest 全局 setup 共用；`dist/` 保持 gitignored。
+- **CLI 同源校验内置**：把 Frond `scripts/lib/makePluginRelease.mjs` 复制为 `packages/frond-plugin-cli/lib/pluginRelease.mjs`，使 CLI 脱离仓库根脚本独立运行且与主进程 `PluginMarketService` 条目录入规则同口径；Windows zip 命令对路径做 PowerShell 单引号转义，脚手架提示/页面文案改为 Leaf 插件中心导入目录与「重载开发插件」。
+- **Raycast 契约文档化**：新增 `docs/PLUGIN_DEVELOPMENT.md`，兼容性契约表与 `packages/frond-raycast-api` 的 `notSupported()` 双向钉住（测试同步引用）。
+- **ESLint 例外**：仅对 `packages/frond-plugin-cli/**/*.mjs` 关闭 `@typescript-eslint/explicit-function-return-type`，因为纯 JS CLI 无类型注解语法。
+
+**理由**：插件模板、内置插件与外部作者资产依赖 `frond-plugin-sdk` / `frond-raycast-api` 包名与 `window.launcherApi` 协议；保留独立包可继续用标准 React 工具链编译、测试与分享，不与主应用 Vue/Electron 构建链纠缠。workspace 链接让三包单测纳入根 `pnpm test`，globalSetup 自动构建 dist 消除「新 clone 缺产物」的坑。
+
+**风险与约束**：SDK 关闭 `noImplicitAny`（`react-reconciler` 0.34 无类型声明）；`react` / `react-reconciler` 只作为包 devDependencies 安装，不进入主应用生产依赖/第三方许可清单；若未来要发布 npm 包，需改用 workspace 协议与正式版本号；CLI `pack` 依赖系统 `zip`（macOS/Linux）或 PowerShell（Windows）。
+
+**影响面**：`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`package.json`、`vitest.config.mts`、`vitest.global-setup.ts`、`eslint.config.mjs`、`scripts/build-plugin-packages.mjs`、`src/renderer/src/views/tools/devScripts.ts`、`docs/PLUGIN_DEVELOPMENT.md`、`docs/TOOLS.md`、`packages/frond-plugin-cli/**`、`packages/frond-plugin-sdk/**`、`packages/frond-raycast-api/**`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。

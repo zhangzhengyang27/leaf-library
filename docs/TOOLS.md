@@ -148,6 +148,7 @@
 | `generate-release-notes.mjs`       | `pnpm notes` / `node scripts/generate-release-notes.mjs --write`                        | 从上一个 `v*` tag 到 HEAD 的提交生成 CHANGELOG 草稿，需发布前润色                     |
 | `write-release-checksums.mjs`      | `node scripts/write-release-checksums.mjs --dir dist --out dist/SHA256SUMS-win-x64.txt` | 为发布安装包生成 SHA256SUMS（不含 blockmap/更新元数据）                               |
 | `compare-builds.mjs`               | `node scripts/compare-builds.mjs out-a out-b`                                           | 比较两次构建产物 SHA256，用于可复现构建验证                                           |
+| `build-plugin-packages.mjs`        | `pnpm build:packages`                                                                   | 构建 `packages/frond-plugin-sdk` → `packages/frond-raycast-api` 的 `dist`（单测前自动执行） |
 
 ### 4. 环境与诊断
 
