@@ -132,6 +132,7 @@ const inTagManager = computed(() => String(route.name || '') === 'tags')
 const inTools = computed(() => String(route.name || '') === 'tools')
 // Frond 效率模块常驻入口（代码片段 / 番茄钟 / 笔记 / 提醒）
 const FROND_ROUTE_LABELS: Record<string, string> = {
+  ai: 'AI 对话',
   snippets: '代码片段',
   pomodoro: '番茄钟',
   notes: '笔记',
@@ -141,6 +142,7 @@ const FROND_ROUTE_LABELS: Record<string, string> = {
 const frondPageTitle = computed(() => FROND_ROUTE_LABELS[String(route.name || '')] ?? '')
 const frondMenuOpen = ref(false)
 const frondMenuOptions = [
+  { label: 'AI 对话', key: '/ai' },
   { label: '代码片段', key: '/snippets' },
   { label: '番茄钟', key: '/pomodoro' },
   { label: '笔记', key: '/notes' },

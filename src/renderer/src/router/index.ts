@@ -109,6 +109,11 @@ const router = createRouter({
       component: () => import('../views/frond/PomodoroPage.vue')
     },
     {
+      path: '/ai',
+      name: 'ai',
+      component: () => import('../views/frond/AiChatPage.vue')
+    },
+    {
       path: '/notes',
       name: 'notes',
       component: () => import('../views/frond/NotesPage.vue')

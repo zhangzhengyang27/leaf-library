@@ -252,6 +252,12 @@ const commands = computed<Cmd[]>(() => {
       run: () => router.push('/notes')
     },
     {
+      id: 'go-ai',
+      title: '打开：AI 对话',
+      hint: '效率模块',
+      run: () => router.push('/ai')
+    },
+    {
       id: 'go-reminders',
       title: '打开：提醒',
       hint: '效率模块',

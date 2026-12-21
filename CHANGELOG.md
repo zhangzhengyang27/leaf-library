@@ -7,6 +7,13 @@
 
 ### 新增
 
+- **AI 主窗口对话与 Agent 工具审批（Phase 4 AI 统一）**：主窗口新增 `/ai`「AI 对话」页（TitleBar 效率模块菜单与命令面板可直达），完全复用 Leaf 现有文本 Provider 配置（DeepSeek / OpenAI / Ollama / LM Studio、Key、预算与「仅本地处理」开关）：
+  - **多轮对话**：流式输出（SSE，自动兼容非流式 JSON 响应）、会话侧栏与本地历史（最多 50 条，持久化在应用域偏好）、重命名/删除/清空、停止生成（已输出内容保留且不报错）、未配置时引导跳转「设置 › AI」。
+  - **上下文动作**：总结 / 翻译 / 润色 / 解释 / 提取待办五个快捷动作；上下文可选无、剪贴板文本、最近一条笔记、前台窗口（Screen Awareness 第一层，仅 macOS，其它平台明确提示不支持）。
+  - **Agent 模式**：`/ai` 页内切换「Agent」，最多 8 轮推理 / 12 次工具调用；内置 7 个本地工具——只读 `get_current_time`、`search_snippets`、`list_notes`、`list_reminders` 自动执行；`create_note`、`create_reminder`、`read_clipboard` 逐次弹出审批卡（允许一次 / 拒绝，2 分钟超时视为拒绝），被拒绝不产生任何写入。
+  - **接口与安全**：新增独立 IPC 命名空间 `frond:aiChat:*` 及事件 `frond:aiChat:stream` / `frond:aiChat:agent`，不覆盖既有 `ai:*` 与 `frond:ai:ask`；模型提示与工具返回隔离，工具参数经清洗后再执行。
+  - **验证**：新增单测 21 例（共享纯函数、SSE 解析/非流式兜底/中止/错误、screenAwareness 解析与授权分类）；真机探针 `scripts/_probes/frond-ai-chat-probe.mjs` 用本地假 SSE 服务走通流式回复、重载后会话持久化、停止生成（服务端观察连接中止且无错误弹窗）、笔记上下文 + 总结动作、Agent 只读工具自动执行 + 写工具审批允许/拒绝全链路，截图 `ai-chat-empty.png`、`ai-chat-light.png`、`ai-agent-approval.png`、`ai-agent-done.png`。
+
 - **系统工具内联页（三平台）**：`Alt+Space` 启动器新增五个可用内联页——
   - **浏览器标签页**：macOS 通过 AppleScript 读取 Chrome / Safari 并切换；Windows / Linux 通过 Chromium 远程调试端口（CDP，自动发现 `DevToolsActivePort` 并回退探测 `9222/9223`）列出标签并激活。未开启远程调试时给出明确的 `--remote-debugging-port=9222` 启动提示。
   - **窗口切换**：Windows 枚举可见顶层窗口（过滤 cloaked / 空标题）并激活；macOS 通过 System Events 枚举并 `AXRaise`；Linux 使用 `wmctrl`（未安装时给出安装提示）。支持同进程重复窗口按 occurrence 精确激活。

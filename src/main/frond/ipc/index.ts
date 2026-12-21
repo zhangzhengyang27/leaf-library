@@ -13,6 +13,7 @@ import { registerFrondPluginIpcHandlers } from './plugins'
 import { registerFrondShotIpcHandlers } from './shots'
 import { registerFrondDictionaryAndHistoryIpcHandlers } from './dictionary'
 import { registerFrondAiAndOcrIpcHandlers } from './ai'
+import { registerFrondAiChatIpcHandlers } from './aiChat'
 import { registerFrondSystemToolsIpcHandlers } from './systemTools'
 import { registerFrondApplicationsIpcHandlers } from './applications'
 import { registerFrondSystemCommandsIpcHandlers } from './systemCommands'
@@ -31,6 +32,7 @@ export function registerFrondIpcHandlers(): void {
   registerFrondShotIpcHandlers()
   registerFrondDictionaryAndHistoryIpcHandlers()
   registerFrondAiAndOcrIpcHandlers()
+  registerFrondAiChatIpcHandlers()
   registerFrondSystemToolsIpcHandlers()
   registerFrondApplicationsIpcHandlers()
   registerFrondSystemCommandsIpcHandlers()

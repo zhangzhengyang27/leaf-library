@@ -997,6 +997,32 @@ const api: API = {
     status: () => ipcRenderer.invoke('frond:ai:status'),
     ask: (prompt, system) => ipcRenderer.invoke('frond:ai:ask', prompt, system)
   },
+  aiChat: {
+    status: () => ipcRenderer.invoke('frond:aiChat:status'),
+    listSessions: () => ipcRenderer.invoke('frond:aiChat:listSessions'),
+    getSession: (id) => ipcRenderer.invoke('frond:aiChat:getSession', id),
+    createSession: (title) => ipcRenderer.invoke('frond:aiChat:createSession', title),
+    renameSession: (id, title) => ipcRenderer.invoke('frond:aiChat:renameSession', id, title),
+    deleteSession: (id) => ipcRenderer.invoke('frond:aiChat:deleteSession', id),
+    clearSessions: () => ipcRenderer.invoke('frond:aiChat:clearSessions'),
+    send: (req) => ipcRenderer.invoke('frond:aiChat:send', req),
+    stop: (sessionId) => ipcRenderer.invoke('frond:aiChat:stop', sessionId),
+    collectContext: (kind, text) => ipcRenderer.invoke('frond:aiChat:collectContext', kind, text),
+    agentTools: () => ipcRenderer.invoke('frond:aiChat:agentTools'),
+    agentStart: (req) => ipcRenderer.invoke('frond:aiChat:agentStart', req),
+    agentApprove: (req) => ipcRenderer.invoke('frond:aiChat:agentApprove', req),
+    agentStop: (taskId) => ipcRenderer.invoke('frond:aiChat:agentStop', taskId),
+    onStream: (cb) => {
+      const listener = (_e, chunk) => cb(chunk)
+      ipcRenderer.on('frond:aiChat:stream', listener)
+      return () => ipcRenderer.removeListener('frond:aiChat:stream', listener)
+    },
+    onAgentEvent: (cb) => {
+      const listener = (_e, event) => cb(event)
+      ipcRenderer.on('frond:aiChat:agent', listener)
+      return () => ipcRenderer.removeListener('frond:aiChat:agent', listener)
+    }
+  },
   dictionary: {
     query: (word) => ipcRenderer.invoke('frond:dictionary:query', word),
     open: (word) => ipcRenderer.invoke('frond:dictionary:open', word)

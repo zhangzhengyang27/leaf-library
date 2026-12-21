@@ -840,3 +840,21 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 **风险与约束**：原生依赖升级需跟随 N-API/Electron 主版本回归；macOS 需辅助功能授权，未授权时监听静默降级；Windows/Linux 的 Hyper Key 明确标注不支持，避免误导用户。
 
 **影响面**：`package.json` / `pnpm-lock.yaml`、`electron-builder.yml`、`src/main/frond/modules/{globalKeys,keycodes,expansionBuffer,expansionTemplate,textExpansion,hyperKey}.ts`、`src/main/frond/utils/{inputBox,pasteKeystroke}.ts`、`src/main/frond/ipc/{expansion,broadcast,index}.ts`、`src/main/index.ts`、`src/preload/index.ts`、`src/preload/api/frond.d.ts`、`src/shared/frond/wire/expansion.ts`、`src/renderer/src/views/settings/{SettingsExpansionPanel,SettingsFrondTab}.vue`、新增单测与探针、`docs/第三方依赖许可证.md`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-037 · AI 对话主入口采用主窗口 `/ai` 页，复用 Leaf Provider 并以独立 `frond:aiChat:*` 通道承载 Agent 审批
+
+**日期**：2026-12-21
+
+**决策**：按用户确认的方案，Phase 4 AI 剩余能力落在主窗口新增 `/ai`「AI 对话」页（启动器保留现有单轮 `frond:ai:ask` 快速问答，不改造为多轮）：
+
+- **单一 Provider 配置源**：流式传输层 `src/main/frond/services/ai/client.ts` 直接调用 Leaf 既有 `deepseekConfig`（`getTextProviderConfig/localChatEndpoint/readStoredKey`）、`AiProviderRegistry` 与 `AiUsageService`（仅本地开关、预算、用量记账），不复制 Frond 的 `ai.config` / SecretStore 或第二套设置页；叶子素材 AI（打标/视觉/向量）设置保持不变。
+- **独立 IPC 命名空间**：新能力使用 `frond:aiChat:*` invoke 通道与 `frond:aiChat:stream` / `frond:aiChat:agent` 推送事件，避免与 Leaf 既有素材 AI 的 `ai:*` 通道冲突；对外只经 preload 暴露 `api.frond.aiChat`。
+- **会话与流式**：会话以本地 JSON 存应用域偏好 `frond.aiChat.sessions`（上限 50 条），不进入素材库 `library.db`；OpenAI 兼容 SSE 为主、非流式 JSON 兜底；用户停止生成按正常结束处理并保留已输出部分。
+- **Agent 审批**：最多 8 轮推理 / 12 次工具调用；只读工具自动执行，写操作（`create_note`/`create_reminder`）与读取剪贴板必须逐次经 `awaiting_approval` 审批（允许一次/拒绝，2 分钟超时视为拒绝），拒绝不执行；工具返回作为不可信数据回填，参数经清洗与长度截断。
+- **Screen Awareness**：第一层只读前台应用名 + 窗口标题，仅 macOS（System Events / 辅助功能授权）实现，其它平台返回明确 `unsupported`，不静默伪造上下文。
+
+**理由**：用户明确选择主窗口 `/ai` 页而非升级启动器内联页；复用现有 Provider 配置可保证同一套端点/模型/Key/预算在素材 AI、单轮启动器问答与 `/ai` 多轮对话/Agent 中一致生效，避免两套配置互相漂移；Agent 逐次审批与独立命名空间把自动化写入风险限制在显式确认范围内，且不破坏已有 IPC 契约。
+
+**风险与约束**：流式响应依赖 Provider 的 OpenAI 兼容 `/chat/completions` 协议（Ollama / LM Studio / OpenAI / DeepSeek 均支持；不支持工具调用的本地小模型在 Agent 模式下可能只回复文本而不发起工具调用）；Agent 任务进度仅保存在当前页面内存，未写入会话历史；非 macOS 前台窗口上下文不可用；审批期间关闭窗口或退出会按停止/拒绝处理。
+
+**影响面**：`src/shared/frond/aiChat.ts`、`src/main/frond/services/ai/{client,tools}.ts`、`src/main/frond/services/{AiChatService,AiAgentService}.ts`、`src/main/frond/utils/screenAwareness.ts`、`src/main/frond/ipc/{aiChat,index}.ts`、`src/preload/{index.ts,api/frond.d.ts}`、`src/renderer/src/views/frond/AiChatPage.vue`、`src/renderer/src/router/index.ts`、`src/renderer/src/components/shell/{TitleBar,LibraryCommandPalette}.vue`、新增单测与 `scripts/_probes/frond-ai-chat-probe.mjs`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。

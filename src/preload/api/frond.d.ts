@@ -1,6 +1,16 @@
 import type { AiAskResult, AiServiceStatus, ShotOcrBackfillResult } from '@shared/frond/wire/ai'
 import type { DictionaryDefinition } from '@shared/frond/wire/dictionary'
 import type {
+  AiAgentEvent,
+  AiAgentStartRequest,
+  AiChatActionDef,
+  AiChatSession,
+  AiContextKind,
+  AiContextSnapshot,
+  AiStreamChunk,
+  AiToolInfo
+} from '@shared/frond/aiChat'
+import type {
   CalendarEventInput,
   CalendarNextResult,
   CalendarProvider,
@@ -455,6 +465,42 @@ export interface FrondAPI {
     ai: {
       status: () => Promise<AiServiceStatus>
       ask: (prompt: string, system?: string) => Promise<AiAskResult>
+    }
+    aiChat: {
+      status: () => Promise<{
+        configured: boolean
+        provider?: string
+        model?: string
+        local?: boolean
+        error?: string
+        tools: number
+        actions: AiChatActionDef[]
+      }>
+      listSessions: () => Promise<AiChatSession[]>
+      getSession: (id: string) => Promise<AiChatSession | null>
+      createSession: (title?: string) => Promise<AiChatSession>
+      renameSession: (id: string, title: string) => Promise<AiChatSession | null>
+      deleteSession: (id: string) => Promise<boolean>
+      clearSessions: () => Promise<boolean>
+      send: (req: {
+        sessionId?: string
+        message: string
+        actionId?: string
+        contextKind?: AiContextKind
+        contextText?: string
+      }) => Promise<{ ok: boolean; session: AiChatSession; error?: string }>
+      stop: (sessionId: string) => Promise<boolean>
+      collectContext: (kind: AiContextKind, text?: string) => Promise<AiContextSnapshot>
+      agentTools: () => Promise<AiToolInfo[]>
+      agentStart: (req: AiAgentStartRequest) => Promise<{ ok: boolean; error?: string }>
+      agentApprove: (req: {
+        taskId: string
+        callId: string
+        decision: 'once' | 'reject'
+      }) => Promise<boolean>
+      agentStop: (taskId: string) => Promise<boolean>
+      onStream: (cb: (chunk: AiStreamChunk) => void) => () => void
+      onAgentEvent: (cb: (event: AiAgentEvent) => void) => () => void
     }
     dictionary: {
       query: (word: string) => Promise<DictionaryDefinition[]>
