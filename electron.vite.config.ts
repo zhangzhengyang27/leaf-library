@@ -13,6 +13,18 @@ export default defineConfig({
     // 依据：事故前的构建产物（build-snapshot-2026-09-21T2122/out/main/index.js）里
     // 是 p-queue 的 v9 类源码内联、0 次 require，说明原件就是把内走的。
     plugins: [externalizeDepsPlugin({ exclude: ['p-queue'] })],
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          'file-index-worker': resolve('src/main/frond/workers/fileIndexWorker.ts')
+        },
+        output: {
+          entryFileNames: '[name].js',
+          chunkFileNames: 'chunks/[name]-[hash].js'
+        }
+      }
+    },
     resolve: {
       alias: {
         '@main': resolve('src/main'),

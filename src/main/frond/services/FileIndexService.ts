@@ -1,216 +1,210 @@
 /**
- * Frond · 本地文件索引（轻量持久化实现）
+ * Frond · 本地文件索引（主进程客户端）
  *
- * 按目录递归收集文件名与路径，跳过 node_modules/.git 等噪音目录与符号链接，限制深度与总数；
- * 索引落盘到 <userData>/frond-file-index.json，查询走「文件名包含 > 路径包含 > 子序列」打分。
- * 后续 Phase 3 如需十万级目录可替换为 utilityProcess + SQLite FTS5，对外接口保持不变。
+ * 索引扫描与 SQLite FTS5 全部在 file-index-worker utilityProcess 中运行，主进程只负责 RPC 代理；
+ * worker 崩溃时按指数退避重启（最多 5 次），超限进入降级态（status 返回空索引、search 返回空数组）。
+ * 对外 IPC 语义保持不变：status / indexRoots / search / hasPath / clear。
  */
-import { existsSync, readdirSync, renameSync, writeFileSync, mkdirSync } from 'fs'
-import { readFileSync } from 'fs'
-import { dirname, join } from 'path'
-import { app } from 'electron'
+import { join } from 'path'
+import { app, utilityProcess } from 'electron'
+import type { FileIndexHit, FileIndexStatus } from '../../../shared/frond/wire/workspace'
+import { isFileIndexResponse, makeRequest, type FileIndexRequestType } from '../fileIndex/protocol'
 
-export interface FileIndexItem {
-  path: string
-  name: string
-  dir: string
-  ext: string
-  size: number
-  mtimeMs: number
+export interface WorkerLike {
+  postMessage(message: unknown): void
+  on(event: 'message', listener: (message: unknown) => void): unknown
+  on(event: 'exit', listener: (code: number) => void): unknown
+  kill(): void
+  readonly stdout?: NodeJS.ReadableStream | null
+  readonly stderr?: NodeJS.ReadableStream | null
 }
 
-export interface FileIndexHit extends FileIndexItem {
-  score: number
+type SpawnFn = () => WorkerLike
+
+const MAX_RESTARTS = 5
+const BASE_BACKOFF_MS = 1000
+export const RPC_TIMEOUT_MS = 10_000
+/** 全量扫描可能到分钟级，专用长超时防假失败；worker 真崩溃走 exit 立即 reject */
+export const INDEX_RPC_TIMEOUT_MS = 10 * 60_000
+
+const EMPTY_STATUS: FileIndexStatus = {
+  roots: [],
+  indexedCount: 0,
+  updatedAt: 0,
+  indexing: false
 }
 
-export interface FileIndexStatus {
-  roots: string[]
-  indexedCount: number
-  updatedAt: number
-  indexing: boolean
+function workerEntryPath(): string {
+  const base = join(__dirname, 'file-index-worker.js')
+  if (!app.isPackaged) return base
+  return base.replace('app.asar', 'app.asar.unpacked')
 }
 
-interface PersistedIndex {
-  version: 1
-  roots: string[]
-  updatedAt: number
-  items: FileIndexItem[]
+function defaultSpawn(): WorkerLike {
+  const child = utilityProcess.fork(workerEntryPath(), [app.getPath('userData')], {
+    serviceName: 'leaf-file-index-worker',
+    stdio: 'pipe'
+  })
+  return child as unknown as WorkerLike
 }
 
-const IGNORED_DIRS = new Set([
-  'node_modules',
-  '.git',
-  '.svn',
-  '$RECYCLE.BIN',
-  'System Volume Information',
-  'AppData',
-  'Windows',
-  'Program Files',
-  'Program Files (x86)'
-])
-
-const MAX_DEPTH = 5
-const MAX_FILES = 8000
-const MAX_QUERY = 50
-
-function normalizeQuery(q: string): string {
-  return q.trim().toLowerCase().replace(/\\/g, '/')
-}
-
-function isSubsequence(needle: string, haystack: string): boolean {
-  if (!needle) return true
-  let j = 0
-  for (let i = 0; i < haystack.length && j < needle.length; i++) {
-    if (haystack[i] === needle[j]) j++
-  }
-  return j === needle.length
-}
-
-function scoreItem(item: FileIndexItem, q: string): number {
-  const name = item.name.toLowerCase()
-  const lowerPath = item.path.toLowerCase().replace(/\\/g, '/')
-  if (name === q) return 100
-  if (name.startsWith(q)) return 85
-  if (name.includes(q)) return 70
-  if (lowerPath.includes(q)) return 50
-  if (isSubsequence(q, name)) return 30
-  return 0
+interface PendingEntry {
+  resolve: (value: unknown) => void
+  reject: (error: Error) => void
+  timer: ReturnType<typeof setTimeout>
 }
 
 export class FileIndexService {
-  private roots: string[] = []
-  private items: FileIndexItem[] = []
-  private updatedAt = 0
-  private indexing = false
-  private loaded = false
+  private worker: WorkerLike | null = null
+  private pending = new Map<number, PendingEntry>()
+  private seq = 0
+  private restarts = 0
+  private restartTimer: ReturnType<typeof setTimeout> | null = null
+  private degraded = false
 
-  constructor(private readonly indexFile?: string) {}
+  constructor(private readonly spawnFn: SpawnFn = defaultSpawn) {}
 
-  private get filePath(): string {
-    return this.indexFile ?? join(app.getPath('userData'), 'frond-file-index.json')
+  private ensureWorker(): void {
+    if (this.worker || this.restartTimer) return
+    if (this.degraded) {
+      // 允许后续请求重新拉起，恢复文件搜索
+      this.degraded = false
+      this.restarts = 0
+    }
+    this.spawnWorker()
   }
 
-  private ensureLoaded(): void {
-    if (this.loaded) return
-    this.loaded = true
+  private spawnWorker(): void {
+    let worker: WorkerLike
     try {
-      if (!existsSync(this.filePath)) return
-      const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as PersistedIndex
-      if (parsed.version === 1 && Array.isArray(parsed.items)) {
-        this.roots = Array.isArray(parsed.roots) ? parsed.roots : []
-        this.items = parsed.items.filter(
-          (i) => i && typeof i.path === 'string' && typeof i.name === 'string'
-        )
-        this.updatedAt = Number(parsed.updatedAt) || 0
-      }
-    } catch {
-      this.roots = []
-      this.items = []
-      this.updatedAt = 0
-    }
-  }
-
-  private persist(): void {
-    const target = this.filePath
-    mkdirSync(dirname(target), { recursive: true })
-    const tmp = `${target}.tmp`
-    const payload: PersistedIndex = {
-      version: 1,
-      roots: this.roots,
-      updatedAt: this.updatedAt,
-      items: this.items
-    }
-    writeFileSync(tmp, JSON.stringify(payload), 'utf8')
-    renameSync(tmp, target)
-  }
-
-  status(): FileIndexStatus {
-    this.ensureLoaded()
-    return {
-      roots: [...this.roots],
-      indexedCount: this.items.length,
-      updatedAt: this.updatedAt,
-      indexing: this.indexing
-    }
-  }
-
-  /** 重新索引给定目录（自动去重）；返回索引状态。同步实现，单目录上限 8000 项。 */
-  indexRoots(roots: string[]): FileIndexStatus {
-    this.ensureLoaded()
-    if (this.indexing) return this.status()
-    this.indexing = true
-    try {
-      const uniqueRoots = Array.from(new Set(roots.filter((r) => r && existsSync(r))))
-      const collected: FileIndexItem[] = []
-      for (const root of uniqueRoots) {
-        this.walk(root, 0, collected)
-      }
-      this.roots = uniqueRoots
-      this.items = collected.slice(0, MAX_FILES)
-      this.updatedAt = Date.now()
-      this.persist()
-      return this.status()
-    } finally {
-      this.indexing = false
-    }
-  }
-
-  private walk(dir: string, depth: number, out: FileIndexItem[]): void {
-    if (depth > MAX_DEPTH || out.length >= MAX_FILES) return
-    let entries: import('fs').Dirent[]
-    try {
-      entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
+      worker = this.spawnFn()
+    } catch (error) {
+      console.error('[FileIndex] 索引进程启动失败:', (error as Error).message)
+      this.onWorkerExit()
       return
     }
-    for (const entry of entries) {
-      if (out.length >= MAX_FILES) return
-      const name = entry.name
-      if (name.startsWith('.') && name !== '.env') continue
-      const full = join(dir, name)
-      if (entry.isSymbolicLink()) continue
-      if (entry.isDirectory()) {
-        if (IGNORED_DIRS.has(name)) continue
-        this.walk(full, depth + 1, out)
-      } else if (entry.isFile()) {
-        const dot = name.lastIndexOf('.')
-        out.push({
-          path: full,
-          name,
-          dir,
-          ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : '',
-          size: 0,
-          mtimeMs: 0
-        })
+    worker.on('message', (message: unknown) => {
+      if (!isFileIndexResponse(message)) return
+      const entry = this.pending.get(message.id)
+      if (!entry) return
+      this.pending.delete(message.id)
+      clearTimeout(entry.timer)
+      if (message.ok) entry.resolve(message.result)
+      else entry.reject(new Error(message.error ?? 'file-index worker error'))
+    })
+    worker.on('exit', (code: number) => {
+      console.error('[FileIndex] 索引进程退出 code=' + code)
+      if (this.worker === worker) this.worker = null
+      this.onWorkerExit()
+    })
+    worker.stderr?.on?.('data', (chunk: Buffer) =>
+      console.error('[file-index-worker]', String(chunk).trim())
+    )
+    worker.stdout?.on?.('data', (chunk: Buffer) =>
+      console.log('[file-index-worker]', String(chunk).trim())
+    )
+    this.worker = worker
+  }
+
+  private onWorkerExit(): void {
+    for (const [, entry] of this.pending) {
+      clearTimeout(entry.timer)
+      entry.reject(new Error('file-index worker exited'))
+    }
+    this.pending.clear()
+    if (this.restarts >= MAX_RESTARTS) {
+      this.degraded = true
+      console.error('[FileIndex] 索引进程反复退出，已降级为空索引')
+      return
+    }
+    const delay = BASE_BACKOFF_MS * 2 ** this.restarts
+    this.restarts += 1
+    if (this.restartTimer) clearTimeout(this.restartTimer)
+    this.restartTimer = setTimeout(() => {
+      this.restartTimer = null
+      if (!this.degraded) this.spawnWorker()
+    }, delay)
+  }
+
+  private rpc<T>(
+    type: FileIndexRequestType,
+    payload?: unknown,
+    timeoutMs = RPC_TIMEOUT_MS
+  ): Promise<T> {
+    this.ensureWorker()
+    const worker = this.worker
+    if (!worker) return Promise.reject(new Error('file-index worker unavailable'))
+    const id = ++this.seq
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id)
+        reject(new Error(`file-index rpc ${type} timeout`))
+      }, timeoutMs)
+      this.pending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+        timer
+      })
+      try {
+        worker.postMessage(makeRequest(id, type, payload))
+      } catch (error) {
+        clearTimeout(timer)
+        this.pending.delete(id)
+        reject(error instanceof Error ? error : new Error(String(error)))
       }
+    })
+  }
+
+  async status(): Promise<FileIndexStatus> {
+    try {
+      return await this.rpc<FileIndexStatus>('status')
+    } catch (error) {
+      console.error('[FileIndex] status 失败:', (error as Error).message)
+      return { ...EMPTY_STATUS }
     }
   }
 
-  search(query: string, limit = 20): FileIndexHit[] {
-    this.ensureLoaded()
-    const q = normalizeQuery(query)
-    const max = Math.max(1, Math.min(limit, MAX_QUERY))
-    if (!q) return this.items.slice(0, max).map((item) => ({ ...item, score: 0 }))
-    const hits: FileIndexHit[] = []
-    for (const item of this.items) {
-      const score = scoreItem(item, q)
-      if (score > 0) hits.push({ ...item, score })
+  async indexRoots(roots: string[]): Promise<FileIndexStatus> {
+    return this.rpc<FileIndexStatus>('indexRoots', roots, INDEX_RPC_TIMEOUT_MS)
+  }
+
+  async search(query: string, limit = 20): Promise<FileIndexHit[]> {
+    try {
+      return await this.rpc<FileIndexHit[]>('search', { query, limit })
+    } catch (error) {
+      console.error('[FileIndex] search 失败:', (error as Error).message)
+      return []
     }
-    hits.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-    return hits.slice(0, max)
   }
 
-  hasPath(target: string): boolean {
-    this.ensureLoaded()
-    return this.items.some((i) => i.path === target)
+  async hasPath(target: string): Promise<boolean> {
+    try {
+      return await this.rpc<boolean>('hasPath', target)
+    } catch {
+      return false
+    }
   }
 
-  clear(): void {
-    this.ensureLoaded()
-    this.roots = []
-    this.items = []
-    this.updatedAt = Date.now()
-    this.persist()
+  async clear(): Promise<FileIndexStatus> {
+    try {
+      return await this.rpc<FileIndexStatus>('clear')
+    } catch {
+      return { ...EMPTY_STATUS }
+    }
+  }
+
+  dispose(): void {
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer)
+      this.restartTimer = null
+    }
+    for (const [, entry] of this.pending) {
+      clearTimeout(entry.timer)
+      entry.reject(new Error('file-index worker disposed'))
+    }
+    this.pending.clear()
+    this.worker?.kill()
+    this.worker = null
   }
 }
 

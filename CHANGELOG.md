@@ -40,6 +40,12 @@
   - 新增运行时依赖 `codemirror@^5.65.21`（MIT，许可证清单已更新为 243 个生产依赖）。
   - **验证**：新增 `snippetEditorLanguage.test.ts` 3 例（语言别名归一化、CodeMirror 模式/MIME 映射、显示名与富文本判断）；真机探针 `scripts/_probes/frond-snippet-editor-probe.mjs` 通过（弹窗内 2 个 CodeMirror 实例与富文本 textarea 并存、行号与代码不重叠、JS/Python 关键字与字符串高亮、键盘输入 `const answer = 42` 后保存并回读落库），截图 `snippets-codemirror-light.png`、`snippets-codemirror-dark.png`。
 
+- **文件索引升级：utilityProcess 独立进程 + SQLite FTS5 trigram（Phase 3 文件搜索收尾）**：
+  - 索引引擎：新增 `src/main/frond/fileIndex/engine.ts`（SQLite 主表 `files` + FTS5 `files_fts` 外部内容表，`tokenize='trigram'`；扫描跳过 `node_modules/.git/.svn/.hg/AppData/Windows/Program Files` 等噪音目录、隐藏文件与符号链接，深度 12、上限 20 万项）；搜索打分与旧实现一致（名称精确 100 > 前缀 85 > 包含 70 > 路径包含 50 > 子序列 30），trigram 对 `<3` 字符查询与子序列查询自动回退全表扫描兜底。
+  - 独立进程：新增 `src/main/frond/workers/fileIndexWorker.ts`（worker 入口，`argv[2]` 接收 userData）与 `src/main/frond/fileIndex/protocol.ts`（RPC 协议），`electron.vite.config.ts` 主进程多入口构建出 `out/main/file-index-worker.js` + `out/main/chunks/**`；`FileIndexService.ts` 改写为主进程 RPC 客户端（`utilityProcess.fork` 拉起、10s 常规超时 / 10 分钟索引超时、崩溃指数退避重启最多 5 次后降级为空索引，IPC 与 preload 接口保持不变）；`electron-builder.yml` 的 `asarUnpack` 增加 worker 入口、chunks、`better-sqlite3/bindings/file-uri-to-path`。
+  - 存储迁移：索引落盘到 `<userData>/frond-file-index.sqlite`，首次启动自动迁移旧版 `<userData>/frond-file-index.json`（version 1，保留 roots/updatedAt/items）；`LauncherInlinePage.vue` 文件索引提示文案更新为「上限 20 万项，FTS5 索引」。
+  - **验证**：新增单测 `src/main/frond/fileIndex/__tests__/engine.test.ts`（5 例：打分、扫描忽略、FTS 中文/短查询/子序列、持久化与 clear、旧 JSON 迁移）与 `serviceClient.test.ts`（2 例：RPC 代理、退出重启退避）；真机探针 `scripts/_probes/frond-file-index-probe.mjs` 通过（旧 JSON 迁移 → 索引 5 项 → `merge` / `merge.md` / `计划` / `项目计` / `fmp` 命中与越界 reveal 拒绝 → 启动器「文件搜索」内联页显示索引摘要并搜索出两条命中 → clear 清空），截图 `launcher-files-index.png`。
+
 ## 2026-12-20
 
 ### 新增

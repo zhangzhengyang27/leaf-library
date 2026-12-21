@@ -192,7 +192,7 @@ async function load(): Promise<void> {
             {
               id: 'pick-roots',
               title: '选择目录并建立索引',
-              subtitle: '跳过 node_modules / .git 等噪音目录，最多 8000 项',
+              subtitle: '跳过 node_modules / .git 等噪音目录，上限 20 万项，FTS5 索引',
               action: async () => {
                 const roots = await api.files.pickRoots()
                 if (roots.length === 0) return

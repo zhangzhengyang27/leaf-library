@@ -173,17 +173,14 @@ export function registerFrondWorkspaceIpcHandlers(): void {
     const n = typeof limit === 'number' && Number.isFinite(limit) ? Math.floor(limit) : 20
     return fileIndexService.search(q, n)
   })
-  safeHandle('frond:files:clear', () => {
-    fileIndexService.clear()
-    return fileIndexService.status()
-  })
-  safeHandle('frond:files:reveal', (_e, target: unknown) => {
-    if (typeof target !== 'string' || !fileIndexService.hasPath(target)) return false
+  safeHandle('frond:files:clear', () => fileIndexService.clear())
+  safeHandle('frond:files:reveal', async (_e, target: unknown) => {
+    if (typeof target !== 'string' || !(await fileIndexService.hasPath(target))) return false
     shell.showItemInFolder(target)
     return true
   })
   safeHandle('frond:files:open', async (_e, target: unknown) => {
-    if (typeof target !== 'string' || !fileIndexService.hasPath(target)) return false
+    if (typeof target !== 'string' || !(await fileIndexService.hasPath(target))) return false
     const error = await shell.openPath(target)
     return error === ''
   })

@@ -93,6 +93,11 @@ asarUnpack:
   - resources/**
   - node_modules/@ffmpeg-installer/**
   - node_modules/leaf-macos-share/**
+  # D-035 文件索引：file-index-worker 经 utilityProcess.fork 拉起，fork 不支持 asar 内路径；
+  # 入口与其共享 chunk、better-sqlite3（含 prebuilds 原生模块）必须落在 app.asar.unpacked 内
+  - out/main/file-index-worker.js
+  - out/main/chunks/**
+  - node_modules/better-sqlite3/**
 extraResources:
   # 阶段 5.1：内置插件随包分发（PluginService.listBuiltin 扫描 resources/plugins）
   - from: plugins
