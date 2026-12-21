@@ -29,6 +29,11 @@
   - **启动器内联页**：`ClipboardInline.vue` 替换原通用列表——支持搜索文本与 OCR 内容、图片缩略图、统计（总数 / 置顶 / 图片 / OCR 完成）、复制、粘贴、识别文字、二维码、置顶、删除与清空二次确认；设置页「剪贴板历史自动记录」说明同步更新。
   - **验证**：新增单测 `clipboardEnhancements.test.ts`、`qrDecode.test.ts`、`pasteKeystroke.test.ts` 共 10 例；真机探针 `scripts/_probes/frond-clipboard-probe.mjs` 通过（富文本捕获与 Paste-as 回写、720×180 文本图自动 OCR 得到 `HELLO LEAF 2026` 且可搜索、缩略图与图片复制、二维码解码 `https://leaf.example/qr-2026`、非二维码/文本条目拒绝、粘贴直达返回 ok、非法 id 防护、启动器内联页渲染），截图 `launcher-clipboard.png`。
 
+- **番茄钟统计与声景白噪音**：
+  - **专注统计面板**：番茄钟页新增「专注统计」区块——最近 7 天趋势柱状图（每日专注分钟与番茄/任务完成提示）、项目分布进度条（含颜色与番茄数）、7×24 专注热力图（行=星期、列=小时，按真实日期推导星期标签，五档热度色阶与悬停分钟提示，空记录提示）。数据复用现有 `pomodoro.dailyTrend / projectDistribution / focusHeatmap` IPC，不新增后端接口。
+  - **声景白噪音**：番茄钟专注卡新增 WebAudio 实时合成声景——雨声、海浪、森林、咖啡馆、壁炉 5 种场景，支持播放/切换/停止与 0–100 音量滑块；零外部音频资源与版权依赖，离开页面自动停止并释放 AudioContext。
+  - **验证**：新增 `pomodoroStats.test.ts` 3 例（热度归一化、按真实日期推导星期与聚合、汇总峰值）；真机探针 `scripts/_probes/frond-pomodoro-stats-probe.mjs` 通过（造数后 168 个热力格、4 个活跃格上色、趋势柱渲染、项目分布、声景播放/切换/停止状态往返），截图 `pomodoro-stats.png`、`pomodoro-soundscape.png`。
+
 ## 2026-12-20
 
 ### 新增

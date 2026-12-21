@@ -9,20 +9,30 @@ import {
   NModal,
   NProgress,
   NSelect,
+  NSlider,
   NTag
 } from 'naive-ui'
 import FrondPageLayout from '@components/frond/FrondPageLayout.vue'
 import { useToast } from '@composables/useToast'
 import type {
+  DailyTrendPoint,
+  HeatmapCell,
   PersistedTimerState,
   PomodoroProject,
   PomodoroRecord,
   PomodoroSettings,
   PomodoroStatistics,
-  PomodoroTask
+  PomodoroTask,
+  ProjectDistributionPoint
 } from '@shared/frond/wire/pomodoro'
 import type { PomodoroRuntimeCommand, PomodoroRuntimeSnapshot } from '@shared/frond/pomodoroRuntime'
 import { parseShieldListText, type ShieldConfig } from '@shared/frond/focusShield'
+import PomodoroStatsPanel from './components/PomodoroStatsPanel.vue'
+import {
+  SOUNDSCAPES,
+  useSoundscapes,
+  type SoundscapeId
+} from './composables/useSoundscapes'
 
 type ShieldConfigView = ShieldConfig & {
   supported: boolean
@@ -51,6 +61,33 @@ const records = ref<PomodoroRecord[]>([])
 const todayRecords = ref<PomodoroRecord[]>([])
 const stats = ref<PomodoroStatistics | null>(null)
 const projects = ref<PomodoroProject[]>([])
+const heatmapCells = ref<HeatmapCell[]>([])
+const dailyTrend = ref<DailyTrendPoint[]>([])
+const projectDistribution = ref<ProjectDistributionPoint[]>([])
+
+const {
+  current: soundscape,
+  volume: soundVolume,
+  start: startSoundscape,
+  stop: stopSoundscape,
+  setVolume: setSoundscapeVolume
+} = useSoundscapes()
+const soundOptions = SOUNDSCAPES.filter((s) => s.id !== 'none')
+const soundscapeLabel = computed(
+  () => SOUNDSCAPES.find((s) => s.id === soundscape.value)?.label ?? '无'
+)
+
+function toggleSoundscape(id: SoundscapeId): void {
+  try {
+    if (soundscape.value === id) {
+      stopSoundscape()
+      return
+    }
+    startSoundscape(id)
+  } catch (error) {
+    toast.error('无法播放声景白噪音', { description: (error as Error).message })
+  }
+}
 
 const mode = ref<Mode>('work')
 const status = ref<'idle' | 'running' | 'paused'>('idle')
@@ -112,13 +149,23 @@ const weekWorkCount = computed(() => stats.value?.week.work ?? 0)
 
 async function loadAll(): Promise<void> {
   try {
-    const [s, ts, rs, trs, st, ps] = await Promise.all([
+    const rangeEnd = new Date()
+    rangeEnd.setHours(0, 0, 0, 0)
+    rangeEnd.setDate(rangeEnd.getDate() + 1)
+    const rangeStart = new Date(rangeEnd)
+    rangeStart.setDate(rangeStart.getDate() - 7)
+    const [s, ts, rs, trs, st, ps, trend, heat, dist] = await Promise.all([
       window.api.frond.pomodoro.settings(),
       window.api.frond.pomodoro.tasks(),
       window.api.frond.pomodoro.records(),
       window.api.frond.pomodoro.todayRecords(),
       window.api.frond.pomodoro.statistics(),
-      window.api.frond.pomodoro.projects()
+      window.api.frond.pomodoro.projects(),
+      window.api.frond.pomodoro.dailyTrend(7).catch(() => [] as DailyTrendPoint[]),
+      window.api.frond.pomodoro.focusHeatmap(7).catch(() => [] as HeatmapCell[]),
+      window.api.frond.pomodoro
+        .projectDistribution(rangeStart.getTime(), rangeEnd.getTime())
+        .catch(() => [] as ProjectDistributionPoint[])
     ])
     settings.value = s
     tasks.value = ts
@@ -126,6 +173,9 @@ async function loadAll(): Promise<void> {
     todayRecords.value = trs
     stats.value = st
     projects.value = ps
+    dailyTrend.value = trend
+    heatmapCells.value = heat
+    projectDistribution.value = dist
     if (status.value === 'idle') timeLeft.value = totalDuration.value
   } catch (error) {
     toast.error('番茄钟数据加载失败', { description: (error as Error).message })
@@ -624,6 +674,58 @@ onBeforeUnmount(() => {
               <div class="text-2xs text-fg-muted">本周番茄</div>
             </div>
           </div>
+
+          <div class="mt-5 border-t border-line-subtle pt-4">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-medium text-fg-secondary">声景白噪音</div>
+              <div class="text-2xs text-fg-muted">
+                {{ soundscape === 'none' ? '未播放' : `播放中：${soundscapeLabel}` }}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                v-for="s in soundOptions"
+                :key="s.id"
+                type="button"
+                class="rounded-full border px-2.5 py-1 text-2xs font-medium transition-colors"
+                :class="
+                  soundscape === s.id
+                    ? 'border-brand-500 bg-brand-500 text-white'
+                    : 'border-line-subtle text-fg-secondary hover:bg-surface-hover'
+                "
+                :aria-pressed="soundscape === s.id"
+                @click="toggleSoundscape(s.id)"
+              >
+                {{ s.label }}
+              </button>
+              <button
+                v-if="soundscape !== 'none'"
+                type="button"
+                class="rounded-full border border-line-subtle px-2.5 py-1 text-2xs text-fg-secondary hover:bg-surface-hover"
+                @click="stopSoundscape()"
+              >
+                停止
+              </button>
+              <div class="ml-auto flex items-center gap-2">
+                <span class="text-2xs text-fg-muted">音量</span>
+                <NSlider
+                  class="w-24"
+                  :value="soundVolume"
+                  :min="0"
+                  :max="100"
+                  :step="5"
+                  :tooltip="false"
+                  @update:value="(v: number) => setSoundscapeVolume(v)"
+                />
+                <span class="w-7 text-right text-2xs tabular-nums text-fg-muted">
+                  {{ soundVolume }}%
+                </span>
+              </div>
+            </div>
+            <p class="mt-1 text-2xs text-fg-muted">
+              纯 WebAudio 实时合成（雨声 / 海浪 / 森林 / 咖啡馆 / 壁炉），无外部音频资源；离开页面自动停止。
+            </p>
+          </div>
         </section>
 
         <!-- 任务列表 -->
@@ -704,6 +806,13 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </section>
+
+        <!-- 专注统计：最近 7 天趋势 / 项目分布 / 7×24 热力图 -->
+        <PomodoroStatsPanel
+          :trend="dailyTrend"
+          :distribution="projectDistribution"
+          :heatmap="heatmapCells"
+        />
       </div>
     </div>
 
