@@ -34,6 +34,12 @@
   - **声景白噪音**：番茄钟专注卡新增 WebAudio 实时合成声景——雨声、海浪、森林、咖啡馆、壁炉 5 种场景，支持播放/切换/停止与 0–100 音量滑块；零外部音频资源与版权依赖，离开页面自动停止并释放 AudioContext。
   - **验证**：新增 `pomodoroStats.test.ts` 3 例（热度归一化、按真实日期推导星期与聚合、汇总峰值）；真机探针 `scripts/_probes/frond-pomodoro-stats-probe.mjs` 通过（造数后 168 个热力格、4 个活跃格上色、趋势柱渲染、项目分布、声景播放/切换/停止状态往返），截图 `pomodoro-stats.png`、`pomodoro-soundscape.png`。
 
+- **代码片段 CodeMirror 5 编辑器**：
+  - 代码片段新建/编辑弹窗中的纯文本内容块改用 CodeMirror 5 编辑器：行号、当前行高亮、括号匹配与自动闭合、自动换行、占位符提示；按内容块语言选择启用 JavaScript / TypeScript / JSON / Vue / HTML / Python / Go / Rust / SQL / Shell / CSS / Markdown 语法高亮，未知语言回退纯文本；富文本块继续用文本框编辑 HTML 源。
+  - 编辑器样式基于 Leaf 亮/暗主题 tokens（`--surface-1`、`--text-primary`、`--text-muted`、`--brand-500/600` 等），语法配色随主题切换；在下一帧、字体就绪与弹窗入场过渡后刷新布局，修复行号槽宽度未及时重算导致行号与代码重叠的问题。
+  - 新增运行时依赖 `codemirror@^5.65.21`（MIT，许可证清单已更新为 243 个生产依赖）。
+  - **验证**：新增 `snippetEditorLanguage.test.ts` 3 例（语言别名归一化、CodeMirror 模式/MIME 映射、显示名与富文本判断）；真机探针 `scripts/_probes/frond-snippet-editor-probe.mjs` 通过（弹窗内 2 个 CodeMirror 实例与富文本 textarea 并存、行号与代码不重叠、JS/Python 关键字与字符串高亮、键盘输入 `const answer = 42` 后保存并回读落库），截图 `snippets-codemirror-light.png`、`snippets-codemirror-dark.png`。
+
 ## 2026-12-20
 
 ### 新增

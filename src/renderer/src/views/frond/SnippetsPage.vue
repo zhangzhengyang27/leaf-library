@@ -5,6 +5,8 @@ import AppIcon from '@components/AppIcon.vue'
 import FrondPageLayout from '@components/frond/FrondPageLayout.vue'
 import { useToast } from '@composables/useToast'
 import type { Folder, Snippet, SnippetContent, SnippetFilter, Tag } from '@shared/frond/wire/data'
+import SnippetCodeEditor from './components/SnippetCodeEditor.vue'
+import { shouldUseCodeEditor } from './snippetEditorLanguage'
 
 const toast = useToast()
 
@@ -660,11 +662,18 @@ async function confirmCreateTag(): Promise<void> {
               删除
             </NButton>
           </div>
+          <SnippetCodeEditor
+            v-if="shouldUseCodeEditor(block.contentType)"
+            v-model="block.value"
+            :language="block.language"
+            placeholder="片段内容"
+          />
           <NInput
+            v-else
             v-model:value="block.value"
             type="textarea"
             :autosize="{ minRows: 3, maxRows: 12 }"
-            placeholder="片段内容"
+            placeholder="富文本 HTML 源"
           />
         </div>
       </div>
