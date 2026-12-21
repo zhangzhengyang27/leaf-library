@@ -921,6 +921,15 @@ const api: API = {
       open: () => ipcRenderer.invoke('frond:system:trash:open')
     }
   },
+  applications: {
+    list: () => ipcRenderer.invoke('frond:applications:list'),
+    refresh: () => ipcRenderer.invoke('frond:applications:refresh'),
+    launch: (appPath) => ipcRenderer.invoke('frond:applications:launch', appPath)
+  },
+  systemCommands: {
+    ids: () => ipcRenderer.invoke('frond:systemCommands:ids'),
+    run: (id) => ipcRenderer.invoke('frond:systemCommands:run', id)
+  },
   legacyImport: {
     candidates: () => ipcRenderer.invoke('frond:import:candidates'),
     pickSource: () => ipcRenderer.invoke('frond:import:pickSource'),

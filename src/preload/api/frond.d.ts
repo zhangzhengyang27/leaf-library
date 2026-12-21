@@ -81,6 +81,7 @@ import type {
   WindowInfo,
   WindowListResult
 } from '@shared/frond/systemTools'
+import type { AppEntry } from '@shared/frond/applications'
 
 export interface FrondAPI {
   frond: {
@@ -262,7 +263,10 @@ export interface FrondAPI {
         input: CalendarEventInput,
         provider?: CalendarProvider
       ) => Promise<{ ok: boolean; id?: string; error?: string }>
-      updateEvent: (id: string, input: CalendarEventInput) => Promise<{ ok: boolean; error?: string }>
+      updateEvent: (
+        id: string,
+        input: CalendarEventInput
+      ) => Promise<{ ok: boolean; error?: string }>
       deleteEvent: (id: string) => Promise<{ ok: boolean; error?: string }>
       setAutoJoin: (enabled: boolean) => Promise<boolean>
       onChanged: (cb: () => void) => () => void
@@ -372,6 +376,15 @@ export interface FrondAPI {
         open: () => Promise<boolean>
       }
     }
+    applications: {
+      list: () => Promise<AppEntry[]>
+      refresh: () => Promise<AppEntry[]>
+      launch: (appPath: string) => Promise<{ ok: boolean; error?: string }>
+    }
+    systemCommands: {
+      ids: () => Promise<string[]>
+      run: (id: string) => Promise<{ ok: boolean; error?: string }>
+    }
     legacyImport: {
       candidates: () => Promise<string[]>
       pickSource: () => Promise<string | null>
@@ -445,9 +458,7 @@ export interface FrondAPI {
         install: (
           id: string,
           silent?: boolean
-        ) => Promise<
-          FrondPluginInstallResult & { blocked?: boolean; addedPermissions?: string[] }
-        >
+        ) => Promise<FrondPluginInstallResult & { blocked?: boolean; addedPermissions?: string[] }>
         checkUpdates: () => Promise<{ items: FrondPluginMarketItem[]; error?: string }>
         getSettings: () => Promise<{ remoteUrl: string; autoUpdate: boolean }>
         setRemoteUrl: (url: string) => Promise<{ ok: boolean; error?: string }>

@@ -19,6 +19,12 @@ import {
   scriptCommandSearchText,
   type ScriptCommandSummary
 } from '@shared/frond/scriptCommands'
+import { appEntryKey, appSearchText, type AppEntry } from '@shared/frond/applications'
+import {
+  getSystemCommandMeta,
+  systemCommandKey,
+  systemCommandSearchText
+} from '@shared/frond/systemCommands'
 import { computeUsageBoosts, rankLauncherItems } from '@shared/frond/launcherRanking'
 import type { CommandAliasMap, UsageStat } from '@shared/frond/wire/launcher'
 import type { McpToolCommand } from '@shared/frond/mcp'
@@ -68,7 +74,16 @@ interface SearchEntry {
 
 interface Row {
   key: string
-  kind: 'command' | 'snippet' | 'plugin' | 'history' | 'mcp' | 'script' | 'pluginSearch'
+  kind:
+    | 'command'
+    | 'snippet'
+    | 'plugin'
+    | 'history'
+    | 'mcp'
+    | 'script'
+    | 'pluginSearch'
+    | 'app'
+    | 'systemCmd'
   title: string
   subtitle: string
   badge: string
@@ -84,6 +99,8 @@ const searched = ref<Array<{ id: string; name: string; language: string }>>([])
 const launcherPlugins = ref<InstalledFrondPlugin[]>([])
 const pluginSearchItems = ref<PluginSearchItemStored[]>([])
 const scriptCommands = ref<ScriptCommandSummary[]>([])
+const applications = ref<AppEntry[]>([])
+const systemCommandIds = ref<string[]>([])
 const aliases = ref<CommandAliasMap>({})
 const usageBoosts = ref<Record<string, number>>({})
 const recent = ref<Snippet[]>([])
@@ -284,6 +301,98 @@ function rankScriptRows(term: string, limit = 4): Row[] {
   }))
 }
 
+/** 已安装应用（ApplicationsService 缓存列表）：根搜索直接可启动 */
+function rankApplicationRows(term: string, limit = 6): Row[] {
+  if (!term.trim() || applications.value.length === 0) return []
+  const entries = applications.value.map((preset) => ({ key: appEntryKey(preset), preset }))
+  const ranked = rankLauncherItems(term, entries, {
+    text: (e) => appSearchText(e.preset),
+    aliases: (e) => aliases.value[e.key] ?? [],
+    usageKey: (e) => e.key,
+    boosts: usageBoosts.value
+  })
+  return ranked.slice(0, limit).map(({ key, preset }) => ({
+    key,
+    kind: 'app' as const,
+    title: preset.name,
+    subtitle: `应用程序 · ${preset.path}`,
+    badge: '应用',
+    run: () => runApplicationEntry(preset),
+    meta: [
+      { label: '类型', value: '应用程序' },
+      { label: '名称', value: preset.name },
+      { label: '路径', value: preset.path },
+      { label: '命令标识', value: key }
+    ]
+  }))
+}
+
+/** 系统命令（锁屏/音量/媒体控制等）：主进程按平台上报可用 id */
+function rankSystemCommandRows(term: string, limit = 4): Row[] {
+  if (!term.trim() || systemCommandIds.value.length === 0) return []
+  const entries = systemCommandIds.value.flatMap((id) => {
+    const meta = getSystemCommandMeta(id)
+    return meta ? [{ key: systemCommandKey(id), meta }] : []
+  })
+  const ranked = rankLauncherItems(term, entries, {
+    text: (e) => systemCommandSearchText(e.meta),
+    aliases: (e) => aliases.value[e.key] ?? [],
+    usageKey: (e) => e.key,
+    boosts: usageBoosts.value
+  })
+  return ranked.slice(0, limit).map(({ key, meta }) => ({
+    key,
+    kind: 'systemCmd' as const,
+    title: meta.title,
+    subtitle: meta.subtitle,
+    badge: '系统',
+    run: () => runSystemCommandEntry(meta.id, meta.title),
+    meta: [
+      { label: '类型', value: '系统命令' },
+      { label: '命令标识', value: key },
+      { label: '说明', value: meta.subtitle }
+    ]
+  }))
+}
+
+async function runApplicationEntry(entry: AppEntry): Promise<void> {
+  try {
+    const res = await window.api.frond.applications.launch(entry.path)
+    if (!res.ok) {
+      copiedTip.value = `启动失败：${res.error ?? '未知错误'}`
+      return
+    }
+    query.value = ''
+    browsingRecent.value = false
+    void window.api.frond.launcher.setExpanded(false)
+    if (hideTimer) clearTimeout(hideTimer)
+    hideTimer = setTimeout(() => void window.api.frond.launcher.hide(), 250)
+  } catch {
+    copiedTip.value = '启动应用失败'
+  }
+}
+
+async function runSystemCommandEntry(id: string, title: string): Promise<void> {
+  try {
+    const res = await window.api.frond.systemCommands.run(id)
+    if (!res.ok) {
+      copiedTip.value = `执行失败：${res.error ?? '未知错误'}`
+      return
+    }
+    copiedTip.value = `已执行：${title}`
+    query.value = ''
+    browsingRecent.value = false
+    void window.api.frond.launcher.setExpanded(false)
+    if (hideTimer) clearTimeout(hideTimer)
+    hideTimer = setTimeout(() => {
+      copiedTip.value = ''
+      void window.api.frond.launcher.hide()
+    }, 900)
+  } catch {
+    copiedTip.value = '执行系统命令失败'
+  }
+}
+
 function makeSnippetRow(
   id: string,
   name: string,
@@ -405,7 +514,12 @@ const rows = computed<Row[]>(() => {
   if (commandMode.value) {
     const term = q.slice(1).trim()
     return mergeMcpRows(
-      [...rankCommandRows(term), ...rankPluginRows(term), ...rankScriptRows(term, 4)],
+      [
+        ...rankCommandRows(term),
+        ...rankSystemCommandRows(term, 4),
+        ...rankPluginRows(term),
+        ...rankScriptRows(term, 4)
+      ],
       term,
       6
     )
@@ -417,6 +531,8 @@ const rows = computed<Row[]>(() => {
     [
       ...snippetRows,
       ...rankCommandRows(q, 4),
+      ...rankApplicationRows(q, 6),
+      ...rankSystemCommandRows(q, 4),
       ...rankPluginRows(q, 6),
       ...rankPluginSearchRows(q, 4),
       ...rankScriptRows(q, 4)
@@ -450,11 +566,15 @@ const actionItems = computed<RowAction[]>(() => {
             ? '填写参数并执行'
             : row.kind === 'script'
               ? '运行脚本'
-              : row.kind === 'pluginSearch'
-                ? '执行插件条目'
-                : row.badge === '启动器页' || row.badge === '规划中'
-                  ? '打开内联页'
-                  : '执行命令'
+              : row.kind === 'app'
+                ? '打开应用'
+                : row.kind === 'systemCmd'
+                  ? '执行系统命令'
+                  : row.kind === 'pluginSearch'
+                    ? '执行插件条目'
+                    : row.badge === '启动器页' || row.badge === '规划中'
+                      ? '打开内联页'
+                      : '执行命令'
   return [
     { id: 'run', label: primaryLabel, hint: '↵', run: () => executeRow(row) },
     { id: 'detail', label: '查看详情', hint: 'Shift+↵', run: () => openDetail(row) },
@@ -650,6 +770,22 @@ async function loadScripts(): Promise<void> {
     scriptCommands.value = await window.api.frond.scripts.list()
   } catch {
     scriptCommands.value = []
+  }
+}
+
+async function loadApplications(): Promise<void> {
+  try {
+    applications.value = await window.api.frond.applications.list()
+  } catch {
+    applications.value = []
+  }
+}
+
+async function loadSystemCommands(): Promise<void> {
+  try {
+    systemCommandIds.value = await window.api.frond.systemCommands.ids()
+  } catch {
+    systemCommandIds.value = []
   }
 }
 
@@ -978,6 +1114,8 @@ onMounted(() => {
   void loadSearchHistory()
   void loadMcpCommands()
   void loadScripts()
+  void loadApplications()
+  void loadSystemCommands()
   focusInput()
   unsubs.push(
     window.api.frond.launcher.onVisibility((visible) => {
@@ -1000,6 +1138,8 @@ onMounted(() => {
       void loadSearchHistory()
       void loadMcpCommands()
       void loadScripts()
+      void loadApplications()
+      void loadSystemCommands()
       focusInput()
     })
   )
@@ -1131,7 +1271,7 @@ onBeforeUnmount(() => {
               {{
                 commandMode
                   ? '没有匹配的模块、插件或脚本命令'
-                  : `没有找到匹配「${query.trim()}」的片段、插件或脚本命令`
+                  : `没有找到匹配「${query.trim()}」的片段、应用、系统命令或插件`
               }}
             </p>
             <p class="mt-1 text-xs text-fg-muted">

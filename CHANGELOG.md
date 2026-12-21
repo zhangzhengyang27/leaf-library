@@ -18,6 +18,9 @@
   - **胶囊外观**：展示胶囊窗尺寸参数（760px 宽、68px 收起 / 480px 展开），可切换失焦自动收起与托盘入口，查看当前启动器全局快捷键并直达快捷键设置。
   - **日历**：42 格月视图（周日开头，可切换上/下月与回到今天），按本地日期聚合提醒与本地/系统日历事件；选中日期展示当天日程与提醒，提醒可点击完成/恢复；「＋ 新建」直接进入结构化表单页。
   - **表单**：胶囊内结构化新建代码片段、提醒、笔记、日程与自定义快捷链接，带字段校验、日期快捷按钮与 `Ctrl/⌘ + Enter` 提交，创建后立即落库并回显结果，可跳转对应完整管理页。
+- **应用搜索 / 启动与系统命令（三平台）**：
+  - **应用搜索**：主进程按平台扫描本机应用（Windows 开始菜单 + Program Files，macOS `/Applications` 等目录，Linux `.desktop`），`app.getFileIcon` 生成 24px 图标，结果落盘 `applications-cache-v1.json` 并按 24 小时 TTL 走 stale-while-revalidate；启动前校验绝对路径、应用扩展名（`.app/.exe/.lnk/.desktop`）与存在性。启动器根搜索与 `>` 模式支持应用条目，回车即启动。
+  - **系统命令**：三平台统一提供 16 条系统命令并进入启动器根搜索（锁屏、睡眠、屏保、重启、关机、清空回收站、静音切换、显示桌面、播放/暂停、上一首/下一首、音量 0/25/50/75/100%）。macOS 走 `osascript`/`pmset`/`open` 与 JXA 媒体键合成，Windows 走 `rundll32`/`shutdown`/PowerShell（媒体键 `keybd_event`、Core Audio 音量、Shell 显示桌面），Linux 走 `loginctl`/`systemctl`/`pactl`/`amixer`/`playerctl`/`xdotool` 并在工具缺失时返回明确安装提示；全部 `execFile` 参数数组调用，无 shell 拼接。
 
 ## 2026-12-20
 
