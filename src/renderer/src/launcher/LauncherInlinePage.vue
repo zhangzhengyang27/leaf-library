@@ -5,9 +5,13 @@ import { LAUNCHER_PAGE_LABELS } from '@shared/frond/launcherPages'
 import { EMOJI_LIST } from '@shared/frond/emojiData'
 import { parseQuickLinks } from '@shared/frond/quicklinks'
 import type { ProcessInfo } from '@shared/frond/systemTools'
+import QuickSettingsInline from './inline/QuickSettingsInline.vue'
+import CapsuleSettingsInline from './inline/CapsuleSettingsInline.vue'
+import CalendarInline from './inline/CalendarInline.vue'
+import FormInline from './inline/FormInline.vue'
 
 const props = defineProps<{ page: LauncherPageDef }>()
-const emit = defineEmits<{ close: []; openRoute: [route: string] }>()
+const emit = defineEmits<{ close: []; openRoute: [route: string]; openPage: [id: string] }>()
 
 interface Line {
   id: string
@@ -232,7 +236,11 @@ async function load(): Promise<void> {
           id: entry.filePath,
           title: entry.fileName,
           subtitle: `${new Date(entry.capturedAt).toLocaleString()} · ${Math.max(1, Math.round(entry.fileSize / 1024))} KB · ${
-            entry.ocrStatus === 'done' ? '已 OCR' : entry.ocrStatus === 'failed' ? 'OCR 失败' : '待 OCR'
+            entry.ocrStatus === 'done'
+              ? '已 OCR'
+              : entry.ocrStatus === 'failed'
+                ? 'OCR 失败'
+                : '待 OCR'
           }`,
           action: () => void api.shots.open(entry.filePath)
         }))
@@ -361,8 +369,7 @@ async function load(): Promise<void> {
           custom = []
         }
         const links = [...defaults, ...custom]
-        info.value =
-          `共 ${links.length} 个链接（自定义 ${custom.length} 个）：输入关键词后点击在系统浏览器打开；自定义可在偏好设置「效率模块 › 快捷链接」管理`
+        info.value = `共 ${links.length} 个链接（自定义 ${custom.length} 个）：输入关键词后点击在系统浏览器打开；自定义可在偏好设置「效率模块 › 快捷链接」管理`
         lines.value = links.map((link) => ({
           id: link.id,
           title: link.name,
@@ -392,9 +399,7 @@ async function load(): Promise<void> {
         lines.value = commands.map((c) => ({
           id: `${c.serverId}:${c.tool}`,
           title: `${c.serverLabel} · ${c.tool}`,
-          subtitle: `${c.description || '（无描述）'}${
-            c.policy === 'ask' ? ' · 需确认' : ''
-          }${
+          subtitle: `${c.description || '（无描述）'}${c.policy === 'ask' ? ' · 需确认' : ''}${
             c.args.length > 0
               ? ` · 参数：${c.args.map((a) => `${a.name}${a.required ? '*' : ''}`).join(', ')}`
               : ''
@@ -464,7 +469,8 @@ async function load(): Promise<void> {
           break
         }
         info.value = `${defs[0]?.word ?? word}${defs[0]?.phonetic ? ` ${defs[0].phonetic}` : ''} · 共 ${defs.length} 条词条`
-        const rows: Array<{ id: string; title: string; subtitle?: string; action?: () => void }> = []
+        const rows: Array<{ id: string; title: string; subtitle?: string; action?: () => void }> =
+          []
         let n = 0
         for (const d of defs) {
           for (const m of d.meanings ?? []) {
@@ -681,118 +687,132 @@ onMounted(() => void load())
       </button>
     </div>
 
-    <div
-      v-if="
-        page.id === 'clipboard' ||
-        page.id === 'files' ||
-        page.id === 'shots' ||
-        page.id === 'dictionary' ||
-        page.id === 'ai' ||
-        page.id === 'mcp-call' ||
-        page.id === 'emoji' ||
-        page.id === 'quicklink'
-      "
-      class="shrink-0"
-    >
-      <input
-        v-model="queryTerm"
-        class="w-full rounded-lg border border-line-subtle bg-surface-1 px-2.5 py-1.5 text-xs text-fg-primary outline-none placeholder:text-fg-muted focus:border-brand-500"
-        :placeholder="
-          page.id === 'clipboard'
-            ? '搜索剪贴板文本…'
-            : page.id === 'files'
-              ? '按文件名搜索已索引文件…'
-              : page.id === 'shots'
-                ? '搜索截图：name:文件名 text:OCR文字 date:today…'
-                : page.id === 'dictionary'
-                  ? '输入英文单词后回车查询…'
-                  : page.id === 'ai'
-                    ? '输入问题后回车发送给 AI…'
-              : page.id === 'emoji'
-                ? '搜索 Emoji（如 笑 / heart / check）…'
-                : page.id === 'quicklink'
-                  ? '输入关键词，点击下方链接即打开…'
-                  : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
-        "
-        @keyup.enter="
-          (page.id === 'clipboard' ||
-            page.id === 'files' ||
-            page.id === 'shots' ||
-            page.id === 'dictionary' ||
-            page.id === 'ai') &&
-            load()
-        "
-      />
-    </div>
+    <QuickSettingsInline v-if="page.id === 'settings'" @open-route="emit('openRoute', $event)" />
+    <CapsuleSettingsInline
+      v-else-if="page.id === 'capsule'"
+      @open-route="emit('openRoute', $event)"
+    />
+    <CalendarInline
+      v-else-if="page.id === 'calendar'"
+      @open-route="emit('openRoute', $event)"
+      @open-page="emit('openPage', $event)"
+    />
+    <FormInline v-else-if="page.id === 'form'" @open-route="emit('openRoute', $event)" />
 
-    <div v-if="copied" class="px-1 text-xs font-medium text-emerald-600">{{ copied }}</div>
-    <div v-if="info" class="rounded-lg bg-surface-2 px-2.5 py-2 text-xs text-fg-secondary">
-      {{ info }}
-    </div>
-
-    <div v-if="loading" class="px-1 py-3 text-xs text-fg-muted">加载中…</div>
-
-    <div
-      v-else-if="page.id === 'emoji'"
-      class="grid min-h-0 flex-1 grid-cols-8 content-start gap-1 overflow-y-auto rounded-lg bg-surface-2 p-2"
-    >
-      <button
-        v-for="item in emojiResults"
-        :key="item.char"
-        class="flex h-9 items-center justify-center rounded-md text-lg leading-none hover:bg-surface-hover"
-        :title="`${item.name} · ${item.keywords}`"
-        @click="copyText(item.char, `${item.char} ${item.name}`)"
-      >
-        {{ item.char }}
-      </button>
+    <template v-else>
       <div
-        v-if="emojiResults.length === 0"
-        class="col-span-8 py-4 text-center text-xs text-fg-muted"
+        v-if="
+          page.id === 'clipboard' ||
+          page.id === 'files' ||
+          page.id === 'shots' ||
+          page.id === 'dictionary' ||
+          page.id === 'ai' ||
+          page.id === 'mcp-call' ||
+          page.id === 'emoji' ||
+          page.id === 'quicklink'
+        "
+        class="shrink-0"
       >
-        没有匹配的 Emoji
+        <input
+          v-model="queryTerm"
+          class="w-full rounded-lg border border-line-subtle bg-surface-1 px-2.5 py-1.5 text-xs text-fg-primary outline-none placeholder:text-fg-muted focus:border-brand-500"
+          :placeholder="
+            page.id === 'clipboard'
+              ? '搜索剪贴板文本…'
+              : page.id === 'files'
+                ? '按文件名搜索已索引文件…'
+                : page.id === 'shots'
+                  ? '搜索截图：name:文件名 text:OCR文字 date:today…'
+                  : page.id === 'dictionary'
+                    ? '输入英文单词后回车查询…'
+                    : page.id === 'ai'
+                      ? '输入问题后回车发送给 AI…'
+                      : page.id === 'emoji'
+                        ? '搜索 Emoji（如 笑 / heart / check）…'
+                        : page.id === 'quicklink'
+                          ? '输入关键词，点击下方链接即打开…'
+                          : '工具参数 name=value，多个用 & 连接（可选），点击工具执行'
+          "
+          @keyup.enter="
+            (page.id === 'clipboard' ||
+              page.id === 'files' ||
+              page.id === 'shots' ||
+              page.id === 'dictionary' ||
+              page.id === 'ai') &&
+            load()
+          "
+        />
       </div>
-    </div>
 
-    <div v-else-if="lines.length > 0" class="min-h-0 flex-1 space-y-1 overflow-y-auto">
-      <button
-        v-for="line in lines"
-        :key="line.id"
-        class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
-        :disabled="!line.action"
-        @click="line.action?.()"
+      <div v-if="copied" class="px-1 text-xs font-medium text-emerald-600">{{ copied }}</div>
+      <div v-if="info" class="rounded-lg bg-surface-2 px-2.5 py-2 text-xs text-fg-secondary">
+        {{ info }}
+      </div>
+
+      <div v-if="loading" class="px-1 py-3 text-xs text-fg-muted">加载中…</div>
+
+      <div
+        v-else-if="page.id === 'emoji'"
+        class="grid min-h-0 flex-1 grid-cols-8 content-start gap-1 overflow-y-auto rounded-lg bg-surface-2 p-2"
       >
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-xs font-medium text-fg-primary">{{ line.title }}</span>
-          <span v-if="line.subtitle" class="block truncate text-2xs text-fg-muted">{{
-            line.subtitle
-          }}</span>
-        </span>
-      </button>
-    </div>
+        <button
+          v-for="item in emojiResults"
+          :key="item.char"
+          class="flex h-9 items-center justify-center rounded-md text-lg leading-none hover:bg-surface-hover"
+          :title="`${item.name} · ${item.keywords}`"
+          @click="copyText(item.char, `${item.char} ${item.name}`)"
+        >
+          {{ item.char }}
+        </button>
+        <div
+          v-if="emojiResults.length === 0"
+          class="col-span-8 py-4 text-center text-xs text-fg-muted"
+        >
+          没有匹配的 Emoji
+        </div>
+      </div>
 
-    <div
-      v-else-if="page.phase !== 'ready'"
-      class="flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-subtle px-4 py-5 text-center"
-    >
-      <p class="text-xs font-medium text-fg-secondary">该页面尚未迁移到 Leaf</p>
-      <p class="text-2xs text-fg-muted">
-        计划阶段：{{ LAUNCHER_PAGE_LABELS[page.phase] }}。主进程能力与 UI 会随对应 Phase 接入，
-        当前不会影响其它模块使用。
-      </p>
-      <button
-        v-if="page.route"
-        class="mt-1 rounded-lg bg-brand-500 px-2.5 py-1 text-xs font-medium text-white"
-        @click="emit('openRoute', page.route!)"
+      <div v-else-if="lines.length > 0" class="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        <button
+          v-for="line in lines"
+          :key="line.id"
+          class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+          :disabled="!line.action"
+          @click="line.action?.()"
+        >
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-xs font-medium text-fg-primary">{{ line.title }}</span>
+            <span v-if="line.subtitle" class="block truncate text-2xs text-fg-muted">{{
+              line.subtitle
+            }}</span>
+          </span>
+        </button>
+      </div>
+
+      <div
+        v-else-if="page.phase !== 'ready'"
+        class="flex flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line-subtle px-4 py-5 text-center"
       >
-        前往现有入口
-      </button>
-    </div>
+        <p class="text-xs font-medium text-fg-secondary">该页面尚未迁移到 Leaf</p>
+        <p class="text-2xs text-fg-muted">
+          计划阶段：{{ LAUNCHER_PAGE_LABELS[page.phase] }}。主进程能力与 UI 会随对应 Phase 接入，
+          当前不会影响其它模块使用。
+        </p>
+        <button
+          v-if="page.route"
+          class="mt-1 rounded-lg bg-brand-500 px-2.5 py-1 text-xs font-medium text-white"
+          @click="emit('openRoute', page.route!)"
+        >
+          前往现有入口
+        </button>
+      </div>
 
-    <div
-      v-else-if="page.id !== 'system-info' && page.id !== 'emoji' && !info"
-      class="px-1 py-3 text-xs text-fg-muted"
-    >
-      暂无数据。{{ page.route ? '点击右上角「打开页面」进入完整管理页。' : '' }}
-    </div>
+      <div
+        v-else-if="page.id !== 'system-info' && page.id !== 'emoji' && !info"
+        class="px-1 py-3 text-xs text-fg-muted"
+      >
+        暂无数据。{{ page.route ? '点击右上角「打开页面」进入完整管理页。' : '' }}
+      </div>
+    </template>
   </div>
 </template>

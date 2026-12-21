@@ -36,8 +36,20 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
     phase: 'ready',
     route: '/photos'
   },
-  { id: 'settings', title: '偏好设置', hint: '打开 Leaf 设置', phase: 'ready', route: '/settings' },
-  { id: 'ai', title: 'AI 对话', hint: '复用 Leaf 文本 AI 配置的单轮问答', phase: 'ready', route: '/settings' },
+  {
+    id: 'settings',
+    title: '偏好设置',
+    hint: '主题 / 剪贴板历史 / 失焦收起快速开关',
+    phase: 'ready',
+    route: '/settings'
+  },
+  {
+    id: 'ai',
+    title: 'AI 对话',
+    hint: '复用 Leaf 文本 AI 配置的单轮问答',
+    phase: 'ready',
+    route: '/settings'
+  },
   {
     id: 'schedule',
     title: '日程',
@@ -57,9 +69,8 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   {
     id: 'form',
     title: '表单',
-    hint: '结构化输入（新建片段/提醒）',
-    phase: 'ready',
-    route: '/snippets'
+    hint: '胶囊内新建片段、提醒、笔记、日程与快捷链接',
+    phase: 'ready'
   },
   { id: 'plugins', title: '启动器插件', hint: '内置工具插件清单', phase: 'ready' },
   { id: 'browser-tabs', title: '浏览器标签页', hint: '跨浏览器标签页切换', phase: 'ready' },
@@ -87,7 +98,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   {
     id: 'calendar',
     title: '日历',
-    hint: '月视图、事件创建与自动入会',
+    hint: '月视图、提醒完成与本地/系统日程',
     phase: 'ready',
     route: '/calendar'
   },
@@ -100,7 +111,7 @@ export const LAUNCHER_PAGES: LauncherPageDef[] = [
   {
     id: 'capsule',
     title: '胶囊外观',
-    hint: '启动器唤起与收起行为',
+    hint: '启动器唤起、收起与托盘行为',
     phase: 'ready',
     route: '/settings'
   }

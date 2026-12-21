@@ -20,6 +20,7 @@ import {
 import { disposeShield, hideShield, showShield, toggleShield } from '../windows/ShieldWindowManager'
 import { disposePluginWindows } from '../windows/PluginWindowManager'
 import type { FrondAppInfo, FrondImportReport, FrondLauncherConfig } from '@shared/frond/types'
+import { isAllowedLauncherRoute } from '@shared/frond/launcherRoutes'
 import { broadcastFrond, FROND_EVENTS } from './broadcast'
 import { asRecord, optBool, optString } from './sanitize'
 
@@ -61,22 +62,8 @@ export function registerFrondLauncherIpcHandlers(): void {
     return true
   })
 
-  const ALLOWED_ROUTES = new Set([
-    '/photos',
-    '/snippets',
-    '/pomodoro',
-    '/notes',
-    '/reminders',
-    '/calendar',
-    '/tools',
-    '/tags',
-    '/stats',
-    '/settings',
-    '/help',
-    '/about'
-  ])
   safeHandle('frond:launcher:openRoute', (_e, route: unknown) => {
-    if (typeof route !== 'string' || !ALLOWED_ROUTES.has(route)) {
+    if (!isAllowedLauncherRoute(route)) {
       throw new Error('无效的启动器跳转路由')
     }
     const target = findMainAppWindow()

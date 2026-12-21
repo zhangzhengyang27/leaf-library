@@ -452,9 +452,9 @@ const actionItems = computed<RowAction[]>(() => {
               ? '运行脚本'
               : row.kind === 'pluginSearch'
                 ? '执行插件条目'
-              : row.badge === '启动器页' || row.badge === '规划中'
-              ? '打开内联页'
-              : '执行命令'
+                : row.badge === '启动器页' || row.badge === '规划中'
+                  ? '打开内联页'
+                  : '执行命令'
   return [
     { id: 'run', label: primaryLabel, hint: '↵', run: () => executeRow(row) },
     { id: 'detail', label: '查看详情', hint: 'Shift+↵', run: () => openDetail(row) },
@@ -552,8 +552,14 @@ function openInlinePage(p: LauncherPageDef): void {
   void window.api.frond.launcher.setExpanded(true)
 }
 
-function openRouteFromPage(route: string): void {
-  void window.api.frond.launcher.openRoute(route)
+function openPageFromInline(id: string): void {
+  const target = LAUNCHER_PAGES.find((p) => p.id === id)
+  if (target) openInlinePage(target)
+}
+
+async function openRouteFromPage(route: string): Promise<void> {
+  const ok = await window.api.frond.launcher.openRoute(route).catch(() => false)
+  if (!ok) return
   activePage.value = null
   query.value = ''
   void window.api.frond.launcher.hide()
@@ -1052,9 +1058,11 @@ onBeforeUnmount(() => {
     >
       <LauncherInlinePage
         v-if="activePage"
+        :key="activePage.id"
         :page="activePage"
         @close="closeInlinePage"
         @open-route="openRouteFromPage"
+        @open-page="openPageFromInline"
       />
       <template v-else>
         <LauncherDetailPanel
