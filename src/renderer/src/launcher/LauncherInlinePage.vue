@@ -4,6 +4,7 @@ import type { LauncherPageDef } from '@shared/frond/launcherPages'
 import { LAUNCHER_PAGE_LABELS } from '@shared/frond/launcherPages'
 import { EMOJI_LIST } from '@shared/frond/emojiData'
 import { parseQuickLinks } from '@shared/frond/quicklinks'
+import type { ProcessInfo } from '@shared/frond/systemTools'
 
 const props = defineProps<{ page: LauncherPageDef }>()
 const emit = defineEmits<{ close: []; openRoute: [route: string] }>()
@@ -20,6 +21,8 @@ const lines = ref<Line[]>([])
 const info = ref('')
 const copied = ref('')
 const queryTerm = ref('')
+const killArmedPid = ref<number | null>(null)
+const trashEmptyArmed = ref(false)
 
 const DEFAULT_QUICKLINKS: Array<{ name: string; template: string }> = [
   { name: '百度', template: 'https://www.baidu.com/s?wd={q}' },
@@ -70,6 +73,21 @@ async function copyText(value: string, label: string): Promise<void> {
   } catch {
     copied.value = '复制失败'
   }
+}
+
+/** 进程页两段式确认：第一次点击仅武装，第二次点击同一 PID 才真正结束 */
+async function handleKillProcess(proc: ProcessInfo): Promise<void> {
+  if (killArmedPid.value !== proc.pid) {
+    killArmedPid.value = proc.pid
+    info.value = `再次点击 PID ${proc.pid}（${proc.displayName}）确认结束进程；点击其它项会取消`
+    return
+  }
+  killArmedPid.value = null
+  const res = await window.api.frond.system.processes.kill(proc.pid)
+  await load()
+  info.value = res.success
+    ? `已结束进程：${proc.displayName}（PID ${proc.pid}）`
+    : (res.error ?? '结束进程失败')
 }
 
 async function load(): Promise<void> {
@@ -473,6 +491,151 @@ async function load(): Promise<void> {
           action: () => void api.dictionary.open(word)
         })
         lines.value = rows
+        break
+      }
+      case 'browser-tabs': {
+        const result = await api.system.browserTabs.list()
+        if (!result.supported) {
+          info.value = result.reason ?? '当前环境未发现可读取的浏览器标签页'
+          lines.value = []
+          break
+        }
+        info.value =
+          result.tabs.length > 0
+            ? `共 ${result.tabs.length} 个浏览器标签页（点击切换到该标签）`
+            : '未发现已打开的浏览器标签页'
+        lines.value = result.tabs.map((tab) => ({
+          id: tab.id,
+          title: tab.title || '（无标题）',
+          subtitle: `${tab.browser} · ${tab.url}`,
+          action: async () => {
+            const ok = await api.system.browserTabs.activate(tab)
+            if (ok) emit('close')
+            else info.value = '切换失败：浏览器可能已关闭或标签已失效'
+          }
+        }))
+        break
+      }
+      case 'window-switcher': {
+        const result = await api.system.windows.list()
+        if (!result.ok) {
+          info.value = result.reason ?? '当前环境无法枚举窗口'
+          lines.value = []
+          break
+        }
+        info.value =
+          result.windows.length > 0
+            ? `共 ${result.windows.length} 个可见窗口（点击激活到前台）`
+            : '没有可切换的可见窗口'
+        lines.value = result.windows.map((win) => ({
+          id: win.id,
+          title: win.title || '（无标题）',
+          subtitle: `${win.appName} · PID ${win.pid}`,
+          action: async () => {
+            const ok = await api.system.windows.activate({
+              pid: win.pid,
+              title: win.title,
+              occurrence: win.occurrence,
+              handle: win.handle
+            })
+            if (ok) emit('close')
+            else info.value = '切换窗口失败：窗口可能已关闭'
+          }
+        }))
+        break
+      }
+      case 'kill-process': {
+        const rows = await api.system.processes.list()
+        info.value =
+          rows.length > 0
+            ? `共读取 ${rows.length} 个进程（按 CPU 降序显示前 30 个）；点击后需再次点击确认结束`
+            : '未读取到进程列表'
+        lines.value = rows.slice(0, 30).map((proc) => ({
+          id: String(proc.pid),
+          title: `${proc.displayName} · PID ${proc.pid}`,
+          subtitle: `${proc.protected ? '受保护 · ' : ''}CPU ${proc.cpu}% · 内存 ${proc.mem}% · ${
+            proc.command
+          }`,
+          action: proc.protected ? undefined : () => handleKillProcess(proc)
+        }))
+        break
+      }
+      case 'menu-bar': {
+        const result = await api.system.menuBar.list()
+        if (!result.ok) {
+          info.value = result.reason ?? '当前环境无法读取菜单栏'
+          lines.value = []
+          break
+        }
+        info.value =
+          result.items.length > 0
+            ? `${result.app ?? '当前应用'}：共 ${result.items.length} 个菜单项（点击执行）`
+            : `${result.app ?? '当前应用'} 没有可搜索的经典菜单项（Chrome / VS Code 等自绘菜单不提供系统菜单栏）`
+        lines.value = result.items.map((item, index) => ({
+          id: `menu-${index}-${item.pathLabel}-${item.title}`,
+          title: item.title,
+          subtitle: item.pathLabel || '顶层菜单',
+          action: async () => {
+            const res = await api.system.menuBar.trigger(item.segments, item.title)
+            if (res.ok) emit('close')
+            else info.value = res.error ?? '触发菜单失败'
+          }
+        }))
+        break
+      }
+      case 'trash': {
+        const items = await api.system.trash.list()
+        info.value =
+          items.length > 0
+            ? `回收站共 ${items.length} 项：点击条目恢复到原位置（macOS 恢复到桌面）`
+            : '回收站为空'
+        const quickActions: Line[] = [
+          {
+            id: 'trash-open',
+            title: '打开系统回收站',
+            subtitle: '在文件管理器 / 系统回收站中查看',
+            action: async () => {
+              const ok = await api.system.trash.open()
+              info.value = ok ? '已打开系统回收站' : '打开系统回收站失败'
+            }
+          }
+        ]
+        if (items.length > 0) {
+          quickActions.push({
+            id: 'trash-empty',
+            title: trashEmptyArmed.value
+              ? `再次点击确认清空回收站（${items.length} 项）`
+              : '清空回收站',
+            subtitle: '永久删除回收站内全部条目，不可撤销',
+            action: async () => {
+              if (!trashEmptyArmed.value) {
+                trashEmptyArmed.value = true
+                await load()
+                info.value = '再次点击「清空回收站」确认永久删除全部条目'
+                return
+              }
+              trashEmptyArmed.value = false
+              const ok = await api.system.trash.empty()
+              await load()
+              info.value = ok ? '已清空回收站' : '清空回收站失败'
+            }
+          })
+        }
+        const itemLines: Line[] = items.slice(0, 50).map((item) => ({
+          id: item.path,
+          title: item.name,
+          subtitle: `${item.type === 'folder' ? '文件夹' : '文件'} · ${Math.max(0, item.size)} 字节${
+            item.deletedAt ? ` · ${new Date(item.deletedAt).toLocaleString()}` : ''
+          } · 点击恢复`,
+          action: async () => {
+            const ok = await api.system.trash.restore(item.path)
+            await load()
+            info.value = ok
+              ? `已恢复：${item.name}`
+              : `恢复失败：${item.name}（可能目标位置不可写）`
+          }
+        }))
+        lines.value = [...quickActions, ...itemLines]
         break
       }
       default:

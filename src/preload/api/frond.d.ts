@@ -70,6 +70,17 @@ import type {
 import type { McpToolCommand } from '@shared/frond/mcp'
 import type { PomodoroRuntimeCommand, PomodoroRuntimeSnapshot } from '@shared/frond/pomodoroRuntime'
 import type { ShieldConfig, ShieldHitInfo } from '@shared/frond/focusShield'
+import type {
+  BrowserTab,
+  BrowserTabsResult,
+  MenuBarListResult,
+  MenuBarTriggerResult,
+  ProcessInfo,
+  ProcessKillResult,
+  TrashItem,
+  WindowInfo,
+  WindowListResult
+} from '@shared/frond/systemTools'
 
 export interface FrondAPI {
   frond: {
@@ -330,6 +341,36 @@ export interface FrondAPI {
         scaleFactor: number
         primary: boolean
       }>
+    }
+    system: {
+      browserTabs: {
+        list: () => Promise<BrowserTabsResult>
+        activate: (tab: BrowserTab) => Promise<boolean>
+      }
+      windows: {
+        list: () => Promise<WindowListResult>
+        activate: (target: {
+          pid: number
+          title: string
+          occurrence?: number
+          handle?: string
+        }) => Promise<boolean>
+      }
+      processes: {
+        list: () => Promise<ProcessInfo[]>
+        kill: (pid: number) => Promise<ProcessKillResult>
+      }
+      menuBar: {
+        list: () => Promise<MenuBarListResult>
+        trigger: (segments: string[], title: string) => Promise<MenuBarTriggerResult>
+      }
+      trash: {
+        list: () => Promise<TrashItem[]>
+        empty: () => Promise<boolean>
+        restore: (itemPath: string) => Promise<boolean>
+        delete: (itemPath: string) => Promise<boolean>
+        open: () => Promise<boolean>
+      }
     }
     legacyImport: {
       candidates: () => Promise<string[]>

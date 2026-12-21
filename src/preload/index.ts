@@ -895,6 +895,32 @@ const api: API = {
     info: () => ipcRenderer.invoke('frond:app:info'),
     displayInfo: () => ipcRenderer.invoke('frond:app:displayInfo')
   },
+  system: {
+    browserTabs: {
+      list: () => ipcRenderer.invoke('frond:system:browserTabs:list'),
+      activate: (tab) => ipcRenderer.invoke('frond:system:browserTabs:activate', tab)
+    },
+    windows: {
+      list: () => ipcRenderer.invoke('frond:system:windows:list'),
+      activate: (target) => ipcRenderer.invoke('frond:system:windows:activate', target)
+    },
+    processes: {
+      list: () => ipcRenderer.invoke('frond:system:processes:list'),
+      kill: (pid) => ipcRenderer.invoke('frond:system:processes:kill', pid)
+    },
+    menuBar: {
+      list: () => ipcRenderer.invoke('frond:system:menuBar:list'),
+      trigger: (segments, title) =>
+        ipcRenderer.invoke('frond:system:menuBar:trigger', segments, title)
+    },
+    trash: {
+      list: () => ipcRenderer.invoke('frond:system:trash:list'),
+      empty: () => ipcRenderer.invoke('frond:system:trash:empty'),
+      restore: (itemPath) => ipcRenderer.invoke('frond:system:trash:restore', itemPath),
+      delete: (itemPath) => ipcRenderer.invoke('frond:system:trash:delete', itemPath),
+      open: () => ipcRenderer.invoke('frond:system:trash:open')
+    }
+  },
   legacyImport: {
     candidates: () => ipcRenderer.invoke('frond:import:candidates'),
     pickSource: () => ipcRenderer.invoke('frond:import:pickSource'),

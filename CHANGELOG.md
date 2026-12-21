@@ -3,6 +3,17 @@
 面向使用者的变更记录。分类沿用 Keep a Changelog 的口径，用中文标注：**新增 / 变更 / 修复 / 移除**。
 只记会影响使用或运维口径的条目——实现细节看 `docs/COMPONENTS.md`，取舍依据看 `docs/DECISIONS.md`（D-0xx）。
 
+## 2026-12-21
+
+### 新增
+
+- **系统工具内联页（三平台）**：`Alt+Space` 启动器新增五个可用内联页——
+  - **浏览器标签页**：macOS 通过 AppleScript 读取 Chrome / Safari 并切换；Windows / Linux 通过 Chromium 远程调试端口（CDP，自动发现 `DevToolsActivePort` 并回退探测 `9222/9223`）列出标签并激活。未开启远程调试时给出明确的 `--remote-debugging-port=9222` 启动提示。
+  - **窗口切换**：Windows 枚举可见顶层窗口（过滤 cloaked / 空标题）并激活；macOS 通过 System Events 枚举并 `AXRaise`；Linux 使用 `wmctrl`（未安装时给出安装提示）。支持同进程重复窗口按 occurrence 精确激活。
+  - **进程管理**：按 CPU/内存占用展示前 30 个进程（Windows 通过 `Get-Process` + 性能计数器，macOS/Linux 通过 `ps`），点击需二次确认才结束；系统关键进程（如 `System`、`lsass`、`launchd`、`Xorg` 等）与 Leaf 自身标记「受保护」并禁用，主进程侧再次校验拒绝。
+  - **菜单栏搜索**：macOS 通过 System Events 遍历前台应用菜单（按唤起启动器前的 pid 寻址）；Windows 读取唤起前前台窗口的经典 Win32 菜单并触发 `WM_COMMAND`，无原生菜单的应用（Chrome / VS Code 等）提示不支持；Linux 依赖全局菜单/AT-SPI，明确提示暂不支持。
+  - **回收站**：macOS `~/.Trash`（恢复至桌面）、Linux freedesktop Trash（按 `.trashinfo` 恢复原路径）、Windows 回收站命名空间（Shell 还原、内部路径删除、`Clear-RecycleBin` 清空）；支持列出、恢复、永久删除、清空与打开。Windows 首次使用按需编译临时窗口/菜单辅助程序以支持窗口枚举、前台快照与经典菜单读写。
+
 ## 2026-12-20
 
 ### 新增

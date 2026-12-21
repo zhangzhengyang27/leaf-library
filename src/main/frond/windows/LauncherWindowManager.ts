@@ -13,6 +13,7 @@ import { is } from '@electron-toolkit/utils'
 import { log } from '../../services/LogService'
 import { shortcutAccelerator, onShortcutConfigChange } from '../../modules/shortcutConfig'
 import { frondPreferencesService } from '../services/FrondPreferencesService'
+import { captureForegroundTarget } from '../services/system/ForegroundTracker'
 
 const WIDTH = 760
 const COLLAPSED_HEIGHT = 68
@@ -129,7 +130,9 @@ export function isLauncherVisible(): boolean {
   return !!win && win.isVisible()
 }
 
-export function showLauncher(): void {
+export async function showLauncher(): Promise<void> {
+  // 菜单栏搜索需要唤起前的前台窗口：先快照再抢焦点（Windows 辅助 exe ~20ms，macOS AppleScript ~100ms）
+  if (!isLauncherVisible()) await captureForegroundTarget()
   let win = getLauncherWindow()
   if (!win) {
     launcherWindow = createLauncherWindow()
@@ -150,9 +153,9 @@ export function hideLauncher(): void {
   }
 }
 
-export function toggleLauncher(): void {
+export async function toggleLauncher(): Promise<void> {
   if (isLauncherVisible()) hideLauncher()
-  else showLauncher()
+  else await showLauncher()
 }
 
 /** 渲染层根据是否有搜索结果/面板内容调整窗口高度；坐标同时保持顶部居中 */
@@ -216,7 +219,9 @@ function refreshLauncherShortcut(): void {
   const accel = shortcutAccelerator('launcher')
   if (!accel) return
   try {
-    const ok = globalShortcut.register(accel, () => toggleLauncher())
+    const ok = globalShortcut.register(accel, () => {
+      void toggleLauncher()
+    })
     if (ok) registeredAccel = accel
     // 注册失败仅记日志：此前截图快捷键失败反复弹系统通知引起用户反感
     else log.warn('frond-launcher', `launcher shortcut occupied: ${accel}`)

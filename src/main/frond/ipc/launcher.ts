@@ -36,13 +36,13 @@ function emptyFailure(sourcePath: string, reason: string): FrondImportReport {
 }
 
 export function registerFrondLauncherIpcHandlers(): void {
-  safeHandle('frond:launcher:toggle', () => {
-    toggleLauncher()
+  safeHandle('frond:launcher:toggle', async () => {
+    await toggleLauncher()
     return isLauncherVisible()
   })
 
-  safeHandle('frond:launcher:show', () => {
-    showLauncher()
+  safeHandle('frond:launcher:show', async () => {
+    await showLauncher()
     return true
   })
 
