@@ -46,7 +46,7 @@ class LogService {
       const v = database.handle
         .prepare('SELECT value FROM pref_preferences WHERE key = ?')
         .get(TELEMETRY_KEY) as { value: string } | undefined
-      if (v && (v.value === 'off' || v.value === 'local' || v.value === 'remote')) {
+      if (v && (v.value === 'off' || v.value === 'local')) {
         this.mode = v.value
       }
     } catch {
@@ -79,10 +79,10 @@ class LogService {
   /**
    * 是否需要把日志落库 / 落盘。
    * 'off' 时只留内存 ring buffer（最多 500 条），重启即清空；
-   * 'remote' 走 local 全部路径 + 未来调 sendToRemote()（1.0 不实现）。
+   * 'local' 落库 + 写盘（D-041 已明确不做远程上报）。
    */
   private shouldPersist(): boolean {
-    return this.mode === 'local' || this.mode === 'remote'
+    return this.mode === 'local'
   }
 
   private ensureDiskDir(): string {

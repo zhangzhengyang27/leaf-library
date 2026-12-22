@@ -241,4 +241,4 @@ export interface SystemInfo {
   migrationDone: boolean
 }
 
-export type TelemetryMode = 'off' | 'local' | 'remote'
+export type TelemetryMode = 'off' | 'local'

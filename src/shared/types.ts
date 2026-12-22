@@ -52,14 +52,13 @@ export interface ClipAudit {
 }
 
 /**
- * 上报模式：
+ * 上报模式（D-041：不做远程上报，仅本地两档）：
  * - 'off'   : 只保留内存 ring buffer；不落库、不写文件
- * - 'local' : 当前默认，落 log_entries + 磁盘 .log 文件，可导出
- * - 'remote': 在 local 基础上，预留远程上报通道（1.0 不实现，仅 stub）
+ * - 'local' : 默认，落 log_entries + 磁盘 .log 文件，可导出
  *
  * 用户在 Settings → 「日志 / 反馈」里切换；持久化到 pref_preferences。
  */
-export type TelemetryMode = 'off' | 'local' | 'remote'
+export type TelemetryMode = 'off' | 'local'
 
 /** 文件夹删除影响预览（B-02：删除前让用户看到代价） */
 export interface FolderDeleteImpact {

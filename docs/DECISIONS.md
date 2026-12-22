@@ -905,3 +905,15 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 **风险与约束**：海外用户或需要多语言的场景下界面仍以简体中文展示；未来若立项多语言，需重新评估全量文案抽取与翻译流程，而不是在本分支顺手补丁。
 
 **影响面**：`docs/BACKLOG.md`、`docs/安全复查-2026-12-Frond合并.md`；不涉及代码改动。
+
+## Decision-041 · 遥测明确不做远程上报，移除 remote 选项
+
+**日期**：2026-12-22
+
+**决策**：按用户确认，遥测仅保留「本地（落盘可导出）」与「关闭（仅内存）」两档，明确不做远程上报；移除 `TelemetryMode` 中的 `remote`、设置页「远程（1.0 暂未启用）」选项与相关占位注释，主进程 IPC 对非 `off`/`local` 入参直接拒绝。历史 `telemetry_mode='remote'` 偏好读取时按默认 `local` 处理。
+
+**理由**：Leaf 的隐私口径是本地优先（见 `PRIVACY.md`），远程遥测长期作为占位选项存在于设置页会误导用户并增加无效选择；保留本地日志、诊断包与本地崩溃包已满足排障需要。
+
+**风险与约束**：未来如需远程错误上报需重新立项并评估隐私合规与上报端点。
+
+**影响面**：`src/shared/types.ts`、`src/preload/types.ts`、`src/renderer/src/types/log.ts`、`src/main/services/LogService.ts`、`src/main/ipc/log.ts`、`src/renderer/src/views/settings/useSettingsDeveloper.ts`、`docs/BACKLOG.md`、`docs/安全复查-2026-12-Frond合并.md`、`CHANGELOG.md`。

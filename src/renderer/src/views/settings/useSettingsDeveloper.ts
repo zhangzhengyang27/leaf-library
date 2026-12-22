@@ -73,8 +73,7 @@ export function useSettingsDeveloper(ctx: SettingsCtx): SettingsCtx {
 
   const telemetryOptions: Array<{ id: TelemetryMode; label: string; description: string }> = [
     { id: 'local', label: '本地', description: '错误日志保存到本机 SQLite，重启可清。' },
-    { id: 'off', label: '关闭', description: '只保留内存 ring buffer，重启即清零。' },
-    { id: 'remote', label: '远程（1.0 暂未启用）', description: '当前等同本地。' }
+    { id: 'off', label: '关闭', description: '只保留内存 ring buffer，重启即清零。' }
   ]
 
   const onSelectTelemetry = async (id: TelemetryMode): Promise<void> => {

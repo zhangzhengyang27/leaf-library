@@ -82,7 +82,7 @@
 - [x] 检查器区块排序 — G-12：6 个可折叠区块支持拖拽排序、折叠记忆、localStorage 持久化与一键重置。
 - [x] 书签可交互预览 — C-04：`bookmark://` 归档页 iframe 预览 + 前进/后退 + 离线阅读 + 阅读模式。
 - [ ] 截图骨架 6 组件 + `core/snapshot.ts` 接线完成后，删 tsconfig.web.json 里的排除段（文件内有自注）。
-- [ ] 遥测 remote 档的取舍决策（当前 local/off 两档，remote「1.0 暂未启用」）。
+- [x] 遥测 remote 档已明确不做并移除（D-041）：仅保留 off/local 两档，设置页与类型中的 remote 选项已删除。
 - [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；capture 截图骨架按上条保留待接线。
 - [ ] 3D 预览（three.js 全家桶，Eagle 有 Draco/OCCT/Rhino3dm/IFC 加载器；明确暂缓，重启需重新拍板）。
 

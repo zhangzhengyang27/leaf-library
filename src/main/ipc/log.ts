@@ -6,7 +6,7 @@
  * - log:getMode        取当前 telemetry mode
  * - log:setMode        切换 mode（持久化到 pref_preferences）
  *
- * remote 模式在 1.0 不实现，仅占位。
+ * 遥测仅本地 off / local 两档（D-041：明确不做远程上报）。
  */
 
 import { app, dialog, shell } from 'electron'
@@ -82,6 +82,9 @@ export function registerLogIpcHandlers(): void {
 
   safeHandle('log:getMode', (): TelemetryMode => log.getMode())
   safeHandle('log:setMode', (_e, mode: TelemetryMode): TelemetryMode => {
+    if (mode !== 'off' && mode !== 'local') {
+      throw new TypeError('mode 需为 off 或 local')
+    }
     log.setMode(mode)
     return log.getMode()
   })
