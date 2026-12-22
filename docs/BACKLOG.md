@@ -84,9 +84,9 @@
   `aiSearchMode` 死字段亦已清掉。
 - [x] 检查器区块排序 — G-12：6 个可折叠区块支持拖拽排序、折叠记忆、localStorage 持久化与一键重置。
 - [x] 书签可交互预览 — C-04：`bookmark://` 归档页 iframe 预览 + 前进/后退 + 离线阅读 + 阅读模式。
-- [ ] 截图骨架 6 组件 + `core/snapshot.ts` 接线完成后，删 tsconfig.web.json 里的排除段（文件内有自注）。
+- [x] 旧自研截图骨架收口（2026-12-22）：J-08 已将零引用的 6 个旧截图 UI 组件与 `core/snapshot.ts` 删除（当前截图交互统一走 `electron-screenshots`，`capture` 入口只保留贴图窗 `PinWindow`）；同步删除 `tsconfig.web.json` 中针对已删文件的过期排除段，`capture.html` 入口与 `screenshot.*` IPC 保持接线。
 - [x] 遥测 remote 档已明确不做并移除（D-041）：仅保留 off/local 两档，设置页与类型中的 remote 选项已删除。
-- [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；capture 截图骨架按上条保留待接线。
+- [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；旧 capture 截图骨架随之移除（现由 `electron-screenshots` 承担），不再保留待接线项。
 - [ ] 3D 预览（three.js 全家桶，Eagle 有 Draco/OCCT/Rhino3dm/IFC 加载器；明确暂缓，重启需重新拍板）。
 
 ## 对标决策项（Eagle 独有——要不要追需逐项拍板，不默认补课）
