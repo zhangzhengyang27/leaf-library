@@ -1,5 +1,5 @@
 /**
- * A-03：首启 3 步向导真实 Electron 冒烟。
+ * A-03 / D-044：首启 6 步向导真实 Electron 冒烟。
  * 临时 userData 保证 onboarding 未完成；只点按钮与断言文案，不依赖素材。
  */
 import { test, expect } from 'playwright/test'
@@ -48,20 +48,34 @@ test.afterAll(async () => {
   if (userDataDir) rmSync(userDataDir, { recursive: true, force: true })
 })
 
-test('首启向导三步可走通，创建智能文件夹后标记完成', async () => {
+test('首启向导六步可走通并标记完成', async () => {
   const win = await getMainWindow()
   await win.waitForLoadState('domcontentloaded')
   await expect(win.getByText('欢迎使用 Leaf')).toBeVisible({ timeout: 15000 })
+  await expect(win.getByText('把散落的素材收成一册')).toBeVisible()
+  await expect(win.getByText('1 / 6 · 欢迎')).toBeVisible()
+
+  await win.getByRole('button', { name: '开始设置' }).click()
   await expect(win.getByText('先放进第一份素材')).toBeVisible()
 
   await win.getByRole('button', { name: '稍后导入' }).click()
   await expect(win.getByText('建第一个智能文件夹')).toBeVisible()
 
-  await win.getByRole('button', { name: '去创建智能文件夹' }).click()
-  await expect(win.getByRole('dialog').getByText('新增智能文件夹', { exact: true })).toBeVisible({
-    timeout: 10000
-  })
+  await win.getByRole('button', { name: '稍后整理' }).click()
+  await expect(win.getByText('随手把网页图片收进素材库')).toBeVisible()
 
+  await win.getByRole('button', { name: '稍后再说' }).click()
+  await expect(win.getByText('AI 是可选增强，不配也能用')).toBeVisible()
+
+  await win.getByRole('button', { name: '下一步', exact: true }).click()
+  await expect(win.getByRole('heading', { name: '准备就绪', exact: true })).toBeVisible()
+  await expect(win.getByText('6 / 6 · 准备就绪')).toBeVisible()
+
+  const beforeDone = await win.evaluate(() => window.api.preferences.isOnboardingCompleted())
+  expect(beforeDone).toBe(false)
+
+  await win.getByRole('button', { name: '开始使用' }).click()
+  await expect(win.locator('[data-test="onboarding-wizard"]')).toBeHidden({ timeout: 10000 })
   const done = await win.evaluate(() => window.api.preferences.isOnboardingCompleted())
   expect(done).toBe(true)
 })
