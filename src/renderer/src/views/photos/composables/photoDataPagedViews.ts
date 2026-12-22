@@ -13,6 +13,8 @@ export interface PhotoPagedDeps {
   folderPhotos: Ref<Photo[]>
   refreshAnnotationCounts: (ids: readonly string[]) => void | Promise<void>
   getPagedFilters: () => SmartAlbumRules | undefined
+  /** 客户端专属筛选（如字体安装态）激活时，分页池无法下推 SQL，强制回退全量路径 */
+  hasClientOnlyFilter?: () => boolean
 }
 
 export function createPhotoPagedViews(deps: PhotoPagedDeps) {
@@ -22,7 +24,8 @@ export function createPhotoPagedViews(deps: PhotoPagedDeps) {
     favoritesPhotos,
     folderPhotos,
     refreshAnnotationCounts,
-    getPagedFilters
+    getPagedFilters,
+    hasClientOnlyFilter
   } = deps
 
   // ── 分页化阶段 1：回收站窗口取数（docs/PAGINATION_DESIGN.md 阶段 1）──
@@ -136,6 +139,7 @@ export function createPhotoPagedViews(deps: PhotoPagedDeps) {
   }
 
   function usePagedFavorites(): boolean {
+    if (hasClientOnlyFilter?.()) return false
     try {
       return localStorage.getItem(PAGED_FAVORITES_KEY) !== '0'
     } catch {
@@ -144,6 +148,7 @@ export function createPhotoPagedViews(deps: PhotoPagedDeps) {
   }
 
   function usePagedFolder(): boolean {
+    if (hasClientOnlyFilter?.()) return false
     try {
       return localStorage.getItem(PAGED_FOLDER_KEY) !== '0'
     } catch {
@@ -188,6 +193,7 @@ export function createPhotoPagedViews(deps: PhotoPagedDeps) {
   }
 
   const loadMoreFavorites = (): void => {
+    if (!usePagedFavorites()) return
     void loadFavoritesPage(false)
   }
 
@@ -248,6 +254,7 @@ export function createPhotoPagedViews(deps: PhotoPagedDeps) {
   }
 
   const loadMoreFolder = (): void => {
+    if (!usePagedFolder()) return
     void loadFolderPage(false)
   }
 

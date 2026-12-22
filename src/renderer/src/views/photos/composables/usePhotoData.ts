@@ -328,7 +328,9 @@ const {
   folderPhotos,
   // refreshAnnotationCounts 在本文件后段定义；此处延迟调用，运行时才求值
   refreshAnnotationCounts: (ids) => refreshAnnotationCounts(ids),
-  getPagedFilters: () => pagedFilters
+  getPagedFilters: () => pagedFilters,
+  // 字体安装态是渲染层客户端筛选（DB/主进程无对应列），激活时分页池回退全量
+  hasClientOnlyFilter: () => hasClientOnlyFilter()
 })
 
 // ── 分页化阶段 3：全局搜索池（FTS/scope 下推；关键词搜索的全局语义）──
@@ -346,7 +348,13 @@ let lastSearchSpec: SmartAlbumRules | undefined
 /** 当前池对应的搜索词（displaySections 校验池与关键词一致才走服务端池） */
 const searchPoolQuery = ref('')
 
+/** 客户端专属筛选激活判定（当前仅字体安装态）：分页池无法下推 SQL，统一回退全量 */
+function hasClientOnlyFilter(): boolean {
+  return !!useLibraryTabs().active.fontInstalledFilter
+}
+
 function usePagedSearch(): boolean {
+  if (hasClientOnlyFilter()) return false
   try {
     return localStorage.getItem(PAGED_SEARCH_KEY) !== '0'
   } catch {

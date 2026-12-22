@@ -30,6 +30,8 @@ export function isDimensionActive(tab: TabState, id: DimensionId): boolean {
       return !!tab.noteKeyword
     case 'annotations':
       return !!tab.annotationFilter
+    case 'fontInstalled':
+      return !!tab.fontInstalledFilter
     case 'url':
       return !!tab.urlKeyword
     case 'time':
@@ -85,6 +87,9 @@ export function clearDimensionFilters(tab: TabState, id: DimensionId): void {
       break
     case 'annotations':
       tab.annotationFilter = ''
+      break
+    case 'fontInstalled':
+      tab.fontInstalledFilter = ''
       break
     case 'url':
       tab.urlKeyword = ''

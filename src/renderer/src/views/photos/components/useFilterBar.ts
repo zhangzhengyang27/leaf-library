@@ -18,6 +18,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 import { useLibraryTabs, type OrientationValue } from '@renderer/stores/libraryTabs'
+import { getFontInstallState } from '@renderer/stores/fontInstallStatus'
 import {
   createFilterBarCounts,
   TIME_PRESET_KEYS,
@@ -443,6 +444,30 @@ export function useFilterBar() {
     tabs.persist()
     close()
   }
+
+  // ── 字体状态维（已安装/未安装两档；客户端比对系统字体库，共享缓存） ──
+
+  const fontInstalledCounts = computed<{ installed: number; notInstalled: number }>(() => {
+    let installed = 0
+    let notInstalled = 0
+    for (const p of pool.value) {
+      if (p.kind !== 'font') continue
+      const state = getFontInstallState(p.id)
+      if (state === 'installed') installed++
+      else if (state === 'not-installed') notInstalled++
+    }
+    return { installed, notInstalled }
+  })
+  function clearFontInstalled(close: () => void): void {
+    tab.value.fontInstalledFilter = ''
+    tabs.persist()
+    close()
+  }
+  function pickFontInstalled(v: 'installed' | 'notInstalled', close: () => void): void {
+    tab.value.fontInstalledFilter = tab.value.fontInstalledFilter === v ? '' : v
+    tabs.persist()
+    close()
+  }
   function clearUrlKeyword(): void {
     tab.value.urlKeyword = ''
     tabs.persist()
@@ -502,6 +527,11 @@ export function useFilterBar() {
     if (t.folderExcludeIds.length > 0) return `-${t.folderExcludeIds.length} 项`
     return undefined
   })
+  const fontInstalledToken = computed(() => {
+    if (tab.value.fontInstalledFilter === 'installed') return '已安装'
+    if (tab.value.fontInstalledFilter === 'notInstalled') return '未安装'
+    return undefined
+  })
 
   /** 二十六轮：保存筛选为智能文件夹（Eagle ic-filter-saved）。
    * 二十九轮 G3：改走 buildFiltersSpec() 单一映射源。此前这里手抄了一份映射，
@@ -520,8 +550,13 @@ export function useFilterBar() {
     } else if (kw) {
       unmapped.push('搜索关键词')
     }
+    if (tab.value.fontInstalledFilter) unmapped.push('字体状态')
     if (Object.keys(rules).length === 0) {
-      useToast().info('当前没有可保存的筛选条件')
+      useToast().info(
+        unmapped.length > 0
+          ? `当前筛选条件（${unmapped.join('、')}）不支持保存为智能文件夹`
+          : '当前没有可保存的筛选条件'
+      )
       return
     }
     if (unmapped.length > 0) {
@@ -624,6 +659,7 @@ export function useFilterBar() {
     clearCustomTime,
     clearDim,
     clearDuration,
+    clearFontInstalled,
     clearModified,
     clearNoteKeyword,
     clearResolution,
@@ -642,6 +678,8 @@ export function useFilterBar() {
     ensureFilterBarVisible,
     filters,
     foldersToken,
+    fontInstalledCounts,
+    fontInstalledToken,
     formatCounts,
     formatRowState,
     formatSearch,
@@ -670,6 +708,7 @@ export function useFilterBar() {
     photoSearch,
     pickAnnotation,
     pickDuration,
+    pickFontInstalled,
     pickMod,
     pickResolution,
     pickSize,

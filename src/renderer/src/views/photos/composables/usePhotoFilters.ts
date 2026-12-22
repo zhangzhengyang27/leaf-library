@@ -18,6 +18,10 @@ import {
   type LibrarySort
 } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from './usePhotoData'
+import {
+  ensureFontInstalledStatuses,
+  getFontInstallState
+} from '@renderer/stores/fontInstallStatus'
 import { useSearchScopes } from '../constants/searchScopes'
 import { searchLocation } from '../constants/searchLocation'
 import { buildFiltersSpec, buildSearchSpec, RESOLUTION_MIN } from './usePhotoFilterSpec'
@@ -322,6 +326,21 @@ function build() {
     return f === 'any' ? has : !has
   }
 
+  /**
+   * 字体库安装态（客户端比对系统字体库，DB/主进程无此列）：
+   * 仅字体类素材参与；检测中（undefined）先放行避免首帧误杀，结果落地后 computed 重算；
+   * 无法解析字体元数据（unknown）的坏文件不归入已安装/未安装任一档。
+   */
+  function matchFontInstalled(p: Photo): boolean {
+    const f = tab.value.fontInstalledFilter
+    if (!f) return true
+    if (p.kind !== 'font') return false
+    const state = getFontInstallState(p.id)
+    if (state === undefined) return true
+    if (state === 'unknown') return false
+    return f === 'installed' ? state === 'installed' : state === 'not-installed'
+  }
+
   function matchQuick(p: Photo): boolean {
     if (tab.value.resolutionFilter) {
       const min = RESOLUTION_MIN[tab.value.resolutionFilter]
@@ -362,7 +381,8 @@ function build() {
       matchUrlKeyword(p) &&
       matchFolderFilter(p) &&
       matchModifiedTime(p) &&
-      matchAnnotation(p)
+      matchAnnotation(p) &&
+      matchFontInstalled(p)
     )
   }
 
@@ -390,6 +410,7 @@ function build() {
       t.tagExclude.length > 0 ||
       t.untaggedOnly ||
       !!t.annotationFilter ||
+      !!t.fontInstalledFilter ||
       !!t.folderFilter ||
       t.folderFilterIds.length > 0 ||
       t.folderExcludeIds.length > 0 ||
@@ -417,7 +438,9 @@ function build() {
       !isSimilarView.value &&
       !isTrashView.value &&
       !tab.value.shuffle &&
-      tab.value.view !== 'random'
+      tab.value.view !== 'random' &&
+      // 字体安装态是客户端筛选（无法下推 SQL），激活时回退全量路径
+      !tab.value.fontInstalledFilter
   )
   // 静态回滚开关（设计文档不变式 #4）：localStorage 置 'leaf:use-paged-main'='0'
   // 强制走全量路径；动态门控负责筛选激活时的自动切换
@@ -520,6 +543,36 @@ function build() {
     return data.allPhotos.value
   })
 
+  // 字体安装态需按当前候选池的字体素材异步补齐（共享缓存，网格缩略图同源）
+  const fontPoolPhotos = computed(() => currentPool.value.filter((p) => p.kind === 'font'))
+  watch(
+    fontPoolPhotos,
+    (photos) => {
+      if (photos.length > 0) ensureFontInstalledStatuses(photos)
+    },
+    { immediate: true }
+  )
+  // 字体安装态切换：本维度不进 SQL spec，需手动重载当前展示的分页池（主池由
+  // canPageMain 翻转监听触发 loadPhotos；收藏/文件夹/搜索在这里补）
+  watch(
+    () => tab.value.fontInstalledFilter,
+    () => {
+      if (isSearchMode.value) {
+        const q = tab.value.searchKeyword
+        if (data.usePagedSearch()) void data.loadSearchPage(true, q, buildSearchSpec(q))
+        return
+      }
+      if (tab.value.view === 'favorites') {
+        if (data.usePagedFavorites()) void data.loadFavoritesPage(true)
+        return
+      }
+      if (activeFolderId.value) {
+        // 两个方向都要重载：激活 → 全量（refreshFolderPhotos 内部按 usePagedFolder 分派）
+        void data.refreshFolderPhotos(activeFolderId.value)
+      }
+    }
+  )
+
   // ── M4 标注维：客户端在场信息（photoId → 是否有标注）──
   // 维度激活时才拉（不激活零 IPC）；与 usePhotoData 的徽标计数缓存（M3）解耦——
   // 那份只在徽标开关打开时补拉，且截断在 2000 id，做筛选判据不够格。
@@ -591,6 +644,7 @@ function build() {
       if (
         searchLocation.value === 'library' &&
         data.usePagedSearch() &&
+        !tab.value.fontInstalledFilter &&
         data.searchPoolQuery.value === tab.value.searchKeyword
       ) {
         return groupByDate(data.searchPoolPhotos.value).map((s) => ({
@@ -633,7 +687,7 @@ function build() {
 
     if (tab.value.view === 'favorites') {
       // 分页化阶段 2：收藏窗口取数（门控开 → 独立收藏池；关 → 主池就地过滤）
-      if (data.usePagedFavorites()) {
+      if (data.usePagedFavorites() && !tab.value.fontInstalledFilter) {
         // 阶段 3：维度已下推，窗口内不再二次 matchAll
         return groupByDate(data.favoritesPhotos.value).map((s) => ({
           ...s,
@@ -658,7 +712,7 @@ function build() {
     if (activeFolderId.value) {
       // 分页态（直属与「显示子文件夹内容」拍平同池）：维度与 folderIds 均已下推 SQL，
       // 窗口内不再二次 matchAll（loadFolderPage 的两种取数形状见 usePhotoData）
-      if (data.usePagedFolder()) {
+      if (data.usePagedFolder() && !tab.value.fontInstalledFilter) {
         return groupByDate(data.folderPhotos.value).map((s) => ({
           ...s,
           photos: sortForView(s.photos)
@@ -692,7 +746,7 @@ function build() {
     }
 
     // 阶段 3：分页态下维度筛选已下推 SQL，窗口内不再二次 matchAll
-    if (data.mainPagedActive.value) {
+    if (data.mainPagedActive.value && !tab.value.fontInstalledFilter) {
       return groupByDate(data.allPhotos.value).map((s) => ({
         ...s,
         photos: sortForView(s.photos)

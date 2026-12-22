@@ -41,6 +41,7 @@ const {
   clearCustomTime,
   clearDim,
   clearDuration,
+  clearFontInstalled,
   clearModified,
   clearNoteKeyword,
   clearResolution,
@@ -59,6 +60,8 @@ const {
   ensureFilterBarVisible,
   filters,
   foldersToken,
+  fontInstalledCounts,
+  fontInstalledToken,
   formatCounts,
   formatRowState,
   formatSearch,
@@ -87,6 +90,7 @@ const {
   photoSearch,
   pickAnnotation,
   pickDuration,
+  pickFontInstalled,
   pickMod,
   pickResolution,
   pickSize,
@@ -545,6 +549,38 @@ defineExpose({ openTagFilter })
                 label="无标注"
                 :count="annotationCounts.none"
                 @pick="pickAnnotation('none', close)"
+              />
+            </div>
+          </template>
+        </DimensionChip>
+
+        <!-- 字体状态（已安装/未安装两档；客户端比对系统字体库，计数来自共享缓存） -->
+        <DimensionChip
+          v-else-if="dimId === 'fontInstalled'"
+          :ref="setChipRef(dimId)"
+          label="字体状态"
+          icon="context-menu/ic-filter-item-ext"
+          :active="!!tab.fontInstalledFilter"
+          :token="fontInstalledToken"
+        >
+          <template #panel="{ close }">
+            <div class="flex w-44 flex-col py-1">
+              <OptionRow
+                :selected="!tab.fontInstalledFilter"
+                label="不限"
+                @pick="clearFontInstalled(close)"
+              />
+              <OptionRow
+                :selected="tab.fontInstalledFilter === 'installed'"
+                label="已安装"
+                :count="fontInstalledCounts.installed"
+                @pick="pickFontInstalled('installed', close)"
+              />
+              <OptionRow
+                :selected="tab.fontInstalledFilter === 'notInstalled'"
+                label="未安装"
+                :count="fontInstalledCounts.notInstalled"
+                @pick="pickFontInstalled('notInstalled', close)"
               />
             </div>
           </template>

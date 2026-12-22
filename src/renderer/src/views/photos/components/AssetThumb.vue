@@ -152,7 +152,10 @@ import { CODE_EXTENSIONS, isFontFile, TEXT_EXTENSIONS } from '@shared/assetTypes
 import { bookmarkTitleOf, getAssetFileVisual } from '@shared/assetVisuals'
 import AppIcon from '@components/AppIcon.vue'
 import { mediaUrl } from '@renderer/utils/mediaPath'
-import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
+import {
+  ensureFontInstalledStatuses,
+  getFontInstallRecord
+} from '@renderer/stores/fontInstallStatus'
 import type { Photo } from '../../../types/photo'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from '../composables/usePhotoData'
@@ -237,55 +240,32 @@ const durationLabel = computed(() => {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `0:${String(s).padStart(2, '0')}`
 })
 
-// ---- 字体真实名（fontkit，组件级 reactive 缓存，带上限避免无限增长） ----
-const FONT_CACHE_MAX = 500
-const fontNameCache = reactive(new Map<string, string>())
-
-function cacheFontName(id: string, name: string): void {
-  if (fontNameCache.size >= FONT_CACHE_MAX) {
-    const oldest = fontNameCache.keys().next().value
-    if (oldest !== undefined) fontNameCache.delete(oldest)
-  }
-  fontNameCache.set(id, name)
-}
-
-// 异步请求放在 watch（computed 不允许副作用/异步），结果写回 reactive 缓存驱动重算
+// ---- 字体真实名与系统安装态（共享缓存，与筛选列同源） ----
 const fallbackFontName = (fileName: string): string =>
   fileName.replace(/\.(ttf|otf|woff2?|ttc)$/i, '').replace(/[-_]/g, ' ')
+
+const fontRecord = computed(() => getFontInstallRecord(props.photo.id))
 
 const fontDisplayName = computed(() => {
   const photo = props.photo
   if (!isFontFile(photo.fileName)) return ''
-  return fontNameCache.get(photo.id) ?? fallbackFontName(photo.fileName)
+  return fontRecord.value?.label ?? fallbackFontName(photo.fileName)
 })
 
 /** F-05：null=检测中/未知，true/false=系统字体库比对结果 */
-const fontInstalled = ref<boolean | null>(null)
+const fontInstalled = computed<boolean | null>(() => {
+  const state = fontRecord.value?.state
+  if (state === 'installed') return true
+  if (state === 'not-installed') return false
+  return null
+})
 
 watch(
   () => props.photo.id,
   () => {
     const photo = props.photo
-    fontInstalled.value = null
     if (!isFontFile(photo.fileName)) return
-    cacheFontName(photo.id, fallbackFontName(photo.fileName))
-    void window.api.photos
-      .fontInfo(photo.filePath)
-      .then(async (info) => {
-        if (props.photo.id !== photo.id) return
-        if (info?.familyName) {
-          const label =
-            info.subfamilyName && !/^regular$/i.test(info.subfamilyName)
-              ? `${info.familyName} ${info.subfamilyName}`
-              : info.familyName
-          cacheFontName(photo.id, label)
-          const families = await getInstalledFontFamilies()
-          if (props.photo.id === photo.id) {
-            fontInstalled.value = isFamilyInstalled(families, info.familyName)
-          }
-        }
-      })
-      .catch(() => {})
+    ensureFontInstalledStatuses([photo])
   },
   { immediate: true }
 )

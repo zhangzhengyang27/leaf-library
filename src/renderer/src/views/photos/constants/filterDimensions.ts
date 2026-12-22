@@ -27,6 +27,8 @@ export type DimensionId =
   | 'notes'
   /** 标注维（023 photo_annotations 的消费端，Eagle「标注」）：有/无标注两档 */
   | 'annotations'
+  /** 字体库安装态：已安装/未安装（客户端比对系统字体，仅字体类素材参与） */
+  | 'fontInstalled'
   | 'url'
   | 'time'
   | 'modifiedDate'
@@ -96,6 +98,12 @@ export const FILTER_DIMENSIONS: FilterDimensionMeta[] = [
     id: 'annotations',
     label: '标注',
     icon: 'context-menu/ic-filter-item-comment',
+    defaultPinned: false
+  },
+  {
+    id: 'fontInstalled',
+    label: '字体状态',
+    icon: 'context-menu/ic-filter-item-ext',
     defaultPinned: false
   },
   { id: 'url', label: '链接', icon: 'context-menu/ic-filter-item-url', defaultPinned: false },

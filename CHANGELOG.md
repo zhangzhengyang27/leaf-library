@@ -20,6 +20,7 @@
 
 ### 新增
 
+- **字体状态筛选列**：筛选维度池新增「字体状态」（已安装 / 未安装），按系统字体库比对结果筛选字体素材；与网格徽标共用缓存，激活时自动回退全量匹配保证结果完整，无法解析元数据的坏字体不归入任一档。
 - **jxl / hdr / dds 图片解码**：JPEG XL 走 libjxl wasm（`@jsquash/jxl`），Radiance HDR 走 `hdrify`（RGBE 解析 + 色调映射），DDS 走自带 ffmpeg；覆盖缩略图两档、原图预览回退、入库原始尺寸回填、格式筛选归类与独立解码夹具单测。
 - **Phase 7 补充验证记录**：`docs/性能基线-2026-12-Frond合并.md`（Windows 本机冷启动中位数 1395 ms、总 Working Set 591 MB、启动器热唤 224 ms，连续 3 次采样）与 `docs/发布前复验-2026-12-Frond合并.md`（`pnpm build:win` 产出 NSIS/portable、`SHA256SUMS-local.txt`、打包产物冷启动及 `uiohook-napi` 加载通过；本机无签名证书为 `NotSigned`）。`pnpm test:e2e` 全量电池 69 passed / 12 skipped（条件跳过项均为剪贴板/可选模型/真实壁纸设置等环境门控）。
 
