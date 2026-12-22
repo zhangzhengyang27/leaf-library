@@ -100,6 +100,9 @@ asarUnpack:
   - node_modules/better-sqlite3/**
   # D-035 文本扩展 / Hyper Key：uiohook-napi 为 N-API 原生模块，prebuilds 的 .node 需可 dlopen
   - node_modules/uiohook-napi/**
+  # sharp 0.35 的 Linux 后端把 libvips-cpp.so 放在 @img/sharp-libvips-linux-x64；
+  # smartUnpack 会自动解包 .node 但不会解包 .so，dlopen 无法读取 asar 内共享库，显式解包 @img
+  - node_modules/@img/**
 extraResources:
   # 阶段 5.1：内置插件随包分发（PluginService.listBuiltin 扫描 resources/plugins）
   - from: plugins

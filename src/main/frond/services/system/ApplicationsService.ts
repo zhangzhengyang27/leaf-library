@@ -1,8 +1,10 @@
 import { app, nativeImage, shell } from 'electron'
+import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
+import { promisify } from 'node:util'
 import {
   APP_ICON_SIZE,
   dedupeAppEntries,
@@ -356,6 +358,30 @@ export async function refreshApplications(): Promise<AppEntry[]> {
   }
 }
 
+const execFileAsync = promisify(execFile)
+
+/**
+ * Linux 启动 .desktop：shell.openPath 会按默认关联把 .desktop 交给文本编辑器/办公套件打开，
+ * 并不是启动应用；改走桌面规范工具 `gio launch`（glib2.0-bin 自带）真正解析 Exec 启动。
+ */
+async function launchLinuxDesktopFile(appPath: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await execFileAsync('gio', ['launch', appPath], { timeout: 8000 })
+    return { ok: true }
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code
+    if (code === 'ENOENT') {
+      return {
+        ok: false,
+        error: '未找到命令 gio，请先安装 glib2.0-bin（或对应发行版的 GLib 工具包）后再试'
+      }
+    }
+    const stderr = String((err as { stderr?: unknown }).stderr ?? '').trim()
+    const message = stderr || (err instanceof Error ? err.message : String(err))
+    return { ok: false, error: `启动应用失败：${message}` }
+  }
+}
+
 /** 启动应用：绝对路径 + 可启动类型 + 存在性校验，防止渲染层借此打开任意文件 */
 export async function launchApplicationPath(
   appPath: unknown
@@ -371,6 +397,9 @@ export async function launchApplicationPath(
   }
   if (!existsSync(appPath)) {
     return { ok: false, error: '应用不存在或已被卸载' }
+  }
+  if (process.platform === 'linux') {
+    return launchLinuxDesktopFile(appPath)
   }
   try {
     const error = await shell.openPath(appPath)

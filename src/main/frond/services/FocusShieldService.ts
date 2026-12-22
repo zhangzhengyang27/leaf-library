@@ -11,10 +11,11 @@
  */
 import { app, BrowserWindow } from 'electron'
 import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { frondPreferencesService } from './FrondPreferencesService'
 import { pomodoroRuntimeService } from './PomodoroRuntimeService'
-import { isMac, isWin } from '../../utils/platform'
+import { isLinux, isMac, isWin } from '../../utils/platform'
 import { log } from '../../services/LogService'
 import {
   DEFAULT_SHIELD_CONFIG,
@@ -75,6 +76,54 @@ function escapeAppleScriptString(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
 }
 
+async function linuxFrontmostAppName(): Promise<string | null> {
+  try {
+    const { stdout: winOut } = await execFileAsync('xdotool', ['getactivewindow'], {
+      timeout: 1500,
+      encoding: 'utf8'
+    })
+    const winId = String(winOut).trim()
+    if (!winId) return null
+    // 1) 优先 _NET_WM_PID → /proc/<pid>/comm（与配置里的进程名一致）
+    try {
+      const { stdout: pidOut } = await execFileAsync('xdotool', ['getwindowpid', winId], {
+        timeout: 1500,
+        encoding: 'utf8'
+      })
+      const pid = Number(String(pidOut).trim())
+      if (Number.isInteger(pid) && pid > 0) {
+        try {
+          const comm = (await readFile(`/proc/${pid}/comm`, 'utf8')).trim()
+          if (comm) return comm
+        } catch {
+          /* 进程已退出或无法读取时回退窗口属性 */
+        }
+      }
+    } catch {
+      /* 部分 X11 应用不设置 _NET_WM_PID（如 xmessage），继续回退 */
+    }
+    // 2) WM_CLASS（取实例名，通常是可执行文件名）
+    try {
+      const { stdout: classOut } = await execFileAsync('xprop', ['-id', winId, 'WM_CLASS'], {
+        timeout: 1500,
+        encoding: 'utf8'
+      })
+      const match = /=\s*"([^"]+)"/.exec(String(classOut))
+      if (match?.[1]) return match[1]
+    } catch {
+      /* xprop 缺失或窗口无 WM_CLASS */
+    }
+    // 3) 最后回退窗口标题
+    const { stdout: nameOut } = await execFileAsync('xdotool', ['getwindowname', winId], {
+      timeout: 1500,
+      encoding: 'utf8'
+    })
+    return String(nameOut).trim() || null
+  } catch {
+    return null
+  }
+}
+
 async function frontmostAppName(): Promise<string | null> {
   if (isMac()) {
     try {
@@ -105,6 +154,7 @@ async function frontmostAppName(): Promise<string | null> {
       return null
     }
   }
+  if (isLinux()) return linuxFrontmostAppName()
   return null
 }
 
@@ -198,7 +248,7 @@ class FocusShieldService {
   } {
     return {
       ...this.config,
-      supported: isMac() || isWin(),
+      supported: isMac() || isWin() || isLinux(),
       websiteBlockSupported: isMac(),
       enforcementSupported: isMac()
     }

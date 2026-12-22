@@ -42,6 +42,7 @@
   - 文档：已更新 `docs/DECISIONS.md` D-043、`CHANGELOG.md`、`THIRD_PARTY_NOTICES.md`（meshoptimizer MIT）与本条；`pnpm lint`/`typecheck`/`test`/`build` 全绿。
 
 - [ ] **N3 · macOS 钥匙串 / Touch ID 真机回归**（需 macOS + Touch ID 真机；当前 Windows 无法执行）
+  - 2026-12-22 准备：已新增 `scripts/_probes/macos-probe.mjs` 与 `docs/真机回归-macOS.md`（自动断言 Keychain/密码锁/Touch ID 状态机/重启往返 + 人工检查表 + 复验命令）；仍缺带 Touch ID 的 macOS 真机执行，保持阻塞。
   - 范围：
     - Keychain（`safeStorage`）：干净 userData 确认 `isEncryptionAvailable()===true`；AI Provider Key、剪藏/MCP token、外部 MCP `env`/`headers`（`enc:v1:`）与自动备份 `.leafbak` 加密落盘，重启后解密可用；验证 Keychain 拒绝/损坏密文 fail-safe 与无密钥环降级提示（口径与安全复查一致）。
     - Touch ID：密码锁 + 开启 Touch ID 的 Mac 上验证锁屏指纹按钮、`systemPreferences.promptTouchID` 成功仅解锁会话（不存/不回读明文密码）、取消/失败/合盖/无硬件时结构化错误并回退密码、设/改/移除密码自动清开关；检查打包签名、Info.plist 权限描述与 macOS dmg 冷启动。
@@ -50,6 +51,7 @@
   - 前置：可访问一台带 Touch ID 的 Mac（Apple Silicon/Intel 均可）与可运行的 macOS 构建；暂无设备时保持阻塞，仅先补检查表/探针脚本。
 
 - [ ] **N4 · Linux 桌面工具真机回归与补齐**（需 Linux 图形桌面；当前 Windows 无法执行）
+  - 2026-12-22 进展（X11/Xvfb 核心链路通过，仍待真实桌面补测）：`scripts/_probes/linux-probe.mjs` 在无密钥环 `basic_text` 与独立 gnome-keyring `gnome_libsecret` 两种后端均 **34/34 PASS**，打包产物 `dist/linux-unpacked` 探针同样 **34/34 PASS**；修复 Linux `.desktop` 启动误走 `shell.openPath`（改 `gio launch`）、Linux 专注护盾缺前台应用检测（`xdotool`+`/proc`+`xprop` 回退）、Linux 打包版 sharp 缺 `libvips-cpp.so`（`asarUnpack` 增加 `node_modules/@img/**`）。详见 `docs/真机回归-Linux.md`、`scripts/_probes/linux-probe*.log` 与 `shots-linux*/`。剩余：真实 GNOME/Wayland 桌面、托盘/迷你番茄钟、全局快捷键/uiohook、OCR/Paste-as、3D WebGL、KWallet 真机补测。
   - 范围：在 Ubuntu 22.04/24.04 桌面（X11 为主，Wayland GNOME 作补充矩阵）运行 Linux 打包产物，逐项验证：应用扫描/启动（`.desktop`）、窗口切换（`wmctrl` 与缺失提示）、进程管理（`ps`/保护进程拒绝）、浏览器标签（CDP）、回收站（freedesktop `.trashinfo` 列表/恢复/删除/清空）、系统命令（`pactl`/`playerctl`/`xdotool` 及缺失工具提示）、剪贴板粘贴直达/OCR、文本扩展（`uiohook-napi` + `xdotool`）、专注护盾、文件索引、`safeStorage`（`gnome-libsecret`/`kwallet` 可用与不可用降级）、托盘/迷你番茄钟/全局快捷键。
   - 已知缺口：`MenuBarService` 在 Linux 当前明确返回不支持（依赖 AT-SPI/桌面全局菜单）；`ForegroundTracker` 依赖 `xdotool`，Wayland 下静默跳过；Wayland 对 `wmctrl`/`xdotool` 的限制需在 UI/文档明确提示。是否实现 Linux 菜单栏（AT-SPI/DBus）或继续标注不支持，待真机 PoC 后拍板（若扩展实现另立决策）。
   - 交付：Linux 真机检查表/探针（`docs/真机回归-Linux.md` + `scripts/_probes/`）；修复 Linux 专项缺陷（命令参数、路径、权限、工具缺失提示）；更新安全复查与本文件；打包产物冒烟记录。
