@@ -872,11 +872,19 @@ onBeforeUnmount(() => {
         <div class="border-t border-line-subtle pt-3">
           <div class="mb-1 flex items-center justify-between">
             <div class="text-xs font-semibold text-fg-primary">专注护盾</div>
-            <NCheckbox v-model:checked="shieldConfig.enabled">开启专注护盾</NCheckbox>
+            <NCheckbox v-model:checked="shieldConfig.enabled" :disabled="!shieldConfig.supported">
+              开启专注护盾
+            </NCheckbox>
           </div>
           <p class="mb-2 text-2xs leading-relaxed text-fg-muted">
             工作计时进行中轮询前台应用，命中下方清单时弹出全屏遮罩；遮罩内可按 Esc 放行 60
             秒。切换到未被屏蔽的应用后遮罩自动消失。
+          </p>
+          <p
+            v-if="!shieldConfig.supported"
+            class="mb-2 rounded-md border border-warning/30 bg-warning/10 px-2 py-1.5 text-2xs leading-relaxed text-fg-secondary"
+          >
+            当前会话为 Wayland（或缺少 X11 DISPLAY），前台应用检测不可用，专注护盾已禁用。
           </p>
           <div class="mb-2">
             <label class="mb-1 block text-xs text-fg-secondary">拦截方式</label>

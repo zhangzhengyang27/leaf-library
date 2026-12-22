@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UiohookKey } from 'uiohook-napi'
 
 const { onKeydownMock, unsubscribeMock, getSnippetsMock, runPowerShellMock, prefsStore } =
@@ -236,7 +236,7 @@ describe('平台注入计划（纯函数）', () => {
     const linuxPaste = buildBackspacePastePlan('linux', 1)
     if (linuxPaste.tool === 'exec') expect(linuxPaste.args.at(-1)).toBe('ctrl+v')
     const left = buildLeftArrowPlan('linux', 2)
-    if (left.tool === 'exec') expect(left.args.at(-1)).toBe('Left')
+    if (left.tool === 'exec') expect(left.args.filter((a) => a === 'Left')).toHaveLength(2)
   })
 })
 
@@ -246,6 +246,11 @@ describe('textExpansion 订阅状态机与展开链路', () => {
     prefsStore.clear()
     getSnippetsMock.mockReturnValue([])
     onKeydownMock.mockReturnValue(unsubscribeMock)
+    vi.stubEnv('DISPLAY', ':99')
+    vi.stubEnv('XDG_SESSION_TYPE', 'x11')
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
   })
 
   it('仅有 enabled 且存在触发词时才订阅；关闭或删光触发词退订', () => {

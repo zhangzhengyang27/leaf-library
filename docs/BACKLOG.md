@@ -34,7 +34,7 @@
 
 ## 下一批 · 边界项收口（2026-12-22 排期）
 
-> 用户 2026-12-22 拍板将边界项排入下一批，并明确**不做 N2 CAD 内核**（已移除，D-043 维持不内置 CAD）。当前顺序：**N1 Meshopt → N3 macOS 真机 → N4 Linux 桌面真机**；N3/N4 依赖对应平台真机或带图形会话的 CI，当前 Windows 会话只能先备检查表/探针。所有代码项按 `AGENTS.md` 过门禁后提交。
+> 用户 2026-12-22 拍板将边界项排入下一批，并明确**不做 N2 CAD 内核**（已移除，D-043 维持不内置 CAD）。当前状态：**N1 Meshopt 已完成、N4 Linux 桌面回归已完成（X11 全链路 + weston Wayland headless 降级，真实 GNOME/KWallet 登记为发布边界）**；**N3 macOS 真机回归按用户 2026-12-22 指示暂缓**，待有带 Touch ID 的 Mac 真机后再继续。所有代码项按 `AGENTS.md` 过门禁后提交。
 
 - [x] **N1 · Meshopt 压缩 glb 解码与探针**（2026-12-22 完成）
   - 已落地：`Model3DPreview.vue` glb/gltf 分支动态 import `three/examples/jsm/libs/meshopt_decoder.module.js` 的 `MeshoptDecoder`，与 `DRACOLoader` 并存调用 `loader.setMeshoptDecoder(MeshoptDecoder)`；Vite 输出独立 `meshopt_decoder.module-*.js` 懒加载分包，不新增 npm 包/协议。
@@ -50,13 +50,11 @@
   - 验收：以上两项全部通过并记录 macOS 版本/芯片/签名方式；现有 Windows 降级契约单测/探针不回归；`pnpm lint`/`typecheck`/`test` 绿。
   - 前置：可访问一台带 Touch ID 的 Mac（Apple Silicon/Intel 均可）与可运行的 macOS 构建；暂无设备时保持阻塞，仅先补检查表/探针脚本。
 
-- [ ] **N4 · Linux 桌面工具真机回归与补齐**（需 Linux 图形桌面；当前 Windows 无法执行）
-  - 2026-12-22 进展（X11/Xvfb 核心链路通过，仍待真实桌面补测）：`scripts/_probes/linux-probe.mjs` 在无密钥环 `basic_text` 与独立 gnome-keyring `gnome_libsecret` 两种后端均 **34/34 PASS**，打包产物 `dist/linux-unpacked` 探针同样 **34/34 PASS**；修复 Linux `.desktop` 启动误走 `shell.openPath`（改 `gio launch`）、Linux 专注护盾缺前台应用检测（`xdotool`+`/proc`+`xprop` 回退）、Linux 打包版 sharp 缺 `libvips-cpp.so`（`asarUnpack` 增加 `node_modules/@img/**`）。详见 `docs/真机回归-Linux.md`、`scripts/_probes/linux-probe*.log` 与 `shots-linux*/`。剩余：真实 GNOME/Wayland 桌面、托盘/迷你番茄钟、全局快捷键/uiohook、OCR/Paste-as、3D WebGL、KWallet 真机补测。
-  - 范围：在 Ubuntu 22.04/24.04 桌面（X11 为主，Wayland GNOME 作补充矩阵）运行 Linux 打包产物，逐项验证：应用扫描/启动（`.desktop`）、窗口切换（`wmctrl` 与缺失提示）、进程管理（`ps`/保护进程拒绝）、浏览器标签（CDP）、回收站（freedesktop `.trashinfo` 列表/恢复/删除/清空）、系统命令（`pactl`/`playerctl`/`xdotool` 及缺失工具提示）、剪贴板粘贴直达/OCR、文本扩展（`uiohook-napi` + `xdotool`）、专注护盾、文件索引、`safeStorage`（`gnome-libsecret`/`kwallet` 可用与不可用降级）、托盘/迷你番茄钟/全局快捷键。
-  - 已知缺口：`MenuBarService` 在 Linux 当前明确返回不支持（依赖 AT-SPI/桌面全局菜单）；`ForegroundTracker` 依赖 `xdotool`，Wayland 下静默跳过；Wayland 对 `wmctrl`/`xdotool` 的限制需在 UI/文档明确提示。是否实现 Linux 菜单栏（AT-SPI/DBus）或继续标注不支持，待真机 PoC 后拍板（若扩展实现另立决策）。
-  - 交付：Linux 真机检查表/探针（`docs/真机回归-Linux.md` + `scripts/_probes/`）；修复 Linux 专项缺陷（命令参数、路径、权限、工具缺失提示）；更新安全复查与本文件；打包产物冒烟记录。
-  - 验收：X11 桌面核心工具链路通过并有截图/日志；Wayland 下明确记录支持/降级边界；`pnpm lint`/`typecheck`/`test` 绿；打包产物可启动。
-  - 前置：可访问 Linux 图形桌面环境（虚拟机/真机/带桌面会话的 runner，可安装 `wmctrl`、`xdotool`、`pulseaudio-utils`/`playerctl`、`gnome-keyring`/`kwallet` 等）。
+- [x] **N4 · Linux 桌面工具真机回归与补齐**（2026-12-22 完成，真实 GNOME/KWallet 为发布后真机边界）
+  - 已通过：`linux-probe.mjs` 无密钥环 `basic_text` 与 gnome-keyring `gnome_libsecret` 各 **34/34 PASS**；`linux-extra-probe.mjs`（全局快捷键/启动器/文本扩展/迷你窗/剪贴板 OCR/二维码/粘贴直达）**24/24 PASS**；`linux-tray-probe.mjs`（stalonetray XEmbed + GTK 菜单）**7/7 PASS**；`linux-model3d-probe.mjs`（SwiftShader 6 种模型）**6/6 PASS**；`linux-wayland-probe.mjs`（weston headless + kiosk-shell）**12/12 PASS**；最新修复后重新打包 `dist/linux-unpacked` 主探针 **34/34 PASS**。
+  - 修复：`.desktop` 启动误走 `shell.openPath`（改 `gio launch`）；Linux 专注护盾缺前台应用检测（`xdotool` + `/proc` + `xprop` 回退）；打包版 sharp 缺 `libvips-cpp.so`（`asarUnpack` 增加 `node_modules/@img/**`）；文本扩展 Linux `{cursor}` 多次左移只发一次 `Left`；全局快捷键可能发给隐藏辅助窗（改用 `findMainAppWindow`）；托盘迷你窗复选框状态不刷新（可见性监听刷新托盘）；Wayland 下 uiohook `XOpenDisplay` 失败终止进程（`isLinuxWaylandSession`/`hasLinuxX11Session` 提前降级，护盾/文本扩展标记不可用且设置页禁用提示）；Wayland 下新建隐藏迷你窗/护盾窗不触发 `ready-to-show`（`did-finish-load` + 900ms 兜底显示并防延迟重显）。
+  - 边界：`MenuBarService` Linux 明确不支持（AT-SPI 另立决策）；uiohook-napi 仅 X11，Wayland 原生文本扩展需另立决策（libei/portal）；真实 GNOME Wayland（全局键 portal/托盘 AppIndicator/原生剪贴板）与 KWallet 真机仍待补测。
+  - 文档：`docs/真机回归-Linux.md` 记录全部探针日志/结果/截图与复现命令；`CHANGELOG.md`、`docs/安全复查-2026-12-Frond合并.md` 已同步。
 
 ## P2 · 排期但别丢
 

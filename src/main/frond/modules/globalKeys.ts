@@ -7,6 +7,7 @@
  * - 不吞事件：libuiohook 事件 tap 只观察不拦截，宿主应用照常收到按键
  */
 import type { BrowserWindow } from 'electron'
+import { hasLinuxX11Session, isLinux } from '../../utils/platform'
 
 export interface GlobalKeyEvent {
   /** uiohook 原生 keycode */
@@ -39,6 +40,7 @@ export class GlobalKeyHookService {
   private seq: Promise<unknown> = Promise.resolve()
 
   isAvailable(): boolean {
+    if (isLinux() && !hasLinuxX11Session()) return false
     return this.available
   }
 
@@ -96,6 +98,13 @@ export class GlobalKeyHookService {
   }
 
   private async doStart(): Promise<void> {
+    // uiohook-napi 在 Linux 上仅支持 X11（XRecord）；纯 Wayland/无 DISPLAY 时
+    // 原生库的 XOpenDisplay 失败会直接终止进程，这里提前降级为不可用。
+    if (isLinux() && !hasLinuxX11Session()) {
+      this.available = false
+      console.warn('[GlobalKeys] 当前为 Wayland 或无 X11 会话，跳过全局按键监听')
+      return
+    }
     try {
       if (!this.mod) {
         // 惰性 import：原生模块仅在真正需要全局按键时加载

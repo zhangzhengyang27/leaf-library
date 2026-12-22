@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { frondPreferencesService } from './FrondPreferencesService'
 import { pomodoroRuntimeService } from './PomodoroRuntimeService'
-import { isLinux, isMac, isWin } from '../../utils/platform'
+import { hasLinuxX11Session, isLinux, isMac, isWin } from '../../utils/platform'
 import { log } from '../../services/LogService'
 import {
   DEFAULT_SHIELD_CONFIG,
@@ -248,7 +248,7 @@ class FocusShieldService {
   } {
     return {
       ...this.config,
-      supported: isMac() || isWin() || isLinux(),
+      supported: isMac() || isWin() || (isLinux() && hasLinuxX11Session()),
       websiteBlockSupported: isMac(),
       enforcementSupported: isMac()
     }
@@ -311,6 +311,11 @@ class FocusShieldService {
   private async poll(): Promise<void> {
     if (this.polling) return
     if (!this.config.enabled || !this.focusActive || Date.now() < this.tempAllowUntil) {
+      this.hideShieldIfShown()
+      return
+    }
+    // Linux Wayland 会话没有可靠的前台窗口检测（xdotool 仅走 X11）
+    if (isLinux() && !hasLinuxX11Session()) {
       this.hideShieldIfShown()
       return
     }

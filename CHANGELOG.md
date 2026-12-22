@@ -13,7 +13,7 @@
 
 ### 修复
 
-- **Linux 桌面工具修复（N4）**：修复应用列表启动 `.desktop` 时误把文件交给默认办公软件打开（改走 `gio launch`，缺失时提示安装 `glib2.0-bin`）；补齐 Linux 专注护盾前台应用检测（`xdotool` 取活动窗口与进程，`xprop WM_CLASS`/窗口标题兜底）并启用护盾支持标记；修复 Linux 打包版因 sharp 的 `libvips-cpp.so` 留在 asar 内无法 dlopen 导致启动失败（`asarUnpack` 增加 `node_modules/@img/**`）。Linux X11（Xvfb + openbox）探针在无密钥环与 gnome-keyring 两种 `safeStorage` 后端各 34/34、打包产物 34/34 通过，详见 `docs/真机回归-Linux.md`。
+- **Linux 桌面工具修复（N4）**：修复应用列表启动 `.desktop` 时误把文件交给默认办公软件打开（改走 `gio launch`，缺失时提示安装 `glib2.0-bin`）；补齐 Linux 专注护盾前台应用检测（`xdotool` 取活动窗口与进程，`xprop WM_CLASS`/窗口标题兜底）；修复 Linux 打包版因 sharp 的 `libvips-cpp.so` 留在 asar 内无法 dlopen 导致启动失败（`asarUnpack` 增加 `node_modules/@img/**`）；修复文本扩展 `{cursor}` 在 Linux 只左移一格；修复全局快捷键事件可能发给隐藏辅助窗（改用 `findMainAppWindow`）；修复托盘菜单迷你悬浮窗复选框状态不刷新。Wayland 兼容：`uiohook-napi`（仅 X11）在无 X11 的 Wayland 会话中不再因 `XOpenDisplay` 失败而退出，文本扩展与专注护盾显式降级（`supported=false`，护盾设置页禁用并提示）；新建隐藏的迷你窗/护盾窗在 `ready-to-show` 不触发时通过 `did-finish-load` 与 900ms 兜底显示。验证：Linux X11 主探针无密钥环/gnome-keyring 各 34/34、扩展能力 24/24、托盘 7/7、SwiftShader 3D 6/6，打包产物 34/34；weston headless Wayland 探针 12/12，详见 `docs/真机回归-Linux.md`。
 - **SmartAlbum 条件组单测偶发失败**：用例挂载的弹窗未卸载，300ms 实时计数 debounce 定时器泄漏到后续用例；补 `enableAutoUnmount(afterEach)` 统一卸载并清理定时器。
 - **文档对账**：`docs/BACKLOG.md` 按《全面整改登记册-2026-12》与 HEAD 复核，回勾已完成项（AI 看图、智能夹、图标去 Eagle 化、视频二档、缩略图背景、拼音/繁简、语义阈值、OCR/PDF 测试、大库性能、preload 契约、检查器排序、书签预览、EaglePack、批量收藏等），仅保留真实剩余项与待拍板项（字体安装筛选列、jxl/hdr/dds、CI lint 存量、打包真机安装、遥测 remote、mini 浏览器等）。
 - **子文件夹卡片右键菜单与侧栏联动**：修复卡片右键菜单未阻止冒泡、被网格「新建文件夹…」菜单覆盖的问题；补齐快速访问 / 移动文件夹 / 密码保护 / 排列 / 文件夹图标菜单项；快速访问、排列方式与会话解锁记录改由侧栏和卡片共享，卡片顺序跟随侧栏「排列」即时更新。

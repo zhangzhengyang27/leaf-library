@@ -16,6 +16,7 @@ import { findMainAppWindow } from '../frond/windows/LauncherWindowManager'
 import {
   hideMiniTimerWindow,
   isMiniTimerVisible,
+  setMiniTimerVisibilityListener,
   showMiniTimerWindow
 } from '../frond/windows/MiniTimerWindowManager'
 import { pomodoroRuntimeService } from '../frond/services/PomodoroRuntimeService'
@@ -201,9 +202,12 @@ export function createTray(): void {
   lastMenuKey = describeTraySnapshot(pomodoroRuntimeService.getSnapshot()).menuKey
   tray.setContextMenu(buildTrayMenu())
   unsubscribeRuntime = pomodoroRuntimeService.onChange(() => applyRuntimeStatus(false))
+  // 迷你窗首次创建时 ready-to-show 异步显示，显示/隐藏后同步刷新托盘复选框状态
+  setMiniTimerVisibilityListener(() => refreshTrayMenu())
 }
 
 export function removeTray(): void {
+  setMiniTimerVisibilityListener(null)
   unsubscribeRuntime?.()
   unsubscribeRuntime = null
   if (tray) {

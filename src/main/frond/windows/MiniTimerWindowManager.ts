@@ -16,6 +16,34 @@ const MINI_H = 150
 const EDGE_GAP = 16
 
 let miniWindow: BrowserWindow | null = null
+let visibilityListener: ((visible: boolean) => void) | null = null
+let desiredVisible = false
+let revealFallbackTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRevealFallback(): void {
+  if (revealFallbackTimer) {
+    clearTimeout(revealFallbackTimer)
+    revealFallbackTimer = null
+  }
+}
+
+function notifyVisibility(): void {
+  visibilityListener?.(isMiniTimerVisible())
+}
+
+/** 首次显示兜底：部分 Wayland 合成器下隐藏窗口不会触发 ready-to-show */
+function revealMiniTimerWindow(win: BrowserWindow): void {
+  clearRevealFallback()
+  if (!desiredVisible || win.isDestroyed() || miniWindow !== win) return
+  if (!win.isVisible()) win.showInactive()
+  notifyVisibility()
+}
+
+export function setMiniTimerVisibilityListener(
+  listener: ((visible: boolean) => void) | null
+): void {
+  visibilityListener = listener
+}
 
 function entryUrl(): string {
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
@@ -70,11 +98,17 @@ function createMiniTimerWindow(): BrowserWindow {
     const ok = (is.dev && devUrl !== undefined && url.startsWith(devUrl)) || url === prodUrl
     if (!ok) event.preventDefault()
   })
-  win.once('ready-to-show', () => {
-    if (!win.isDestroyed()) win.showInactive()
+  win.once('ready-to-show', () => revealMiniTimerWindow(win))
+  win.webContents.once('did-finish-load', () => {
+    setTimeout(() => revealMiniTimerWindow(win), 50)
   })
+  win.on('show', notifyVisibility)
+  win.on('hide', notifyVisibility)
   win.on('closed', () => {
+    clearRevealFallback()
+    desiredVisible = false
     miniWindow = null
+    notifyVisibility()
   })
   void win.loadURL(entryUrl()).catch((error) => {
     log.error('frond-mini', 'load mini-timer.html failed', error)
@@ -83,20 +117,35 @@ function createMiniTimerWindow(): BrowserWindow {
 }
 
 export function showMiniTimerWindow(): boolean {
-  let win = getMiniTimerWindow()
+  desiredVisible = true
+  const win = getMiniTimerWindow()
   if (!win) {
-    miniWindow = createMiniTimerWindow()
-    win = miniWindow
+    const created = createMiniTimerWindow()
+    miniWindow = created
+    // ready-to-show 在 Wayland headless 等场景可能不触发：900ms 后仍未显示则强制显示
+    clearRevealFallback()
+    revealFallbackTimer = setTimeout(() => {
+      revealFallbackTimer = null
+      revealMiniTimerWindow(created)
+    }, 900)
     return true
   }
-  if (!win.isVisible()) win.showInactive()
+  if (!win.isVisible()) {
+    win.showInactive()
+    notifyVisibility()
+  }
   return true
 }
 
 export function hideMiniTimerWindow(): boolean {
+  desiredVisible = false
+  clearRevealFallback()
   const win = getMiniTimerWindow()
   if (!win) return false
-  if (win.isVisible()) win.hide()
+  if (win.isVisible()) {
+    win.hide()
+    notifyVisibility()
+  }
   return true
 }
 
@@ -120,6 +169,8 @@ export function pushMiniTimerSnapshot(snapshot: PomodoroRuntimeSnapshot): void {
 }
 
 export function disposeMiniTimerWindow(): void {
+  desiredVisible = false
+  clearRevealFallback()
   const win = getMiniTimerWindow()
   if (win) win.destroy()
   miniWindow = null

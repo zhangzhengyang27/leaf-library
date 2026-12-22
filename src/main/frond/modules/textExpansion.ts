@@ -28,6 +28,7 @@ import {
   renderExpansionWithCursor
 } from './expansionTemplate'
 import { showInputBox } from '../utils/inputBox'
+import { hasLinuxX11Session, isLinux, isMac, isWin } from '../../utils/platform'
 import { ExpansionBuffer, type ExpansionHit, type ExpansionTrigger } from './expansionBuffer'
 import { snippetRepository } from '../db/repos/SnippetRepository'
 import { frondPreferencesService } from '../services/FrondPreferencesService'
@@ -143,7 +144,9 @@ export function buildLeftArrowPlan(platform: NodeJS.Platform, count: number): In
     const script = `tell application "System Events"\n  repeat ${n} times\n    key code 123\n  end repeat`
     return { tool: 'exec', command: 'osascript', args: ['-e', script] }
   }
-  return { tool: 'exec', command: 'xdotool', args: ['key', '--clearmodifiers', 'Left'] }
+  const args = ['key', '--clearmodifiers']
+  for (let i = 0; i < n; i += 1) args.push('Left')
+  return { tool: 'exec', command: 'xdotool', args }
 }
 
 async function executePlan(plan: InjectionPlan): Promise<void> {
@@ -354,15 +357,13 @@ export class TextExpansionService {
 
   getStatus(): ExpansionStatus {
     this.loadTriggers()
+    const linuxSupported = !isLinux() || hasLinuxX11Session()
     return {
       ...this.readConfig(),
       triggerCount: this.triggerCountFromDb(),
       hookAvailable: globalKeyHook.isAvailable(),
-      listening: this.hasActiveListener(),
-      supported:
-        process.platform === 'win32' ||
-        process.platform === 'darwin' ||
-        process.platform === 'linux'
+      listening: this.hasActiveListener() && globalKeyHook.isAvailable(),
+      supported: (isWin() || isMac() || isLinux()) && linuxSupported
     }
   }
 

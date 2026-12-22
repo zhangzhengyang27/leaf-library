@@ -15,6 +15,24 @@ import type { ShieldHitInfo } from '@shared/frond/focusShield'
 
 let shieldWindow: BrowserWindow | null = null
 let currentInfo: ShieldHitInfo | null = null
+let desiredVisible = false
+let revealFallbackTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearRevealFallback(): void {
+  if (revealFallbackTimer) {
+    clearTimeout(revealFallbackTimer)
+    revealFallbackTimer = null
+  }
+}
+
+/** 首次显示兜底：部分 Wayland 合成器下隐藏窗口不会触发 ready-to-show */
+function revealShieldWindow(win: BrowserWindow): void {
+  clearRevealFallback()
+  if (!desiredVisible || win.isDestroyed() || shieldWindow !== win) return
+  if (!win.isVisible()) win.show()
+  win.focus()
+  sendInfo(win)
+}
 
 function shieldEntryUrl(): string {
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
@@ -62,13 +80,13 @@ function createShieldWindow(): BrowserWindow {
       (is.dev && devUrl !== undefined && url.startsWith(devUrl)) || url.split('#')[0] === allowed
     if (!ok) event.preventDefault()
   })
-  win.once('ready-to-show', () => {
-    if (win.isDestroyed()) return
-    win.show()
-    win.focus()
-    sendInfo(win)
+  win.once('ready-to-show', () => revealShieldWindow(win))
+  win.webContents.once('did-finish-load', () => {
+    setTimeout(() => revealShieldWindow(win), 50)
   })
   win.on('closed', () => {
+    clearRevealFallback()
+    desiredVisible = false
     shieldWindow = null
   })
   void win.loadURL(shieldEntryUrl()).catch((error) => {
@@ -95,10 +113,17 @@ export function updateShieldInfo(info: ShieldHitInfo | null): void {
 
 export function showShield(info?: ShieldHitInfo | null): boolean {
   if (info !== undefined) currentInfo = info
-  let win = getShieldWindow()
+  desiredVisible = true
+  const win = getShieldWindow()
   if (!win) {
-    shieldWindow = createShieldWindow()
-    win = shieldWindow
+    const created = createShieldWindow()
+    shieldWindow = created
+    // ready-to-show 在 Wayland headless 等场景可能不触发：900ms 后仍未显示则强制显示
+    clearRevealFallback()
+    revealFallbackTimer = setTimeout(() => {
+      revealFallbackTimer = null
+      revealShieldWindow(created)
+    }, 900)
     return true
   }
   sendInfo(win)
@@ -108,6 +133,8 @@ export function showShield(info?: ShieldHitInfo | null): boolean {
 }
 
 export function hideShield(): boolean {
+  desiredVisible = false
+  clearRevealFallback()
   currentInfo = null
   const win = getShieldWindow()
   if (!win) return false
@@ -125,6 +152,8 @@ export function toggleShield(): boolean {
 }
 
 export function disposeShield(): void {
+  desiredVisible = false
+  clearRevealFallback()
   currentInfo = null
   const win = getShieldWindow()
   if (win) win.destroy()

@@ -5,11 +5,13 @@
  * `global-shortcuts.json`（与截图快捷键的开关分开，截图仍走 ScreenshotService）。
  * 注册失败（组合键被占用/格式非法）不抛穿设置页，返回逐项错误让用户改。
  */
-import { app, BrowserWindow, globalShortcut } from 'electron'
+import { app, globalShortcut, type BrowserWindow } from 'electron'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { safeHandle } from '../ipc/utils'
+import { findMainAppWindow } from '../frond/windows/LauncherWindowManager'
+
 export interface GlobalShortcutItem {
   enabled: boolean
   accelerator: string
@@ -61,10 +63,8 @@ export function getGlobalShortcutConfig(): GlobalShortcutConfig {
 }
 
 function showMainWindow(): BrowserWindow | null {
-  const win =
-    BrowserWindow.getAllWindows().find((w) => !w.getParentWindow()) ??
-    BrowserWindow.getAllWindows()[0] ??
-    null
+  // 主窗口定位统一排除启动器 / 护盾 / 浮动笔记等辅助窗，避免全局键把事件发给隐藏辅助窗
+  const win = findMainAppWindow()
   if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore()
     win.show()
