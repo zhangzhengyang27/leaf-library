@@ -77,6 +77,12 @@ export const SETTINGS_ITEM_INDEX: readonly SettingsItemEntry[] = [
     keywords: ['通知', '提醒', '声音', 'notification']
   },
   {
+    id: 'notification.sound',
+    title: '通知音效（删除素材 / 删除文件夹 / 截图 / 扩展收藏）',
+    tab: 'notification',
+    keywords: ['音效', '提示音', '声音', '删除素材', '删除文件夹', '截图', '扩展收藏', 'sound']
+  },
+  {
     id: 'privacy.lock',
     title: '密码锁',
     tab: 'privacy',

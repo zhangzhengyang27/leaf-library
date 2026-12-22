@@ -68,7 +68,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     },
     shortcuts: { group: 'preview', keywords: ['快捷键', '键盘', 'hotkey'] },
     screenshot: { group: 'collect', keywords: ['截图', '截屏', '屏幕'] },
-    notification: { group: 'system', keywords: ['通知', '提醒', '声音'] },
+    notification: {
+      group: 'system',
+      keywords: ['通知', '提醒', '声音', '音效', '提示音', 'sound']
+    },
     privacy: {
       group: 'system',
       keywords: ['密码', '锁', '隐私', '加密', '数据', '日志', '上报', '遥测', '崩溃', '诊断']

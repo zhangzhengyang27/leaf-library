@@ -8,6 +8,7 @@
 import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
 import { toastError } from '@composables/useErrorToast'
+import { playNotificationSound } from '@composables/useNotificationSounds'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo, SmartAlbum, SmartAlbumRules } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
@@ -272,6 +273,7 @@ function build() {
       toastError('删除失败', error)
       return
     }
+    playNotificationSound('delete-items')
     operationLog.logOperation({
       action: 'delete',
       label: '移入回收站',

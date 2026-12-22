@@ -35,6 +35,8 @@ export interface PhotosAPI {
     ) => Promise<Photo | undefined>
     delete: (id: string) => Promise<boolean>
     deleteMultiple: (ids: string[]) => Promise<number>
+    /** 浏览器扩展收藏图片入库后主窗口收到通知（返回取消订阅函数） */
+    onExtensionImported: (cb: (payload: { id: string }) => void) => () => void
     search: (query: string, alias?: boolean) => Promise<Photo[]>
     filterByTags: (tags: string[]) => Promise<Photo[]>
     getFavorites: () => Promise<Photo[]>

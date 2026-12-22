@@ -418,6 +418,12 @@ const api: API = {
     update: (id, updates) => ipcRenderer.invoke('photos:update', id, updates),
     delete: (id) => ipcRenderer.invoke('photos:delete', id),
     deleteMultiple: (ids) => ipcRenderer.invoke('photos:deleteMultiple', ids),
+    /** 浏览器扩展经本地采集服务收藏图片入库后通知主窗口（播放音效 + 刷新素材池） */
+    onExtensionImported: (cb): (() => void) => {
+      const listener = (_e, p): void => cb(p)
+      ipcRenderer.on('photos:extension-imported', listener)
+      return () => ipcRenderer.removeListener('photos:extension-imported', listener)
+    },
     search: (query, alias) => ipcRenderer.invoke('photos:search', query, alias),
     filterByTags: (tags) => ipcRenderer.invoke('photos:filterByTags', tags),
     getFavorites: () => ipcRenderer.invoke('photos:getFavorites'),

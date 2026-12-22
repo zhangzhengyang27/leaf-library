@@ -4,6 +4,7 @@
 import { ref, type Ref } from 'vue'
 import { useToast } from '@composables/useToast'
 import { toastError } from '@composables/useErrorToast'
+import { playNotificationSound } from '@composables/useNotificationSounds'
 import type { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { usePhotoData } from './usePhotoData'
 import type { usePhotoFilters } from './usePhotoFilters'
@@ -202,6 +203,7 @@ export function createPhotoActionFolders(deps: PhotoActionFoldersDeps) {
         toast.error('删除失败', { description: '文件夹不存在或已被删除' })
         return
       }
+      playNotificationSound('delete-folder')
       // 整棵子树的视图都要失效（含停在子文件夹里的标签页）
       tabs.invalidateViews((v) => v.startsWith('folder:') && doomed.includes(v.slice(7)))
       if (wasActive && prevSibling) {

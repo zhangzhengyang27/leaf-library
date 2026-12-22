@@ -23,6 +23,7 @@ import { useToast } from './composables/useToast'
 import { usePhotoData } from './views/photos/composables/usePhotoData'
 import { usePhotoImport } from './views/photos/composables/usePhotoImport'
 import { useDialogs } from './views/photos/composables/useDialogs'
+import { playNotificationSound } from './composables/useNotificationSounds'
 
 // 代码审查：全局二次确认 / 输入弹窗（tags 等非 photos 路由也能调用 requestConfirm/requestPrompt）
 const { pendingConfirm, confirmChecked, confirming, runConfirmed } = useDialogs()
@@ -135,6 +136,7 @@ async function onboardingOpenAi(): Promise<void> {
 let uninstallAppMenu: (() => void) | null = null
 // 截图入库刷新订阅的取消函数
 let unbindScreenshotImported: (() => void) | null = null
+let unbindExtensionImported: (() => void) | null = null
 let uninstallMiniBrowserImported: (() => void) | null = null
 let uninstallTrackpad: (() => void) | null = null
 let uninstallMenuAction: (() => void) | null = null
@@ -149,6 +151,12 @@ onMounted(() => {
 
   // 截图入库联动：遮罩窗是独立渲染进程，主窗口监听入库事件刷新素材池
   unbindScreenshotImported = window.api.screenshot.onImported(() => {
+    playNotificationSound('screenshot')
+    void usePhotoData().refreshAllPools()
+  })
+  // 浏览器扩展收藏入库：刷新素材池并播放收藏提示音
+  unbindExtensionImported = window.api.photos.onExtensionImported(() => {
+    playNotificationSound('extension-collect')
     void usePhotoData().refreshAllPools()
   })
 
@@ -408,6 +416,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unbindScreenshotImported?.()
   unbindScreenshotImported = null
+  unbindExtensionImported?.()
+  unbindExtensionImported = null
   uninstallMiniBrowserImported?.()
   uninstallMiniBrowserImported = null
   uninstallAppMenu?.()

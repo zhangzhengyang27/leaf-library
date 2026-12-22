@@ -26,7 +26,7 @@ import {
   renameSync,
   statSync
 } from 'fs'
-import { app, safeStorage } from 'electron'
+import { app, BrowserWindow, safeStorage } from 'electron'
 import { getAssetProcessingRef } from './assetProcessingRef'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { photoFolderRepository } from '../db/repos/PhotoFolderRepository'
@@ -580,6 +580,15 @@ export class ClipServer {
       }
     }
     getAssetProcessingRef()?.enqueue(photo.id)
+    // 通知主窗口刷新素材池并播放「浏览器扩展收藏」提示音
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isDestroyed()) continue
+      try {
+        win.webContents.send('photos:extension-imported', { id: photo.id })
+      } catch {
+        /* 窗口正在销毁时忽略 */
+      }
+    }
     return { id: photo.id }
   }
 

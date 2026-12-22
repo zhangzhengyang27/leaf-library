@@ -106,7 +106,8 @@
 - [x] **色彩管理** — 2026-12-22 落地：对齐 Eagle 三档「未管理 / sRGB / Display P3」，默认未管理；偏好落盘 `userData/display.json`，启动时按档位向 Chromium 注入 `--force-color-profile`（未管理不注入）；入口在设置 › 常用 › 外观与「显示」菜单，切换后原生对话框/设置页提示重启，支持立即重启。单测 7 例 + 真机探针 `t41-mini-color-probe.mjs` 验证 UI 切换、重启提示与无需重启回切。
 - [x] **IPTC 关键字转标签** — 2026-12-22 落地：导入图片时读取 IPTC `Keywords` / `SupplementalCategories`、XMP `dc:subject` 与 Windows `XPKeywords`，经 UTF-8 乱码修复、NFC/空白折叠、50 字截断与不区分大小写去重后合并为素材标签（保留已有标签，单素材上限 50）；设置 › 自动导入新增「读取元数据关键字为标签」开关（偏好 `import:metadataKeywordsAsTags`，默认开启）。单测 5 例 + 真机探针 `t46-iptc-ui-probe.mjs` 验证开关渲染、IPC 往返与持久化。
 - [x] **悬停放大** — 2026-12-22 落地（Eagle 对齐）：鼠标停在卡片右下角放大镜按钮约 350ms 弹出 1024 缩略放大浮层，离开自动关闭；按住 `Z` 悬停任意图片/视频卡片立即放大、松开即关；放大位置按视口自适应（右侧→左侧→居中）。设置 › 操控新增「悬停放大：开启/关闭」（localStorage `leaf.pref.hover-enlarge`，默认开启）。单测 9 例 + 真机探针 `t49-hover-enlarge-probe.mjs` 验证放大镜悬停、Z 键、关闭开关与浮层位置。
-- [ ] 通知音效 4 事件、Touch ID 解锁、131 组可改快捷键、欢迎引导 onboarding、代理设置（未逐项实现，按需再立条）。
+- [x] **通知音效 4 事件** — 2026-12-22 落地（Eagle 对齐）：设置 › 通知新增「通知音效」总开关 + 4 个事件开关（删除素材 / 删除文件夹 / 屏幕截图完成 / 浏览器扩展收藏图片），每项附「试听」；使用 Web Audio 合成 4 组可区分音型，零音频资源。删除、截图入库与扩展采集（`ClipServer` 新增 `photos:extension-imported` 事件，同时刷新主窗口素材池）均已接线。单测 5 例 + 真机探针 `t50-notification-sound-probe.mjs` 验证默认开启、事件静音、持久化与合成音符数量。
+- [ ] Touch ID 解锁、131 组可改快捷键、欢迎引导 onboarding、代理设置（未逐项实现，按需再立条）。
 
 ## 已完成（近期批次）
 
