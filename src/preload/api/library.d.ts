@@ -465,6 +465,8 @@ export interface LibraryAPI {
     resetOnboarding: () => Promise<void>
     getFavoriteModules: () => Promise<string[]>
     setFavoriteModules: (ids: string[]) => Promise<void>
+    getMetadataKeywordsAsTags: () => Promise<boolean>
+    setMetadataKeywordsAsTags: (enabled: boolean) => Promise<boolean>
   }
   /** G-02：应用内快捷键配置 */
   shortcuts: {

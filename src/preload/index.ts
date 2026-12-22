@@ -245,7 +245,10 @@ const api: API = {
     resetOnboarding: () => ipcRenderer.invoke('preferences:resetOnboarding'),
     // 用户选的常用模块（onboarding 步骤 3 写入）
     getFavoriteModules: () => ipcRenderer.invoke('preferences:getFavoriteModules'),
-    setFavoriteModules: (ids) => ipcRenderer.invoke('preferences:setFavoriteModules', ids)
+    setFavoriteModules: (ids) => ipcRenderer.invoke('preferences:setFavoriteModules', ids),
+    getMetadataKeywordsAsTags: () => ipcRenderer.invoke('preferences:getMetadataKeywordsAsTags'),
+    setMetadataKeywordsAsTags: (enabled) =>
+      ipcRenderer.invoke('preferences:setMetadataKeywordsAsTags', enabled)
   },
   // G-02：应用内快捷键配置（菜单动作 + 模块直达）
   shortcuts: {

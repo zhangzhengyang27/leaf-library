@@ -60,4 +60,13 @@ export function registerPreferencesIpcHandlers(preferencesStore: PreferencesData
   safeHandle('preferences:setFavoriteModules', (_event, ids: string[]) => {
     preferencesStore.setFavoriteModules(ids)
   })
+
+  // 导入时 IPTC/XMP 关键字自动转标签（默认开启）
+  safeHandle('preferences:getMetadataKeywordsAsTags', () => {
+    return preferencesStore.isMetadataKeywordsAsTagsEnabled()
+  })
+  safeHandle('preferences:setMetadataKeywordsAsTags', (_event, enabled: boolean) => {
+    if (typeof enabled !== 'boolean') throw new Error('invalid metadata keywords setting')
+    return preferencesStore.setMetadataKeywordsAsTags(enabled)
+  })
 }

@@ -59,6 +59,33 @@ export function useSettingsIntegrations(_ctx: SettingsCtx): SettingsCtx {
     }
   }
 
+  // ── 导入元数据：IPTC/XMP 关键字自动转标签 ──
+  const metadataKeywordsAsTags = ref(true)
+
+  async function loadMetadataKeywordsAsTags(): Promise<void> {
+    try {
+      metadataKeywordsAsTags.value = await window.api.preferences.getMetadataKeywordsAsTags()
+    } catch {
+      metadataKeywordsAsTags.value = true
+    }
+  }
+
+  async function toggleMetadataKeywordsAsTags(enabled: boolean): Promise<void> {
+    const prev = metadataKeywordsAsTags.value
+    metadataKeywordsAsTags.value = enabled
+    try {
+      metadataKeywordsAsTags.value = await window.api.preferences.setMetadataKeywordsAsTags(enabled)
+      useToast().success(enabled ? '已开启元数据关键字转标签' : '已关闭元数据关键字转标签', {
+        description: enabled
+          ? '后续导入图片时读取 IPTC/XMP 关键字并加入素材标签'
+          : '已有标签不受影响，后续导入不再自动添加'
+      })
+    } catch (error) {
+      metadataKeywordsAsTags.value = prev
+      useToast().error('保存失败', { description: (error as Error).message })
+    }
+  }
+
   // ── 截图设置（快捷键开关/格式/质量/保存路径/自动标签） ──
   const screenshotSettings = ref<ScreenshotSettings | null>(null)
 
@@ -154,6 +181,9 @@ export function useSettingsIntegrations(_ctx: SettingsCtx): SettingsCtx {
     eagleIncludeOriginals,
     onImportEagle,
     onExportEagle,
+    metadataKeywordsAsTags,
+    loadMetadataKeywordsAsTags,
+    toggleMetadataKeywordsAsTags,
     screenshotSettings,
     loadScreenshotSettings,
     patchScreenshot,

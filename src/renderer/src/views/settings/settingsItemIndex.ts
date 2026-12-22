@@ -107,6 +107,12 @@ export const SETTINGS_ITEM_INDEX: readonly SettingsItemEntry[] = [
     keywords: ['导入', '监控文件夹', '自动导入', 'watch']
   },
   {
+    id: 'autoimport.metadata-keywords',
+    title: '读取元数据关键字为标签',
+    tab: 'autoimport',
+    keywords: ['元数据', 'IPTC', 'XMP', '关键字', '关键词', '标签', 'keywords', 'subject']
+  },
+  {
     id: 'ai.provider',
     title: 'AI 模型与 Provider',
     tab: 'ai',

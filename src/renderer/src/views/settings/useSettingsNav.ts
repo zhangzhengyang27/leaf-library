@@ -70,7 +70,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
       group: 'system',
       keywords: ['密码', '锁', '隐私', '加密', '数据', '日志', '上报', '遥测', '崩溃', '诊断']
     },
-    autoimport: { group: 'collect', keywords: ['导入', '监控文件夹', '自动导入', 'watch'] },
+    autoimport: {
+      group: 'collect',
+      keywords: ['导入', '监控文件夹', '自动导入', 'watch', 'IPTC', 'XMP', '关键字', '元数据']
+    },
     ai: {
       group: 'retrieve',
       keywords: [

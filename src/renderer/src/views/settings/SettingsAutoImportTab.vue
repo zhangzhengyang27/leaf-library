@@ -11,6 +11,8 @@ const {
   toggleWatchedEnabled,
   importPolicy,
   setImportPolicy,
+  metadataKeywordsAsTags,
+  toggleMetadataKeywordsAsTags,
   addWatchedFolder,
   watchedFolders,
   removeWatchedFolder,
@@ -59,6 +61,23 @@ const {
       <p class="mt-1.5 text-2xs leading-5 text-fg-tertiary">
         {{ IMPORT_POLICY_OPTIONS.find((o) => o.value === importPolicy)?.description }}
       </p>
+    </div>
+
+    <div class="mt-4 flex items-center justify-between gap-4 border-t border-line-subtle pt-3">
+      <div class="min-w-0">
+        <p class="text-xs font-medium text-fg-primary">读取元数据关键字为标签</p>
+        <p class="mt-0.5 text-2xs leading-5 text-fg-tertiary">
+          导入图片时读取 IPTC Keywords / SupplementalCategories 与 XMP dc:subject
+          关键字，自动映射为素材标签（最多 50 个，不区分大小写去重）；Windows XP
+          关键字同样支持。已有标签不受影响。
+        </p>
+      </div>
+      <NSwitch
+        size="small"
+        :value="metadataKeywordsAsTags"
+        aria-label="读取元数据关键字为标签"
+        @update:value="toggleMetadataKeywordsAsTags"
+      />
     </div>
 
     <template v-if="watchedEnabled">

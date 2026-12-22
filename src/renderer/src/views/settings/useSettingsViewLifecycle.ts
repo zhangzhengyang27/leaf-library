@@ -26,6 +26,7 @@ export interface SettingsViewLifecycleDeps {
   loadClipConfig: Loader
   loadWatchedFolders: Loader
   loadClipboardWatch: Loader
+  loadMetadataKeywordsAsTags: Loader
   loadOcrStatus: Loader
   loadDocTextStatus: Loader
   loadBackupConfig: Loader
@@ -66,6 +67,7 @@ export function useSettingsViewLifecycle(deps: SettingsViewLifecycleDeps): {
     loadClipConfig,
     loadWatchedFolders,
     loadClipboardWatch,
+    loadMetadataKeywordsAsTags,
     loadOcrStatus,
     loadDocTextStatus,
     loadBackupConfig,
@@ -113,6 +115,7 @@ export function useSettingsViewLifecycle(deps: SettingsViewLifecycleDeps): {
     await loadClipConfig()
     await loadWatchedFolders()
     void loadClipboardWatch()
+    void loadMetadataKeywordsAsTags()
     void loadOcrStatus()
     void loadDocTextStatus()
     void loadBackupConfig()

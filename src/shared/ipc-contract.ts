@@ -62,6 +62,14 @@ export interface IpcContract {
     req: { theme: 'light' | 'dark' | 'system' }
     res: { saved: boolean }
   }
+  'preferences:getMetadataKeywordsAsTags': {
+    req: void
+    res: boolean
+  }
+  'preferences:setMetadataKeywordsAsTags': {
+    req: boolean
+    res: boolean
+  }
 
   // ─────────── 色彩管理（未管理 / sRGB / Display P3；重启生效） ───────────
   'display:getColorProfile': {

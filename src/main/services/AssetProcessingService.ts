@@ -44,6 +44,8 @@ import { MAX_ANALYZE_DURATION_MS, probeAudioFacts } from '../utils/ffmpegAudio'
 import { isPdfLikeFile, renderPdfFirstPage } from './PdfRasterizer'
 import { extractPsdThumbnail, isPsdFile } from './PsdThumbnail'
 import { probeExtraImageDimensions } from '../utils/extraImageDecode'
+import { extractMetadataKeywords, mergeKeywordTags } from '../utils/iptcKeywords'
+import { prefRepository } from '../db/repos/PrefRepository'
 import { autoTagPhotoOnImport } from './DeepSeekService'
 
 const execFileAsync = promisify(execFile)
@@ -70,6 +72,20 @@ interface ExifLike {
   DateTimeOriginal?: Date
   CreateDate?: Date
   ModifyDate?: Date
+  /** IPTC / XMP 关键字（exifr 合并输出；见 iptcKeywords.ts） */
+  Keywords?: unknown
+  SupplementalCategories?: unknown
+  subject?: unknown
+  XPKeywords?: unknown
+}
+
+/** 设置 › 自动导入：是否把 IPTC/XMP 元数据关键字自动映射为素材标签（默认开启） */
+export function metadataKeywordsAsTagsEnabled(): boolean {
+  try {
+    return prefRepository.get('import:metadataKeywordsAsTags') !== 'false'
+  } catch {
+    return true
+  }
 }
 
 function toHexColor(c: { r: number; g: number; b: number }): string {
@@ -634,6 +650,20 @@ export class AssetProcessingService {
         latitude: exif?.latitude,
         longitude: exif?.longitude
       })
+      // IPTC / XMP 关键字自动转标签（设置 › 自动导入可关闭；失败不阻断主流水线）
+      try {
+        if (exif && metadataKeywordsAsTagsEnabled()) {
+          const keywords = extractMetadataKeywords(exif)
+          if (keywords.length > 0) {
+            const current = photos.getPhotoById(photoId)
+            const existing = current?.tags ?? []
+            const merged = mergeKeywordTags(existing, keywords)
+            if (merged.length > existing.length) photos.setTags(photoId, merged)
+          }
+        }
+      } catch (err) {
+        console.warn(`[AssetProcessing] metadata keywords skipped: ${photoId}`, err)
+      }
       this.notify(photoId, 'done')
       // E-09：入库自动视觉打标（显式开启才跑；独立队列，不阻塞 OCR/向量）
       try {
