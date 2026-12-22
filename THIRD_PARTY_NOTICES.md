@@ -48,3 +48,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Google Draco（three.js 捆绑解码器）
+
+3D 预览的 `DRACOLoader` 随包分发 three.js 仓库内的 Draco 解码器文件
+（`draco_decoder.wasm`、`draco_decoder.js`、`draco_wasm_wrapper.js`，位于 `node_modules/three/examples/jsm/libs/draco/`），
+来源于 Google Draco（https://github.com/google/draco），
+Copyright 2016 Google Inc.，适用 Apache License 2.0（https://www.apache.org/licenses/LICENSE-2.0）。

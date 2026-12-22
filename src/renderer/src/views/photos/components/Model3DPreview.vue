@@ -30,6 +30,7 @@ const stats = ref('')
 const note = ref('')
 const autoRotate = ref(true)
 const formatLabel = ref('')
+const textured = ref(false)
 
 let renderer: THREE.WebGLRenderer | null = null
 let scene: THREE.Scene | null = null
@@ -105,17 +106,24 @@ async function parseModel(ext: string, buffer: ArrayBuffer): Promise<THREE.Objec
   const THREE = await import('three')
   if (ext === 'glb' || ext === 'gltf') {
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
+    const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js')
     const loader = new GLTFLoader()
+    const dracoLoader = new DRACOLoader()
+    loader.setDRACOLoader(dracoLoader)
     const payload = ext === 'gltf' ? new TextDecoder().decode(buffer) : buffer
-    const gltf = await new Promise<{ scene: THREE.Object3D }>((resolve, reject) => {
-      loader.parse(
-        payload,
-        '',
-        (result) => resolve(result as unknown as { scene: THREE.Object3D }),
-        (err: unknown) => reject(err instanceof Error ? err : new Error('glTF 解析失败'))
-      )
-    })
-    return gltf.scene
+    try {
+      const gltf = await new Promise<{ scene: THREE.Object3D }>((resolve, reject) => {
+        loader.parse(
+          payload,
+          '',
+          (result) => resolve(result as unknown as { scene: THREE.Object3D }),
+          (err: unknown) => reject(err instanceof Error ? err : new Error('glTF 解析失败'))
+        )
+      })
+      return gltf.scene
+    } finally {
+      dracoLoader.dispose()
+    }
   }
   if (ext === 'obj') {
     const { OBJLoader } = await import('three/examples/jsm/loaders/OBJLoader.js')
@@ -150,6 +158,7 @@ async function load(): Promise<void> {
   stats.value = ''
   note.value = ''
   formatLabel.value = ''
+  textured.value = false
   const photo = props.photo
   const ext = model3DExtOf(photo.fileName)
   if (!ext) {
@@ -188,6 +197,7 @@ async function load(): Promise<void> {
     }
 
     // 无材质的 OBJ/STL/PLY 等统一补默认 PBR 材质，确保灯光下可见
+    let hasTexture = false
     root.traverse((child) => {
       const mesh = child as THREE.Mesh
       if (!mesh.isMesh) return
@@ -200,9 +210,12 @@ async function load(): Promise<void> {
       }
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
       for (const m of mats) {
-        if (m && 'side' in m) m.side = THREE.DoubleSide
+        if (!m) continue
+        if ('side' in m) m.side = THREE.DoubleSide
+        if ('map' in m && m.map) hasTexture = true
       }
     })
+    textured.value = hasTexture
 
     await nextTick()
     if (seq !== requestSeq || !host.value) {
@@ -348,6 +361,7 @@ onBeforeUnmount(() => {
     v-else
     class="flex h-full min-h-0 w-full max-w-5xl flex-col gap-2"
     data-test="model3d-preview"
+    :data-textured="textured ? 'true' : 'false'"
   >
     <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-300">
       <div class="flex min-w-0 items-center gap-2">
