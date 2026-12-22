@@ -24,6 +24,11 @@ const api: API = {
       return () => ipcRenderer.removeListener('display:colorProfileChanged', listener)
     }
   },
+  // 网络代理（应用级）
+  proxy: {
+    getSettings: () => ipcRenderer.invoke('preferences:getProxySettings'),
+    setSettings: (settings) => ipcRenderer.invoke('preferences:setProxySettings', settings)
+  },
   // 内置 mini 浏览器（独立小窗 + 远端页面 WebContentsView）
   miniBrowser: {
     open: (url) => ipcRenderer.invoke('miniBrowser:open', url),

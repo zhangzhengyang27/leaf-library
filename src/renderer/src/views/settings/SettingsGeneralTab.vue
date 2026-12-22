@@ -15,6 +15,7 @@ import type { SettingsCtx } from './settingsCtx'
 import type { DisplayColorProfile } from '@shared/colorManagement'
 import { SUPPORTED_LOCALES } from '@renderer/i18n'
 import { TRASH_RETENTION_OPTIONS } from '../photos/composables/trashRetention'
+import SettingsProxySection from './SettingsProxySection.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
 const {
   gotoTab,
@@ -205,6 +206,8 @@ async function replayOnboarding(): Promise<void> {
       </div>
     </div>
   </section>
+
+  <SettingsProxySection />
 
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <h3 class="mb-3 text-xs font-medium text-fg-primary">更新</h3>

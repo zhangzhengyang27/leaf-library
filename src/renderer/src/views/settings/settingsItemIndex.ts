@@ -40,6 +40,12 @@ export const SETTINGS_ITEM_INDEX: readonly SettingsItemEntry[] = [
     keywords: ['欢迎引导', '新手引导', 'onboarding', '入门', '重新播放']
   },
   {
+    id: 'general.proxy',
+    title: '网络代理设置',
+    tab: 'general',
+    keywords: ['代理', 'proxy', '网络', 'socks5', 'http', '直连', '系统代理']
+  },
+  {
     id: 'general.backup',
     title: '自动备份与恢复',
     tab: 'general',

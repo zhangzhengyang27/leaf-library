@@ -61,7 +61,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
         'P3',
         '欢迎引导',
         '新手引导',
-        'onboarding'
+        'onboarding',
+        '代理',
+        '网络代理',
+        'proxy'
       ]
     },
     sidebar: { group: 'organize', keywords: ['左栏', '侧栏', '显示项', '智能文件夹', '文件夹组'] },

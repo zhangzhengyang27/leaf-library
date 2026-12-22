@@ -11,6 +11,7 @@ import type {
   DisplayColorProfileState
 } from './colorManagement'
 import type { MiniBrowserState } from './miniBrowser'
+import type { ProxySettings, ProxySettingsSetResult } from './proxySettings'
 
 export interface IpcContract {
   // ─────────── 截图（窗口交互由 electron-screenshots 提供；Leaf 侧只有设置/入库/贴图） ───────────
@@ -83,6 +84,16 @@ export interface IpcContract {
   'display:restart': {
     req: void
     res: void
+  }
+
+  // ─────────── 网络代理（应用级 proxy.json，保存后即时应用到默认会话与迷你浏览器） ───────────
+  'preferences:getProxySettings': {
+    req: void
+    res: ProxySettings
+  }
+  'preferences:setProxySettings': {
+    req: ProxySettings
+    res: ProxySettingsSetResult
   }
 
   // ─────────── 内置 mini 浏览器 ───────────

@@ -7,6 +7,7 @@ import type {
   DisplayColorProfileState
 } from '@shared/colorManagement'
 import type { MiniBrowserActionResult, MiniBrowserState } from '@shared/miniBrowser'
+import type { ProxySettings, ProxySettingsSetResult } from '@shared/proxySettings'
 
 export interface CoreAPI {
   getPathForFile: (file: File) => string
@@ -56,6 +57,12 @@ export interface CoreAPI {
     setColorProfile: (profile: DisplayColorProfile) => Promise<DisplayColorProfileSetResult>
     restart: () => Promise<void>
     onColorProfileChanged: (cb: (state: DisplayColorProfileState) => void) => () => void
+  }
+
+  /** 网络代理（应用级 proxy.json）：保存后即时应用到默认会话与内置迷你浏览器 */
+  proxy: {
+    getSettings: () => Promise<ProxySettings>
+    setSettings: (settings: ProxySettings) => Promise<ProxySettingsSetResult>
   }
 
   miniBrowser: {

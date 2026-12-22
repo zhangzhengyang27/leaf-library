@@ -34,6 +34,7 @@ import {
   registerLibraryMigrationIpcHandlers,
   registerTaskIpcHandlers,
   registerDisplayIpcHandlers,
+  registerProxyIpcHandlers,
   registerMiniBrowserIpcHandlers
 } from './ipc'
 // 主进程模块
@@ -83,6 +84,7 @@ import { openDatabaseWithRecovery } from './db/startupRecovery'
 import { log, installGlobalLogHandlers, installConsoleBridge } from './services/LogService'
 import { initShortcutConfig } from './modules/shortcutConfig'
 import { initDisplayConfig } from './modules/displayConfig'
+import { applyProxyConfig, initProxyConfig } from './modules/proxyConfig'
 import { miniBrowserService } from './services/MiniBrowserService'
 import { markStartup, startupSummary } from './services/StartupMetrics'
 import { databaseHealthService } from './services/DatabaseHealthService'
@@ -111,6 +113,8 @@ const initialDisplayColorProfile = initDisplayConfig(
   join(app.getPath('userData'), 'display.json'),
   (key, value) => app.commandLine.appendSwitch(key, value)
 )
+// 网络代理：用户级配置，ready 后应用到默认会话与迷你浏览器（Node 全局 fetch 不经过该代理栈）
+initProxyConfig(join(app.getPath('userData'), 'proxy.json'))
 
 let mainWindow: BrowserWindow | null = null
 
@@ -289,6 +293,7 @@ if (!gotTheLock) {
     registerLibraryMigrationIpcHandlers()
     registerTaskIpcHandlers()
     registerDisplayIpcHandlers()
+    registerProxyIpcHandlers()
     registerMiniBrowserIpcHandlers()
     registerTagIpcHandlers(tagStore)
     registerPreferencesIpcHandlers(preferencesStore)
@@ -377,6 +382,13 @@ if (!gotTheLock) {
       createAppWindow(route)
       return true
     })
+
+    // 代理设置必须在创建窗口与后台联网服务前应用（默认会话 + 迷你浏览器分区）
+    try {
+      await applyProxyConfig()
+    } catch (error) {
+      log.warn('startup', 'apply proxy config failed', error)
+    }
 
     mainWindow = createAppWindow()
     markStartup('window-created')

@@ -32,6 +32,7 @@ export { registerPresenterIpcHandlers } from './presenter'
 export { registerLibraryMigrationIpcHandlers } from './libraryMigration'
 export { registerTaskIpcHandlers } from './tasks'
 export { registerDisplayIpcHandlers } from './display'
+export { registerProxyIpcHandlers } from './proxy'
 export { registerMiniBrowserIpcHandlers } from './miniBrowser'
 
 // 导出工具函数
