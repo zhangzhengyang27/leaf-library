@@ -327,6 +327,39 @@ export function extensionOf(fileName: string): string {
   return idx >= 0 ? fileName.slice(idx + 1).toLowerCase() : ''
 }
 
+/**
+ * 格式预览插件匹配用的「扩展名」：普通文件等同 extensionOf；
+ * 无点文件名（Dockerfile / Makefile）与点文件（.env / .env.local）按 basename 白名单归一。
+ * `Dockerfile.dev`、`app.dockerfile`、`Containerfile` 都归到 `dockerfile`。
+ */
+const FORMAT_FILE_BASENAMES: Record<string, string> = {
+  makefile: 'makefile',
+  justfile: 'justfile',
+  gemfile: 'gemfile',
+  rakefile: 'rakefile',
+  procfile: 'procfile',
+  brewfile: 'brewfile',
+  vagrantfile: 'vagrantfile'
+}
+
+export function previewFormatExtOf(fileName: string): string {
+  const base = fileName.replace(/^.*[\\/]/, '').toLowerCase()
+  if (!base) return ''
+  if (base === '.env' || base.startsWith('.env.')) return 'env'
+  if (
+    base === 'dockerfile' ||
+    base.startsWith('dockerfile.') ||
+    base.endsWith('.dockerfile') ||
+    base === 'containerfile' ||
+    base.startsWith('containerfile.') ||
+    base.endsWith('.containerfile')
+  ) {
+    return 'dockerfile'
+  }
+  if (Object.hasOwn(FORMAT_FILE_BASENAMES, base)) return FORMAT_FILE_BASENAMES[base]
+  return extensionOf(base)
+}
+
 /** 按扩展名归类素材类型；未知扩展 → 'file'（兜底卡片） */
 export function kindOfExt(fileNameOrExt: string): AssetKind {
   const ext = extensionOf(fileNameOrExt.includes('.') ? fileNameOrExt : `.${fileNameOrExt}`)

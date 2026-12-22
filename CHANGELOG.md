@@ -11,6 +11,7 @@
 
 ### 修复
 
+- **无点文件名格式预览（Dockerfile / Containerfile / Makefile / .env）**：预览扩展名改由 `previewFormatExtOf` 归一，`Dockerfile`、`Dockerfile.dev`、`*.dockerfile` 命中内置「Dockerfile 指令清单」格式预览插件，`.env.local` 等命中环境变量查看器。
 - **全量 e2e 门禁收尾**：`tools.spec.mjs` 命令面板精确选择「工具：格式转换 工具箱」结果（命令面板新增「搜索素材」兜底项后原模糊定位命中两项）；`context-menu-types.spec.mjs` 在系统剪贴板不可用（远程/无桌面剪贴板会话）时跳过回读断言；`storage-copy.spec.mjs` 剪贴板回读段仅在剪贴板可用时执行，其余导入复制链路继续验证。
 
 ### 新增

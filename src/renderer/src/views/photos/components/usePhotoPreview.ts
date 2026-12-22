@@ -5,7 +5,7 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted, type UnwrapRef } from 'vue'
 import { useToast } from '@composables/useToast'
 import { useContextMenu } from '@composables/useContextMenu'
-import { isPlayableVideoFile } from '@shared/assetTypes'
+import { isPlayableVideoFile, previewFormatExtOf } from '@shared/assetTypes'
 import {
   isAudioAsset as isAudioAssetOf,
   isBitmapImageAsset,
@@ -188,11 +188,9 @@ export function usePhotoPreview(
   // —— F18：ZIP 内容浏览 ——
 
   // fileExt 必须先于 isZip 声明：下方 watch immediate 会在 setup 期间求值 isZip
-  const fileExt = computed(() => {
-    const name = props.photo?.fileName ?? ''
-    const idx = name.lastIndexOf('.')
-    return idx >= 0 ? name.slice(idx + 1).toLowerCase() : ''
-  })
+  const fileExt = computed(() =>
+    previewFormatExtOf(props.photo?.fileName ?? '')
+  )
 
   // 归档判定走单一真源（此前是 'zip' 字面量，归档类也没进 assetTypes 白名单）
 
