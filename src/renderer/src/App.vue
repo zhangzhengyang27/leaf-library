@@ -43,8 +43,14 @@ const {
  * 哪些路由不显示 AppShell（顶栏 + 侧边栏）：
  * - screenshotCapture：截图捕获层，沉浸式覆盖
  * - screenRecorderClip：录屏剪辑画布，沉浸式
+ * - miniBrowser：独立迷你浏览器小窗的工具栏页
  */
-const HIDE_SHELL_ROUTES = new Set<string>(['screenshotCapture', 'screenRecorderClip', 'presenter'])
+const HIDE_SHELL_ROUTES = new Set<string>([
+  'screenshotCapture',
+  'screenRecorderClip',
+  'presenter',
+  'miniBrowser'
+])
 
 const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')))
 
@@ -129,6 +135,7 @@ async function onboardingOpenAi(): Promise<void> {
 let uninstallAppMenu: (() => void) | null = null
 // 截图入库刷新订阅的取消函数
 let unbindScreenshotImported: (() => void) | null = null
+let uninstallMiniBrowserImported: (() => void) | null = null
 let uninstallTrackpad: (() => void) | null = null
 let uninstallMenuAction: (() => void) | null = null
 let uninstallOpenFiles: (() => void) | null = null
@@ -144,6 +151,13 @@ onMounted(() => {
   unbindScreenshotImported = window.api.screenshot.onImported(() => {
     void usePhotoData().refreshAllPools()
   })
+
+  // 迷你浏览器保存图片/收藏当前页同样走独立窗口，入库后刷新主窗口素材池
+  if (String(route.name || '') !== 'miniBrowser') {
+    uninstallMiniBrowserImported = window.api.miniBrowser.onImported(() => {
+      void usePhotoData().refreshAllPools()
+    })
+  }
 
   // D-012 原生菜单动作（文件导入 / 查找 / 标签 / 显示）
   // 注意：这里不能在回调里调 useRouter()——IPC 回调执行时无组件实例，
@@ -394,6 +408,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unbindScreenshotImported?.()
   unbindScreenshotImported = null
+  uninstallMiniBrowserImported?.()
+  uninstallMiniBrowserImported = null
   uninstallAppMenu?.()
   uninstallAppMenu = null
   uninstallMenuAction?.()
@@ -433,7 +449,7 @@ onBeforeUnmount(() => {
 
         <!-- A-03：首启向导（只在 photos 路由、未完成时出现；跳过也记完成） -->
         <OnboardingWizard
-          v-if="onboardingOpen"
+          v-if="onboardingOpen && String(route.name || '') !== 'miniBrowser'"
           @finish="finishOnboarding"
           @create-smart="onboardingCreateSmart"
           @open-ai="onboardingOpenAi"

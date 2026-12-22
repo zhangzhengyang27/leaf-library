@@ -12,6 +12,47 @@ const api: API = {
   assessWallpaper: (filePath) => ipcRenderer.invoke('wallpaper:assess', filePath),
   // 新窗口打开（右键「新窗口打开」；主进程 createAppWindow 以 boot-view 参数启动）
   createNewWindow: (route) => ipcRenderer.invoke('create-new-window', route),
+  // 色彩管理（未管理 / sRGB / Display P3；切换后重启生效）
+  display: {
+    getColorProfile: () => ipcRenderer.invoke('display:getColorProfile'),
+    setColorProfile: (profile) => ipcRenderer.invoke('display:setColorProfile', profile),
+    restart: () => ipcRenderer.invoke('display:restart'),
+    onColorProfileChanged: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent, state: Parameters<typeof cb>[0]): void =>
+        cb(state)
+      ipcRenderer.on('display:colorProfileChanged', listener)
+      return () => ipcRenderer.removeListener('display:colorProfileChanged', listener)
+    }
+  },
+  // 内置 mini 浏览器（独立小窗 + 远端页面 WebContentsView）
+  miniBrowser: {
+    open: (url) => ipcRenderer.invoke('miniBrowser:open', url),
+    navigate: (url) => ipcRenderer.invoke('miniBrowser:navigate', url),
+    back: () => ipcRenderer.invoke('miniBrowser:back'),
+    forward: () => ipcRenderer.invoke('miniBrowser:forward'),
+    reload: () => ipcRenderer.invoke('miniBrowser:reload'),
+    stop: () => ipcRenderer.invoke('miniBrowser:stop'),
+    getState: () => ipcRenderer.invoke('miniBrowser:getState'),
+    bookmarkCurrent: () => ipcRenderer.invoke('miniBrowser:bookmarkCurrent'),
+    openExternal: (url) => ipcRenderer.invoke('miniBrowser:openExternal', url),
+    onState: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent, state: Parameters<typeof cb>[0]): void =>
+        cb(state)
+      ipcRenderer.on('miniBrowser:state', listener)
+      return () => ipcRenderer.removeListener('miniBrowser:state', listener)
+    },
+    onActionResult: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent, result: Parameters<typeof cb>[0]): void =>
+        cb(result)
+      ipcRenderer.on('miniBrowser:actionResult', listener)
+      return () => ipcRenderer.removeListener('miniBrowser:actionResult', listener)
+    },
+    onImported: (cb) => {
+      const listener = (_e: Electron.IpcRendererEvent, p: Parameters<typeof cb>[0]): void => cb(p)
+      ipcRenderer.on('miniBrowser:imported', listener)
+      return () => ipcRenderer.removeListener('miniBrowser:imported', listener)
+    }
+  },
   // F-14：双屏演示者视图（状态单向推、命令白名单回传）
   presenter: {
     open: (state) => ipcRenderer.invoke('presenter:open', state),

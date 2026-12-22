@@ -161,6 +161,7 @@ export function activeSubdir(
     | 'wallpaper'
     | 'bookmarks'
     | 'clips'
+    | 'mini-browser'
     | 'converted'
     | 'transcripts'
     | 'external-edits'

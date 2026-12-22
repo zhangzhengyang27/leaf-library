@@ -917,3 +917,19 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 **风险与约束**：未来如需远程错误上报需重新立项并评估隐私合规与上报端点。
 
 **影响面**：`src/shared/types.ts`、`src/preload/types.ts`、`src/renderer/src/types/log.ts`、`src/main/services/LogService.ts`、`src/main/ipc/log.ts`、`src/renderer/src/views/settings/useSettingsDeveloper.ts`、`docs/BACKLOG.md`、`docs/安全复查-2026-12-Frond合并.md`、`CHANGELOG.md`。
+
+## Decision-042 · 内置迷你浏览器与三档色彩管理（对齐 Eagle）
+
+**日期**：2026-12-22
+
+**决策**：
+
+- **迷你浏览器**采用独立小窗 + `WebContentsView`：窗口本身只加载应用渲染层的本地工具栏路由 `/mini-browser`，远程网页放入子视图并使用独立持久化会话分区 `persist:leaf-mini-browser`；拒绝页面权限请求/检查、非 http(s) 导航与外链下载，远程页不开启 Node。地址栏输入由共享 `normalizeMiniBrowserUrl` 归一（显式 http(s) 校验、域名补 https、localhost/IPv4 补 http、其余走 Bing 搜索，`file://`/`javascript:`/`data:` 等一律拒绝）。网页右键菜单提供「另存图片到素材库 / 复制图片链接 / 复制链接地址 / 复制选中文字 / 导航 / 收藏当前页 / 系统浏览器打开」；入库图片落盘 `mini-browser/` 目录并以 `source='browser'` 登记素材，主窗口通过 `miniBrowser:imported` 事件刷新素材池。
+- **色彩管理**采用与 Eagle 对齐的三档：未管理（默认）/ sRGB / Display P3。偏好写入 `userData/display.json`；应用启动时按档位向 Chromium 注入 `--force-color-profile`（`srgb` / `display-p3`；未管理不注入）。入口为设置 › 常用 › 外观与「显示」菜单；切换后由 `appliedProfile` 与 `profile` 差异计算 `restartRequired`，界面提示重启并提供「立即重启」入口。
+- 两者入口补充：文件菜单「迷你浏览器…」与命令面板「工具：迷你浏览器」；设置项搜索索引新增「色彩管理」。
+
+**理由**：独立窗口 + 隔离分区能避免远程页面接触应用权限与本地数据，同时保留完整浏览器交互；色彩管理作为启动级 Chromium 开关需要显式重启提醒，避免用户切换后困惑于无即时变化。
+
+**风险与约束**：`--force-color-profile` 的具体表现依赖 Chromium/系统显示器色彩配置，多屏混合色域/HDR 场景需真机回归；mini 浏览器的收藏当前页复用 `BookmarkService` 的内网地址防护，本地/内网页面收藏会被拒绝（另存图片不受该防护影响）。当前 `interaction_ask` 未获用户回复时按推荐方案（独立小窗、菜单+设置页入口、重启生效）先行落地，如用户要求改为嵌入主窗或即时生效需按反馈调整。
+
+**影响面**：`src/shared/{colorManagement,miniBrowser,ipc-contract}.ts`、`src/main/modules/displayConfig.ts`、`src/main/services/MiniBrowserService.ts`、`src/main/ipc/{display,miniBrowser}.ts`、`src/main/{index,modules/appMenu,modules/libraryRegistry}.ts`、`src/preload/{index,api/core.d}.ts`、`src/renderer/src/views/{MiniBrowserView.vue,SettingsView.vue,settings/SettingsGeneralTab.vue,settings/useSettingsPreferences.ts,settings/settingsItemIndex.ts,settings/useSettingsNav.ts}`、`src/renderer/src/{App.vue,router/index.ts,components/shell/LibraryCommandPalette.vue}`、`docs/BACKLOG.md`、`CHANGELOG.md`。

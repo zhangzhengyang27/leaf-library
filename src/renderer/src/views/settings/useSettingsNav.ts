@@ -46,7 +46,20 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
   const NAV_META: Record<string, { group: string; keywords: string[] }> = {
     general: {
       group: 'start',
-      keywords: ['主题', '外观', '深色', '浅色', '备份', '自动备份', '回收站', '保留', '语言']
+      keywords: [
+        '主题',
+        '外观',
+        '深色',
+        '浅色',
+        '备份',
+        '自动备份',
+        '回收站',
+        '保留',
+        '语言',
+        '色彩管理',
+        'sRGB',
+        'P3'
+      ]
     },
     sidebar: { group: 'organize', keywords: ['左栏', '侧栏', '显示项', '智能文件夹', '文件夹组'] },
     control: { group: 'preview', keywords: ['操控', '双击', '单击', '滚轮', '缩放', '预览'] },

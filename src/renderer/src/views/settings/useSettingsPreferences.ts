@@ -1,6 +1,12 @@
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import { useToast } from '@composables/useToast'
+import {
+  DISPLAY_COLOR_PROFILE_OPTIONS,
+  displayColorProfileLabel,
+  type DisplayColorProfile,
+  type DisplayColorProfileState
+} from '@shared/colorManagement'
 import type { Theme } from '../../composables/useTheme'
 import { loadDoubleClickAction } from '.././photos/constants/appPreferences'
 import type { DoubleClickAction } from '.././photos/constants/appPreferences'
@@ -27,6 +33,79 @@ export function useSettingsPreferences(ctx: SettingsCtx): SettingsCtx {
   const onSelectTheme = async (id: Theme): Promise<void> => {
     await setTheme(id)
   }
+
+  // ── 常用 · 色彩管理（未管理 / sRGB / Display P3；切换后需重启生效）──
+
+  const colorProfileOptions = DISPLAY_COLOR_PROFILE_OPTIONS.map((option) => ({
+    label: option.label,
+    value: option.id,
+    description: option.description
+  }))
+  const displayColorProfile = ref<DisplayColorProfile>('unmanaged')
+  const appliedDisplayColorProfile = ref<DisplayColorProfile>('unmanaged')
+  const displayColorProfileSaving = ref(false)
+  const displayRestartRequired = computed(
+    () => displayColorProfile.value !== appliedDisplayColorProfile.value
+  )
+
+  function applyDisplayColorProfileState(state: DisplayColorProfileState): void {
+    displayColorProfile.value = state.profile
+    appliedDisplayColorProfile.value = state.appliedProfile
+  }
+
+  async function loadDisplayColorProfile(): Promise<void> {
+    try {
+      applyDisplayColorProfileState(await window.api.display.getColorProfile())
+    } catch {
+      /* 读取失败保持默认 */
+    }
+  }
+
+  async function onSelectDisplayColorProfile(profile: DisplayColorProfile): Promise<void> {
+    if (displayColorProfileSaving.value || profile === displayColorProfile.value) return
+    displayColorProfileSaving.value = true
+    try {
+      const result = await window.api.display.setColorProfile(profile)
+      if (!result.ok) {
+        useToast().error('色彩管理设置失败', { description: result.error })
+        return
+      }
+      applyDisplayColorProfileState(result)
+      if (result.restartRequired) {
+        useToast().info(`已切换为「${displayColorProfileLabel(result.profile)}」`, {
+          description: '色彩配置需要重启 Leaf 后生效'
+        })
+      } else {
+        useToast().success('色彩管理已恢复为当前生效配置')
+      }
+    } catch (error) {
+      useToast().error('色彩管理设置失败', { description: (error as Error).message })
+    } finally {
+      displayColorProfileSaving.value = false
+    }
+  }
+
+  async function onRestartForDisplayColorProfile(): Promise<void> {
+    try {
+      await window.api.display.restart()
+    } catch (error) {
+      useToast().error('重启失败，请手动退出后重新打开 Leaf', {
+        description: (error as Error).message
+      })
+    }
+  }
+
+  let unsubDisplayColorProfile: (() => void) | null = null
+  onMounted(() => {
+    void loadDisplayColorProfile()
+    unsubDisplayColorProfile = window.api.display.onColorProfileChanged((state) => {
+      applyDisplayColorProfileState(state)
+    })
+  })
+  onBeforeUnmount(() => {
+    unsubDisplayColorProfile?.()
+    unsubDisplayColorProfile = null
+  })
 
   // ── 操控 · 双击文件（localStorage；PhotoGrid / PhotoListView 双击消费）──
 
@@ -288,6 +367,13 @@ export function useSettingsPreferences(ctx: SettingsCtx): SettingsCtx {
   return {
     themeSwatches,
     onSelectTheme,
+    colorProfileOptions,
+    displayColorProfile,
+    displayColorProfileSaving,
+    displayRestartRequired,
+    loadDisplayColorProfile,
+    onSelectDisplayColorProfile,
+    onRestartForDisplayColorProfile,
     dblClickAction,
     setDblClickAction,
     SIDEBAR_VIS_KEY,

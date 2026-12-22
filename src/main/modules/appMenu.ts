@@ -18,7 +18,14 @@ import {
 } from 'electron'
 import { getActiveLibrary, listLibraries, setActiveLibrary } from './libraryRegistry'
 import { shortcutAccelerator } from './shortcutConfig'
+import { getDisplayColorProfile, setDisplayColorProfile } from './displayConfig'
+import {
+  DISPLAY_COLOR_PROFILE_OPTIONS,
+  displayColorProfileLabel,
+  type DisplayColorProfile
+} from '../../shared/colorManagement'
 import { screenshotService } from '../services/ScreenshotService'
+import { miniBrowserService } from '../services/MiniBrowserService'
 import { AutoUpdateService } from '../services/AutoUpdateService'
 
 const REPO_URL = 'https://github.com/zhangzhengyang27/leaf-library'
@@ -32,6 +39,44 @@ function sendToAll(channel: string, payload?: unknown): void {
 
 function sendMenuAction(action: string): void {
   sendToAll('app:menu-action', { action })
+}
+
+function applyColorProfileFromMenu(profile: DisplayColorProfile): void {
+  const result = setDisplayColorProfile(profile)
+  if (!result.ok) return
+  installAppMenu()
+  sendToAll('display:colorProfileChanged', {
+    profile: result.profile,
+    appliedProfile: result.appliedProfile,
+    restartRequired: result.restartRequired
+  })
+  if (!result.restartRequired) return
+  void dialog
+    .showMessageBox({
+      type: 'info',
+      title: '色彩管理',
+      message: `已切换到「${displayColorProfileLabel(result.profile)}」`,
+      detail: '色彩配置需要重启 Leaf 后生效。',
+      buttons: ['立即重启', '稍后'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    .then(({ response }) => {
+      if (response === 0) {
+        app.relaunch()
+        app.quit()
+      }
+    })
+}
+
+function colorManagementSubmenu(): MenuItemConstructorOptions[] {
+  const current = getDisplayColorProfile()
+  return DISPLAY_COLOR_PROFILE_OPTIONS.map((option) => ({
+    label: option.label,
+    type: 'radio' as const,
+    checked: current === option.id,
+    click: () => applyColorProfileFromMenu(option.id)
+  }))
 }
 
 /** G-02：菜单加速键统一从 shortcuts.json 取；空值传 undefined 交给 Electron */
@@ -220,6 +265,7 @@ export function installAppMenu(): void {
                 accelerator: accel('open-settings'),
                 click: () => sendToAll('app:openSettings')
               },
+              { label: '色彩管理', submenu: colorManagementSubmenu() },
               { type: 'separator' },
               { role: 'services', label: '服务' },
               { type: 'separator' },
@@ -270,6 +316,12 @@ export function installAppMenu(): void {
           label: '收藏网址…',
           accelerator: accel('bookmark'),
           click: () => sendMenuAction('bookmark')
+        },
+        {
+          label: '迷你浏览器…',
+          click: () => {
+            void miniBrowserService.open()
+          }
         },
         { type: 'separator' },
         {
@@ -417,6 +469,7 @@ export function installAppMenu(): void {
           accelerator: accel('toggle-theme'),
           click: () => sendMenuAction('toggle-theme')
         },
+        ...(isMac ? [] : [{ label: '色彩管理', submenu: colorManagementSubmenu() }]),
         { type: 'separator' },
         { role: 'zoomIn', label: '放大' },
         { role: 'zoomOut', label: '缩小' },

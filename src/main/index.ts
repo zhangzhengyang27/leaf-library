@@ -32,7 +32,9 @@ import {
   registerVideoIpcHandlers,
   registerPresenterIpcHandlers,
   registerLibraryMigrationIpcHandlers,
-  registerTaskIpcHandlers
+  registerTaskIpcHandlers,
+  registerDisplayIpcHandlers,
+  registerMiniBrowserIpcHandlers
 } from './ipc'
 // 主进程模块
 import {
@@ -80,6 +82,8 @@ import {
 import { openDatabaseWithRecovery } from './db/startupRecovery'
 import { log, installGlobalLogHandlers, installConsoleBridge } from './services/LogService'
 import { initShortcutConfig } from './modules/shortcutConfig'
+import { initDisplayConfig } from './modules/displayConfig'
+import { miniBrowserService } from './services/MiniBrowserService'
 import { markStartup, startupSummary } from './services/StartupMetrics'
 import { databaseHealthService } from './services/DatabaseHealthService'
 // 素材库处理管线（缩略图/EXIF/哈希/主色）
@@ -100,6 +104,13 @@ import { safeHandle } from './ipc/utils'
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
   app.setPath('userData', join(process.env.PORTABLE_EXECUTABLE_DIR, 'LeafData'))
 }
+
+// 色彩管理：Chromium 的 --force-color-profile 只在 ready 前生效，
+// 因此必须在任何窗口创建前读取 userData/display.json 并注入命令行开关。
+const initialDisplayColorProfile = initDisplayConfig(
+  join(app.getPath('userData'), 'display.json'),
+  (key, value) => app.commandLine.appendSwitch(key, value)
+)
 
 let mainWindow: BrowserWindow | null = null
 
@@ -182,6 +193,7 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     markStartup('app-ready')
+    log.info('startup', `display color profile: ${initialDisplayColorProfile}`)
     // 注册协议（image:// thumb:// rawfile:// video://）
     registerProtocols()
     // G-14：全局搜索/快速导入快捷键（默认关闭，按落盘配置注册）
@@ -276,6 +288,8 @@ if (!gotTheLock) {
     registerPresenterIpcHandlers()
     registerLibraryMigrationIpcHandlers()
     registerTaskIpcHandlers()
+    registerDisplayIpcHandlers()
+    registerMiniBrowserIpcHandlers()
     registerTagIpcHandlers(tagStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(
@@ -459,6 +473,7 @@ if (!gotTheLock) {
         disposeDevWatchers()
         disposePluginWindows()
         disposeMiniTimerWindow()
+        miniBrowserService.dispose()
         disposeFrondLauncher()
         closeAllFloatingNotes()
         stopAllMcpServers()

@@ -1,6 +1,12 @@
 import type { WallpaperAssessResult } from '@shared/wallpaper'
 import type { WallpaperSetOptions } from '@shared/wallpaper'
 import type { WallpaperSetResult } from '@shared/wallpaper'
+import type {
+  DisplayColorProfile,
+  DisplayColorProfileSetResult,
+  DisplayColorProfileState
+} from '@shared/colorManagement'
+import type { MiniBrowserActionResult, MiniBrowserState } from '@shared/miniBrowser'
 
 export interface CoreAPI {
   getPathForFile: (file: File) => string
@@ -44,6 +50,31 @@ export interface CoreAPI {
       ctrlKey?: boolean
     }) => void
   ) => () => void
+  display: {
+    /** 读取当前色彩管理配置与已生效配置（不一致时需重启） */
+    getColorProfile: () => Promise<DisplayColorProfileState>
+    setColorProfile: (profile: DisplayColorProfile) => Promise<DisplayColorProfileSetResult>
+    restart: () => Promise<void>
+    onColorProfileChanged: (cb: (state: DisplayColorProfileState) => void) => () => void
+  }
+
+  miniBrowser: {
+    /** 打开独立迷你浏览器窗口；已有窗口则聚焦并可选导航 */
+    open: (url?: string) => Promise<boolean>
+    navigate: (url: string) => Promise<MiniBrowserState>
+    back: () => Promise<void>
+    forward: () => Promise<void>
+    reload: () => Promise<void>
+    stop: () => Promise<void>
+    getState: () => Promise<MiniBrowserState>
+    bookmarkCurrent: () => Promise<{ ok: boolean; photoId?: string; error?: string }>
+    openExternal: (url: string) => Promise<void>
+    onState: (cb: (state: MiniBrowserState) => void) => () => void
+    onActionResult: (cb: (result: MiniBrowserActionResult) => void) => () => void
+    /** 迷你浏览器保存图片/收藏当前页后通知主窗口刷新素材池 */
+    onImported: (cb: (payload: { photoId: string; filePath: string }) => void) => () => void
+  }
+
   platform: {
     setDockBadge: (text: string | number | null) => Promise<void>
     setProgressBar: (fraction: number) => Promise<void>

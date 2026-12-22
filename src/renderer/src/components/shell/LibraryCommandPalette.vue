@@ -149,6 +149,14 @@ const commands = computed<Cmd[]>(() => {
       run: () => runInLib(() => (actions.bookmarkModalOpen.value = true))
     },
     {
+      id: 'mini-browser',
+      title: '工具：迷你浏览器',
+      hint: '独立窗口',
+      run: () => {
+        void window.api.miniBrowser.open()
+      }
+    },
+    {
       id: 'export-selected',
       title: '导出：选中素材…',
       hint: '需先选中',

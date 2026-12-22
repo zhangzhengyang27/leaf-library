@@ -102,9 +102,9 @@
 - [x] **网站批量收藏器**（Pinterest/花瓣网/ArtStation，按域名/格式/尺寸筛选）— C-02 已落地：书签弹窗
   批量收藏页，逐条结果与失败重试（`BookmarkService`）。
 - [x] **Actions 宏（MVP）** — ✅ 已有自研 MVP：`useAssetMacros.ts` + `ActionsModal.vue`（有序步骤、对当前选中批量执行、localStorage 持久化）；与 Eagle 完整版的差距是「无录制器、无全局快捷键绑定」，不再写成「无」。
-- [ ] 内置 mini 浏览器 webview（前进/后退/另存图/复制图链）。
-- [ ] 色彩管理（色彩空间切换）、通知音效 4 事件、Touch ID 解锁、悬停放大、131 组可改快捷键、
-  欢迎引导 onboarding、IPTC 关键字转标签、代理设置（未逐项实现，按需再立条）。
+- [x] **内置 mini 浏览器** — 2026-12-22 落地：独立小窗（本地工具栏路由 `/mini-browser` + `WebContentsView` 加载远程页，`persist:leaf-mini-browser` 独立会话分区），地址栏支持 http(s)/域名补全/localhost/Bing 搜索与非法协议拒绝，前进/后退/停止/刷新、收藏当前页入库、右键把网页图片「另存图片到素材库」或复制图片链接、外链到系统浏览器；入口在「文件」菜单与命令面板「工具：迷你浏览器」；入库来源 `browser`，主窗口经 `miniBrowser:imported` 刷新素材池。单测 5 例 + 真机探针 `t41-mini-color-probe.mjs` 验证本地页导航、地址栏归一化、收藏、另存图片入库与刷新事件。
+- [x] **色彩管理** — 2026-12-22 落地：对齐 Eagle 三档「未管理 / sRGB / Display P3」，默认未管理；偏好落盘 `userData/display.json`，启动时按档位向 Chromium 注入 `--force-color-profile`（未管理不注入）；入口在设置 › 常用 › 外观与「显示」菜单，切换后原生对话框/设置页提示重启，支持立即重启。单测 7 例 + 真机探针 `t41-mini-color-probe.mjs` 验证 UI 切换、重启提示与无需重启回切。
+- [ ] 通知音效 4 事件、Touch ID 解锁、悬停放大、131 组可改快捷键、欢迎引导 onboarding、IPTC 关键字转标签、代理设置（未逐项实现，按需再立条）。
 
 ## 已完成（近期批次）
 

@@ -12,6 +12,7 @@ import {
 } from 'naive-ui'
 import { toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
+import type { DisplayColorProfile } from '@shared/colorManagement'
 import { SUPPORTED_LOCALES } from '@renderer/i18n'
 import { TRASH_RETENTION_OPTIONS } from '../photos/composables/trashRetention'
 const props = defineProps<{ ctx: SettingsCtx }>()
@@ -21,6 +22,12 @@ const {
   themeSwatches,
   theme,
   onSelectTheme,
+  colorProfileOptions,
+  displayColorProfile,
+  displayColorProfileSaving,
+  displayRestartRequired,
+  onSelectDisplayColorProfile,
+  onRestartForDisplayColorProfile,
   t,
   locale,
   updateChannel,
@@ -150,6 +157,37 @@ const {
         :options="SUPPORTED_LOCALES.map((l) => ({ label: t(l.labelKey), value: l.code }))"
         class="w-32"
       />
+    </div>
+    <div class="grid grid-cols-[96px_1fr] items-start gap-x-4 py-1.5">
+      <span class="pt-1 text-xs text-fg-secondary">色彩管理</span>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <NSelect
+            :value="displayColorProfile"
+            size="small"
+            :disabled="displayColorProfileSaving"
+            :options="colorProfileOptions.map((o) => ({ label: o.label, value: o.value }))"
+            class="w-40"
+            @update:value="
+              (v: DisplayColorProfile) => {
+                void onSelectDisplayColorProfile(v)
+              }
+            "
+          />
+          <NButton
+            v-if="displayRestartRequired"
+            size="small"
+            type="primary"
+            @click="onRestartForDisplayColorProfile()"
+          >
+            立即重启
+          </NButton>
+        </div>
+        <p class="mt-1 text-2xs leading-5 text-fg-tertiary">
+          {{ colorProfileOptions.find((o) => o.value === displayColorProfile)?.description }}
+          <span v-if="displayRestartRequired" class="text-warning-600"> · 重启 Leaf 后生效</span>
+        </p>
+      </div>
     </div>
   </section>
 

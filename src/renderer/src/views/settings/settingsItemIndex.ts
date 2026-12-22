@@ -28,6 +28,12 @@ export const SETTINGS_ITEM_INDEX: readonly SettingsItemEntry[] = [
     keywords: ['语言', 'locale', 'i18n', '中文', 'english', '日本語']
   },
   {
+    id: 'general.color-profile',
+    title: '色彩管理',
+    tab: 'general',
+    keywords: ['色彩管理', '色彩空间', '色域', 'srgb', 'display p3', 'p3', 'color profile']
+  },
+  {
     id: 'general.backup',
     title: '自动备份与恢复',
     tab: 'general',
