@@ -34,24 +34,12 @@
 
 ## 下一批 · 边界项收口（2026-12-22 排期）
 
-> 用户 2026-12-22 拍板将四项剩余边界排入下一批。建议顺序：**N1 Meshopt → N2 CAD（先决策）→ N3 macOS 真机 → N4 Linux 桌面真机**；N3/N4 依赖对应平台真机或带图形会话的 CI，当前 Windows 会话只能先备检查表/探针。N2 动依赖/格式白名单前必须先立新决策；所有代码项按 `AGENTS.md` 过门禁后提交。
+> 用户 2026-12-22 拍板将边界项排入下一批，并明确**不做 N2 CAD 内核**（已移除，D-043 维持不内置 CAD）。当前顺序：**N1 Meshopt → N3 macOS 真机 → N4 Linux 桌面真机**；N3/N4 依赖对应平台真机或带图形会话的 CI，当前 Windows 会话只能先备检查表/探针。所有代码项按 `AGENTS.md` 过门禁后提交。
 
-- [ ] **N1 · Meshopt 压缩 glb 解码与探针**（Windows 可完成，无外部依赖）
-  - 范围：`Model3DPreview.vue` 的 glb/gltf 分支动态 import `three/examples/jsm/libs/meshopt_decoder.module.js` 的 `MeshoptDecoder`，在现有 `DRACOLoader` 之外调用 `loader.setMeshoptDecoder(MeshoptDecoder)`，支持 `EXT_meshopt_compression`，与 Draco 可并存；decoder 随 three 懒加载分包输出，不新增协议，不引入新 npm 包（已确认 `node_modules/three/examples/jsm/libs/meshopt_decoder.module.js` 存在）。
-  - 验证：用 `@gltf-transform/cli optimize --compress meshopt` 或 `gltfpack` 生成小样本（沿用 4 顶点/2 三角面/棋盘贴图），加入 `scripts/_probes/t51b-samples.mjs` 与 `t51b-model3d-probe.mjs`，断言 stats、`data-textured="true"`、`consoleErrors=[]`；打包版 `t51c-packaged-model3d-probe.mjs` 复跑确认 asar 内 decoder 资源可加载。
-  - 文档：更新本文件 3D 条目、`docs/DECISIONS.md` D-043 风险约束、`CHANGELOG.md`（用户可感知）；核对 `THIRD_PARTY_NOTICES.md`（three 自带 decoder，MIT）。
-  - 验收：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 全绿；探针日志/截图留存；提交。
-
-- [ ] **N2 · CAD 格式预览：选型决策 + 最小 PoC**（**先决策后开工**）
-  - 背景：D-043 现明确不内置 OCCT/Rhino3dm/IFC 等重型 CAD 内核，`docs/ROADMAP.md` 与竞品分析也将 3D/CAD 内核列为不做；本项排入下一批不等于直接引入，需先立 **Decision-044** 修订 D-043 的格式边界并确认许可证/包体取舍。
-  - 候选评估（先做限于 `scripts/_probes/` 的 spike，不合主干）：
-    - STEP / IGES / BREP：`occt-import-js`（OpenCascade WASM；官方 `kovacsv/occt-import-js@0.0.23` 或维护版 `@sunbox/occt-import-js@0.0.28`，LGPL-2.1 + OCCT exception，需评估 LGPL 合规、源码/声明提供方式；WASM 约 7–10MB，必须按需懒加载）。
-    - DXF：轻量 JS 解析器（MIT 的 `dxf-parser` / `three-dxf` 一类方案），只读 2D/3D 线框与基础实体。
-    - DWG：不内置（无合规开源内核，依赖 ODA 商业许可），保持外部应用打开并在 UI 明示。
-    - IFC / SKP / RVT：本批不纳入，按需另立。
-  - PoC 验收：真实 STEP、IGES、DXF 小样本解析为三角网格，走 `Model3DPreview` 统一渲染/统计/错误卡；记录 WASM 体积、首次加载/解析耗时、内存与大文件上限（沿用 200MB 并评估 Worker 隔离/解析超时，避免卡渲染进程）；无 shell/网络访问，失败清晰降级到「用系统应用打开」。
-  - **需用户拍板**：① 首发格式范围（推荐 STEP+IGES+DXF；DWG 不做）；② 是否接受 LGPL-2.1 WASM 依赖及声明方式（或不做内核、仅外部打开）；③ 是否接受 WASM 懒加载资源增量（估算 +8～15MB，不进首屏）。决策前不改现有 3D 格式白名单。
-  - 验收（决策通过后）：D-044 落档；`src/shared/model3d.ts` 白名单/标签/提示、`Model3DPreview.vue` 懒加载解析、单测与探针、`THIRD_PARTY_NOTICES.md`/`docs/第三方依赖许可证.md`、`pnpm licenses:check`、`pnpm build` 全通过；不支持格式保持明确提示。
+- [x] **N1 · Meshopt 压缩 glb 解码与探针**（2026-12-22 完成）
+  - 已落地：`Model3DPreview.vue` glb/gltf 分支动态 import `three/examples/jsm/libs/meshopt_decoder.module.js` 的 `MeshoptDecoder`，与 `DRACOLoader` 并存调用 `loader.setMeshoptDecoder(MeshoptDecoder)`；Vite 输出独立 `meshopt_decoder.module-*.js` 懒加载分包，不新增 npm 包/协议。
+  - 验证：`t51b-samples.mjs` 新增 `MESHOPT_TEXTURED_GLB_BASE64`（`@gltf-transform/cli 4.5.1 meshopt` 生成，`EXT_meshopt_compression` + `KHR_mesh_quantization` + 棋盘贴图），`t51b-model3d-probe.mjs` 增加期望断言与 Meshopt 样本；实测 `1 网格 · 4 顶点 · 2 三角面`、`textured=true`、`hasCanvas=true`、`consoleErrors=[]`，截图 `scripts/_probes/shots-t51/model3d-textured-meshopt-glb.png`；`t51c-packaged-model3d-probe.mjs` 同步加入 Meshopt 断言。
+  - 文档：已更新 `docs/DECISIONS.md` D-043、`CHANGELOG.md`、`THIRD_PARTY_NOTICES.md`（meshoptimizer MIT）与本条；`pnpm lint`/`typecheck`/`test`/`build` 全绿。
 
 - [ ] **N3 · macOS 钥匙串 / Touch ID 真机回归**（需 macOS + Touch ID 真机；当前 Windows 无法执行）
   - 范围：
@@ -126,7 +114,7 @@
 - [x] 旧自研截图骨架收口（2026-12-22）：J-08 已将零引用的 6 个旧截图 UI 组件与 `core/snapshot.ts` 删除（当前截图交互统一走 `electron-screenshots`，`capture` 入口只保留贴图窗 `PinWindow`）；同步删除 `tsconfig.web.json` 中针对已删文件的过期排除段，`capture.html` 入口与 `screenshot.*` IPC 保持接线。
 - [x] 遥测 remote 档已明确不做并移除（D-041）：仅保留 off/local 两档，设置页与类型中的 remote 选项已删除。
 - [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；旧 capture 截图骨架随之移除（现由 `electron-screenshots` 承担），不再保留待接线项。
-- [x] **3D 预览（D-043，three.js 按需懒加载）** — 已接入预览弹窗：支持 glb/gltf（单文件/内嵌 data URI，外部 .bin/贴图不加载并提示）、obj、stl、ply、3mf、3ds；渲染层经 `rawfile://` 取库内模型原文件（≤200MB），动态 import three.js + 官方加载器分包，不拖慢首屏；glb/gltf 接入 `DRACOLoader`（decoder 资源由 Vite 随懒加载分包输出，支持 KHR_draco_mesh_compression）；OrbitControls 拖拽旋转/缩放/平移、自动旋转开关、重置视角、网格与统计（网格数/顶点/三角面）。探针 `t51-model3d-probe.mjs` 与 `t51b-model3d-probe.mjs` 在 Windows 真机通过 STL/OBJ/内嵌 glTF/带 PNG 贴图 GLB/Draco+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭，截图 `scripts/_probes/shots-t51/`。**边界**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等仍不内置（无 CAD 内核，用系统应用打开）；Meshopt 压缩 glb 未接解码器；macOS/Linux 的 WebGL 渲染未真机回归。以上三项已排入下一批：Meshopt → N1，CAD 格式选型 PoC → N2，macOS/Linux 真机回归 → N3/N4。
+- [x] **3D 预览（D-043，three.js 按需懒加载）** — 已接入预览弹窗：支持 glb/gltf（单文件/内嵌 data URI，外部 .bin/贴图不加载并提示）、obj、stl、ply、3mf、3ds；渲染层经 `rawfile://` 取库内模型原文件（≤200MB），动态 import three.js + 官方加载器分包，不拖慢首屏；glb/gltf 接入 `DRACOLoader`（decoder 资源由 Vite 随懒加载分包输出，支持 KHR_draco_mesh_compression），并接入 three 自带 `MeshoptDecoder` 支持 EXT_meshopt_compression；OrbitControls 拖拽旋转/缩放/平移、自动旋转开关、重置视角、网格与统计（网格数/顶点/三角面）。探针 `t51-model3d-probe.mjs` 与 `t51b-model3d-probe.mjs` 在 Windows 真机通过 STL/OBJ/内嵌 glTF/带 PNG 贴图 GLB/Draco+贴图 GLB/Meshopt+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭，截图 `scripts/_probes/shots-t51/`。**边界**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等仍不内置（无 CAD 内核，用系统应用打开；CAD 按用户 2026-12-22 决定不排期）；macOS/Linux 的 WebGL 渲染未真机回归，随 N3/N4 真机回归覆盖。
 
 ## 对标决策项（Eagle 独有——要不要追需逐项拍板，不默认补课）
 

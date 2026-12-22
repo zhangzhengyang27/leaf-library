@@ -2,7 +2,7 @@
 /**
  * 3D 模型内置预览（three.js 按需懒加载）。
  *
- * 支持 glb/gltf（单文件/内嵌资源）、obj、stl、ply、3mf、3ds；
+ * 支持 glb/gltf（单文件/内嵌资源，含 Draco/Meshopt 压缩）、obj、stl、ply、3mf、3ds；
  * 读取走 rawfile:// 库内素材协议，渲染层不接触任意路径。
  * three.js 与加载器全部动态 import，仅在打开 3D 素材时才拉取对应分包。
  */
@@ -107,9 +107,11 @@ async function parseModel(ext: string, buffer: ArrayBuffer): Promise<THREE.Objec
   if (ext === 'glb' || ext === 'gltf') {
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
     const { DRACOLoader } = await import('three/examples/jsm/loaders/DRACOLoader.js')
+    const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
     const loader = new GLTFLoader()
     const dracoLoader = new DRACOLoader()
     loader.setDRACOLoader(dracoLoader)
+    loader.setMeshoptDecoder(MeshoptDecoder)
     const payload = ext === 'gltf' ? new TextDecoder().decode(buffer) : buffer
     try {
       const gltf = await new Promise<{ scene: THREE.Object3D }>((resolve, reject) => {

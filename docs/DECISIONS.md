@@ -938,10 +938,10 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 
 **日期**：2026-12-22
 
-**决策**：按用户确认的「评估后直接接入」，3D 预览采用 `three`（MIT，^0.188.0）+ 官方示例加载器，渲染层动态 import 形成独立分包；首期内置 glb/gltf（单文件/内嵌 data URI）、obj、stl、ply、3mf、3ds，glb/gltf 通过 `DRACOLoader` 支持 KHR_draco_mesh_compression（decoder 文件由 Vite 以 URL 资源随懒加载分包输出，无需自定义协议）；支持内嵌贴图。支持轨道控制（旋转/缩放/平移）、自动旋转、重置视角、网格与几何统计。模型读取复用 `rawfile://` 库内素材协议（新增 `supportFetchAPI/corsEnabled` 与 CORS 头，仍校验入库路径与锁态），单文件上限 200MB；CSP `connect-src` 补充 `data:` 与 `blob:` 仅供 GLTFLoader 读取内嵌 data URI 与 bufferView 贴图，不新增网络出口。
+**决策**：按用户确认的「评估后直接接入」，3D 预览采用 `three`（MIT，^0.188.0）+ 官方示例加载器，渲染层动态 import 形成独立分包；首期内置 glb/gltf（单文件/内嵌 data URI）、obj、stl、ply、3mf、3ds，glb/gltf 通过 `DRACOLoader` 支持 KHR_draco_mesh_compression（decoder 文件由 Vite 以 URL 资源随懒加载分包输出，无需自定义协议），并通过 three 自带 `MeshoptDecoder` 支持 EXT_meshopt_compression（`meshopt_decoder.module.js` 随懒加载分包输出）；支持内嵌贴图。支持轨道控制（旋转/缩放/平移）、自动旋转、重置视角、网格与几何统计。模型读取复用 `rawfile://` 库内素材协议（新增 `supportFetchAPI/corsEnabled` 与 CORS 头，仍校验入库路径与锁态），单文件上限 200MB；CSP `connect-src` 补充 `data:` 与 `blob:` 仅供 GLTFLoader 读取内嵌 data URI 与 bufferView 贴图，不新增网络出口。
 
 **理由**：three.js 是 MIT 开源、维护活跃、WebGL 生态最成熟的方案，官方加载器覆盖常见交换格式，无需自研解析器；懒加载 + 仅打官方 loader 控制包体增量（不引入 OCCT/Rhino3dm/IFC 等重型 CAD 内核）；纯渲染进程解析无脚本执行面，且读取路径仍受 rawfile 素材白名单约束。
 
-**风险与约束**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等依赖 CAD 内核的格式不内置；Meshopt 压缩 glb 未接解码器；glTF 外部 .bin/贴图不加载（UI 已提示改用 .glb 或内嵌 data URI）；macOS/Linux WebGL 表现需真机回归。Windows 探针覆盖 STL/OBJ/内嵌 glTF/带贴图 GLB/Draco+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭。
+**风险与约束**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等依赖 CAD 内核的格式不内置（用户 2026-12-22 明确不做 CAD 内核）；Meshopt 与 Draco 解码器均已接入；glTF 外部 .bin/贴图不加载（UI 已提示改用 .glb 或内嵌 data URI）；macOS/Linux WebGL 表现需真机回归。Windows 探针覆盖 STL/OBJ/内嵌 glTF/带贴图 GLB/Draco+贴图 GLB/Meshopt+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭。
 
-**影响面**：`package.json`、`src/shared/model3d.ts`、`src/renderer/src/views/photos/components/{Model3DPreview.vue,PhotoPreviewMediaViews.vue,usePhotoPreviewText.ts,usePhotoPreview.ts}`、`src/main/modules/protocols.ts`、`src/renderer/index.html`、`docs/第三方依赖许可证.md`、`docs/BACKLOG.md`、`CHANGELOG.md`。
+**影响面**：`package.json`、`src/shared/model3d.ts`、`src/renderer/src/views/photos/components/{Model3DPreview.vue,PhotoPreviewMediaViews.vue,usePhotoPreviewText.ts,usePhotoPreview.ts}`、`src/main/modules/protocols.ts`、`src/renderer/index.html`、`THIRD_PARTY_NOTICES.md`、`docs/第三方依赖许可证.md`、`docs/BACKLOG.md`、`CHANGELOG.md`。
