@@ -159,6 +159,15 @@ test('单选类型裁剪、正文启用引导与纯类型多选批量动作', as
     await page.waitForFunction(() => !!document.querySelector('#app .LeafAppShell'), undefined, {
       timeout: 30_000
     })
+    const clipboardAvailable = await app.evaluate(({ clipboard }) => {
+      const probe = `leaf-clipboard-probe-${Date.now()}`
+      clipboard.writeText(probe)
+      return clipboard.readText() === probe
+    })
+    test.skip(
+      !clipboardAvailable,
+      '系统剪贴板不可用（远程/无桌面剪贴板会话），跳过需要回读剪贴板的右键动作断言'
+    )
     await page.evaluate(async () => {
       if (window.api?.preferences?.setOnboardingCompleted) {
         await window.api.preferences.setOnboardingCompleted()

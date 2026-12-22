@@ -450,7 +450,7 @@ test('工具箱：收藏与最近使用持久化、Ctrl+K 直达', async () => {
   const paletteInput = win.locator('input[placeholder="搜索命令、跳转视图…"]')
   await expect(paletteInput).toBeVisible()
   await paletteInput.fill('工具：格式转换')
-  await win.getByRole('button', { name: /工具：格式转换/ }).click()
+  await win.getByRole('button', { name: '工具：格式转换 工具箱' }).click()
   await win.waitForFunction(() => location.hash.includes('/tools?tool=convert'), undefined, {
     timeout: 10000
   })

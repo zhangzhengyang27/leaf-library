@@ -3,6 +3,20 @@
 面向使用者的变更记录。分类沿用 Keep a Changelog 的口径，用中文标注：**新增 / 变更 / 修复 / 移除**。
 只记会影响使用或运维口径的条目——实现细节看 `docs/COMPONENTS.md`，取舍依据看 `docs/DECISIONS.md`（D-0xx）。
 
+## 2026-12-22
+
+### 变更
+
+- **Frond 合并明确不做多语言 i18n（D-040）**：界面以简体中文为准，不再把 Frond 页面硬编码文案迁入 `i18n.ts`；既有壳层 i18n 与 `fallbackLocale` 回退保留为防御性兜底。
+
+### 修复
+
+- **全量 e2e 门禁收尾**：`tools.spec.mjs` 命令面板精确选择「工具：格式转换 工具箱」结果（命令面板新增「搜索素材」兜底项后原模糊定位命中两项）；`context-menu-types.spec.mjs` 在系统剪贴板不可用（远程/无桌面剪贴板会话）时跳过回读断言；`storage-copy.spec.mjs` 剪贴板回读段仅在剪贴板可用时执行，其余导入复制链路继续验证。
+
+### 新增
+
+- **Phase 7 补充验证记录**：`docs/性能基线-2026-12-Frond合并.md`（Windows 本机冷启动中位数 1395 ms、总 Working Set 591 MB、启动器热唤 224 ms，连续 3 次采样）与 `docs/发布前复验-2026-12-Frond合并.md`（`pnpm build:win` 产出 NSIS/portable、`SHA256SUMS-local.txt`、打包产物冷启动及 `uiohook-napi` 加载通过；本机无签名证书为 `NotSigned`）。`pnpm test:e2e` 全量电池 69 passed / 12 skipped（条件跳过项均为剪贴板/可选模型/真实壁纸设置等环境门控）。
+
 ## 2026-12-21
 
 ### 变更
