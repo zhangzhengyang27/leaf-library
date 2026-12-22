@@ -315,6 +315,7 @@ import ImportReportModal from '@views/photos/components/ImportReportModal.vue'
 import FreeformCanvas from '@views/photos/components/FreeformCanvas.vue'
 import type { Photo } from '../../types/photo'
 import { usePhotoData, bindProcessingProgress, bindViewWatcher } from './composables/usePhotoData'
+import { useFolderSharedState } from './components/folderSharedState'
 import { usePhotoFilters } from './composables/usePhotoFilters'
 import { usePhotoSearch } from './composables/usePhotoSearch'
 import { usePhotoActions } from './composables/usePhotoActions'
@@ -411,11 +412,12 @@ const showLibraryInfo = computed(
  * 仅在文件夹视图 + 「显示子文件夹内容」关闭（拍平语义下卡片隐藏）时给数；
  * FreeformCanvas 与地图视图不渲染卡片（各自分支不消费该 prop，见下方模板注释）。
  */
+const { sortFolderList } = useFolderSharedState()
 const folderCards = computed(() =>
   filters.activeFolderId.value &&
   !filters.viewDisplay.value.includeSubfolders &&
   effectiveLayout.value !== 'freeform'
-    ? data.childFolders.value
+    ? sortFolderList(data.childFolders.value)
     : []
 )
 

@@ -7,7 +7,7 @@
  * 交互（useFolderCardActions 单点出口，全部照侧栏既有链路）：
  * - 单击 = 选中高亮（B-12：支持 ⌘/Ctrl 切换、Shift 连选；多选态由宿主记账）；
  * - 双击 = 进入该文件夹（= 侧栏 openItem 的导航语义，含密码解锁前置）；
- * - 右键 = 文件夹上下文菜单（打开/重命名/在父文件夹显示子文件夹内容/删除）；
+ * - 右键 = 文件夹上下文菜单（打开/快速访问/重命名/移动/显示子文件夹内容/密码/排列/图标/删除）；
  * - 拖拽素材到卡片 = 移入该文件夹（库内载荷走 addToFolder；外部文件走导入漏斗）。
  * 视觉照既有卡片体系 token（无新色值）：hover 提亮、选中/拖落 ring-brand-500 描边。
  */
@@ -50,6 +50,9 @@ function onDblClick(): void {
   cardActions.openFolderView(props.folder.id)
 }
 function onContextMenu(e: MouseEvent): void {
+  // 防止冒泡到网格/列表容器的右键菜单（否则卡片菜单会被外层「新建文件夹…」覆盖）
+  e.preventDefault()
+  e.stopPropagation()
   cardActions.openFolderCardMenu(props.folder.id, e.clientX, e.clientY)
 }
 function onDragOver(e: DragEvent): void {

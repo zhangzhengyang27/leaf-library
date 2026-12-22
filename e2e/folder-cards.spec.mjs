@@ -8,6 +8,7 @@
  *  4. 回父夹 → 卡片仍在
  *  5. 开「显示子文件夹内容」→ 卡片消失，后代素材全部出现（拍平语义、分页池取数）
  *  6. 关开关 → 卡片恢复、只剩父夹直属素材
+ *  7. 卡片右键菜单：含快速访问/移动/密码/排列/图标，快速访问可增删并写 localStorage
  *
  * 判别核心在第 2/5 步：卡片数据与素材池分属两条链路（childFolders / folderPhotos），
  * 计数徽标错口径（含后代）、拍平池错依赖 allPhotos 分页累积池，这里必红。
@@ -217,6 +218,42 @@ test('子文件夹卡片：显示/双击进入/拍平开关联动', async () => 
       .poll(() => folderCards(page), { timeout: 20_000 }, '关掉拍平后卡片必须恢复')
       .toEqual({ [CHILD_A]: 2, [CHILD_B]: 2 })
     await expect.poll(() => visibleNames(page), { timeout: 20_000 }).toEqual([PARENT_IMG])
+
+    // ── 第 7 步 · 卡片右键菜单补齐：快速访问 / 移动 / 密码 / 排列 / 图标 ──
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- .mjs 无法写 TS 返回类型
+    const openCardMenu = async (name) => {
+      await page
+        .locator(`[data-folder-card][data-folder-name="${name}"]`)
+        .click({ button: 'right' })
+      await expect(page.locator('[role="menu"]').first()).toBeVisible()
+      await page.waitForTimeout(200)
+    }
+    await openCardMenu(CHILD_A)
+    const menuLabels = (await page.locator('[role="menu"] [role="menuitem"]').allInnerTexts()).join(
+      '\n'
+    )
+    for (const label of ['添加至"快速访问"', '移动文件夹', '密码保护', '排列', '文件夹图标']) {
+      expect(menuLabels).toContain(label)
+    }
+    await page.locator('[role="menuitem"]').filter({ hasText: '添加至"快速访问"' }).first().click()
+    await page.waitForTimeout(300)
+    const quickAfterAdd = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('leaf.quick-access') || '[]')
+    )
+    expect(quickAfterAdd).toContain(ids.a)
+
+    await openCardMenu(CHILD_A)
+    const removeItem = page
+      .locator('[role="menuitem"]')
+      .filter({ hasText: '从"快速访问"移除' })
+      .first()
+    await expect(removeItem).toBeVisible()
+    await removeItem.click()
+    await page.waitForTimeout(300)
+    const quickAfterRemove = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('leaf.quick-access') || '[]')
+    )
+    expect(quickAfterRemove).not.toContain(ids.a)
   } finally {
     await closeApp()
     for (const d of [userDataDir, libraryDir]) if (d) rmSync(d, { recursive: true, force: true })

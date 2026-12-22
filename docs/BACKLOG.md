@@ -40,8 +40,10 @@
   按 basename 白名单归一：`Dockerfile`/`Dockerfile.dev`/`*.dockerfile`/`Containerfile` → `dockerfile`；
   `.env`/`.env.*` → `env`；`Makefile`/`Justfile`/`Gemfile` 等 → 同名小写；`PhotoPreview.fileExt` 改用该函数。
   4 例单测（`previewFormat.test.ts`）。（2026-12-22 修复）
-- [ ] 子文件夹卡片 v1 边界收尾：框选/多选/连选不含卡片、卡片选中不参与检查器、
-  卡片排序不联动侧栏「排列」、卡片侧密码解锁与侧栏不共享；卡片右键菜单缺快速访问/移动/密码/图标项。
+- [x] 子文件夹卡片 v1 边界收尾：框选/多选/连选与卡片选中进检查器已由 B-11/B-12/G-11 收口；2026-12-22 补齐
+  共享状态（`folderSharedState.ts`：快速访问 / 排列方式 / 会话解锁记录侧栏与卡片同源）、卡片顺序跟随
+  侧栏「排列」、右键菜单补「快速访问 / 移动文件夹 / 密码保护 / 排列 / 文件夹图标」并修复卡片 `contextmenu`
+  未阻止冒泡导致被网格菜单覆盖；新增 8 条单测 + `folder-cards.spec.mjs` 第 7 步真机断言。
 
 - [ ] **视频播放深度二档**：AB 循环、≤30s 自动循环、mpv 式时间轴笔记标记（±10 帧步进 09-26 已补；
   普通 ←/→ 是否改成 Eagle 的 ±1 帧语义需单独拍板——现状是翻素材，改了会动 QuickLook 习惯）。

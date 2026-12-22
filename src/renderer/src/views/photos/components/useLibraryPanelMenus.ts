@@ -6,6 +6,12 @@
 import type { MenuItem } from '@composables/useContextMenu'
 import { useToast } from '@composables/useToast'
 import type { TreeItem } from './libraryPanelModel'
+import {
+  buildFolderIconMenuItems,
+  buildFolderMoveMenuItems,
+  buildFolderPasswordMenuItems,
+  buildFolderSortMenuItems
+} from './folderMenuModel'
 
 export function useLibraryPanelMenus(ctx: Record<string, any>): {
   openFolderMenu: (item: TreeItem, e: MouseEvent) => void
@@ -17,7 +23,6 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
 } {
   const {
     FOLDER_COLORS,
-    FOLDER_ICON_EMOJIS,
     actions,
     applyFolderColor,
     cloneFolder,
@@ -25,8 +30,8 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
     data,
     folderIncludesSubfolders,
     folderSort,
-    isDescendantFolder,
     libraryList,
+    markFolderUnlocked,
     menu,
     moveFolder,
     openAutoTagDialog,
@@ -34,7 +39,6 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
     quickAccessIds,
     requestPrompt,
     setFolderSort,
-    sortFolderList,
     toggleAllExpand,
     toggleExpand,
     toggleQuickAccess,
@@ -48,22 +52,11 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
     const hasPw = folder?.hasPassword === true
     const inQuick = quickAccessIds.value.has(fid)
     const otherLibs = libraryList.value.filter((l) => !l.active)
-    const moveTargets: MenuItem[] = [
-      {
-        key: 'to-root',
-        label: '移动到根目录',
-        icon: 'context-menu/ic-folder-move',
-        disabled: (folder?.parentId ?? null) === null
-      },
-      ...sortFolderList(data.folders.value)
-        .filter((f) => f.id !== fid && !isDescendantFolder(fid, f.id))
-        .map((f) => ({
-          key: f.id,
-          label: f.name,
-          icon: 'context-menu/ic-search-scope-folder',
-          disabled: (folder?.parentId ?? null) === f.id
-        }))
-    ]
+    const moveTargets: MenuItem[] = buildFolderMoveMenuItems(
+      data.folders.value,
+      fid,
+      folderSort.value
+    )
     menu.open(
       e.clientX,
       e.clientY,
@@ -105,34 +98,13 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
           key: 'password',
           label: '密码保护',
           icon: 'context-menu/ic-password',
-          children: [
-            {
-              key: 'pw-set',
-              label: hasPw ? '更改密码' : '设置密码',
-              icon: 'context-menu/ic-password'
-            },
-            {
-              key: 'pw-remove',
-              label: '移除密码',
-              icon: 'context-menu/ic-file-remove-folder',
-              disabled: !hasPw
-            }
-          ]
+          children: buildFolderPasswordMenuItems(hasPw)
         },
         {
           key: 'sort',
           label: '排列',
           icon: 'context-menu/ic-order-by',
-          children: (['custom', 'name', 'created', 'modified'] as const).map((mode) => ({
-            key: mode,
-            label: {
-              custom: '自定义',
-              name: '名称',
-              created: '添加日期',
-              modified: '修改日期'
-            }[mode],
-            checked: folderSort.value === mode
-          }))
+          children: buildFolderSortMenuItems(folderSort.value)
         },
         { key: 'd2', divider: true },
         { key: 'expand-this', label: '展开/收起文件夹', icon: 'context-menu/ic-expand' },
@@ -183,19 +155,7 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
           label: '文件夹图标',
           icon: 'context-menu/ic-emoji',
           grid: true,
-          children: [
-            {
-              key: '__none',
-              label: '无图标',
-              icon: 'context-menu/ic-folder-remove',
-              checked: !folder?.icon
-            },
-            ...FOLDER_ICON_EMOJIS.map((em) => ({
-              key: em,
-              label: em,
-              checked: folder?.icon === em
-            }))
-          ]
+          children: buildFolderIconMenuItems(folder?.icon)
         },
         { key: 'colors', colors: FOLDER_COLORS },
         { key: 'd6', divider: true },
@@ -392,7 +352,7 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
                 useToast().error('密码错误')
                 return
               }
-              unlockedFolderIds.value.add(fid)
+              markFolderUnlocked(fid)
               if (key === 'rename') actions.startFolderInlineRename(fid)
               else if (key === 'delete') actions.deleteFolderById(fid, folder.name)
             }

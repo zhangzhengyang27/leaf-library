@@ -14,26 +14,21 @@ import { usePhotoImport } from '../composables/usePhotoImport'
 import { useLibraryPanelMenus } from './useLibraryPanelMenus'
 import { useLibraryPanelFolderOps } from './useLibraryPanelFolderOps'
 import { useLibrarySwitcher } from './useLibrarySwitcher'
-import type { PhotoFolder } from '../../../types/photo'
+import { useFolderSharedState } from './folderSharedState'
 import {
   SMART_EXPANDED_KEY,
-  QUICK_KEY,
   EXPANDED_KEY,
   COLLAPSED_KEY,
   loadStringSet,
   toggleStoredSet,
   FOLDER_COLORS,
   FOLDER_ICON_EMOJIS,
-  loadFolderSort,
-  saveFolderSort,
-  sortFolderList as sortFolderListWithMode,
   loadSidebarVis,
   buildSmartTree,
   buildFolderTree,
   type TreeItem,
   type FlatSmart,
-  type FlatFolder,
-  type FolderSortMode
+  type FlatFolder
 } from './libraryPanelModel'
 
 export function useLibraryPanel() {
@@ -125,11 +120,16 @@ export function useLibraryPanel() {
    *  用户在右键菜单设置的颜色（f.color）优先 */
   const EAGLE_FOLDER_COLOR = '#64748b'
 
-  // ── 二十四轮：快速访问（Eagle 右键「添加至"快速访问"」，localStorage 收藏文件夹 id）──
-  const quickAccessIds = ref<Set<string>>(loadStringSet(QUICK_KEY))
-  function toggleQuickAccess(fid: string): void {
-    quickAccessIds.value = toggleStoredSet(QUICK_KEY, quickAccessIds.value, fid)
-  }
+  // ── 二十四轮：快速访问（localStorage 收藏文件夹 id；与子文件夹卡片共享状态）──
+  const {
+    quickAccessIds,
+    toggleQuickAccess,
+    folderSort,
+    setFolderSort,
+    sortFolderList,
+    unlockedFolderIds,
+    markFolderUnlocked
+  } = useFolderSharedState()
 
   /** 快速访问分组行（指向 folder 视图，星形图标） */
   const quickItems = computed<TreeItem[]>(() =>
@@ -143,16 +143,6 @@ export function useLibraryPanel() {
         count: f.photoCount
       }))
   )
-
-  // ── 二十四轮：文件夹排列（Eagle 右键「排列▸」；自定义 = 数据库顺序）──
-  const folderSort = ref<FolderSortMode>(loadFolderSort())
-  function setFolderSort(mode: FolderSortMode): void {
-    folderSort.value = mode
-    saveFolderSort(mode)
-  }
-  function sortFolderList(list: PhotoFolder[]): PhotoFolder[] {
-    return sortFolderListWithMode(list, folderSort.value)
-  }
 
   // ── G7 文件夹树：逐行折叠（展开态 localStorage 持久化；默认全部折叠，根级常驻）──
   const expandedFolderIds = ref<Set<string>>(loadStringSet(EXPANDED_KEY))
@@ -240,7 +230,7 @@ export function useLibraryPanel() {
           onSubmit: async (pw) => {
             const ok = await window.api.photos.verifyFolderPassword(fid, pw)
             if (ok) {
-              unlockedFolderIds.value.add(fid)
+              markFolderUnlocked(fid)
               tabs.setView(item.view, item.title)
               router.push('/photos').catch(() => {})
             } else {
@@ -389,8 +379,7 @@ export function useLibraryPanel() {
     mergeProgress.value = null
   })
 
-  // ── R4/R5：文件夹解锁会话缓存 + 封面/锁标记 ──
-  const unlockedFolderIds = ref<Set<string>>(new Set())
+  // ── R4/R5：文件夹解锁会话缓存由 useFolderSharedState 统一持有（与子文件夹卡片共享）──
 
   // ── D-013 多资源库切换：状态/菜单在 useLibrarySwitcher（TitleBar 选择器共用）──
   /** B-16：合并进度（按 100 条分块提交，主进程逐块推送） */
@@ -582,6 +571,7 @@ export function useLibraryPanel() {
     isActive,
     isDescendantFolder,
     libraryList,
+    markFolderUnlocked,
     matchesFilter,
     menu,
     mergeProgress,
@@ -664,6 +654,7 @@ export function useLibraryPanel() {
     isActive,
     isDescendantFolder,
     libraryList,
+    markFolderUnlocked,
     matchesFilter,
     menu,
     mergeProgress,
