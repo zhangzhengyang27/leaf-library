@@ -38,9 +38,13 @@ describe('脚本命令目录', () => {
 
   it('平铺扫描只认 .sh/.ps1，跳过隐藏文件与子目录，描述取首个注释行', () => {
     const dir = scriptsDir()
-    writeFileSync(join(dir, 'deploy.sh'), '#!/bin/bash\n# 部署站点到 staging\nrsync -a ./ public/\n', {
-      mode: 0o755
-    })
+    writeFileSync(
+      join(dir, 'deploy.sh'),
+      '#!/bin/bash\n# 部署站点到 staging\nrsync -a ./ public/\n',
+      {
+        mode: 0o755
+      }
+    )
     writeFileSync(join(dir, 'report.ps1'), '# 生成周报\nWrite-Host ok\n')
     writeFileSync(join(dir, 'notes.txt'), '# 不是脚本')
     writeFileSync(join(dir, '.hidden.sh'), '# hidden')
@@ -58,9 +62,9 @@ describe('脚本命令目录', () => {
   })
 
   it('extractScriptDescription 跳过 shebang/空行，遇到代码停止', () => {
-    expect(extractScriptDescription('#!/bin/sh\n\n### 标题描述\n# 第二行\necho hi\n# 代码后注释')).toBe(
-      '标题描述'
-    )
+    expect(
+      extractScriptDescription('#!/bin/sh\n\n### 标题描述\n# 第二行\necho hi\n# 代码后注释')
+    ).toBe('标题描述')
     expect(extractScriptDescription('echo hi\n# 之后的注释')).toBe('')
   })
 
@@ -74,29 +78,38 @@ describe('脚本命令目录', () => {
     expect(resolveScriptPath('')).toBeNull()
   })
 
-  it.runIf(process.platform !== 'win32')('非 Windows：执行 .sh 并捕获输出，无执行位经 sh 兜底', async () => {
-    const dir = scriptsDir()
-    writeFileSync(join(dir, 'hello-bit.sh'), '#!/bin/sh\necho bit-ok\n', { mode: 0o755 })
-    writeFileSync(join(dir, 'hello-nobit.sh'), 'echo nobit-ok\n', { mode: 0o644 })
-    chmodSync(join(dir, 'hello-nobit.sh'), 0o644)
-    expect(await runScriptCommand('hello-bit.sh')).toMatchObject({ ok: true, output: 'bit-ok' })
-    expect(await runScriptCommand('hello-nobit.sh')).toMatchObject({ ok: true, output: 'nobit-ok' })
+  it.runIf(process.platform !== 'win32')(
+    '非 Windows：执行 .sh 并捕获输出，无执行位经 sh 兜底',
+    async () => {
+      const dir = scriptsDir()
+      writeFileSync(join(dir, 'hello-bit.sh'), '#!/bin/sh\necho bit-ok\n', { mode: 0o755 })
+      writeFileSync(join(dir, 'hello-nobit.sh'), 'echo nobit-ok\n', { mode: 0o644 })
+      chmodSync(join(dir, 'hello-nobit.sh'), 0o644)
+      expect(await runScriptCommand('hello-bit.sh')).toMatchObject({ ok: true, output: 'bit-ok' })
+      expect(await runScriptCommand('hello-nobit.sh')).toMatchObject({
+        ok: true,
+        output: 'nobit-ok'
+      })
 
-    writeFileSync(join(dir, 'fail.sh'), '#!/bin/sh\necho before-fail\nexit 3\n', { mode: 0o755 })
-    const failed = await runScriptCommand('fail.sh')
-    expect(failed.ok).toBe(false)
-    expect(failed.output).toBe('before-fail')
-    expect(failed.error).toBeDefined()
-  })
+      writeFileSync(join(dir, 'fail.sh'), '#!/bin/sh\necho before-fail\nexit 3\n', { mode: 0o755 })
+      const failed = await runScriptCommand('fail.sh')
+      expect(failed.ok).toBe(false)
+      expect(failed.output).toBe('before-fail')
+      expect(failed.error).toBeDefined()
+    }
+  )
 
-  it.runIf(process.platform === 'win32')('Windows：经 PowerShell 执行 .ps1 并捕获输出', async () => {
-    const dir = scriptsDir()
-    writeFileSync(join(dir, 'hello.ps1'), "# 测试脚本\nWrite-Output 'ps-ok'\n")
-    const res = await runScriptCommand('hello.ps1')
-    expect(res.ok).toBe(true)
-    expect(res.output).toBe('ps-ok')
-    const bad = await runScriptCommand('../outside.ps1')
-    expect(bad.ok).toBe(false)
-    expect(bad.error).toContain('非法')
-  })
+  it.runIf(process.platform === 'win32')(
+    'Windows：经 PowerShell 执行 .ps1 并捕获输出',
+    async () => {
+      const dir = scriptsDir()
+      writeFileSync(join(dir, 'hello.ps1'), "# 测试脚本\nWrite-Output 'ps-ok'\n")
+      const res = await runScriptCommand('hello.ps1')
+      expect(res.ok).toBe(true)
+      expect(res.output).toBe('ps-ok')
+      const bad = await runScriptCommand('../outside.ps1')
+      expect(bad.ok).toBe(false)
+      expect(bad.error).toContain('非法')
+    }
+  )
 })

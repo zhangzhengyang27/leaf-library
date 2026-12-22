@@ -19,7 +19,8 @@ export interface ShotOcrBackfillResult {
 let running = false
 
 export async function backfillShotOcr(limit = 5): Promise<ShotOcrBackfillResult> {
-  if (running) return { processed: 0, done: 0, failed: 0, pending: shotIndexRepository.stats().pending }
+  if (running)
+    return { processed: 0, done: 0, failed: 0, pending: shotIndexRepository.stats().pending }
   running = true
   let done = 0
   let failed = 0

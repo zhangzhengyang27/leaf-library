@@ -63,9 +63,7 @@ export function queryDictionary(word: string): Promise<DictionaryDefinition[]> {
                     const ds = Array.isArray(meaning.definitions) ? meaning.definitions : []
                     return {
                       partOfSpeech:
-                        typeof meaning.partOfSpeech === 'string'
-                          ? meaning.partOfSpeech
-                          : undefined,
+                        typeof meaning.partOfSpeech === 'string' ? meaning.partOfSpeech : undefined,
                       definitions: ds.slice(0, 3).map((d) => {
                         const def = (d ?? {}) as Record<string, unknown>
                         return {

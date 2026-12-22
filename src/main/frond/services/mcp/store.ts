@@ -212,7 +212,10 @@ export function sanitizeMcpServers(raw: unknown): {
 
 function canEncryptStore(): boolean {
   try {
-    return typeof safeStorage?.isEncryptionAvailable === 'function' && safeStorage.isEncryptionAvailable()
+    return (
+      typeof safeStorage?.isEncryptionAvailable === 'function' &&
+      safeStorage.isEncryptionAvailable()
+    )
   } catch {
     return false
   }

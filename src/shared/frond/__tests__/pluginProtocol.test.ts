@@ -56,7 +56,13 @@ describe('pluginProtocol 清洗与解析', () => {
 
   it('上下文动作与搜索条目清洗', () => {
     const ctx = sanitizePluginContextActions([
-      { id: 'a', title: '总结', contexts: ['text', 'bogus'], prompt: '总结 {{selection}}', output: 'chat' },
+      {
+        id: 'a',
+        title: '总结',
+        contexts: ['text', 'bogus'],
+        prompt: '总结 {{selection}}',
+        output: 'chat'
+      },
       { id: 'a', title: '重复', contexts: ['text'], prompt: 'p' },
       { id: 'b', title: '无上下文', contexts: [], prompt: 'p' },
       { id: 'c', title: '', contexts: ['text'], prompt: 'p' }

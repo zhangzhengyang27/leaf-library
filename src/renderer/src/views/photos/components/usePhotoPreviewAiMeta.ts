@@ -12,6 +12,7 @@ export interface PhotoPreviewAiMetaEmit {
   (e: 'set-description', photoId: string, description: string): void
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewAiMeta(deps: {
   props: { photo: Photo | null }
   descriptionDraft: Ref<string>
@@ -23,11 +24,7 @@ export function usePhotoPreviewAiMeta(deps: {
   const hasTextSignal = computed(() => {
     const p = props.photo
     if (!p) return false
-    return (
-      isTextualAsset(p) ||
-      hasAiWorthyText(p.docText) ||
-      hasAiWorthyText(p.ocrText)
-    )
+    return isTextualAsset(p) || hasAiWorthyText(p.docText) || hasAiWorthyText(p.ocrText)
   })
   const aiMetaBusy = ref(false)
   const aiMetaError = ref('')

@@ -22,9 +22,9 @@ export interface PhotoActionFoldersDeps {
   renamingFolderId: Ref<string | null>
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function createPhotoActionFolders(deps: PhotoActionFoldersDeps) {
-  const { tabs, data, filters, requestConfirm, operationLog, folderModalOpen, renamingFolderId } =
-    deps
+  const { tabs, data, filters, requestConfirm, folderModalOpen, renamingFolderId } = deps
 
   /** 三轮 G10：新建子文件夹时预选的父级（FolderModal initialParent） */
   const folderModalParentId = ref<string | null>(null)

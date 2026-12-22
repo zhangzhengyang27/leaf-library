@@ -2,24 +2,19 @@
  * PhotoPreview 逻辑层（从组件拆出）：导航/评分/收藏/重命名/标签、幻灯片与外部 AI 工具、
  * 视频/音频/字体/书签/ZIP/Office/文本/插件/PDF/图片缩放平移与标注、元数据面板。
  */
-import { ref, computed, watch, nextTick, onMounted, onUnmounted, type UnwrapRef } from 'vue'
+import { ref, computed, watch, onUnmounted, type UnwrapRef } from 'vue'
 import { useToast } from '@composables/useToast'
 import { useContextMenu } from '@composables/useContextMenu'
-import { isPlayableVideoFile, previewFormatExtOf } from '@shared/assetTypes'
+import { previewFormatExtOf } from '@shared/assetTypes'
 import {
   isAudioAsset as isAudioAssetOf,
   isBitmapImageAsset,
   isFontAsset as isFontAssetOf,
   isThumbableAsset
 } from '@shared/assetVisuals'
-import { hasAiWorthyText } from '@shared/ocrText'
 // 标注消费端（M1 框选 / M2 时间点）：形状与校验单源在 @shared/annotations
-import { normalizeAnnotationInput, type PhotoAnnotation } from '@shared/annotations'
+import type { PhotoAnnotation } from '@shared/annotations'
 import type { Photo } from '../../../types/photo'
-import { useDialogs } from '../composables/useDialogs'
-import { useVideoSubtitles } from '../composables/useVideoSubtitles'
-import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
-import { shouldDownsamplePreview } from '../utils/previewMemory'
 import { usePhotoActions } from '../composables/usePhotoActions'
 import { useWallpaper } from '../composables/useWallpaper'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
@@ -64,6 +59,7 @@ export interface PhotoPreviewEmit {
   (e: 'refresh'): void
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreview(
   props: PhotoPreviewProps & { grayscale: boolean; briefMode: boolean },
   emit: PhotoPreviewEmit
@@ -188,9 +184,7 @@ export function usePhotoPreview(
   // —— F18：ZIP 内容浏览 ——
 
   // fileExt 必须先于 isZip 声明：下方 watch immediate 会在 setup 期间求值 isZip
-  const fileExt = computed(() =>
-    previewFormatExtOf(props.photo?.fileName ?? '')
-  )
+  const fileExt = computed(() => previewFormatExtOf(props.photo?.fileName ?? ''))
 
   // 归档判定走单一真源（此前是 'zip' 字面量，归档类也没进 assetTypes 白名单）
 

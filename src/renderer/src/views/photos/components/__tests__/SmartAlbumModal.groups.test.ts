@@ -81,6 +81,7 @@ function groupFieldsets(w: VueWrapper): DOMWrapper<Element>[] {
   return w.findAll('fieldset').filter((f) => f.text().includes('不满足此组'))
 }
 /** Naive NSelect 不在 DOM 里渲染 <select>，按组件实例 + 所在 DOM 范围定位 */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 function selectsIn(w: VueWrapper, scope: Element) {
   return w.findAllComponents(NSelect).filter((c) => scope.contains(c.element))
 }
@@ -189,6 +190,7 @@ describe('SmartAlbumModal · 组结构往返', () => {
     await findButton(fieldset, '+ 添加条件').trigger('click')
     // 默认行 = 文件名/描述含（text）
     await fieldset.findAll('input[type=text]')[0].setValue('海报')
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
     const selects = () => selectsIn(w, fieldset.element)
     // 组内连接词切到「任一满足」+ 勾取反（NSelect / NCheckbox）
     await selects()[0].vm.$emit('update:value', 'any')

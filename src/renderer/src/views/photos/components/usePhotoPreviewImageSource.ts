@@ -6,6 +6,7 @@ import { useToast } from '@composables/useToast'
 import type { Photo } from '../../../types/photo'
 import { shouldDownsamplePreview } from '../utils/previewMemory'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewImageSource(deps: {
   props: { photo: Photo | null }
   isRasterImage: { readonly value: boolean }

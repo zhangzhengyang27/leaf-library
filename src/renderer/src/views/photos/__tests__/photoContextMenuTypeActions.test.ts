@@ -30,6 +30,7 @@ function makePhoto(overrides: Partial<Photo> & { id: string }): Photo {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 const itemsFor = (photos: Photo[]) =>
   buildTypeSpecificMenuItems(photos, selectionCapabilitiesOf(photos))
 

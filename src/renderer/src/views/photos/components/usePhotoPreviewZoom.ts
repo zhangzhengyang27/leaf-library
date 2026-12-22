@@ -3,6 +3,7 @@
  */
 import { computed, ref, watch } from 'vue'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewZoom(deps: { isAnnotationMode: () => boolean }) {
   const { isAnnotationMode } = deps
   const MAX_UPSCALE = 4

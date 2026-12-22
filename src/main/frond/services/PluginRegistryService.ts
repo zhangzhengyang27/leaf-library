@@ -520,7 +520,12 @@ export class PluginRegistryService {
       this.prefs.delete(prefKey(id))
       this.prefs.delete(SEARCH_KEY_PREFIX + id)
       this.invalidate()
-      this.audit({ action: 'uninstall', pluginId: id, version: plugin?.version, origin: plugin?.installMeta?.origin })
+      this.audit({
+        action: 'uninstall',
+        pluginId: id,
+        version: plugin?.version,
+        origin: plugin?.installMeta?.origin
+      })
       return { ok: true }
     } catch (e) {
       return { ok: false, error: `卸载失败：${(e as Error).message}` }
@@ -530,7 +535,8 @@ export class PluginRegistryService {
   // ─── 开发插件 ───
 
   registerDevPlugin(dir: string): { ok: boolean; pluginId?: string; error?: string } {
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) return { ok: false, error: '开发目录不存在' }
+    if (!existsSync(dir) || !statSync(dir).isDirectory())
+      return { ok: false, error: '开发目录不存在' }
     try {
       const raw = JSON.parse(readFileSync(join(dir, 'plugin.json'), 'utf8')) as Record<
         string,
@@ -547,7 +553,13 @@ export class PluginRegistryService {
       dev[id] = resolve(dir)
       this.saveDevDirs(dev)
       this.invalidate()
-      this.audit({ action: 'dev-register', pluginId: id, origin: 'dev', version: parsed.version, detail: resolve(dir) })
+      this.audit({
+        action: 'dev-register',
+        pluginId: id,
+        origin: 'dev',
+        version: parsed.version,
+        detail: resolve(dir)
+      })
       return { ok: true, pluginId: id }
     } catch (e) {
       return { ok: false, error: `读取清单失败：${(e as Error).message}` }
@@ -716,7 +728,10 @@ function readInstalledManifest(dir: string, id: string): FrondPluginManifest | n
 
 /** 复制到同根临时目录 → 校验 → 删除旧目录 → rename 落位；失败清理临时目录 */
 function replaceDirAtomically(srcDir: string, rootDir: string, id: string): void {
-  const staging = join(rootDir, `.staging-${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+  const staging = join(
+    rootDir,
+    `.staging-${id}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  )
   const target = join(rootDir, id)
   try {
     cpSync(srcDir, staging, {
@@ -748,13 +763,15 @@ export function validateManifest(raw: unknown, dirName: string): FrondPluginMani
   if (id !== dirName) return `插件 id 与目录名不一致：${id} ≠ ${dirName}`
   const name = typeof o.name === 'string' ? o.name.trim() : ''
   if (!name) return '缺少 name'
-  const version = typeof o.version === 'string' && o.version.trim() ? o.version.trim().slice(0, 40) : '0.0.0'
+  const version =
+    typeof o.version === 'string' && o.version.trim() ? o.version.trim().slice(0, 40) : '0.0.0'
   const description = typeof o.description === 'string' ? o.description.slice(0, 500) : ''
   const main = typeof o.main === 'string' ? o.main.trim() : ''
   if (!MAIN_RE.test(main)) return 'main 必须是指向插件目录内 .html 的相对文件名'
   let devServer: string | undefined
   if (o.devServer !== undefined) {
-    if (!isSafeDevServer(o.devServer)) return 'devServer 仅支持 http://127.0.0.1 或 http://localhost'
+    if (!isSafeDevServer(o.devServer))
+      return 'devServer 仅支持 http://127.0.0.1 或 http://localhost'
     devServer = o.devServer.replace(/\/+$/, '')
   }
   const commands: FrondPluginCommand[] = []
@@ -765,7 +782,10 @@ export function validateManifest(raw: unknown, dirName: string): FrondPluginMani
       const args = sanitizePluginArguments(c.arguments)
       commands.push({
         code: c.code.trim().slice(0, 80),
-        title: typeof c.title === 'string' && c.title.trim() ? c.title.trim().slice(0, 120) : c.code.trim(),
+        title:
+          typeof c.title === 'string' && c.title.trim()
+            ? c.title.trim().slice(0, 120)
+            : c.code.trim(),
         description: typeof c.description === 'string' ? c.description.slice(0, 300) : undefined,
         mode,
         ...(args.length > 0 ? { arguments: args } : {})

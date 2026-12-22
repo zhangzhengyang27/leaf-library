@@ -20,10 +20,7 @@ vi.mock('../../services/NotificationService', () => ({
   NotificationService: { getInstance: () => ({ showInfo }) }
 }))
 
-import {
-  reapplyScreenshotShortcut,
-  unregisterScreenshotShortcut
-} from '../screenshotShortcuts'
+import { reapplyScreenshotShortcut, unregisterScreenshotShortcut } from '../screenshotShortcuts'
 
 beforeEach(() => {
   unregisterScreenshotShortcut()

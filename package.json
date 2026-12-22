@@ -9,7 +9,7 @@
     "format": "prettier --write .",
     "plugin": "node packages/frond-plugin-cli/cli.mjs",
     "build:packages": "node scripts/build-plugin-packages.mjs",
-    "lint": "eslint --cache . && node scripts/check-sfc-integrity.mjs && node scripts/check-source-integrity.mjs && node scripts/check-doc-consistency.mjs && node scripts/check-ipc-contract.mjs && node scripts/check-preload-arity.mjs && node scripts/check-dependency-policy.mjs",
+    "lint": "eslint --cache --max-warnings 0 . && node scripts/check-sfc-integrity.mjs && node scripts/check-source-integrity.mjs && node scripts/check-doc-consistency.mjs && node scripts/check-ipc-contract.mjs && node scripts/check-preload-arity.mjs && node scripts/check-dependency-policy.mjs",
     "lint:css": "stylelint \"src/**/*.{css,less,vue}\" --max-warnings 0",
     "lint:css:changed": "node scripts/lint-css-changed.mjs",
     "check:light": "node scripts/check-light-mode-readiness.mjs",

@@ -5,11 +5,7 @@
  * - 未配置时按 annotations：只读且非破坏性 → allow，其余 → ask；
  * - destructiveHint=true 永远不允许被配置成 allow（强制降级为 ask）。
  */
-import type {
-  McpServerConfig,
-  McpToolAnnotations,
-  McpToolPolicy
-} from '@shared/frond/wire/mcp'
+import type { McpServerConfig, McpToolAnnotations, McpToolPolicy } from '@shared/frond/wire/mcp'
 
 export type EffectiveMcpToolPolicy = Exclude<McpToolPolicy, 'disable'>
 

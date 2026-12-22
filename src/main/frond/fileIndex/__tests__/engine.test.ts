@@ -5,6 +5,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { FileIndexEngine, isFileSubsequence, normalizeFileQuery, scoreFileItem } from '../engine'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 function makeFixture() {
   const base = mkdtempSync(join(tmpdir(), 'leaf-index-'))
   const root = join(base, 'root')

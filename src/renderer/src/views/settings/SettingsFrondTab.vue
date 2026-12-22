@@ -407,7 +407,8 @@ onBeforeUnmount(() => {
       <div class="mb-3">
         <h3 class="text-sm font-semibold text-fg-primary">命令别名</h3>
         <p class="mt-0.5 text-xs text-fg-muted">
-          为启动器模块或内联页设置别名（如给「代码片段」设为 ch），唤起启动器后直接输入别名即可命中。
+          为启动器模块或内联页设置别名（如给「代码片段」设为
+          ch），唤起启动器后直接输入别名即可命中。
         </p>
       </div>
       <div class="flex flex-col gap-2 sm:flex-row">
@@ -436,7 +437,12 @@ onBeforeUnmount(() => {
           class="flex items-center gap-1.5 rounded-lg border border-line-subtle bg-surface-2 px-2 py-1"
         >
           <span class="text-2xs text-fg-muted">{{ row.label }}</span>
-          <NTag size="small" closable :bordered="false" @close="removeAlias(row.commandKey, row.alias)">
+          <NTag
+            size="small"
+            closable
+            :bordered="false"
+            @close="removeAlias(row.commandKey, row.alias)"
+          >
             {{ row.alias }}
           </NTag>
         </div>
@@ -498,8 +504,9 @@ onBeforeUnmount(() => {
         <div>
           <h3 class="text-sm font-semibold text-fg-primary">剪贴板历史自动记录</h3>
           <p class="mt-0.5 text-xs text-fg-muted">
-            与素材自动导入共用同一个 1 秒轮询器，记录文本/富文本（HTML/RTF 回写）与图片（离线 OCR、二维码识别），AES
-            加密、最多 200 条、置顶不淘汰； 关闭后启动器「剪贴板历史」不再捕获新内容。
+            与素材自动导入共用同一个 1 秒轮询器，记录文本/富文本（HTML/RTF 回写）与图片（离线
+            OCR、二维码识别），AES 加密、最多 200 条、置顶不淘汰；
+            关闭后启动器「剪贴板历史」不再捕获新内容。
           </p>
         </div>
         <NSwitch
@@ -554,12 +561,7 @@ onBeforeUnmount(() => {
           }}
         </p>
         <div class="flex flex-wrap items-center gap-2">
-          <NButton
-            size="small"
-            :loading="running"
-            :disabled="!sourcePath"
-            @click="runImport(true)"
-          >
+          <NButton size="small" :loading="running" :disabled="!sourcePath" @click="runImport(true)">
             试运行（不写入）
           </NButton>
           <NPopconfirm @positive-click="requestImport">
@@ -622,11 +624,7 @@ onBeforeUnmount(() => {
             导入前备份：{{ report.backupPath }}
           </p>
           <div v-if="report.warnings && report.warnings.length > 0" class="mb-2 space-y-1">
-            <p
-              v-for="(w, i) in report.warnings"
-              :key="i"
-              class="break-all text-xs text-amber-600"
-            >
+            <p v-for="(w, i) in report.warnings" :key="i" class="break-all text-xs text-amber-600">
               {{ w }}
             </p>
           </div>
@@ -672,7 +670,8 @@ onBeforeUnmount(() => {
         title="确认覆盖导入"
       >
         <p class="text-sm text-fg-secondary">
-          覆盖模式会用旧版 Frond 中主键相同的记录覆盖当前应用的数据（偏好同样以旧库为准），当前库中旧库没有的记录会保留。
+          覆盖模式会用旧版 Frond
+          中主键相同的记录覆盖当前应用的数据（偏好同样以旧库为准），当前库中旧库没有的记录会保留。
         </p>
         <p class="mt-2 text-xs text-fg-muted">
           导入前会自动备份当前应用域数据库（leaf-app.db），如结果不符合预期可从备份恢复。

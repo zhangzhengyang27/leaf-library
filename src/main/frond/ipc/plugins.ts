@@ -33,7 +33,10 @@ function requireCtx(senderId: number): { pluginId: string; name: string } {
   return ctx
 }
 
-function hasPerm(senderId: number, perm: 'clipboard.read' | 'clipboard.write' | 'fs.open' | 'net' | 'schedule'): boolean {
+function hasPerm(
+  senderId: number,
+  perm: 'clipboard.read' | 'clipboard.write' | 'fs.open' | 'net' | 'schedule'
+): boolean {
   const ctx = getPluginContextBySender(senderId)
   if (!ctx) return false
   const plugin = pluginRegistryService.get(ctx.pluginId)
@@ -87,7 +90,8 @@ export function registerFrondPluginIpcHandlers(): void {
     if (args && typeof args === 'object') {
       for (const [k, v] of Object.entries(args as Record<string, unknown>)) {
         if (Object.keys(safeArgs).length >= 16) break
-        if (typeof k === 'string' && typeof v === 'string') safeArgs[k.slice(0, 64)] = v.slice(0, 2000)
+        if (typeof k === 'string' && typeof v === 'string')
+          safeArgs[k.slice(0, 64)] = v.slice(0, 2000)
       }
     }
     return openPluginWindow(id, typeof cmd === 'string' ? cmd : null, safeArgs)
@@ -134,7 +138,8 @@ export function registerFrondPluginIpcHandlers(): void {
     const tempDir = join(tmpdir(), `leaf-plugin-import-${Date.now()}`)
     try {
       const extracted = await extractPluginPackage(zipPath!, tempDir)
-      if (!extracted.ok || !extracted.dir) return { ok: false, error: extracted.error ?? '解包失败' }
+      if (!extracted.ok || !extracted.dir)
+        return { ok: false, error: extracted.error ?? '解包失败' }
       const result = pluginRegistryService.importFromDir(extracted.dir, 'local')
       if (result.ok) broadcastPlugins(result.plugin?.id)
       return result
@@ -263,7 +268,9 @@ export function registerFrondPluginIpcHandlers(): void {
         defaultId: 0,
         cancelId: cancelIdx >= 0 ? cancelIdx : buttons.length - 1
       }
-      const res = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options)
+      const res = win
+        ? await dialog.showMessageBox(win, options)
+        : await dialog.showMessageBox(options)
       if (alert.actions.length === 0) return null
       return alert.actions[res.response]?.id ?? null
     } finally {

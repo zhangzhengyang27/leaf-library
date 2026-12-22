@@ -4,7 +4,11 @@
  */
 import { photoRepository, type Photo } from '../db/repos/PhotoRepository'
 import { smartAlbumRepository } from '../db/repos/SmartAlbumRepository'
-import { buildSmartAlbumWhere, type CompiledWhere, type SmartAlbumRules } from '../db/smartAlbumRules'
+import {
+  buildSmartAlbumWhere,
+  type CompiledWhere,
+  type SmartAlbumRules
+} from '../db/smartAlbumRules'
 import { activeRoot } from '../modules/libraryRegistry'
 import { applySemanticQuery } from '../services/semanticRules'
 

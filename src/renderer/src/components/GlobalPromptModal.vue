@@ -56,16 +56,15 @@ function cancel(): void {
     :bordered="false"
     :mask-closable="true"
     :style="{ width: '400px' }"
-    @update:show="(v: boolean) => { if (!v) cancel() }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) cancel()
+      }
+    "
   >
     <div class="flex flex-col gap-2">
       <label class="text-xs text-fg-secondary">{{ pendingPrompt?.label }}</label>
-      <NInput
-        ref="inputRef"
-        v-model:value="value"
-        type="text"
-        @keydown.enter.prevent="submit"
-      />
+      <NInput ref="inputRef" v-model:value="value" type="text" @keydown.enter.prevent="submit" />
     </div>
     <template #footer>
       <NSpace justify="end">

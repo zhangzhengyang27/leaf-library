@@ -25,6 +25,7 @@ import { sanitizeMcpServers } from '../store'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const FIXTURE = join(__dirname, 'fixtures', 'fixture-server.mjs')
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 function spawnFixture(mode: string) {
   return connectServer({
     id: `fx-${mode}`,

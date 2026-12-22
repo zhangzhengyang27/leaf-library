@@ -3,6 +3,7 @@
  */
 import { onUnmounted, ref, watch } from 'vue'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useTitleBarSearch(deps: {
   tabs: { active: { searchKeyword: string } }
   search: { handleSearch: (value: string) => void }

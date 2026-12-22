@@ -255,30 +255,25 @@ export async function handleTypeSpecificMenuAction(ctx: TypeActionContext): Prom
         ? `已选 ${photos.length} 个字体，为避免一次弹出过多系统窗口，本次最多安装前 ${BULK_INSTALL_FONT_LIMIT} 个（跳过 ${skipped} 个）。`
         : `单次最多安装 ${BULK_INSTALL_FONT_LIMIT} 个，避免一次弹出过多系统窗口。`
     ].join('\n\n')
-    useDialogs().requestConfirm(
-      '批量安装字体',
-      body,
-      `安装 ${targets.length} 个`,
-      async () => {
-        let failed = 0
-        for (const target of targets) {
-          const ok = await window.api.system.openPath(target.filePath)
-          if (!ok) failed++
-        }
-        const opened = targets.length - failed
-        if (failed > 0) {
-          toast.warning(`已打开 ${opened} 个字体文件`, {
-            description: `${failed} 个无法打开${skipped > 0 ? `，另有 ${skipped} 个超出单次上限` : ''}`
-          })
-        } else if (skipped > 0) {
-          toast.success(`已打开 ${opened} 个字体文件`, {
-            description: `另有 ${skipped} 个超出单次上限未安装`
-          })
-        } else {
-          toast.success(`已打开 ${opened} 个字体文件`)
-        }
+    useDialogs().requestConfirm('批量安装字体', body, `安装 ${targets.length} 个`, async () => {
+      let failed = 0
+      for (const target of targets) {
+        const ok = await window.api.system.openPath(target.filePath)
+        if (!ok) failed++
       }
-    )
+      const opened = targets.length - failed
+      if (failed > 0) {
+        toast.warning(`已打开 ${opened} 个字体文件`, {
+          description: `${failed} 个无法打开${skipped > 0 ? `，另有 ${skipped} 个超出单次上限` : ''}`
+        })
+      } else if (skipped > 0) {
+        toast.success(`已打开 ${opened} 个字体文件`, {
+          description: `另有 ${skipped} 个超出单次上限未安装`
+        })
+      } else {
+        toast.success(`已打开 ${opened} 个字体文件`)
+      }
+    })
     return true
   }
   if (key === 'copy-font-info') {

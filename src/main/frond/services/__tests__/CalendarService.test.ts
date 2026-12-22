@@ -10,7 +10,10 @@ import {
   type CalendarPreferencesLike,
   type CalendarRepositoryLike
 } from '../CalendarService'
-import type { LocalCalendarEvent, LocalCalendarEventInput } from '../../db/repos/CalendarEventRepository'
+import type {
+  LocalCalendarEvent,
+  LocalCalendarEventInput
+} from '../../db/repos/CalendarEventRepository'
 
 class FakeCalendarRepo implements CalendarRepositoryLike {
   rows: LocalCalendarEvent[] = []
@@ -76,7 +79,16 @@ describe('CalendarService 纯函数与脚本构造', () => {
 
   it('normalizeRawEvents 解开双层 JSON 并丢弃坏条目', () => {
     const raw = normalizeRawEvents([
-      JSON.stringify({ title: '周会', start: 100, end: 200, allDay: false, location: 'A', notes: '', url: '', id: 'ev1' }),
+      JSON.stringify({
+        title: '周会',
+        start: 100,
+        end: 200,
+        allDay: false,
+        location: 'A',
+        notes: '',
+        url: '',
+        id: 'ev1'
+      }),
       'not-json',
       { title: '直接对象', start: 300, end: 400, allDay: true },
       null

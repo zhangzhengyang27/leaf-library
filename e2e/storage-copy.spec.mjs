@@ -164,7 +164,11 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
       try {
         await card.click({ button: 'right' })
         await page.locator('[role="menuitem"]').filter({ hasText: '复制…' }).first().hover()
-        await page.locator('[role="menuitem"]').filter({ hasText: '复制文件夹路径' }).first().click()
+        await page
+          .locator('[role="menuitem"]')
+          .filter({ hasText: '复制文件夹路径' })
+          .first()
+          .click()
         const dir = await app.evaluate(({ clipboard }) => clipboard.readText())
         expect(dir, '复制到的是库内桶路径，不是原件出处').toBe(dirname(original))
         await expect(

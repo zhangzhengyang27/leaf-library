@@ -12,13 +12,7 @@
 export type PluginApiMode = 'data' | 'react'
 
 export type PluginPermission =
-  | 'clipboard.read'
-  | 'clipboard.write'
-  | 'fs.open'
-  | 'net'
-  | 'schedule'
-  | 'ai.run'
-  | 'notifications'
+  'clipboard.read' | 'clipboard.write' | 'fs.open' | 'net' | 'schedule' | 'ai.run' | 'notifications'
 
 export const PLUGIN_PERMISSION_LABELS: Record<PluginPermission, string> = {
   'clipboard.read': '读取剪贴板',
@@ -140,7 +134,8 @@ export function sanitizePluginPreferences(raw: unknown): PluginPreference[] {
     seen.add(rec.name)
     let type: PluginPreferenceType
     if (rec.type === undefined) type = 'text'
-    else if (rec.type === 'text' || rec.type === 'select' || rec.type === 'checkbox') type = rec.type
+    else if (rec.type === 'text' || rec.type === 'select' || rec.type === 'checkbox')
+      type = rec.type
     else continue
     const pref: PluginPreference = { name: rec.name, label: rec.label.slice(0, 60), type }
     if (type === 'select') {
@@ -151,7 +146,8 @@ export function sanitizePluginPreferences(raw: unknown): PluginPreference[] {
         : []
       if (options.length === 0) continue
       pref.options = options
-      if (typeof rec.default === 'string' && options.includes(rec.default)) pref.default = rec.default
+      if (typeof rec.default === 'string' && options.includes(rec.default))
+        pref.default = rec.default
     } else if (type === 'checkbox') {
       if (typeof rec.default === 'boolean') pref.default = rec.default
     } else if (typeof rec.default === 'string' && rec.default.length <= 500) {
@@ -165,7 +161,14 @@ export function sanitizePluginPreferences(raw: unknown): PluginPreference[] {
 // ─── 上下文动作（WP2-03 声明式）───
 
 export type PluginContextKind = 'text' | 'file' | 'image' | 'url' | 'clipboard' | 'note'
-const PLUGIN_CONTEXT_KINDS: PluginContextKind[] = ['text', 'file', 'image', 'url', 'clipboard', 'note']
+const PLUGIN_CONTEXT_KINDS: PluginContextKind[] = [
+  'text',
+  'file',
+  'image',
+  'url',
+  'clipboard',
+  'note'
+]
 
 export interface PluginContextAction {
   id: string
@@ -279,7 +282,10 @@ export function sanitizePluginListIcon(raw: unknown): PluginListIcon | undefined
   const value = rec.value.trim().slice(0, 40)
   if (value === '') return undefined
   const icon: PluginListItemIcon = { value }
-  if (typeof rec.tintColor === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rec.tintColor)) {
+  if (
+    typeof rec.tintColor === 'string' &&
+    /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rec.tintColor)
+  ) {
     icon.tintColor = rec.tintColor
   }
   if (typeof rec.dataUrl === 'string' && rec.dataUrl.startsWith('data:image/png;base64,')) {
@@ -480,7 +486,8 @@ export function parsePluginView(raw: unknown): PluginViewListItem[] {
 
 // ─── 表单视图 ───
 
-export type FormFieldType = 'text' | 'textarea' | 'select' | 'checkbox' | 'date' | 'time' | 'password'
+export type FormFieldType =
+  'text' | 'textarea' | 'select' | 'checkbox' | 'date' | 'time' | 'password'
 
 export interface FormField {
   key: string
@@ -671,7 +678,10 @@ export function sanitizeAlertRequest(raw: unknown): SanitizedAlert | null {
       actions.push({
         id: a.id,
         title: a.title.slice(0, 80),
-        style: typeof a.style === 'string' && styles.has(a.style) ? (a.style as SanitizedAlertStyle) : 'default'
+        style:
+          typeof a.style === 'string' && styles.has(a.style)
+            ? (a.style as SanitizedAlertStyle)
+            : 'default'
       })
     }
   }

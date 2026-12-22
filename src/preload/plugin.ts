@@ -18,14 +18,7 @@ import {
 } from '../shared/frond/pluginProtocol'
 
 type HookType =
-  | 'Enter'
-  | 'Ready'
-  | 'Leave'
-  | 'Show'
-  | 'Hide'
-  | 'SubInputChange'
-  | 'Action'
-  | 'Callback'
+  'Enter' | 'Ready' | 'Leave' | 'Show' | 'Hide' | 'SubInputChange' | 'Action' | 'Callback'
 type HookCallback = (data: unknown) => void
 
 const hooks = new Map<HookType, Set<HookCallback>>()
@@ -176,18 +169,16 @@ function triggerAction(
   }
 }
 
-function actionButtons(
-  item: PluginListItem,
-  itemIndex: number,
-  parent: HTMLElement
-): void {
+function actionButtons(item: PluginListItem, itemIndex: number, parent: HTMLElement): void {
   if (!Array.isArray(item.actions) || item.actions.length === 0) return
   const actionsWrap = document.createElement('div')
   actionsWrap.className = '__leaf_plugin_actions'
   item.actions.forEach((action, actionIndex) => {
     const btn = document.createElement('button')
     btn.className = '__leaf_plugin_action'
-    btn.textContent = action.hint ? `${action.label}（${action.hint}）` : (action.label || action.type || '执行')
+    btn.textContent = action.hint
+      ? `${action.label}（${action.hint}）`
+      : action.label || action.type || '执行'
     btn.addEventListener('click', (e) => {
       e.stopPropagation()
       activeIndex = itemIndex
@@ -347,9 +338,7 @@ function renderForm(form: ParsedPluginForm): void {
       const control = controls.get(field.key)
       if (!control) continue
       values[field.key] =
-        field.type === 'checkbox'
-          ? (control as HTMLInputElement).checked
-          : control.value
+        field.type === 'checkbox' ? (control as HTMLInputElement).checked : control.value
     }
     dispatch('Callback', { id: form.submitId, payload: values })
   })
@@ -467,9 +456,15 @@ const launcherApi = {
     return Promise.resolve({ ok: true })
   },
   preferences: {
-    all: () => invoke<{ ok: boolean; values?: Record<string, string | boolean> }>('frond:plugapi:listPreferences'),
+    all: () =>
+      invoke<{ ok: boolean; values?: Record<string, string | boolean> }>(
+        'frond:plugapi:listPreferences'
+      ),
     get: (name: string) =>
-      invoke<{ ok: boolean; value?: string | boolean; error?: string }>('frond:plugapi:getPreference', { name }),
+      invoke<{ ok: boolean; value?: string | boolean; error?: string }>(
+        'frond:plugapi:getPreference',
+        { name }
+      ),
     set: (name: string, value: unknown) =>
       invoke<{ ok: boolean; error?: string }>('frond:plugapi:setPreference', { name, value })
   },
@@ -483,8 +478,10 @@ const launcherApi = {
     }) => invoke('frond:plugapi:scheduleAdd', task),
     remove: (id: string) => invoke('frond:plugapi:scheduleRemove', { id })
   },
-  fetch: (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) =>
-    invoke('frond:plugapi:fetch', { url, init })
+  fetch: (
+    url: string,
+    init?: { method?: string; headers?: Record<string, string>; body?: string }
+  ) => invoke('frond:plugapi:fetch', { url, init })
 }
 
 contextBridge.exposeInMainWorld('launcherApi', launcherApi)

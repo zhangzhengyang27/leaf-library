@@ -322,4 +322,3 @@ export function auditResultSummary(value: unknown): string {
     return '[unserializable]'
   }
 }
-

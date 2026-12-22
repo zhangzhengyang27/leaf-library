@@ -95,7 +95,18 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
     plugins: { group: 'automation', keywords: ['插件', '扩展', 'plugin'] },
     frond: {
       group: 'automation',
-      keywords: ['效率', '模块', '启动器', '胶囊', '导入', 'frond', '代码片段', '番茄钟', '笔记', '提醒']
+      keywords: [
+        '效率',
+        '模块',
+        '启动器',
+        '胶囊',
+        '导入',
+        'frond',
+        '代码片段',
+        '番茄钟',
+        '笔记',
+        '提醒'
+      ]
     },
     clip: { group: 'collect', keywords: ['剪藏', '浏览器', 'chrome', 'edge', '书签'] },
     developer: { group: 'system', keywords: ['开发者', '日志', '调试', 'devtools'] }

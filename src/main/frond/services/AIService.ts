@@ -44,7 +44,12 @@ export async function askAi(prompt: unknown, system?: unknown): Promise<AiAskRes
   const cfg = getTextProviderConfig()
   const text = typeof prompt === 'string' ? prompt.trim().slice(0, MAX_PROMPT_LEN) : ''
   if (!text) {
-    return { ok: false, error: '请输入要发送给 AI 的内容', provider: cfg.provider, model: cfg.model }
+    return {
+      ok: false,
+      error: '请输入要发送给 AI 的内容',
+      provider: cfg.provider,
+      model: cfg.model
+    }
   }
   if (!cfg.keyConfigured) {
     return {

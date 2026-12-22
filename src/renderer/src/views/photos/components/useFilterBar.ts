@@ -16,7 +16,6 @@
  * 状态全部随活动视图（useLibraryTabs），组件不持有本地筛选状态。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import AppIcon from '@components/AppIcon.vue'
 import { useLibraryTabs, type OrientationValue } from '@renderer/stores/libraryTabs'
 import { getFontInstallState } from '@renderer/stores/fontInstallStatus'
 import {
@@ -43,8 +42,6 @@ import { rulesToFilters } from '../composables/rulesToFilters'
 import { saveSearchScopes } from '../constants/searchScopes'
 import { useSemanticSearch } from '../constants/semanticSearch'
 import { useLibraryUI } from '@composables/useLibraryUI'
-import SavedFiltersPopover from './SavedFiltersPopover.vue'
-import WorkspaceScenesPopover from './WorkspaceScenesPopover.vue'
 import type { WorkspaceScene } from '../constants/workspaceScenes'
 import {
   DIMENSION_LABEL,
@@ -55,26 +52,14 @@ import {
   savePinnedDimensions,
   type DimensionId
 } from '../constants/filterDimensions'
-import {
-  extOfFile,
-  ratioMatches,
-  matchImportTimePreset,
-  RESOLUTION_MIN,
-  shapeOf,
-  usePhotoFilters
-} from '../composables/usePhotoFilters'
+import { RESOLUTION_MIN, usePhotoFilters } from '../composables/usePhotoFilters'
 import { useToast } from '@composables/useToast'
 import { usePhotoSearch } from '../composables/usePhotoSearch'
-import DimensionPoolPopover from '@components/shell/DimensionPoolPopover.vue'
 import DimensionChip from './DimensionChip.vue'
-import OptionRow from './OptionRow.vue'
-import FilterHintBar from './FilterHintBar.vue'
-import ColorPickerPanel from './ColorPickerPanel.vue'
-import TagsFilterPanel from './TagsFilterPanel.vue'
-import FoldersFilterPanel from './FoldersFilterPanel.vue'
 import { usePhotoActions } from '../composables/usePhotoActions'
 import { useDuplicateScan } from '../composables/useDuplicateScan'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useFilterBar() {
   const tabs = useLibraryTabs()
   const actions = usePhotoActions()

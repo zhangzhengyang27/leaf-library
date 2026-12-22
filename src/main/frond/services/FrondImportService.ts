@@ -135,9 +135,10 @@ function readBundledPluginVersions(): Map<string, string> {
     if (!root || !existsSync(root)) return map
     for (const entry of readdirSync(root, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith('.')) continue
-      const manifest = readJsonFileSafe(join(root, entry.name, 'plugin.json')) as
-        | { id?: unknown; version?: unknown }
-        | null
+      const manifest = readJsonFileSafe(join(root, entry.name, 'plugin.json')) as {
+        id?: unknown
+        version?: unknown
+      } | null
       if (typeof manifest?.id === 'string') {
         map.set(manifest.id, typeof manifest.version === 'string' ? manifest.version : '')
       }
@@ -517,9 +518,10 @@ export class FrondImportService {
           }
           for (const name of entries) {
             const dir = join(legacyPluginsRoot, name)
-            const manifest = readJsonFileSafe(join(dir, 'plugin.json')) as
-              | { id?: unknown; version?: unknown }
-              | null
+            const manifest = readJsonFileSafe(join(dir, 'plugin.json')) as {
+              id?: unknown
+              version?: unknown
+            } | null
             const id = typeof manifest?.id === 'string' ? manifest.id.trim() : ''
             if (!id) {
               warnings.push(`旧插件目录 ${name} 缺少有效 plugin.json，已跳过`)

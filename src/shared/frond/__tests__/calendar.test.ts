@@ -14,7 +14,9 @@ describe('calendar 纯逻辑', () => {
       url: 'https://zoom.us/j/123456',
       provider: 'zoom'
     })
-    expect(extractMeetingLink({ location: '会议室；https://meet.google.com/abc-defg-hij' })).toEqual({
+    expect(
+      extractMeetingLink({ location: '会议室；https://meet.google.com/abc-defg-hij' })
+    ).toEqual({
       url: 'https://meet.google.com/abc-defg-hij',
       provider: 'meet'
     })

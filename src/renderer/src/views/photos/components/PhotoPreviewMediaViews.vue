@@ -561,8 +561,8 @@
           type="password"
           class="mt-3 h-8 w-full rounded-md border border-white/15 bg-white/10 px-2 text-sm text-white"
           placeholder="PDF 密码"
-          @keyup.enter="ctx.submitPdfPassword"
           :input-props="{ autocomplete: 'off' }"
+          @keyup.enter="ctx.submitPdfPassword"
         />
         <p v-if="ctx.pdfPasswordError" class="mt-1 text-2xs text-red-300">
           {{ ctx.pdfPasswordError }}

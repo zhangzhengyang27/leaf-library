@@ -7,15 +7,7 @@
  */
 
 export type MeetingProvider =
-  | 'zoom'
-  | 'teams'
-  | 'meet'
-  | 'webex'
-  | 'facetime'
-  | 'whereby'
-  | 'jitsi'
-  | 'skype'
-  | 'generic'
+  'zoom' | 'teams' | 'meet' | 'webex' | 'facetime' | 'whereby' | 'jitsi' | 'skype' | 'generic'
 
 export interface MeetingLink {
   url: string
@@ -137,7 +129,8 @@ export function normalizeCalendarInput(
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const title = cleanText(o.title, 200)
   if (!title) return { ok: false, error: '标题不能为空' }
-  const startMs = typeof o.startMs === 'number' && Number.isFinite(o.startMs) ? Math.round(o.startMs) : 0
+  const startMs =
+    typeof o.startMs === 'number' && Number.isFinite(o.startMs) ? Math.round(o.startMs) : 0
   const endMs = typeof o.endMs === 'number' && Number.isFinite(o.endMs) ? Math.round(o.endMs) : 0
   if (!startMs || !endMs) return { ok: false, error: '开始和结束时间不能为空' }
   if (endMs <= startMs) return { ok: false, error: '结束时间必须晚于开始时间' }

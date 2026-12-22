@@ -381,10 +381,7 @@ export class CalendarService {
     }
   }
 
-  async updateEvent(
-    id: string,
-    raw: unknown
-  ): Promise<{ ok: boolean; error?: string }> {
+  async updateEvent(id: string, raw: unknown): Promise<{ ok: boolean; error?: string }> {
     if (!id || typeof id !== 'string') return { ok: false, error: '缺少事件标识' }
     const normalized = normalizeCalendarInput(raw)
     if (!normalized.ok) return { ok: false, error: normalized.error }
@@ -472,7 +469,10 @@ export class CalendarService {
     }
   }
 
-  private putCache(key: string, value: { at: number; auth: CalendarAuth; events: RawEvent[] }): void {
+  private putCache(
+    key: string,
+    value: { at: number; auth: CalendarAuth; events: RawEvent[] }
+  ): void {
     if (this.systemCache.size >= 12) this.systemCache.clear()
     this.systemCache.set(key, value)
   }

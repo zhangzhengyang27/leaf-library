@@ -387,6 +387,6 @@ export function createPhotoIpcTools(deps: PhotoIpcToolsDeps): PhotoHandlerMap {
       } catch (err) {
         return { ok: false as const, error: sanitizeIpcMessage(err) }
       }
-    },
+    }
   }
 }

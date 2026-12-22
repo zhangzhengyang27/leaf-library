@@ -18,6 +18,7 @@ export interface PhotoPreviewTimelineDeps {
   loadAnnotations: () => Promise<void>
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewTimeline(deps: PhotoPreviewTimelineDeps) {
   const { getPhoto, videoRef, audioPlayerRef, annotations, loadAnnotations } = deps
   // —— M2 · 视频时间点笔记 ——

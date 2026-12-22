@@ -12,10 +12,7 @@ import {
   MAX_GROUP_ROWS,
   DEFAULT_ROW_KEY,
   rowDef,
-  groupExtraKeys,
   defaultValueFor,
-  betweenParts,
-  setBetweenPart,
   rowsFromGroupRules,
   serializeGroup,
   TAG_LOGICS,
@@ -47,6 +44,7 @@ export interface SmartAlbumModalEmit {
   (e: 'saved'): void
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useSmartAlbumModal(props: SmartAlbumModalProps, emit: SmartAlbumModalEmit) {
   const groups = ref<GroupDraft[]>([])
 

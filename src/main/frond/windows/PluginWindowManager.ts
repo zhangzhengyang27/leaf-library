@@ -70,11 +70,7 @@ function loadPluginUrl(
   return `plugin://${plugin.id}/${plugin.main}${qs ? `?${qs}` : ''}`
 }
 
-function guardWindow(
-  win: BrowserWindow,
-  plugin: InstalledFrondPlugin,
-  onGone?: () => void
-): void {
+function guardWindow(win: BrowserWindow, plugin: InstalledFrondPlugin, onGone?: () => void): void {
   const allowedPrefixes = [`plugin://${plugin.id}/`]
   if (plugin.devServer) allowedPrefixes.push(`${plugin.devServer}/`)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
@@ -109,9 +105,7 @@ export function openPluginWindow(
   const plugin = pluginRegistryService.get(id)
   if (!plugin || !plugin.enabled) return null
   const validCmd =
-    cmd && plugin.commands.some((c) => c.code === cmd)
-      ? cmd
-      : (plugin.commands[0]?.code ?? null)
+    cmd && plugin.commands.some((c) => c.code === cmd) ? cmd : (plugin.commands[0]?.code ?? null)
   closeActivePlugin()
 
   const win = new BrowserWindow({

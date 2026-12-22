@@ -672,423 +672,433 @@ const api: API = {
   },
   // ── Leaf × Frond 合并域（应用域 leaf-app.db）──
   frond: {
-  snippets: {
-    list: (filters) => ipcRenderer.invoke('frond:snippets:list', filters),
-    page: (filters, limit, offset) => ipcRenderer.invoke('frond:snippets:page', filters, limit, offset),
-    quickSearch: (query, limit) => ipcRenderer.invoke('frond:snippets:quickSearch', query, limit),
-    get: (id) => ipcRenderer.invoke('frond:snippets:get', id),
-    add: (snippet) => ipcRenderer.invoke('frond:snippets:add', snippet),
-    update: (id, updates) => ipcRenderer.invoke('frond:snippets:update', id, updates),
-    delete: (id) => ipcRenderer.invoke('frond:snippets:delete', id),
-    restore: (id) => ipcRenderer.invoke('frond:snippets:restore', id),
-    permanentDelete: (id) => ipcRenderer.invoke('frond:snippets:permanentDelete', id),
-    duplicate: (id) => ipcRenderer.invoke('frond:snippets:duplicate', id),
-    statistics: () => ipcRenderer.invoke('frond:snippets:statistics'),
-    emptyTrash: () => ipcRenderer.invoke('frond:snippets:emptyTrash'),
-    exportAll: () => ipcRenderer.invoke('frond:snippets:exportAll'),
-    importFile: () => ipcRenderer.invoke('frond:snippets:importFile'),
-    importEspanso: () => ipcRenderer.invoke('frond:snippets:importEspanso'),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:snippets:changed', listener)
-      return () => ipcRenderer.removeListener('frond:snippets:changed', listener)
-    }
-  },
-  folders: {
-    list: () => ipcRenderer.invoke('frond:folders:list'),
-    tree: () => ipcRenderer.invoke('frond:folders:tree'),
-    add: (folder) => ipcRenderer.invoke('frond:folders:add', folder),
-    update: (id, updates) => ipcRenderer.invoke('frond:folders:update', id, updates),
-    delete: (id) => ipcRenderer.invoke('frond:folders:delete', id),
-    canMove: (id, targetParentId) => ipcRenderer.invoke('frond:folders:canMove', id, targetParentId),
-    updateOrder: (id, newParentId, orderIndex) =>
-      ipcRenderer.invoke('frond:folders:updateOrder', id, newParentId, orderIndex),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:folders:changed', listener)
-      return () => ipcRenderer.removeListener('frond:folders:changed', listener)
-    }
-  },
-  tags: {
-    list: () => ipcRenderer.invoke('frond:tags:list'),
-    add: (name, opts) => ipcRenderer.invoke('frond:tags:add', name, opts),
-    update: (id, updates) => ipcRenderer.invoke('frond:tags:update', id, updates),
-    delete: (id) => ipcRenderer.invoke('frond:tags:delete', id),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:tags:changed', listener)
-      return () => ipcRenderer.removeListener('frond:tags:changed', listener)
-    }
-  },
-  pomodoro: {
-    tasks: () => ipcRenderer.invoke('frond:pomodoro:tasks'),
-    addTask: (title, options) => ipcRenderer.invoke('frond:pomodoro:addTask', title, options),
-    updateTask: (id, updates) => ipcRenderer.invoke('frond:pomodoro:updateTask', id, updates),
-    completeTask: (id) => ipcRenderer.invoke('frond:pomodoro:completeTask', id),
-    deleteTask: (id) => ipcRenderer.invoke('frond:pomodoro:deleteTask', id),
-    taskSummary: (id) => ipcRenderer.invoke('frond:pomodoro:taskSummary', id),
-    records: () => ipcRenderer.invoke('frond:pomodoro:records'),
-    todayRecords: () => ipcRenderer.invoke('frond:pomodoro:todayRecords'),
-    addRecord: (record) => ipcRenderer.invoke('frond:pomodoro:addRecord', record),
-    recordDetail: (id) => ipcRenderer.invoke('frond:pomodoro:recordDetail', id),
-    updateRecordNote: (id, note) => ipcRenderer.invoke('frond:pomodoro:updateRecordNote', id, note),
-    statistics: () => ipcRenderer.invoke('frond:pomodoro:statistics'),
-    dailyTrend: (days) => ipcRenderer.invoke('frond:pomodoro:dailyTrend', days),
-    focusHeatmap: (days) => ipcRenderer.invoke('frond:pomodoro:focusHeatmap', days),
-    projectDistribution: (from, to) =>
-      ipcRenderer.invoke('frond:pomodoro:projectDistribution', from, to),
-    taskCompletionStats: (from, to) =>
-      ipcRenderer.invoke('frond:pomodoro:taskCompletionStats', from, to),
-    settings: () => ipcRenderer.invoke('frond:pomodoro:settings'),
-    saveSettings: (settings) => ipcRenderer.invoke('frond:pomodoro:saveSettings', settings),
-    projects: () => ipcRenderer.invoke('frond:pomodoro:projects'),
-    addProject: (name, color) => ipcRenderer.invoke('frond:pomodoro:addProject', name, color),
-    deleteProject: (id) => ipcRenderer.invoke('frond:pomodoro:deleteProject', id),
-    projectSettings: (projectId) => ipcRenderer.invoke('frond:pomodoro:projectSettings', projectId),
-    saveProjectSettings: (projectId, overrides) =>
-      ipcRenderer.invoke('frond:pomodoro:saveProjectSettings', projectId, overrides),
-    timerStates: () => ipcRenderer.invoke('frond:pomodoro:timerStates'),
-    saveTimerState: (projectId, state) =>
-      ipcRenderer.invoke('frond:pomodoro:saveTimerState', projectId, state),
-    deleteTimerState: (projectId) => ipcRenderer.invoke('frond:pomodoro:deleteTimerState', projectId),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:pomodoro:changed', listener)
-      return () => ipcRenderer.removeListener('frond:pomodoro:changed', listener)
+    snippets: {
+      list: (filters) => ipcRenderer.invoke('frond:snippets:list', filters),
+      page: (filters, limit, offset) =>
+        ipcRenderer.invoke('frond:snippets:page', filters, limit, offset),
+      quickSearch: (query, limit) => ipcRenderer.invoke('frond:snippets:quickSearch', query, limit),
+      get: (id) => ipcRenderer.invoke('frond:snippets:get', id),
+      add: (snippet) => ipcRenderer.invoke('frond:snippets:add', snippet),
+      update: (id, updates) => ipcRenderer.invoke('frond:snippets:update', id, updates),
+      delete: (id) => ipcRenderer.invoke('frond:snippets:delete', id),
+      restore: (id) => ipcRenderer.invoke('frond:snippets:restore', id),
+      permanentDelete: (id) => ipcRenderer.invoke('frond:snippets:permanentDelete', id),
+      duplicate: (id) => ipcRenderer.invoke('frond:snippets:duplicate', id),
+      statistics: () => ipcRenderer.invoke('frond:snippets:statistics'),
+      emptyTrash: () => ipcRenderer.invoke('frond:snippets:emptyTrash'),
+      exportAll: () => ipcRenderer.invoke('frond:snippets:exportAll'),
+      importFile: () => ipcRenderer.invoke('frond:snippets:importFile'),
+      importEspanso: () => ipcRenderer.invoke('frond:snippets:importEspanso'),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:snippets:changed', listener)
+        return () => ipcRenderer.removeListener('frond:snippets:changed', listener)
+      }
     },
-    runtimeSnapshot: () => ipcRenderer.invoke('frond:pomodoro:runtimeSnapshot'),
-    syncRuntime: (patch) => ipcRenderer.invoke('frond:pomodoro:syncRuntime', patch),
-    runtimeReady: () => ipcRenderer.invoke('frond:pomodoro:runtimeReady'),
-    runtimeUnready: () => ipcRenderer.invoke('frond:pomodoro:runtimeUnready'),
-    runtimeCommand: (command) => ipcRenderer.invoke('frond:pomodoro:runtimeCommand', command),
-    focusMain: () => ipcRenderer.invoke('frond:pomodoro:focusMain'),
-    miniShow: () => ipcRenderer.invoke('frond:pomodoro:miniShow'),
-    miniHide: () => ipcRenderer.invoke('frond:pomodoro:miniHide'),
-    miniToggle: () => ipcRenderer.invoke('frond:pomodoro:miniToggle'),
-    miniIsVisible: () => ipcRenderer.invoke('frond:pomodoro:miniIsVisible'),
-    onMiniUpdate: (cb) => {
-      const listener = (_event, snapshot): void => cb(snapshot)
-      ipcRenderer.on('frond:pomodoro:mini:update', listener)
-      return () => ipcRenderer.removeListener('frond:pomodoro:mini:update', listener)
+    folders: {
+      list: () => ipcRenderer.invoke('frond:folders:list'),
+      tree: () => ipcRenderer.invoke('frond:folders:tree'),
+      add: (folder) => ipcRenderer.invoke('frond:folders:add', folder),
+      update: (id, updates) => ipcRenderer.invoke('frond:folders:update', id, updates),
+      delete: (id) => ipcRenderer.invoke('frond:folders:delete', id),
+      canMove: (id, targetParentId) =>
+        ipcRenderer.invoke('frond:folders:canMove', id, targetParentId),
+      updateOrder: (id, newParentId, orderIndex) =>
+        ipcRenderer.invoke('frond:folders:updateOrder', id, newParentId, orderIndex),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:folders:changed', listener)
+        return () => ipcRenderer.removeListener('frond:folders:changed', listener)
+      }
     },
-    onCommand: (cb) => {
-      const listener = (_event, command): void => cb(command)
-      ipcRenderer.on('frond:pomodoro:command', listener)
-      return () => ipcRenderer.removeListener('frond:pomodoro:command', listener)
+    tags: {
+      list: () => ipcRenderer.invoke('frond:tags:list'),
+      add: (name, opts) => ipcRenderer.invoke('frond:tags:add', name, opts),
+      update: (id, updates) => ipcRenderer.invoke('frond:tags:update', id, updates),
+      delete: (id) => ipcRenderer.invoke('frond:tags:delete', id),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:tags:changed', listener)
+        return () => ipcRenderer.removeListener('frond:tags:changed', listener)
+      }
+    },
+    pomodoro: {
+      tasks: () => ipcRenderer.invoke('frond:pomodoro:tasks'),
+      addTask: (title, options) => ipcRenderer.invoke('frond:pomodoro:addTask', title, options),
+      updateTask: (id, updates) => ipcRenderer.invoke('frond:pomodoro:updateTask', id, updates),
+      completeTask: (id) => ipcRenderer.invoke('frond:pomodoro:completeTask', id),
+      deleteTask: (id) => ipcRenderer.invoke('frond:pomodoro:deleteTask', id),
+      taskSummary: (id) => ipcRenderer.invoke('frond:pomodoro:taskSummary', id),
+      records: () => ipcRenderer.invoke('frond:pomodoro:records'),
+      todayRecords: () => ipcRenderer.invoke('frond:pomodoro:todayRecords'),
+      addRecord: (record) => ipcRenderer.invoke('frond:pomodoro:addRecord', record),
+      recordDetail: (id) => ipcRenderer.invoke('frond:pomodoro:recordDetail', id),
+      updateRecordNote: (id, note) =>
+        ipcRenderer.invoke('frond:pomodoro:updateRecordNote', id, note),
+      statistics: () => ipcRenderer.invoke('frond:pomodoro:statistics'),
+      dailyTrend: (days) => ipcRenderer.invoke('frond:pomodoro:dailyTrend', days),
+      focusHeatmap: (days) => ipcRenderer.invoke('frond:pomodoro:focusHeatmap', days),
+      projectDistribution: (from, to) =>
+        ipcRenderer.invoke('frond:pomodoro:projectDistribution', from, to),
+      taskCompletionStats: (from, to) =>
+        ipcRenderer.invoke('frond:pomodoro:taskCompletionStats', from, to),
+      settings: () => ipcRenderer.invoke('frond:pomodoro:settings'),
+      saveSettings: (settings) => ipcRenderer.invoke('frond:pomodoro:saveSettings', settings),
+      projects: () => ipcRenderer.invoke('frond:pomodoro:projects'),
+      addProject: (name, color) => ipcRenderer.invoke('frond:pomodoro:addProject', name, color),
+      deleteProject: (id) => ipcRenderer.invoke('frond:pomodoro:deleteProject', id),
+      projectSettings: (projectId) =>
+        ipcRenderer.invoke('frond:pomodoro:projectSettings', projectId),
+      saveProjectSettings: (projectId, overrides) =>
+        ipcRenderer.invoke('frond:pomodoro:saveProjectSettings', projectId, overrides),
+      timerStates: () => ipcRenderer.invoke('frond:pomodoro:timerStates'),
+      saveTimerState: (projectId, state) =>
+        ipcRenderer.invoke('frond:pomodoro:saveTimerState', projectId, state),
+      deleteTimerState: (projectId) =>
+        ipcRenderer.invoke('frond:pomodoro:deleteTimerState', projectId),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:pomodoro:changed', listener)
+        return () => ipcRenderer.removeListener('frond:pomodoro:changed', listener)
+      },
+      runtimeSnapshot: () => ipcRenderer.invoke('frond:pomodoro:runtimeSnapshot'),
+      syncRuntime: (patch) => ipcRenderer.invoke('frond:pomodoro:syncRuntime', patch),
+      runtimeReady: () => ipcRenderer.invoke('frond:pomodoro:runtimeReady'),
+      runtimeUnready: () => ipcRenderer.invoke('frond:pomodoro:runtimeUnready'),
+      runtimeCommand: (command) => ipcRenderer.invoke('frond:pomodoro:runtimeCommand', command),
+      focusMain: () => ipcRenderer.invoke('frond:pomodoro:focusMain'),
+      miniShow: () => ipcRenderer.invoke('frond:pomodoro:miniShow'),
+      miniHide: () => ipcRenderer.invoke('frond:pomodoro:miniHide'),
+      miniToggle: () => ipcRenderer.invoke('frond:pomodoro:miniToggle'),
+      miniIsVisible: () => ipcRenderer.invoke('frond:pomodoro:miniIsVisible'),
+      onMiniUpdate: (cb) => {
+        const listener = (_event, snapshot): void => cb(snapshot)
+        ipcRenderer.on('frond:pomodoro:mini:update', listener)
+        return () => ipcRenderer.removeListener('frond:pomodoro:mini:update', listener)
+      },
+      onCommand: (cb) => {
+        const listener = (_event, command): void => cb(command)
+        ipcRenderer.on('frond:pomodoro:command', listener)
+        return () => ipcRenderer.removeListener('frond:pomodoro:command', listener)
+      }
+    },
+    notes: {
+      list: (filter) => ipcRenderer.invoke('frond:notes:list', filter),
+      get: (id) => ipcRenderer.invoke('frond:notes:get', id),
+      openFloating: (id) => ipcRenderer.invoke('frond:notes:openFloating', id),
+      closeFloating: (id) => ipcRenderer.invoke('frond:notes:closeFloating', id),
+      add: (note) => ipcRenderer.invoke('frond:notes:add', note),
+      update: (id, updates) => ipcRenderer.invoke('frond:notes:update', id, updates),
+      trash: (id) => ipcRenderer.invoke('frond:notes:trash', id),
+      restore: (id) => ipcRenderer.invoke('frond:notes:restore', id),
+      permanentDelete: (id) => ipcRenderer.invoke('frond:notes:permanentDelete', id),
+      emptyTrash: () => ipcRenderer.invoke('frond:notes:emptyTrash'),
+      togglePin: (id) => ipcRenderer.invoke('frond:notes:togglePin', id),
+      statistics: () => ipcRenderer.invoke('frond:notes:statistics'),
+      folders: () => ipcRenderer.invoke('frond:notes:folders'),
+      addFolder: (name) => ipcRenderer.invoke('frond:notes:addFolder', name),
+      updateFolder: (id, name) => ipcRenderer.invoke('frond:notes:updateFolder', id, name),
+      deleteFolder: (id) => ipcRenderer.invoke('frond:notes:deleteFolder', id),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:notes:changed', listener)
+        return () => ipcRenderer.removeListener('frond:notes:changed', listener)
+      }
+    },
+    reminders: {
+      list: (filter) => ipcRenderer.invoke('frond:reminders:list', filter),
+      get: (id) => ipcRenderer.invoke('frond:reminders:get', id),
+      create: (data) => ipcRenderer.invoke('frond:reminders:create', data),
+      update: (id, patch) => ipcRenderer.invoke('frond:reminders:update', id, patch),
+      complete: (id) => ipcRenderer.invoke('frond:reminders:complete', id),
+      uncomplete: (id) => ipcRenderer.invoke('frond:reminders:uncomplete', id),
+      remove: (id) => ipcRenderer.invoke('frond:reminders:remove', id),
+      permanentDelete: (id) => ipcRenderer.invoke('frond:reminders:permanentDelete', id),
+      countActive: () => ipcRenderer.invoke('frond:reminders:countActive'),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:reminders:changed', listener)
+        return () => ipcRenderer.removeListener('frond:reminders:changed', listener)
+      }
+    },
+    calendar: {
+      status: () => ipcRenderer.invoke('frond:calendar:status'),
+      requestAccess: () => ipcRenderer.invoke('frond:calendar:requestAccess'),
+      next: () => ipcRenderer.invoke('frond:calendar:next'),
+      schedule: (days) => ipcRenderer.invoke('frond:calendar:schedule', days),
+      range: (fromMs, toMs) => ipcRenderer.invoke('frond:calendar:range', fromMs, toMs),
+      createEvent: (input, provider) =>
+        ipcRenderer.invoke('frond:calendar:createEvent', input, provider),
+      updateEvent: (id, input) => ipcRenderer.invoke('frond:calendar:updateEvent', id, input),
+      deleteEvent: (id) => ipcRenderer.invoke('frond:calendar:deleteEvent', id),
+      setAutoJoin: (enabled) => ipcRenderer.invoke('frond:calendar:setAutoJoin', enabled),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:calendar:changed', listener)
+        return () => ipcRenderer.removeListener('frond:calendar:changed', listener)
+      }
+    },
+    automation: {
+      list: () => ipcRenderer.invoke('frond:automation:list'),
+      save: (tasks) => ipcRenderer.invoke('frond:automation:save', tasks),
+      runNow: (id) => ipcRenderer.invoke('frond:automation:runNow', id),
+      lastDigest: () => ipcRenderer.invoke('frond:automation:lastDigest'),
+      setEnabled: (id, enabled) => ipcRenderer.invoke('frond:automation:setEnabled', id, enabled)
+    },
+    scripts: {
+      list: () => ipcRenderer.invoke('frond:scripts:list'),
+      run: (id) => ipcRenderer.invoke('frond:scripts:run', id),
+      openDir: () => ipcRenderer.invoke('frond:scripts:openDir')
+    },
+    prefs: {
+      getAll: () => ipcRenderer.invoke('frond:prefs:getAll'),
+      get: (key) => ipcRenderer.invoke('frond:prefs:get', key),
+      set: (key, value) => ipcRenderer.invoke('frond:prefs:set', key, value),
+      delete: (key) => ipcRenderer.invoke('frond:prefs:delete', key),
+      onChanged: (cb) => {
+        const listener = (): void => cb()
+        ipcRenderer.on('frond:preferences:changed', listener)
+        return () => ipcRenderer.removeListener('frond:preferences:changed', listener)
+      }
+    },
+    launcher: {
+      toggle: () => ipcRenderer.invoke('frond:launcher:toggle'),
+      show: () => ipcRenderer.invoke('frond:launcher:show'),
+      hide: () => ipcRenderer.invoke('frond:launcher:hide'),
+      setExpanded: (expanded) => ipcRenderer.invoke('frond:launcher:setExpanded', expanded),
+      focusMain: () => ipcRenderer.invoke('frond:launcher:focusMain'),
+      openRoute: (route) => ipcRenderer.invoke('frond:launcher:openRoute', route),
+      openExternal: (url) => ipcRenderer.invoke('frond:launcher:openExternal', url),
+      onNavigate: (cb) => {
+        const listener = (_e: Electron.IpcRendererEvent, route: string): void => cb(route)
+        ipcRenderer.on('frond:navigate', listener)
+        return () => ipcRenderer.removeListener('frond:navigate', listener)
+      },
+      getConfig: () => ipcRenderer.invoke('frond:launcher:getConfig'),
+      setConfig: (patch) => ipcRenderer.invoke('frond:launcher:setConfig', patch),
+      onVisibility: (cb) => {
+        const listener = (_e: Electron.IpcRendererEvent, visible: boolean): void => cb(visible)
+        ipcRenderer.on('frond:launcher:visibility', listener)
+        return () => ipcRenderer.removeListener('frond:launcher:visibility', listener)
+      }
+    },
+    expansion: {
+      getConfig: () => ipcRenderer.invoke('frond:expansion:getConfig'),
+      setConfig: (patch) => ipcRenderer.invoke('frond:expansion:setConfig', patch),
+      probe: () => ipcRenderer.invoke('frond:expansion:probe'),
+      openAccessibility: () => ipcRenderer.invoke('frond:expansion:openAccessibility')
+    },
+    hyperKey: {
+      getConfig: () => ipcRenderer.invoke('frond:hyperKey:getConfig'),
+      setEnabled: (enabled) => ipcRenderer.invoke('frond:hyperKey:setEnabled', enabled),
+      setQuickPress: (action) => ipcRenderer.invoke('frond:hyperKey:setQuickPress', action)
+    },
+    shield: {
+      show: () => ipcRenderer.invoke('frond:shield:show'),
+      hide: () => ipcRenderer.invoke('frond:shield:hide'),
+      toggle: () => ipcRenderer.invoke('frond:shield:toggle'),
+      getConfig: () => ipcRenderer.invoke('frond:shield:getConfig'),
+      setConfig: (patch) => ipcRenderer.invoke('frond:shield:setConfig', patch),
+      temporaryAllow: () => ipcRenderer.invoke('frond:shield:temporaryAllow'),
+      currentInfo: () => ipcRenderer.invoke('frond:shield:currentInfo'),
+      onInfo: (cb) => {
+        const listener = (_event, info): void => cb(info)
+        ipcRenderer.on('frond:shield:info', listener)
+        return () => ipcRenderer.removeListener('frond:shield:info', listener)
+      }
+    },
+    app: {
+      info: () => ipcRenderer.invoke('frond:app:info'),
+      displayInfo: () => ipcRenderer.invoke('frond:app:displayInfo')
+    },
+    system: {
+      browserTabs: {
+        list: () => ipcRenderer.invoke('frond:system:browserTabs:list'),
+        activate: (tab) => ipcRenderer.invoke('frond:system:browserTabs:activate', tab)
+      },
+      windows: {
+        list: () => ipcRenderer.invoke('frond:system:windows:list'),
+        activate: (target) => ipcRenderer.invoke('frond:system:windows:activate', target)
+      },
+      processes: {
+        list: () => ipcRenderer.invoke('frond:system:processes:list'),
+        kill: (pid) => ipcRenderer.invoke('frond:system:processes:kill', pid)
+      },
+      menuBar: {
+        list: () => ipcRenderer.invoke('frond:system:menuBar:list'),
+        trigger: (segments, title) =>
+          ipcRenderer.invoke('frond:system:menuBar:trigger', segments, title)
+      },
+      trash: {
+        list: () => ipcRenderer.invoke('frond:system:trash:list'),
+        empty: () => ipcRenderer.invoke('frond:system:trash:empty'),
+        restore: (itemPath) => ipcRenderer.invoke('frond:system:trash:restore', itemPath),
+        delete: (itemPath) => ipcRenderer.invoke('frond:system:trash:delete', itemPath),
+        open: () => ipcRenderer.invoke('frond:system:trash:open')
+      }
+    },
+    applications: {
+      list: () => ipcRenderer.invoke('frond:applications:list'),
+      refresh: () => ipcRenderer.invoke('frond:applications:refresh'),
+      launch: (appPath) => ipcRenderer.invoke('frond:applications:launch', appPath)
+    },
+    systemCommands: {
+      ids: () => ipcRenderer.invoke('frond:systemCommands:ids'),
+      run: (id) => ipcRenderer.invoke('frond:systemCommands:run', id)
+    },
+    legacyImport: {
+      candidates: () => ipcRenderer.invoke('frond:import:candidates'),
+      pickSource: () => ipcRenderer.invoke('frond:import:pickSource'),
+      run: (options) => ipcRenderer.invoke('frond:import:run', options),
+      onDone: (cb) => {
+        const listener = (_e: Electron.IpcRendererEvent, report: Parameters<typeof cb>[0]): void =>
+          cb(report)
+        ipcRenderer.on('frond:import:done', listener)
+        return () => ipcRenderer.removeListener('frond:import:done', listener)
+      },
+      onProgress: (cb) => {
+        const listener = (
+          _e: Electron.IpcRendererEvent,
+          progress: Parameters<typeof cb>[0]
+        ): void => cb(progress)
+        ipcRenderer.on('frond:import:progress', listener)
+        return () => ipcRenderer.removeListener('frond:import:progress', listener)
+      }
+    },
+    clipboard: {
+      list: (query, limit) => ipcRenderer.invoke('frond:clipboard:list', query, limit),
+      add: (text) => ipcRenderer.invoke('frond:clipboard:add', text),
+      remove: (id) => ipcRenderer.invoke('frond:clipboard:remove', id),
+      togglePin: (id) => ipcRenderer.invoke('frond:clipboard:togglePin', id),
+      clear: (keepPinned) => ipcRenderer.invoke('frond:clipboard:clear', keepPinned),
+      stats: () => ipcRenderer.invoke('frond:clipboard:stats'),
+      getCaptureEnabled: () => ipcRenderer.invoke('frond:clipboard:getCaptureEnabled'),
+      setCaptureEnabled: (enabled) =>
+        ipcRenderer.invoke('frond:clipboard:setCaptureEnabled', enabled),
+      copy: (id) => ipcRenderer.invoke('frond:clipboard:copy', id),
+      pasteBack: (id) => ipcRenderer.invoke('frond:clipboard:pasteBack', id),
+      decodeQr: (id) => ipcRenderer.invoke('frond:clipboard:decodeQr', id),
+      ocr: (id) => ipcRenderer.invoke('frond:clipboard:ocr', id),
+      thumbnail: (id) => ipcRenderer.invoke('frond:clipboard:thumbnail', id)
+    },
+    files: {
+      status: () => ipcRenderer.invoke('frond:files:status'),
+      pickRoots: () => ipcRenderer.invoke('frond:files:pickRoots'),
+      indexRoots: (roots) => ipcRenderer.invoke('frond:files:indexRoots', roots),
+      search: (query, limit) => ipcRenderer.invoke('frond:files:search', query, limit),
+      clear: () => ipcRenderer.invoke('frond:files:clear'),
+      reveal: (path) => ipcRenderer.invoke('frond:files:reveal', path),
+      open: (path) => ipcRenderer.invoke('frond:files:open', path)
+    },
+    shots: {
+      sync: () => ipcRenderer.invoke('frond:shots:sync'),
+      search: (query, limit) => ipcRenderer.invoke('frond:shots:search', query, limit),
+      latest: () => ipcRenderer.invoke('frond:shots:latest'),
+      copyLatest: () => ipcRenderer.invoke('frond:shots:copyLatest'),
+      stats: () => ipcRenderer.invoke('frond:shots:stats'),
+      open: (path) => ipcRenderer.invoke('frond:shots:open', path),
+      reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path),
+      ocrPending: (limit) => ipcRenderer.invoke('frond:shots:ocrPending', limit)
+    },
+    ai: {
+      status: () => ipcRenderer.invoke('frond:ai:status'),
+      ask: (prompt, system) => ipcRenderer.invoke('frond:ai:ask', prompt, system)
+    },
+    aiChat: {
+      status: () => ipcRenderer.invoke('frond:aiChat:status'),
+      listSessions: () => ipcRenderer.invoke('frond:aiChat:listSessions'),
+      getSession: (id) => ipcRenderer.invoke('frond:aiChat:getSession', id),
+      createSession: (title) => ipcRenderer.invoke('frond:aiChat:createSession', title),
+      renameSession: (id, title) => ipcRenderer.invoke('frond:aiChat:renameSession', id, title),
+      deleteSession: (id) => ipcRenderer.invoke('frond:aiChat:deleteSession', id),
+      clearSessions: () => ipcRenderer.invoke('frond:aiChat:clearSessions'),
+      send: (req) => ipcRenderer.invoke('frond:aiChat:send', req),
+      stop: (sessionId) => ipcRenderer.invoke('frond:aiChat:stop', sessionId),
+      collectContext: (kind, text) => ipcRenderer.invoke('frond:aiChat:collectContext', kind, text),
+      agentTools: () => ipcRenderer.invoke('frond:aiChat:agentTools'),
+      agentStart: (req) => ipcRenderer.invoke('frond:aiChat:agentStart', req),
+      agentApprove: (req) => ipcRenderer.invoke('frond:aiChat:agentApprove', req),
+      agentStop: (taskId) => ipcRenderer.invoke('frond:aiChat:agentStop', taskId),
+      onStream: (cb) => {
+        // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
+        const listener = (_e, chunk) => cb(chunk)
+        ipcRenderer.on('frond:aiChat:stream', listener)
+        return () => ipcRenderer.removeListener('frond:aiChat:stream', listener)
+      },
+      onAgentEvent: (cb) => {
+        // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
+        const listener = (_e, event) => cb(event)
+        ipcRenderer.on('frond:aiChat:agent', listener)
+        return () => ipcRenderer.removeListener('frond:aiChat:agent', listener)
+      }
+    },
+    dictionary: {
+      query: (word) => ipcRenderer.invoke('frond:dictionary:query', word),
+      open: (word) => ipcRenderer.invoke('frond:dictionary:open', word)
+    },
+    searchHistory: {
+      get: () => ipcRenderer.invoke('frond:searchHistory:get'),
+      add: (query) => ipcRenderer.invoke('frond:searchHistory:add', query),
+      clear: () => ipcRenderer.invoke('frond:searchHistory:clear')
+    },
+    plugins: {
+      list: (force) => ipcRenderer.invoke('frond:plugins:list', force === true),
+      setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),
+      openDir: () => ipcRenderer.invoke('frond:plugins:openDir'),
+      open: (id, cmd, args) => ipcRenderer.invoke('frond:plugins:open', id, cmd, args),
+      close: () => ipcRenderer.invoke('frond:plugins:close'),
+      active: () => ipcRenderer.invoke('frond:plugins:active'),
+      importFolder: (dir) => ipcRenderer.invoke('frond:plugins:importFolder', dir),
+      importZip: (zipPath) => ipcRenderer.invoke('frond:plugins:importZip', zipPath),
+      uninstall: (id) => ipcRenderer.invoke('frond:plugins:uninstall', id),
+      market: {
+        list: () => ipcRenderer.invoke('frond:plugins:market:list'),
+        refresh: () => ipcRenderer.invoke('frond:plugins:market:refresh'),
+        install: (id, silent) =>
+          ipcRenderer.invoke('frond:plugins:market:install', id, silent === true),
+        checkUpdates: () => ipcRenderer.invoke('frond:plugins:market:checkUpdates'),
+        getSettings: () => ipcRenderer.invoke('frond:plugins:market:getSettings'),
+        setRemoteUrl: (url) => ipcRenderer.invoke('frond:plugins:market:setRemoteUrl', url),
+        setAutoUpdate: (enabled) =>
+          ipcRenderer.invoke('frond:plugins:market:setAutoUpdate', enabled === true)
+      },
+      dev: {
+        list: () => ipcRenderer.invoke('frond:plugins:dev:list'),
+        register: (dir) => ipcRenderer.invoke('frond:plugins:dev:register', dir),
+        unregister: (id) => ipcRenderer.invoke('frond:plugins:dev:unregister', id),
+        reload: (id) => ipcRenderer.invoke('frond:plugins:dev:reload', id)
+      },
+      contextActions: {
+        list: () => ipcRenderer.invoke('frond:plugins:contextActions:list')
+      },
+      searchItems: {
+        list: () => ipcRenderer.invoke('frond:plugins:searchItems:list')
+      },
+      onChanged: (cb) => {
+        const listener = (_e: Electron.IpcRendererEvent): void => cb()
+        ipcRenderer.on('frond:plugins:changed', listener)
+        return () => ipcRenderer.removeListener('frond:plugins:changed', listener)
+      }
+    },
+    aliases: {
+      getAll: () => ipcRenderer.invoke('frond:aliases:getAll'),
+      set: (commandKey, alias) => ipcRenderer.invoke('frond:aliases:set', commandKey, alias),
+      remove: (commandKey, alias) => ipcRenderer.invoke('frond:aliases:remove', commandKey, alias)
+    },
+    usage: {
+      stats: () => ipcRenderer.invoke('frond:usage:stats'),
+      record: (moduleId) => ipcRenderer.invoke('frond:usage:record', moduleId),
+      recent: (limit) => ipcRenderer.invoke('frond:usage:recent', limit)
+    },
+    mcp: {
+      overview: () => ipcRenderer.invoke('mcp:overview'),
+      setServers: (payload) => ipcRenderer.invoke('mcp:setServers', payload),
+      connect: (id) => ipcRenderer.invoke('mcp:connect', { id }),
+      stop: (id) => ipcRenderer.invoke('mcp:stop', { id }),
+      callTool: (id, tool, args) => ipcRenderer.invoke('mcp:callTool', { id, tool, args }),
+      toolCommands: () => ipcRenderer.invoke('mcp:toolCommands'),
+      runTool: (id, tool, args) => ipcRenderer.invoke('mcp:runTool', { id, tool, args })
     }
-  },
-  notes: {
-    list: (filter) => ipcRenderer.invoke('frond:notes:list', filter),
-    get: (id) => ipcRenderer.invoke('frond:notes:get', id),
-    openFloating: (id) => ipcRenderer.invoke('frond:notes:openFloating', id),
-    closeFloating: (id) => ipcRenderer.invoke('frond:notes:closeFloating', id),
-    add: (note) => ipcRenderer.invoke('frond:notes:add', note),
-    update: (id, updates) => ipcRenderer.invoke('frond:notes:update', id, updates),
-    trash: (id) => ipcRenderer.invoke('frond:notes:trash', id),
-    restore: (id) => ipcRenderer.invoke('frond:notes:restore', id),
-    permanentDelete: (id) => ipcRenderer.invoke('frond:notes:permanentDelete', id),
-    emptyTrash: () => ipcRenderer.invoke('frond:notes:emptyTrash'),
-    togglePin: (id) => ipcRenderer.invoke('frond:notes:togglePin', id),
-    statistics: () => ipcRenderer.invoke('frond:notes:statistics'),
-    folders: () => ipcRenderer.invoke('frond:notes:folders'),
-    addFolder: (name) => ipcRenderer.invoke('frond:notes:addFolder', name),
-    updateFolder: (id, name) => ipcRenderer.invoke('frond:notes:updateFolder', id, name),
-    deleteFolder: (id) => ipcRenderer.invoke('frond:notes:deleteFolder', id),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:notes:changed', listener)
-      return () => ipcRenderer.removeListener('frond:notes:changed', listener)
-    }
-  },
-  reminders: {
-    list: (filter) => ipcRenderer.invoke('frond:reminders:list', filter),
-    get: (id) => ipcRenderer.invoke('frond:reminders:get', id),
-    create: (data) => ipcRenderer.invoke('frond:reminders:create', data),
-    update: (id, patch) => ipcRenderer.invoke('frond:reminders:update', id, patch),
-    complete: (id) => ipcRenderer.invoke('frond:reminders:complete', id),
-    uncomplete: (id) => ipcRenderer.invoke('frond:reminders:uncomplete', id),
-    remove: (id) => ipcRenderer.invoke('frond:reminders:remove', id),
-    permanentDelete: (id) => ipcRenderer.invoke('frond:reminders:permanentDelete', id),
-    countActive: () => ipcRenderer.invoke('frond:reminders:countActive'),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:reminders:changed', listener)
-      return () => ipcRenderer.removeListener('frond:reminders:changed', listener)
-    }
-  },
-  calendar: {
-    status: () => ipcRenderer.invoke('frond:calendar:status'),
-    requestAccess: () => ipcRenderer.invoke('frond:calendar:requestAccess'),
-    next: () => ipcRenderer.invoke('frond:calendar:next'),
-    schedule: (days) => ipcRenderer.invoke('frond:calendar:schedule', days),
-    range: (fromMs, toMs) => ipcRenderer.invoke('frond:calendar:range', fromMs, toMs),
-    createEvent: (input, provider) =>
-      ipcRenderer.invoke('frond:calendar:createEvent', input, provider),
-    updateEvent: (id, input) => ipcRenderer.invoke('frond:calendar:updateEvent', id, input),
-    deleteEvent: (id) => ipcRenderer.invoke('frond:calendar:deleteEvent', id),
-    setAutoJoin: (enabled) => ipcRenderer.invoke('frond:calendar:setAutoJoin', enabled),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:calendar:changed', listener)
-      return () => ipcRenderer.removeListener('frond:calendar:changed', listener)
-    }
-  },
-  automation: {
-    list: () => ipcRenderer.invoke('frond:automation:list'),
-    save: (tasks) => ipcRenderer.invoke('frond:automation:save', tasks),
-    runNow: (id) => ipcRenderer.invoke('frond:automation:runNow', id),
-    lastDigest: () => ipcRenderer.invoke('frond:automation:lastDigest'),
-    setEnabled: (id, enabled) => ipcRenderer.invoke('frond:automation:setEnabled', id, enabled)
-  },
-  scripts: {
-    list: () => ipcRenderer.invoke('frond:scripts:list'),
-    run: (id) => ipcRenderer.invoke('frond:scripts:run', id),
-    openDir: () => ipcRenderer.invoke('frond:scripts:openDir')
-  },
-  prefs: {
-    getAll: () => ipcRenderer.invoke('frond:prefs:getAll'),
-    get: (key) => ipcRenderer.invoke('frond:prefs:get', key),
-    set: (key, value) => ipcRenderer.invoke('frond:prefs:set', key, value),
-    delete: (key) => ipcRenderer.invoke('frond:prefs:delete', key),
-    onChanged: (cb) => {
-      const listener = (): void => cb()
-      ipcRenderer.on('frond:preferences:changed', listener)
-      return () => ipcRenderer.removeListener('frond:preferences:changed', listener)
-    }
-  },
-  launcher: {
-    toggle: () => ipcRenderer.invoke('frond:launcher:toggle'),
-    show: () => ipcRenderer.invoke('frond:launcher:show'),
-    hide: () => ipcRenderer.invoke('frond:launcher:hide'),
-    setExpanded: (expanded) => ipcRenderer.invoke('frond:launcher:setExpanded', expanded),
-    focusMain: () => ipcRenderer.invoke('frond:launcher:focusMain'),
-    openRoute: (route) => ipcRenderer.invoke('frond:launcher:openRoute', route),
-    openExternal: (url) => ipcRenderer.invoke('frond:launcher:openExternal', url),
-    onNavigate: (cb) => {
-      const listener = (_e: Electron.IpcRendererEvent, route: string): void => cb(route)
-      ipcRenderer.on('frond:navigate', listener)
-      return () => ipcRenderer.removeListener('frond:navigate', listener)
-    },
-    getConfig: () => ipcRenderer.invoke('frond:launcher:getConfig'),
-    setConfig: (patch) => ipcRenderer.invoke('frond:launcher:setConfig', patch),
-    onVisibility: (cb) => {
-      const listener = (_e: Electron.IpcRendererEvent, visible: boolean): void => cb(visible)
-      ipcRenderer.on('frond:launcher:visibility', listener)
-      return () => ipcRenderer.removeListener('frond:launcher:visibility', listener)
-    }
-  },
-  expansion: {
-    getConfig: () => ipcRenderer.invoke('frond:expansion:getConfig'),
-    setConfig: (patch) => ipcRenderer.invoke('frond:expansion:setConfig', patch),
-    probe: () => ipcRenderer.invoke('frond:expansion:probe'),
-    openAccessibility: () => ipcRenderer.invoke('frond:expansion:openAccessibility')
-  },
-  hyperKey: {
-    getConfig: () => ipcRenderer.invoke('frond:hyperKey:getConfig'),
-    setEnabled: (enabled) => ipcRenderer.invoke('frond:hyperKey:setEnabled', enabled),
-    setQuickPress: (action) => ipcRenderer.invoke('frond:hyperKey:setQuickPress', action)
-  },
-  shield: {
-    show: () => ipcRenderer.invoke('frond:shield:show'),
-    hide: () => ipcRenderer.invoke('frond:shield:hide'),
-    toggle: () => ipcRenderer.invoke('frond:shield:toggle'),
-    getConfig: () => ipcRenderer.invoke('frond:shield:getConfig'),
-    setConfig: (patch) => ipcRenderer.invoke('frond:shield:setConfig', patch),
-    temporaryAllow: () => ipcRenderer.invoke('frond:shield:temporaryAllow'),
-    currentInfo: () => ipcRenderer.invoke('frond:shield:currentInfo'),
-    onInfo: (cb) => {
-      const listener = (_event, info): void => cb(info)
-      ipcRenderer.on('frond:shield:info', listener)
-      return () => ipcRenderer.removeListener('frond:shield:info', listener)
-    }
-  },
-  app: {
-    info: () => ipcRenderer.invoke('frond:app:info'),
-    displayInfo: () => ipcRenderer.invoke('frond:app:displayInfo')
-  },
-  system: {
-    browserTabs: {
-      list: () => ipcRenderer.invoke('frond:system:browserTabs:list'),
-      activate: (tab) => ipcRenderer.invoke('frond:system:browserTabs:activate', tab)
-    },
-    windows: {
-      list: () => ipcRenderer.invoke('frond:system:windows:list'),
-      activate: (target) => ipcRenderer.invoke('frond:system:windows:activate', target)
-    },
-    processes: {
-      list: () => ipcRenderer.invoke('frond:system:processes:list'),
-      kill: (pid) => ipcRenderer.invoke('frond:system:processes:kill', pid)
-    },
-    menuBar: {
-      list: () => ipcRenderer.invoke('frond:system:menuBar:list'),
-      trigger: (segments, title) =>
-        ipcRenderer.invoke('frond:system:menuBar:trigger', segments, title)
-    },
-    trash: {
-      list: () => ipcRenderer.invoke('frond:system:trash:list'),
-      empty: () => ipcRenderer.invoke('frond:system:trash:empty'),
-      restore: (itemPath) => ipcRenderer.invoke('frond:system:trash:restore', itemPath),
-      delete: (itemPath) => ipcRenderer.invoke('frond:system:trash:delete', itemPath),
-      open: () => ipcRenderer.invoke('frond:system:trash:open')
-    }
-  },
-  applications: {
-    list: () => ipcRenderer.invoke('frond:applications:list'),
-    refresh: () => ipcRenderer.invoke('frond:applications:refresh'),
-    launch: (appPath) => ipcRenderer.invoke('frond:applications:launch', appPath)
-  },
-  systemCommands: {
-    ids: () => ipcRenderer.invoke('frond:systemCommands:ids'),
-    run: (id) => ipcRenderer.invoke('frond:systemCommands:run', id)
-  },
-  legacyImport: {
-    candidates: () => ipcRenderer.invoke('frond:import:candidates'),
-    pickSource: () => ipcRenderer.invoke('frond:import:pickSource'),
-    run: (options) => ipcRenderer.invoke('frond:import:run', options),
-    onDone: (cb) => {
-      const listener = (_e: Electron.IpcRendererEvent, report: Parameters<typeof cb>[0]): void =>
-        cb(report)
-      ipcRenderer.on('frond:import:done', listener)
-      return () => ipcRenderer.removeListener('frond:import:done', listener)
-    },
-    onProgress: (cb) => {
-      const listener = (_e: Electron.IpcRendererEvent, progress: Parameters<typeof cb>[0]): void =>
-        cb(progress)
-      ipcRenderer.on('frond:import:progress', listener)
-      return () => ipcRenderer.removeListener('frond:import:progress', listener)
-    }
-  },
-  clipboard: {
-    list: (query, limit) => ipcRenderer.invoke('frond:clipboard:list', query, limit),
-    add: (text) => ipcRenderer.invoke('frond:clipboard:add', text),
-    remove: (id) => ipcRenderer.invoke('frond:clipboard:remove', id),
-    togglePin: (id) => ipcRenderer.invoke('frond:clipboard:togglePin', id),
-    clear: (keepPinned) => ipcRenderer.invoke('frond:clipboard:clear', keepPinned),
-    stats: () => ipcRenderer.invoke('frond:clipboard:stats'),
-    getCaptureEnabled: () => ipcRenderer.invoke('frond:clipboard:getCaptureEnabled'),
-    setCaptureEnabled: (enabled) =>
-      ipcRenderer.invoke('frond:clipboard:setCaptureEnabled', enabled),
-    copy: (id) => ipcRenderer.invoke('frond:clipboard:copy', id),
-    pasteBack: (id) => ipcRenderer.invoke('frond:clipboard:pasteBack', id),
-    decodeQr: (id) => ipcRenderer.invoke('frond:clipboard:decodeQr', id),
-    ocr: (id) => ipcRenderer.invoke('frond:clipboard:ocr', id),
-    thumbnail: (id) => ipcRenderer.invoke('frond:clipboard:thumbnail', id)
-  },
-  files: {
-    status: () => ipcRenderer.invoke('frond:files:status'),
-    pickRoots: () => ipcRenderer.invoke('frond:files:pickRoots'),
-    indexRoots: (roots) => ipcRenderer.invoke('frond:files:indexRoots', roots),
-    search: (query, limit) => ipcRenderer.invoke('frond:files:search', query, limit),
-    clear: () => ipcRenderer.invoke('frond:files:clear'),
-    reveal: (path) => ipcRenderer.invoke('frond:files:reveal', path),
-    open: (path) => ipcRenderer.invoke('frond:files:open', path)
-  },
-  shots: {
-    sync: () => ipcRenderer.invoke('frond:shots:sync'),
-    search: (query, limit) => ipcRenderer.invoke('frond:shots:search', query, limit),
-    latest: () => ipcRenderer.invoke('frond:shots:latest'),
-    copyLatest: () => ipcRenderer.invoke('frond:shots:copyLatest'),
-    stats: () => ipcRenderer.invoke('frond:shots:stats'),
-    open: (path) => ipcRenderer.invoke('frond:shots:open', path),
-    reveal: (path) => ipcRenderer.invoke('frond:shots:reveal', path),
-    ocrPending: (limit) => ipcRenderer.invoke('frond:shots:ocrPending', limit)
-  },
-  ai: {
-    status: () => ipcRenderer.invoke('frond:ai:status'),
-    ask: (prompt, system) => ipcRenderer.invoke('frond:ai:ask', prompt, system)
-  },
-  aiChat: {
-    status: () => ipcRenderer.invoke('frond:aiChat:status'),
-    listSessions: () => ipcRenderer.invoke('frond:aiChat:listSessions'),
-    getSession: (id) => ipcRenderer.invoke('frond:aiChat:getSession', id),
-    createSession: (title) => ipcRenderer.invoke('frond:aiChat:createSession', title),
-    renameSession: (id, title) => ipcRenderer.invoke('frond:aiChat:renameSession', id, title),
-    deleteSession: (id) => ipcRenderer.invoke('frond:aiChat:deleteSession', id),
-    clearSessions: () => ipcRenderer.invoke('frond:aiChat:clearSessions'),
-    send: (req) => ipcRenderer.invoke('frond:aiChat:send', req),
-    stop: (sessionId) => ipcRenderer.invoke('frond:aiChat:stop', sessionId),
-    collectContext: (kind, text) => ipcRenderer.invoke('frond:aiChat:collectContext', kind, text),
-    agentTools: () => ipcRenderer.invoke('frond:aiChat:agentTools'),
-    agentStart: (req) => ipcRenderer.invoke('frond:aiChat:agentStart', req),
-    agentApprove: (req) => ipcRenderer.invoke('frond:aiChat:agentApprove', req),
-    agentStop: (taskId) => ipcRenderer.invoke('frond:aiChat:agentStop', taskId),
-    onStream: (cb) => {
-      const listener = (_e, chunk) => cb(chunk)
-      ipcRenderer.on('frond:aiChat:stream', listener)
-      return () => ipcRenderer.removeListener('frond:aiChat:stream', listener)
-    },
-    onAgentEvent: (cb) => {
-      const listener = (_e, event) => cb(event)
-      ipcRenderer.on('frond:aiChat:agent', listener)
-      return () => ipcRenderer.removeListener('frond:aiChat:agent', listener)
-    }
-  },
-  dictionary: {
-    query: (word) => ipcRenderer.invoke('frond:dictionary:query', word),
-    open: (word) => ipcRenderer.invoke('frond:dictionary:open', word)
-  },
-  searchHistory: {
-    get: () => ipcRenderer.invoke('frond:searchHistory:get'),
-    add: (query) => ipcRenderer.invoke('frond:searchHistory:add', query),
-    clear: () => ipcRenderer.invoke('frond:searchHistory:clear')
-  },
-  plugins: {
-    list: (force) => ipcRenderer.invoke('frond:plugins:list', force === true),
-    setEnabled: (id, enabled) => ipcRenderer.invoke('frond:plugins:setEnabled', id, enabled),
-    openDir: () => ipcRenderer.invoke('frond:plugins:openDir'),
-    open: (id, cmd, args) => ipcRenderer.invoke('frond:plugins:open', id, cmd, args),
-    close: () => ipcRenderer.invoke('frond:plugins:close'),
-    active: () => ipcRenderer.invoke('frond:plugins:active'),
-    importFolder: (dir) => ipcRenderer.invoke('frond:plugins:importFolder', dir),
-    importZip: (zipPath) => ipcRenderer.invoke('frond:plugins:importZip', zipPath),
-    uninstall: (id) => ipcRenderer.invoke('frond:plugins:uninstall', id),
-    market: {
-      list: () => ipcRenderer.invoke('frond:plugins:market:list'),
-      refresh: () => ipcRenderer.invoke('frond:plugins:market:refresh'),
-      install: (id, silent) => ipcRenderer.invoke('frond:plugins:market:install', id, silent === true),
-      checkUpdates: () => ipcRenderer.invoke('frond:plugins:market:checkUpdates'),
-      getSettings: () => ipcRenderer.invoke('frond:plugins:market:getSettings'),
-      setRemoteUrl: (url) => ipcRenderer.invoke('frond:plugins:market:setRemoteUrl', url),
-      setAutoUpdate: (enabled) =>
-        ipcRenderer.invoke('frond:plugins:market:setAutoUpdate', enabled === true)
-    },
-    dev: {
-      list: () => ipcRenderer.invoke('frond:plugins:dev:list'),
-      register: (dir) => ipcRenderer.invoke('frond:plugins:dev:register', dir),
-      unregister: (id) => ipcRenderer.invoke('frond:plugins:dev:unregister', id),
-      reload: (id) => ipcRenderer.invoke('frond:plugins:dev:reload', id)
-    },
-    contextActions: {
-      list: () => ipcRenderer.invoke('frond:plugins:contextActions:list')
-    },
-    searchItems: {
-      list: () => ipcRenderer.invoke('frond:plugins:searchItems:list')
-    },
-    onChanged: (cb) => {
-      const listener = (_e: Electron.IpcRendererEvent): void => cb()
-      ipcRenderer.on('frond:plugins:changed', listener)
-      return () => ipcRenderer.removeListener('frond:plugins:changed', listener)
-    }
-  },
-  aliases: {
-    getAll: () => ipcRenderer.invoke('frond:aliases:getAll'),
-    set: (commandKey, alias) => ipcRenderer.invoke('frond:aliases:set', commandKey, alias),
-    remove: (commandKey, alias) => ipcRenderer.invoke('frond:aliases:remove', commandKey, alias)
-  },
-  usage: {
-    stats: () => ipcRenderer.invoke('frond:usage:stats'),
-    record: (moduleId) => ipcRenderer.invoke('frond:usage:record', moduleId),
-    recent: (limit) => ipcRenderer.invoke('frond:usage:recent', limit)
-  },
-  mcp: {
-    overview: () => ipcRenderer.invoke('mcp:overview'),
-    setServers: (payload) => ipcRenderer.invoke('mcp:setServers', payload),
-    connect: (id) => ipcRenderer.invoke('mcp:connect', { id }),
-    stop: (id) => ipcRenderer.invoke('mcp:stop', { id }),
-    callTool: (id, tool, args) => ipcRenderer.invoke('mcp:callTool', { id, tool, args }),
-    toolCommands: () => ipcRenderer.invoke('mcp:toolCommands'),
-    runTool: (id, tool, args) => ipcRenderer.invoke('mcp:runTool', { id, tool, args })
-  }
   },
   screenshot: {
     save: (req) => ipcRenderer.invoke('screenshot.save', req),

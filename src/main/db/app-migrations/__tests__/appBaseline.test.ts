@@ -80,7 +80,16 @@ describe('leaf-app.db 应用域基线迁移', () => {
       db.prepare('PRAGMA table_info(frond_calendar_events)').all() as Array<{ name: string }>
     ).map((c) => c.name)
     expect(calendarCols).toEqual(
-      expect.arrayContaining(['id', 'title', 'start_ms', 'end_ms', 'is_all_day', 'location', 'notes', 'url'])
+      expect.arrayContaining([
+        'id',
+        'title',
+        'start_ms',
+        'end_ms',
+        'is_all_day',
+        'location',
+        'notes',
+        'url'
+      ])
     )
   })
 })

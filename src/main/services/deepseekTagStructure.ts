@@ -14,8 +14,7 @@ export interface TagSuggestion {
 }
 
 export type TagSuggestionResult =
-  | { ok: true; suggestions: TagSuggestion[] }
-  | { ok: false; error: string }
+  { ok: true; suggestions: TagSuggestion[] } | { ok: false; error: string }
 
 const SUGGESTION_LIMIT = 10
 

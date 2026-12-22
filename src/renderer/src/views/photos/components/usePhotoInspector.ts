@@ -11,8 +11,6 @@
  * 默认随选中态展开，关闭即清空选择。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import AppIcon from '@components/AppIcon.vue'
-import PluginSandbox from '@components/plugins/PluginSandbox.vue'
 import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Photo } from '../../../types/photo'
@@ -36,7 +34,6 @@ import {
   loadSectionOrder,
   INSPECTOR_SECTIONS,
   moveSection,
-  normalizeSectionOrder,
   type InspectorSectionId
 } from './inspectorSectionOrder'
 import {
@@ -71,6 +68,7 @@ export interface PhotoInspectorEmit {
   (e: 'analysis-changed'): void
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoInspector(
   props: PhotoInspectorProps & { expanded: boolean },
   emit: PhotoInspectorEmit

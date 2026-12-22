@@ -90,9 +90,8 @@ export class CalendarEventRepository {
   }
 
   get(id: string): LocalCalendarEvent | null {
-    const row = this.db
-      .prepare('SELECT * FROM frond_calendar_events WHERE id = ?')
-      .get(id) as CalendarEventRow | undefined
+    const row = this.db.prepare('SELECT * FROM frond_calendar_events WHERE id = ?').get(id) as
+      CalendarEventRow | undefined
     return row ? this.fromRow(row) : null
   }
 
@@ -158,8 +157,7 @@ export class CalendarEventRepository {
 
   count(): number {
     const row = this.db.prepare('SELECT COUNT(*) AS n FROM frond_calendar_events').get() as
-      | { n: number }
-      | undefined
+      { n: number } | undefined
     return row?.n ?? 0
   }
 }

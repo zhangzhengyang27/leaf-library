@@ -13,8 +13,7 @@ export type { AiTagPolicy }
 export * from './types'
 
 // API 的方法声明按领域拆到 ./api/*.d.ts，这里组合成完整接口。
-export interface API
-  extends CoreAPI, LibraryAPI, AiAPI, PhotosAPI, MediaAPI, UiAPI, FrondAPI {}
+export interface API extends CoreAPI, LibraryAPI, AiAPI, PhotosAPI, MediaAPI, UiAPI, FrondAPI {}
 
 declare global {
   interface Window {

@@ -361,5 +361,5 @@ export const MCP_TOOLS_CORE: ToolDef[] = [
       const p = await ctx.addBookmark(url, title)
       return { id: p.id, fileName: p.fileName, sourceUrl: p.sourceUrl ?? null }
     }
-  },
+  }
 ]

@@ -38,12 +38,12 @@ defineEmits<{
         v-if="renaming"
         :value="renameValue"
         class="w-full rounded-sm border border-brand-400 bg-surface-1 px-1 text-center text-[12px] leading-[14px] text-fg-primary"
+        :input-props="renameInputProps"
         @click.stop
         @update:value="$emit('update:renameValue', $event)"
         @keydown.enter.prevent="$emit('rename-commit')"
         @keydown.esc.prevent="$emit('rename-cancel')"
         @blur="$emit('rename-commit')"
-        :input-props="renameInputProps"
       />
       <template v-else>
         <!-- 二十一轮对齐 Eagle：整名（含扩展名）单色；选中=蓝底白字条 -->

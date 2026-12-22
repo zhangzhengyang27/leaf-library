@@ -13,7 +13,6 @@ import type { usePhotoSearch } from './composables/usePhotoSearch'
 import type { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { useAiBatch } from './composables/useAiBatch'
 import type { usePhotoImport } from './composables/usePhotoImport'
-import type { usePhotoSelection } from './composables/usePhotoSelection'
 
 export interface PhotoIndexUnbinds {
   keyboard: (() => void) | null
@@ -168,6 +167,7 @@ export interface FolderCardStateDeps {
   keyboard: ReturnType<typeof usePhotoKeyboard>
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function createFolderCardState(deps: FolderCardStateDeps) {
   const { filters, folderCards, clearSelection, handleSelectPhoto, keyboard } = deps
   const selectedFolderIds = ref<string[]>([])

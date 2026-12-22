@@ -296,6 +296,7 @@ describe('textExpansion 订阅状态机与展开链路', () => {
       shiftKey: boolean
     }) => void
     expect(typeof listener).toBe('function')
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
     const keyEvent = (keycode: number) => ({
       keycode,
       ctrlKey: false,

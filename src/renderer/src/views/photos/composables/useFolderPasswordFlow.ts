@@ -5,6 +5,7 @@
 import { useDialogs } from './useDialogs'
 import { useToast } from '@composables/useToast'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useFolderPasswordFlow() {
   const { requestPrompt } = useDialogs()
   const toast = useToast()

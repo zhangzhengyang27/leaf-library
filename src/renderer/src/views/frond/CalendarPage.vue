@@ -68,7 +68,9 @@ function dateLabel(ms: number): string {
 function eventTimeLabel(ev: CalendarEvent): string {
   if (ev.isAllDay) {
     const last = dateLabel(ev.endMs - 1)
-    return dateLabel(ev.startMs) === last ? `${dateLabel(ev.startMs)} 全天` : `${dateLabel(ev.startMs)}–${last} 全天`
+    return dateLabel(ev.startMs) === last
+      ? `${dateLabel(ev.startMs)} 全天`
+      : `${dateLabel(ev.startMs)}–${last} 全天`
   }
   const sameDay = dateKeyOf(ev.startMs) === dateKeyOf(ev.endMs - 1)
   return sameDay
@@ -260,6 +262,17 @@ function openDetail(ev: CalendarEvent): void {
   detailOpen.value = true
 }
 
+function openDetailFromDay(ev: CalendarEvent): void {
+  dayOpen.value = false
+  openDetail(ev)
+}
+
+function createFromDay(): void {
+  const key = dayKey.value
+  dayOpen.value = false
+  openCreate(key)
+}
+
 function openDay(key: string): void {
   dayKey.value = key
   dayOpen.value = true
@@ -388,10 +401,7 @@ onBeforeUnmount(() => {
                   >
                     {{ cell.day }}
                   </span>
-                  <span
-                    v-if="eventsForDay(cell.dateKey).length > 0"
-                    class="text-2xs text-fg-muted"
-                  >
+                  <span v-if="eventsForDay(cell.dateKey).length > 0" class="text-2xs text-fg-muted">
                     {{ eventsForDay(cell.dateKey).length }}
                   </span>
                 </div>
@@ -409,7 +419,9 @@ onBeforeUnmount(() => {
                     :title="`${eventTimeLabel(ev)} ${ev.title}`"
                     @click.stop="openDetail(ev)"
                   >
-                    <span v-if="!ev.isAllDay" class="mr-1 opacity-75">{{ timeHM(ev.startMs) }}</span>
+                    <span v-if="!ev.isAllDay" class="mr-1 opacity-75">{{
+                      timeHM(ev.startMs)
+                    }}</span>
                     {{ ev.title }}
                   </button>
                   <button
@@ -450,7 +462,11 @@ onBeforeUnmount(() => {
                 >
                   <div class="flex items-start justify-between gap-2">
                     <span class="truncate text-sm font-medium text-fg-primary">{{ ev.title }}</span>
-                    <NTag size="tiny" :bordered="false" :type="ev.provider === 'system' ? 'default' : 'info'">
+                    <NTag
+                      size="tiny"
+                      :bordered="false"
+                      :type="ev.provider === 'system' ? 'default' : 'info'"
+                    >
                       {{ ev.provider === 'system' ? '系统' : '本地' }}
                     </NTag>
                   </div>
@@ -474,15 +490,12 @@ onBeforeUnmount(() => {
 
             <section class="rounded-xl border border-line-subtle bg-surface-1 p-4">
               <h2 class="mb-2 text-sm font-semibold text-fg-primary">自动入会</h2>
-              <NCheckbox
-                :checked="status.autoJoinEnabled"
-                @update:checked="toggleAutoJoin"
-              >
+              <NCheckbox :checked="status.autoJoinEnabled" @update:checked="toggleAutoJoin">
                 会议开始后 1 分钟内自动打开会议链接
               </NCheckbox>
               <p class="mt-2 text-xs leading-relaxed text-fg-muted">
-                每场会议只自动打开一次；开启后后台每 15 秒检查一次「下一个会议」，识别
-                Zoom / Teams / Meet / Webex 等服务商链接。
+                每场会议只自动打开一次；开启后后台每 15 秒检查一次「下一个会议」，识别 Zoom / Teams
+                / Meet / Webex 等服务商链接。
               </p>
             </section>
 
@@ -588,7 +601,11 @@ onBeforeUnmount(() => {
       <div v-if="selected" class="space-y-2.5 text-sm">
         <div class="flex items-start justify-between gap-2">
           <h3 class="text-base font-semibold text-fg-primary">{{ selected.title }}</h3>
-          <NTag size="small" :bordered="false" :type="selected.provider === 'system' ? 'default' : 'info'">
+          <NTag
+            size="small"
+            :bordered="false"
+            :type="selected.provider === 'system' ? 'default' : 'info'"
+          >
             {{ selected.provider === 'system' ? '系统日历' : '本地日历' }}
           </NTag>
         </div>
@@ -620,7 +637,13 @@ onBeforeUnmount(() => {
           </NPopconfirm>
           <div class="flex gap-2">
             <NButton size="small" @click="detailOpen = false">关闭</NButton>
-            <NButton size="small" type="primary" secondary :disabled="!selected?.id" @click="selected && openEdit(selected)">
+            <NButton
+              size="small"
+              type="primary"
+              secondary
+              :disabled="!selected?.id"
+              @click="selected && openEdit(selected)"
+            >
               编辑
             </NButton>
           </div>
@@ -638,7 +661,7 @@ onBeforeUnmount(() => {
           v-for="(ev, idx) in dayEvents"
           :key="ev.id || `day-${idx}`"
           class="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-line-subtle bg-surface-0 px-3 py-2 hover:border-brand-500/50"
-          @click="dayOpen = false; openDetail(ev)"
+          @click="openDetailFromDay(ev)"
         >
           <div class="min-w-0">
             <div class="truncate text-sm font-medium text-fg-primary">{{ ev.title }}</div>
@@ -650,9 +673,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <div class="flex justify-end gap-2">
           <NButton size="small" @click="dayOpen = false">关闭</NButton>
-          <NButton size="small" type="primary" @click="dayOpen = false; openCreate(dayKey)">
-            当天新建
-          </NButton>
+          <NButton size="small" type="primary" @click="createFromDay"> 当天新建 </NButton>
         </div>
       </template>
     </NModal>

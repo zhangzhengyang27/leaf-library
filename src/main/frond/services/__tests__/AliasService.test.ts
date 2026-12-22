@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AliasService } from '../AliasService'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 function createStore(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial))
   return {

@@ -28,11 +28,7 @@ import type {
 import type { PomodoroRuntimeCommand, PomodoroRuntimeSnapshot } from '@shared/frond/pomodoroRuntime'
 import { parseShieldListText, type ShieldConfig } from '@shared/frond/focusShield'
 import PomodoroStatsPanel from './components/PomodoroStatsPanel.vue'
-import {
-  SOUNDSCAPES,
-  useSoundscapes,
-  type SoundscapeId
-} from './composables/useSoundscapes'
+import { SOUNDSCAPES, useSoundscapes, type SoundscapeId } from './composables/useSoundscapes'
 
 type ShieldConfigView = ShieldConfig & {
   supported: boolean
@@ -723,7 +719,8 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <p class="mt-1 text-2xs text-fg-muted">
-              纯 WebAudio 实时合成（雨声 / 海浪 / 森林 / 咖啡馆 / 壁炉），无外部音频资源；离开页面自动停止。
+              纯 WebAudio 实时合成（雨声 / 海浪 / 森林 / 咖啡馆 /
+              壁炉），无外部音频资源；离开页面自动停止。
             </p>
           </div>
         </section>

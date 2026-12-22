@@ -220,9 +220,7 @@ async function addDigestPreset(kind: 'morning' | 'evening' | 'weekly'): Promise<
 const scripts = ref<ScriptCommandSummary[]>([])
 const scriptsLoading = ref(false)
 const scriptRunningId = ref<string | null>(null)
-const scriptResults = reactive<
-  Record<string, { ok: boolean; output?: string; error?: string }>
->({})
+const scriptResults = reactive<Record<string, { ok: boolean; output?: string; error?: string }>>({})
 
 async function loadScripts(): Promise<void> {
   scriptsLoading.value = true
@@ -269,8 +267,8 @@ onMounted(() => {
     <div class="mb-3">
       <h3 class="text-sm font-semibold text-fg-primary">定时任务</h3>
       <p class="mt-0.5 text-xs text-fg-muted">
-        标准 5 字段 cron（分 时 日 月 周，本机时间）。应用没在跑的时候不会补跑；动作支持
-        AI 提问、本地简报、写入剪贴板、打开链接/应用与运行脚本命令。
+        标准 5 字段 cron（分 时 日 月 周，本机时间）。应用没在跑的时候不会补跑；动作支持 AI
+        提问、本地简报、写入剪贴板、打开链接/应用与运行脚本命令。
       </p>
     </div>
 
@@ -279,9 +277,7 @@ onMounted(() => {
       <NButton size="tiny" secondary @click="addDigestPreset('morning')">
         每日 9:00 今日简报
       </NButton>
-      <NButton size="tiny" secondary @click="addDigestPreset('evening')">
-        每日 18:30 复盘
-      </NButton>
+      <NButton size="tiny" secondary @click="addDigestPreset('evening')"> 每日 18:30 复盘 </NButton>
       <NButton size="tiny" secondary @click="addDigestPreset('weekly')">
         每周五 18:00 周报
       </NButton>
@@ -322,9 +318,7 @@ onMounted(() => {
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm font-medium text-fg-primary">{{ t.label }}</span>
           <span class="font-mono text-2xs text-fg-muted">{{ t.cron }}</span>
-          <NTag v-if="!t.cronValid" size="tiny" type="error" :bordered="false">
-            表达式不合法
-          </NTag>
+          <NTag v-if="!t.cronValid" size="tiny" type="error" :bordered="false"> 表达式不合法 </NTag>
           <NTag size="tiny" :type="t.enabled ? 'success' : 'default'" :bordered="false">
             {{ t.enabled ? '已启用' : '已停用' }}
           </NTag>
@@ -391,8 +385,9 @@ onMounted(() => {
       <div>
         <h3 class="text-sm font-semibold text-fg-primary">脚本命令</h3>
         <p class="mt-0.5 text-xs text-fg-muted">
-          把 .sh / .ps1 放进用户数据目录的 scripts 文件夹（平铺），文件名即命令名、首个注释行为描述；
-          启动器根搜索输入文件名即可运行（30 秒超时，输出截断 8KB）。
+          把 .sh / .ps1 放进用户数据目录的 scripts
+          文件夹（平铺），文件名即命令名、首个注释行为描述； 启动器根搜索输入文件名即可运行（30
+          秒超时，输出截断 8KB）。
         </p>
       </div>
       <div class="flex shrink-0 gap-2">
@@ -436,12 +431,16 @@ onMounted(() => {
           class="mt-2 rounded-md border border-line-subtle bg-surface-2 p-2 text-2xs"
         >
           <div :class="scriptResults[s.id]!.ok ? 'text-success' : 'text-danger'">
-            {{ scriptResults[s.id]!.ok ? '执行成功' : `执行失败：${scriptResults[s.id]!.error ?? '未知错误'}` }}
+            {{
+              scriptResults[s.id]!.ok
+                ? '执行成功'
+                : `执行失败：${scriptResults[s.id]!.error ?? '未知错误'}`
+            }}
           </div>
           <pre
             v-if="scriptResults[s.id]!.output"
             class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-fg-secondary"
-          >{{ scriptResults[s.id]!.output }}</pre>
+            >{{ scriptResults[s.id]!.output }}</pre>
         </div>
       </div>
     </div>

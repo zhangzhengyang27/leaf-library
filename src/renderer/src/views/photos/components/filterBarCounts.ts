@@ -1,7 +1,7 @@
 /**
  * FilterBar 计数模型：基于当前视图候选池的各维度实时计数（格式/评分/形状/比例/分辨率/时间/大小/时长/修改日期）。
  */
-import { computed, onBeforeUnmount, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, onBeforeUnmount, ref, type ComputedRef } from 'vue'
 import type { OrientationValue } from '@renderer/stores/libraryTabs'
 import type { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo } from '../../../types/photo'
@@ -41,6 +41,7 @@ export interface FilterBarCountsDeps {
   tab: ComputedRef<ReturnType<typeof useLibraryTabs>['active']>
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function createFilterBarCounts({ pool, tab }: FilterBarCountsDeps) {
   void tab
   // ── 阶段3：各维度选项实时计数（基于当前视图候选池，Eagle 弹层形态） ──

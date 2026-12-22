@@ -18,6 +18,7 @@ export interface LibraryPanelFolderOpsDeps {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useLibraryPanelFolderOps(deps: LibraryPanelFolderOpsDeps) {
   const { data, tabs, router } = deps
   /** 二十四轮：fid 是否为 targetId 的祖先（move 子菜单排除自身后代，防环） */

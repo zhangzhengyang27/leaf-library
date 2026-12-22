@@ -56,7 +56,12 @@ describe('Automation 清洗与历史合并', () => {
     })
     expect(sanitizeAction({ type: 'system', cmdId: '../x' })).toBeNull()
     expect(
-      sanitizeAction({ type: 'aiDigest', template: 'morning', sources: ['focus', 'bad'], output: 'note' })
+      sanitizeAction({
+        type: 'aiDigest',
+        template: 'morning',
+        sources: ['focus', 'bad'],
+        output: 'note'
+      })
     ).toEqual({ type: 'aiDigest', template: 'morning', sources: ['focus'], output: 'note' })
     expect(
       sanitizeAction({ type: 'aiDigest', template: 'morning', sources: [], output: 'note' })
@@ -96,7 +101,12 @@ describe('Automation 清洗与历史合并', () => {
 
     const viewCmd = planPluginTask('demo', { cron: '0 9 * * *', cmd: 'show' }, [], () => false)
     expect(viewCmd.ok).toBe(false)
-    const ok = planPluginTask('demo', { cron: '*/15 * * * *', cmd: 'tick' }, [], (c) => c === 'tick')
+    const ok = planPluginTask(
+      'demo',
+      { cron: '*/15 * * * *', cmd: 'tick' },
+      [],
+      (c) => c === 'tick'
+    )
     expect(ok.ok).toBe(true)
     if (ok.ok) {
       expect(ok.task.owner).toBe('plugin:demo')

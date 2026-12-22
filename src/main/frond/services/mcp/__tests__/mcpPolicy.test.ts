@@ -21,18 +21,14 @@ describe('resolveMcpToolPolicy', () => {
 
   it('never allows destructive tools even when configured as allow', () => {
     expect(
-      resolveMcpToolPolicy(
-        { toolPolicy: { default: 'allow', tools: { rm: 'allow' } } },
-        'rm',
-        { destructiveHint: true }
-      )
+      resolveMcpToolPolicy({ toolPolicy: { default: 'allow', tools: { rm: 'allow' } } }, 'rm', {
+        destructiveHint: true
+      })
     ).toBe('ask')
     expect(
-      resolveMcpToolPolicy(
-        { toolPolicy: { default: 'allow', tools: { rm: 'disable' } } },
-        'rm',
-        { destructiveHint: true }
-      )
+      resolveMcpToolPolicy({ toolPolicy: { default: 'allow', tools: { rm: 'disable' } } }, 'rm', {
+        destructiveHint: true
+      })
     ).toBe('disable')
   })
 

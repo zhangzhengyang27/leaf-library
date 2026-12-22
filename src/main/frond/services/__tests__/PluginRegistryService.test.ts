@@ -37,11 +37,11 @@ const DEMO_MANIFEST = {
     { code: 'sync', title: 'Sync', mode: 'action', arguments: [{ name: 'q', type: 'text' }] }
   ],
   permissions: ['clipboard.read', 'ai.run'],
-  preferences: [{ name: 'indent', label: '缩进', type: 'select', default: '2', options: ['2', '4'] }],
+  preferences: [
+    { name: 'indent', label: '缩进', type: 'select', default: '2', options: ['2', '4'] }
+  ],
   searchable: true,
-  contextActions: [
-    { id: 'sum', title: '总结', contexts: ['text'], prompt: '总结 {{selection}}' }
-  ]
+  contextActions: [{ id: 'sum', title: '总结', contexts: ['text'], prompt: '总结 {{selection}}' }]
 }
 
 function writeDemo(dir: string, manifest: Record<string, unknown> = DEMO_MANIFEST): void {
@@ -105,7 +105,11 @@ describe('PluginRegistryService', () => {
       const svc = new PluginRegistryService(root, memoryPrefs())
       const list = svc.list()
       expect(list.plugins).toHaveLength(1)
-      expect(list.plugins[0]).toMatchObject({ id: 'com.frond.demo', enabled: true, searchable: true })
+      expect(list.plugins[0]).toMatchObject({
+        id: 'com.frond.demo',
+        enabled: true,
+        searchable: true
+      })
       expect(list.plugins[0]!.contextActions).toHaveLength(1)
       expect(list.invalid).toHaveLength(1)
       expect(svc.resolveAsset('com.frond.demo', 'index.html')).toBe(
@@ -125,10 +129,12 @@ describe('PluginRegistryService', () => {
       expect(svc.setPreference('com.frond.demo', 'unknown', 'x').ok).toBe(false)
       expect(svc.getPreference('com.frond.demo', 'indent')).toEqual({ ok: true, value: '4' })
 
-      expect(svc.setSearchItems('com.frond.demo', [{ title: '汇率', action: { label: '复制', type: 'copy', payload: '1' } }])).toBe(true)
-      expect(svc.listSearchItems()).toMatchObject([
-        { pluginId: 'com.frond.demo', title: '汇率' }
-      ])
+      expect(
+        svc.setSearchItems('com.frond.demo', [
+          { title: '汇率', action: { label: '复制', type: 'copy', payload: '1' } }
+        ])
+      ).toBe(true)
+      expect(svc.listSearchItems()).toMatchObject([{ pluginId: 'com.frond.demo', title: '汇率' }])
       expect(svc.listContextActions()).toMatchObject([
         { pluginId: 'com.frond.demo', id: 'sum', output: 'preview' }
       ])

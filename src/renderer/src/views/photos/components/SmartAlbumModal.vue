@@ -172,41 +172,41 @@
 
       <!-- §2.B 智能夹规则补齐：主色 + 大小 + 时长 + URL + 描述 -->
       <SmartAlbumAdvancedFields
-        v-model:colorHue="colorHue"
-        v-model:minFileSizeKb="minFileSizeKb"
-        v-model:maxFileSizeKb="maxFileSizeKb"
-        v-model:minDurationSec="minDurationSec"
-        v-model:maxDurationSec="maxDurationSec"
-        v-model:sourceUrl="sourceUrl"
-        v-model:folderIds="folderIds"
-        v-model:folderExcludeIds="folderExcludeIds"
-        v-model:modFrom="modFrom"
-        v-model:modTo="modTo"
-        v-model:descriptionKeyword="descriptionKeyword"
-        v-model:tagLogic="tagLogic"
-        v-model:tagNamesText="tagNamesText"
-        v-model:ratioW="ratioW"
-        v-model:ratioH="ratioH"
-        v-model:resolutionMinSel="resolutionMinSel"
-        v-model:maxWidth="maxWidth"
-        v-model:maxHeight="maxHeight"
-        v-model:excludeKeyword="excludeKeyword"
-        v-model:semanticQuery="semanticQuery"
-        v-model:impFrom="impFrom"
-        v-model:impTo="impTo"
-        v-model:takenFrom="takenFrom"
-        v-model:takenTo="takenTo"
-        v-model:closeHex="closeHex"
-        v-model:closeAccuracy="closeAccuracy"
-        v-model:extExcludeText="extExcludeText"
-        v-model:untaggedOnly="untaggedOnly"
-        v-model:thumbFailedOnly="thumbFailedOnly"
-        v-model:annotationFilterSel="annotationFilterSel"
-        v-model:nameBeginsWith="nameBeginsWith"
-        v-model:nameEndsWith="nameEndsWith"
-        v-model:nameRegex="nameRegex"
-        v-model:descriptionContentSel="descriptionContentSel"
-        v-model:importedWithinDays="importedWithinDays"
+        v-model:color-hue="colorHue"
+        v-model:min-file-size-kb="minFileSizeKb"
+        v-model:max-file-size-kb="maxFileSizeKb"
+        v-model:min-duration-sec="minDurationSec"
+        v-model:max-duration-sec="maxDurationSec"
+        v-model:source-url="sourceUrl"
+        v-model:folder-ids="folderIds"
+        v-model:folder-exclude-ids="folderExcludeIds"
+        v-model:mod-from="modFrom"
+        v-model:mod-to="modTo"
+        v-model:description-keyword="descriptionKeyword"
+        v-model:tag-logic="tagLogic"
+        v-model:tag-names-text="tagNamesText"
+        v-model:ratio-w="ratioW"
+        v-model:ratio-h="ratioH"
+        v-model:resolution-min-sel="resolutionMinSel"
+        v-model:max-width="maxWidth"
+        v-model:max-height="maxHeight"
+        v-model:exclude-keyword="excludeKeyword"
+        v-model:semantic-query="semanticQuery"
+        v-model:imp-from="impFrom"
+        v-model:imp-to="impTo"
+        v-model:taken-from="takenFrom"
+        v-model:taken-to="takenTo"
+        v-model:close-hex="closeHex"
+        v-model:close-accuracy="closeAccuracy"
+        v-model:ext-exclude-text="extExcludeText"
+        v-model:untagged-only="untaggedOnly"
+        v-model:thumb-failed-only="thumbFailedOnly"
+        v-model:annotation-filter-sel="annotationFilterSel"
+        v-model:name-begins-with="nameBeginsWith"
+        v-model:name-ends-with="nameEndsWith"
+        v-model:name-regex="nameRegex"
+        v-model:description-content-sel="descriptionContentSel"
+        v-model:imported-within-days="importedWithinDays"
         :folders="folders"
         :semantic-ready="semanticReady"
         :top-level-regex-error="topLevelRegexError"
@@ -251,7 +251,6 @@
 <script setup lang="ts">
 import { NButton, NModal, NInput, NCheckbox, NInputNumber, NSelect } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
-import ColorPalette from './ColorPalette.vue'
 import SmartAlbumAdvancedFields from './SmartAlbumAdvancedFields.vue'
 import SmartAlbumGroupEditor from './SmartAlbumGroupEditor.vue'
 import type { SmartAlbum, SmartAlbumRules, TagSummary } from '../../../types/photo'
@@ -273,29 +272,15 @@ const emit = defineEmits<{
 const {
   ALL_FORMATS,
   ALL_KINDS,
-  GROUP_RULE_DEFS,
   KIND_LABELS,
-  MAX_GROUPS,
-  MAX_GROUP_ROWS,
-  RATING_OPTIONS,
-  SHAPE_OPTIONS,
-  TAG_LOGICS,
-  addGroup,
-  addRow,
-  allSmartAlbums,
   annotationFilterSel,
-  checkRegexPattern,
   closeAccuracy,
   closeHex,
   colorHue,
   countError,
-  currentRules,
-  debounceTimer,
   descriptionContentSel,
-  descriptionExact,
   descriptionKeyword,
   excludeKeyword,
-  extExclude,
   extExcludeText,
   favorite,
   folderExcludeIds,
@@ -326,38 +311,26 @@ const {
   nameBeginsWith,
   nameEndsWith,
   nameRegex,
-  onRowKeyChange,
   parentAlbumId,
   parentCandidates,
-  passthrough,
-  ratingOptionLabel,
   ratingsExclude,
   ratingsInclude,
   ratioH,
   ratioW,
-  removeGroup,
-  resolutionMin,
   resolutionMinSel,
   rowRegexError,
-  rulesQuerySeq,
   selectedKinds,
   selectedTagIds,
-  semantic,
   semanticQuery,
   semanticReady,
   shapesExclude,
   shapesInclude,
   sourceUrl,
-  sourceUrlExact,
-  splitList,
-  tagExcludeNames,
   tagLogic,
-  tagNames,
   tagNamesText,
   takenFrom,
   takenTo,
   thumbFailedOnly,
-  toast,
   toggleFormat,
   toggleKind,
   toggleRating,
@@ -365,8 +338,6 @@ const {
   toggleTag,
   topLevelRegexError,
   unownedLabels,
-  untaggedOnly,
-  useSemanticSearch,
-  validateSmartAlbumRules
+  untaggedOnly
 } = useSmartAlbumModal(props, emit)
 </script>

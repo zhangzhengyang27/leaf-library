@@ -65,7 +65,9 @@ function parseToolPolicy(d: DraftServer): Record<string, unknown> | null {
     }
     return parsed as Record<string, unknown>
   } catch (error) {
-    throw new Error(`服务器「${d.label || d.id || '未命名'}」工具策略错误：${(error as Error).message}`)
+    throw new Error(
+      `服务器「${d.label || d.id || '未命名'}」工具策略错误：${(error as Error).message}`
+    )
   }
 }
 
@@ -221,8 +223,7 @@ onMounted(() => {
         <div>
           <h3 class="text-sm font-semibold text-fg-primary">外部 MCP 客户端（连接工具服务器）</h3>
           <p class="mt-0.5 text-xs text-fg-muted">
-            连接自有的 MCP 服务器（stdio 本地进程或 HTTP 端点），服务器工具可在胶囊启动器输入
-            &gt;
+            连接自有的 MCP 服务器（stdio 本地进程或 HTTP 端点），服务器工具可在胶囊启动器输入 &gt;
             搜索并执行。首次连接或配置变更后会弹出系统确认，确认后才启动进程；单次工具调用默认需人工确认（可在每个服务器的工具策略
             JSON 按工具设置 allow/ask/disable，破坏性工具不可绕过审批）。
           </p>

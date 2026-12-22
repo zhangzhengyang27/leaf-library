@@ -13,6 +13,7 @@ export interface PhotoPreviewNavEmit {
   (e: 'add-tag', photoId: string, tag: string): void
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewNav(
   props: { photo: Photo | null; photos: Photo[] },
   emit: PhotoPreviewNavEmit

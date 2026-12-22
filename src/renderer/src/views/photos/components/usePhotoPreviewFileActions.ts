@@ -28,6 +28,7 @@ export interface PhotoPreviewFileActionsDeps {
   openWithSystemApp: () => void
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewFileActions(deps: PhotoPreviewFileActionsDeps) {
   const {
     props,
@@ -52,9 +53,7 @@ export function usePhotoPreviewFileActions(deps: PhotoPreviewFileActionsDeps) {
     }
     items.push(
       { key: 'rename', label: '重命名…' },
-      ...(isThumbableAsset(props.photo)
-        ? [{ key: 'xmp-read', label: '从 XMP 回读元数据' }]
-        : []),
+      ...(isThumbableAsset(props.photo) ? [{ key: 'xmp-read', label: '从 XMP 回读元数据' }] : []),
       { key: 'reveal', label: '在文件夹中显示' },
       { key: 'open', label: '用默认应用打开' },
       { key: 'copy-path', label: '复制文件路径' },

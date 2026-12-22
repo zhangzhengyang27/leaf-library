@@ -8,6 +8,7 @@ import type { Photo } from '../../../types/photo'
 import { useVideoSubtitles } from '../composables/useVideoSubtitles'
 import { FALLBACK_FPS, stepTime } from '../utils/videoFrame'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewVideo(props: { photo: Photo | null; autoplayAudio?: boolean }) {
   const isVideo = computed(() => (props.photo ? isVideoAsset(props.photo) : false))
   /** Chromium 实测能内联播放的视频容器；false 时退化为封面 + 系统播放器 */

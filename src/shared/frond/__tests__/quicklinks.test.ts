@@ -34,7 +34,10 @@ describe('parseQuickLinks', () => {
 describe('addQuickLink', () => {
   it('校验空名称、非法模板、同名与重复模板', () => {
     const existing = [{ name: '淘宝', template: 'https://s.taobao.com/search?q={q}' }]
-    expect(addQuickLink(existing, '  ', 'https://a.com')).toEqual({ ok: false, reason: 'empty-name' })
+    expect(addQuickLink(existing, '  ', 'https://a.com')).toEqual({
+      ok: false,
+      reason: 'empty-name'
+    })
     expect(addQuickLink(existing, 'X', 'ftp://a.com')).toEqual({
       ok: false,
       reason: 'invalid-template'
@@ -54,10 +57,7 @@ describe('addQuickLink', () => {
     const res = addQuickLink(existing, ' 京东 ', ' https://search.jd.com/Search?keyword={q} ')
     expect(res).toEqual({
       ok: true,
-      next: [
-        existing[0],
-        { name: '京东', template: 'https://search.jd.com/Search?keyword={q}' }
-      ]
+      next: [existing[0], { name: '京东', template: 'https://search.jd.com/Search?keyword={q}' }]
     })
     expect(existing).toHaveLength(1)
   })

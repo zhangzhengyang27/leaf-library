@@ -1,7 +1,14 @@
 /**
  * photos:* IPC 分片 A：书签/锁、文本读取、导入（路径/剪贴板/位图）、固定入口与导出。
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, promises as fsPromises } from 'fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  promises as fsPromises
+} from 'fs'
 import { clipboard, shell } from 'electron'
 import { extractPathsFromText } from '../utils/clipboardPaths'
 import { activeSubdir } from '../modules/libraryRegistry'
@@ -22,7 +29,11 @@ import {
   lockVerify
 } from '../services/PhotosLockService'
 import { isBundlePath, isOpenPathAllowed } from '../utils/pathPolicy'
-import { importDirectoryTree, MAX_FAILURE_LIST, type ScanFailure } from '../services/ImportFolderTree'
+import {
+  importDirectoryTree,
+  MAX_FAILURE_LIST,
+  type ScanFailure
+} from '../services/ImportFolderTree'
 import type { ImportReport } from '@shared/importTypes'
 import {
   buildImportReport,
@@ -397,6 +408,6 @@ export function createPhotoIpcCore(deps: PhotoIpcCoreDeps): PhotoHandlerMap {
      * - delivery：原图 + manifest.csv/json（交付清单）
      * layout=flat|folder 控制平铺或按素材文件夹分目录；nameMode 控制命名。
      */
-    ...createPhotoExportIpc({ getMainWindow, photoStore }),
+    ...createPhotoExportIpc({ getMainWindow, photoStore })
   }
 }

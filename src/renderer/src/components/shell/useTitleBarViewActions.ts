@@ -4,6 +4,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed } from 'vue'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useTitleBarViewActions(deps: {
   tabs: {
     active: { thumbSize: 'sm' | 'md' | 'lg' | 'xl' }

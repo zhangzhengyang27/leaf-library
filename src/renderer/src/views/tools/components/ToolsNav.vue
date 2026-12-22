@@ -71,9 +71,9 @@ const favoriteSet = computed(() => new Set(props.favoriteIds))
           全部
         </NButton>
         <NButton
-          quaternary
           v-for="cat in TOOL_CATEGORIES"
           :key="cat.id"
+          quaternary
           class="rounded-md px-2 py-1 text-2xs transition-colors focus-visible:shadow-ring-focus focus-visible:outline-none"
           :class="
             category === cat.id

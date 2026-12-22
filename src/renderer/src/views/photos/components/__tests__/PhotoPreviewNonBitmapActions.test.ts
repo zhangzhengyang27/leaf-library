@@ -25,7 +25,10 @@ const photo = (fileName: string, kind: Photo['kind'] = 'image'): Photo =>
     fileSize: 1024
   }) as unknown as Photo
 
-const mountPreview = (current: Photo, others: Photo[] = [photo('other.png')]): ReturnType<typeof mount> =>
+const mountPreview = (
+  current: Photo,
+  others: Photo[] = [photo('other.png')]
+): ReturnType<typeof mount> =>
   mount(PhotoPreview, {
     props: { photo: current, photos: [current, ...others] },
     global: { plugins: [createPinia()], stubs: { PluginSandbox: true } }

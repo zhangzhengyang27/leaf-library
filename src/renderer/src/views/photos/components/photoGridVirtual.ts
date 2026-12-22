@@ -35,6 +35,7 @@ export interface PhotoGridVirtualDeps {
   cachedJustifiedRows: (photos: Photo[]) => JustifiedRow[]
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function createPhotoGridVirtual(deps: PhotoGridVirtualDeps) {
   const {
     props,
@@ -51,7 +52,6 @@ export function createPhotoGridVirtual(deps: PhotoGridVirtualDeps) {
   const RENDER_STEP = 300
   const visibleCount = ref(RENDER_STEP)
   const sentinel = ref<HTMLElement | null>(null)
-  const io: IntersectionObserver | null = null
 
   const totalCount = computed(() => props.sections.reduce((n, s) => n + s.photos.length, 0))
   const cappedSections = computed<PhotoSection[]>(() => {

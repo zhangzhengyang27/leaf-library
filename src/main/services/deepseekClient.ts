@@ -2,18 +2,9 @@
  * DeepSeek / OpenAI 兼容 chat.completions 传输层：超时、错误面、usage 提取与用量记账。
  * 文本链与视觉链唯一的差别是端点、模型名和 content 形状，公共部分集中在这里。
  */
-import {
-  getAiLocalOnly,
-  getAiUsageSummary,
-  recordAiUsage
-} from './AiUsageService'
+import { getAiLocalOnly, getAiUsageSummary, recordAiUsage } from './AiUsageService'
 import { getAiProviderDescriptor, type AiTextProviderId } from './AiProviderRegistry'
-import {
-  ENDPOINT,
-  getTextProviderConfig,
-  localChatEndpoint,
-  readStoredKey
-} from './deepseekConfig'
+import { ENDPOINT, getTextProviderConfig, localChatEndpoint, readStoredKey } from './deepseekConfig'
 
 export const MODEL = 'deepseek-chat'
 export const REQUEST_TIMEOUT_MS = 30_000
@@ -24,8 +15,7 @@ export interface ChatUsage {
 }
 
 export type ChatResult =
-  | { ok: true; text: string; usage: ChatUsage | null }
-  | { ok: false; error: string }
+  { ok: true; text: string; usage: ChatUsage | null } | { ok: false; error: string }
 
 /**
  * OpenAI 兼容 chat.completions 的公共请求路径：文本链与视觉链唯一的差别是
@@ -117,7 +107,9 @@ export async function postChat(
   }
 }
 
-export async function chat(messages: Array<{ role: string; content: string }>): Promise<ChatResult> {
+export async function chat(
+  messages: Array<{ role: string; content: string }>
+): Promise<ChatResult> {
   const cfg = getTextProviderConfig()
   const d = getAiProviderDescriptor(cfg.provider)
   let first: ChatResult

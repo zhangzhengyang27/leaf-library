@@ -4,6 +4,7 @@
 import { ref, watch } from 'vue'
 import { useToast } from '@composables/useToast'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useTitleBarAiControls(deps: { aiBatch: { progress: { value: unknown } } }) {
   const { aiBatch } = deps
   /** E-08：标题栏进度 chip 的暂停/继续/取消；批量结束后自动复位 */

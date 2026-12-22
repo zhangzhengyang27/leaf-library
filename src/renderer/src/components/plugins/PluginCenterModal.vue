@@ -75,10 +75,7 @@ import {
   slugOf
 } from './pluginCenterModel'
 import type { CategorySlug, LauncherPluginFilter, RowItem, RegistryRow } from './pluginCenterModel'
-import type {
-  FrondPluginMarketItem,
-  InstalledFrondPlugin
-} from '@shared/frond/wire/plugins'
+import type { FrondPluginMarketItem, InstalledFrondPlugin } from '@shared/frond/wire/plugins'
 
 const registryRaw = ref<RegistryRow[]>([])
 
@@ -313,11 +310,6 @@ function switchCenterTab(tab: 'leaf' | 'launcher'): void {
   void nextTick(() => searchRef.value?.focus())
 }
 
-function refreshCurrent(): void {
-  if (centerTab.value === 'launcher') void loadLauncherPlugins(true)
-  else void refresh()
-}
-
 function openLauncherDetail(p: InstalledFrondPlugin): void {
   selectedId.value = p.id
   currentTab.value = 'overview'
@@ -411,9 +403,14 @@ async function checkLauncherUpdates(): Promise<void> {
     for (const item of res.items) map[item.id] = item
     launcherUpdates.value = map
     if (res.error) {
-      toast.warning(res.items.length > 0 ? `发现 ${res.items.length} 个更新（远程索引获取失败）` : '检查更新失败', {
-        description: res.error
-      })
+      toast.warning(
+        res.items.length > 0
+          ? `发现 ${res.items.length} 个更新（远程索引获取失败）`
+          : '检查更新失败',
+        {
+          description: res.error
+        }
+      )
     } else if (res.items.length === 0) {
       toast.success('启动器插件均为最新版本')
     } else {

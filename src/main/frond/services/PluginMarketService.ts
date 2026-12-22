@@ -23,11 +23,7 @@ import {
 } from '../../services/pluginDownloadPolicy'
 import { NotificationService, NotificationType } from '../../services/NotificationService'
 import { log } from './LogService'
-import {
-  isPluginPermission,
-  compareSemver,
-  parseSemver
-} from '@shared/frond/pluginProtocol'
+import { isPluginPermission, compareSemver, parseSemver } from '@shared/frond/pluginProtocol'
 import type {
   FrondPluginInstallResult,
   FrondPluginMarketItem,
@@ -248,14 +244,19 @@ export class PluginMarketService {
       this.writeCache({ fetchedAt: Date.now(), url, entries })
       return { ok: true, count: entries.length }
     } catch (e) {
-      const msg = (e as Error).name === 'AbortError' ? '索引请求超时' : `索引请求失败：${(e as Error).message}`
+      const msg =
+        (e as Error).name === 'AbortError'
+          ? '索引请求超时'
+          : `索引请求失败：${(e as Error).message}`
       return { ok: false, error: msg }
     } finally {
       clearTimeout(timer)
     }
   }
 
-  private mapItems(entries: Array<{ entry: RemoteEntry; source: 'bundled' | 'remote' }>): FrondPluginMarketItem[] {
+  private mapItems(
+    entries: Array<{ entry: RemoteEntry; source: 'bundled' | 'remote' }>
+  ): FrondPluginMarketItem[] {
     const list = pluginRegistryService.list()
     const installed = new Map(list.plugins.map((p) => [p.id, p]))
     return entries.map(({ entry, source }) => {
@@ -301,7 +302,9 @@ export class PluginMarketService {
     }
   }
 
-  private async fetchRemotePackage(entry: RemoteEntry): Promise<{ ok: true; zipPath: string } | { ok: false; error: string }> {
+  private async fetchRemotePackage(
+    entry: RemoteEntry
+  ): Promise<{ ok: true; zipPath: string } | { ok: false; error: string }> {
     const checked = await assertPublicPluginUrl(entry.download)
     if (!checked.ok) return { ok: false, error: checked.error }
     const controller = new AbortController()
@@ -373,7 +376,8 @@ export class PluginMarketService {
     const tempDir = join(tmpdir(), `leaf-plugin-pkg-${id}-${Date.now()}`)
     try {
       const extracted = await extractPluginPackage(fetched.zipPath, tempDir)
-      if (!extracted.ok || !extracted.dir) return { ok: false, error: extracted.error ?? '解包失败' }
+      if (!extracted.ok || !extracted.dir)
+        return { ok: false, error: extracted.error ?? '解包失败' }
       const res = pluginRegistryService.importFromDir(extracted.dir, 'market')
       if (res.ok) this.onUpdated?.()
       return res
@@ -397,7 +401,12 @@ export class PluginMarketService {
 
   /** 跑一轮自动更新（内置由启动同步负责，这里只处理远程来源） */
   async runUpdateCheck(): Promise<PluginUpdateOutcome> {
-    const outcome: PluginUpdateOutcome = { updated: [], blocked: [], failed: [], checkedAt: Date.now() }
+    const outcome: PluginUpdateOutcome = {
+      updated: [],
+      blocked: [],
+      failed: [],
+      checkedAt: Date.now()
+    }
     if (!this.getRemoteIndexUrl()) return outcome
     const refreshed = await this.refreshRemoteIndex()
     if (!refreshed.ok) return outcome

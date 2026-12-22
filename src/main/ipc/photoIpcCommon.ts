@@ -6,7 +6,12 @@ import { registerPrefixedHandlers } from './utils'
 import { photoFolderRepository } from '../db/repos'
 import type { ImportDeps, ScanFailure } from '../services/ImportFolderTree'
 import type { ImportFailure, ImportReport } from '@shared/importTypes'
-import type { PhotoDataStore, ImportAddOptions, ImportDuplicatePolicy, ImportMeta } from '../stores/PhotoDataStore'
+import type {
+  PhotoDataStore,
+  ImportAddOptions,
+  ImportDuplicatePolicy,
+  ImportMeta
+} from '../stores/PhotoDataStore'
 import type { Photo } from '../db/repos/PhotoRepository'
 import type { AssetProcessingService } from '../services/AssetProcessingService'
 

@@ -71,9 +71,9 @@ const navQueryModel = computed({
           最近使用
         </p>
         <NButton
-          quaternary
           v-for="n in recentNav"
           :key="`recent-${n.id}`"
+          quaternary
           class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
           :class="
             activeTab === n.id
@@ -100,9 +100,9 @@ const navQueryModel = computed({
           {{ g.label }}
         </p>
         <NButton
-          quaternary
           v-for="n in g.items"
           :key="n.id"
+          quaternary
           class="flex w-full items-center gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast"
           :class="
             activeTab === n.id
@@ -128,9 +128,9 @@ const navQueryModel = computed({
           设置项 · {{ itemResults.length }}
         </p>
         <NButton
-          quaternary
           v-for="item in itemResults"
           :key="`item-${item.id}`"
+          quaternary
           class="flex w-full items-start gap-2 rounded-md px-2 py-[5px] text-left text-xs transition-colors duration-fast text-fg-secondary hover:bg-surface-hover hover:text-fg-primary"
           :title="`${item.tabLabel} › ${item.title}`"
           @click="emit('gotoItem', item)"

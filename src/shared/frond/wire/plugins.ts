@@ -104,13 +104,7 @@ export type FrondPluginSearchItemsResult = PluginSearchItemStored[]
 export interface FrondPluginAuditEntry {
   at: number
   action:
-    | 'install'
-    | 'update'
-    | 'uninstall'
-    | 'enable'
-    | 'disable'
-    | 'dev-register'
-    | 'dev-unregister'
+    'install' | 'update' | 'uninstall' | 'enable' | 'disable' | 'dev-register' | 'dev-unregister'
   pluginId: string
   origin?: FrondPluginOrigin
   version?: string

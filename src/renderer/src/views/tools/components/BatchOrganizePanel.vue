@@ -127,8 +127,8 @@ async function addTags(): Promise<void> {
               placeholder="输入标签，多个用逗号或空格分隔"
               class="h-8 min-w-[220px] flex-1 rounded-md border border-line-default bg-surface-1 px-2.5 text-xs text-fg-primary"
               :disabled="selectedCount === 0 || tagging"
-              @keydown.enter.prevent="addTags"
               :input-props="{ 'aria-label': '批量添加标签' }"
+              @keydown.enter.prevent="addTags"
             />
             <NButton
               size="small"

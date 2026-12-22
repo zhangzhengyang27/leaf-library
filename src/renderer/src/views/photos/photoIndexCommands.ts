@@ -25,6 +25,7 @@ export interface PhotoIndexCommandsDeps {
   tabs: ReturnType<typeof useLibraryTabs>
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function createPhotoIndexCommands(deps: PhotoIndexCommandsDeps) {
   const {
     selectedIds,
@@ -35,8 +36,7 @@ export function createPhotoIndexCommands(deps: PhotoIndexCommandsDeps) {
     aiBatch,
     folderModalOpen,
     search,
-    filters,
-    tabs
+    filters
   } = deps
 
   /** G-01：命令面板的选中素材动作；选中集是页面级状态，只能在 index 里接 */

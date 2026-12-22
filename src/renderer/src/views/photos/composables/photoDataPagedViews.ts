@@ -17,6 +17,7 @@ export interface PhotoPagedDeps {
   hasClientOnlyFilter?: () => boolean
 }
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function createPhotoPagedViews(deps: PhotoPagedDeps) {
   const {
     recycleBinPhotos,

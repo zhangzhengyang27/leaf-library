@@ -99,7 +99,6 @@ import type {
   ProcessInfo,
   ProcessKillResult,
   TrashItem,
-  WindowInfo,
   WindowListResult
 } from '@shared/frond/systemTools'
 import type { AppEntry } from '@shared/frond/applications'

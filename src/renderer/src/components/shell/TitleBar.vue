@@ -10,7 +10,7 @@ import { vSliderAria } from '@composables/naiveA11y'
  * 右段  −滑块+ / ⚡插件 / ⋯更多 / ▦布局弹层 / ▽筛选▾（维度池） / 🔍搜索
  * Eagle 工具栏无 主题/设置/关于 按钮——移入「更多」菜单（原生菜单栏亦有 ⌘, 设置）。
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTitleBarSearch } from './useTitleBarSearch'
 import { useTitleBarViewActions } from './useTitleBarViewActions'
@@ -27,7 +27,7 @@ import { useContextMenu } from '@composables/useContextMenu'
 import { useRunInLibrary } from '@composables/useRunInLibrary'
 import { useLibraryUI } from '../../composables/useLibraryUI'
 import { useLibrarySwitcher } from '@views/photos/components/useLibrarySwitcher'
-import { useLibraryTabs, type LibraryLayout } from '@renderer/stores/libraryTabs'
+import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import {
   ensurePinned,
   loadPinnedDimensions,
@@ -189,14 +189,6 @@ const breadcrumb = computed<Crumb[]>(() => {
 })
 
 // ── 布局弹层（LayoutPopover 承担布局/排列/显示开关）──
-
-const LAYOUT_LABEL: Record<LibraryLayout, string> = {
-  grid: '网格布局',
-  waterfall: '瀑布流布局',
-  list: '列表布局',
-  auto: '自适应布局',
-  freeform: '自由网格'
-}
 
 /** 二十一轮：工具栏布局按钮为 Eagle 同款固定图标（不随当前布局切换） */
 const LAYOUT_TOOLBAR_ICON = 'ic-toolbar-layout'
@@ -635,9 +627,9 @@ const iconBtn =
           placeholder="搜索"
           class="h-8 w-full rounded-lg border border-line-default bg-surface-1 pr-7 text-[13px] text-fg-primary"
           :class="semanticEnabled ? 'pl-[64px]' : 'pl-[46px]'"
+          :input-props="{ id: 'library-search' }"
           @input="handleSearchInput"
           @keydown.enter="commitSearchHistory"
-          :input-props="{ id: 'library-search' }"
         />
         <!-- ⊗ 清除（有输入时替换相机按钮，Eagle 同形态） -->
         <NButton

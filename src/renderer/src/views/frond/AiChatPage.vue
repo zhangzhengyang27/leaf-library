@@ -694,11 +694,13 @@ onBeforeUnmount(() => {
                     AI
                   </div>
                   <div class="min-w-0 flex-1">
+                    <!-- eslint-disable vue/no-v-html -- renderAssistantHtml 内部经 DOMPurify 白名单清洗 -->
                     <div
                       v-if="m.content"
                       class="ai-md break-words text-[13px] leading-relaxed text-fg-primary"
                       v-html="renderAssistantHtml(m.content)"
                     />
+                    <!-- eslint-enable vue/no-v-html -->
                     <div v-if="m.streaming && !m.content" class="ai-typing text-xs text-fg-muted">
                       正在思考…
                     </div>
@@ -805,10 +807,12 @@ onBeforeUnmount(() => {
                   {{ agentError }}
                 </div>
                 <div v-if="agentAnswer" class="mt-3 border-t border-line-subtle pt-3">
+                  <!-- eslint-disable vue/no-v-html -- renderAssistantHtml 内部经 DOMPurify 白名单清洗 -->
                   <div
                     class="ai-md break-words text-[13px] leading-relaxed text-fg-primary"
                     v-html="renderAssistantHtml(agentAnswer)"
                   />
+                  <!-- eslint-enable vue/no-v-html -->
                 </div>
               </div>
 

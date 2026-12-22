@@ -36,12 +36,6 @@ const emit = defineEmits<{
 
 const {
   ANALYSIS_STATE_LABELS,
-  COLLAPSE_KEY,
-  EDIT_MENU,
-  INSPECTOR_SECTIONS,
-  KIND_LABELS,
-  SECTION_ORDER_KEY,
-  actions,
   addAnnotation,
   addSingleTag,
   advancedRows,
@@ -50,54 +44,41 @@ const {
   analysisStateClass,
   annotationDraft,
   annotationError,
-  annotationListEl,
   annotationStamp,
   annotations,
   applyBatchDescription,
   applyBatchRating,
   applyBatchTag,
-  applyImageEdit,
   batchDesc,
   batchRating,
-  buildAdvancedRows,
-  buildExifRows,
   canEditImage,
   canSetWallpaper,
   cityLabel,
-  clearAnnotationFocus,
   commitName,
-  committedName,
   copyDeepLink,
   copyDocText,
   copyFiles,
   copyOcrText,
-  data,
   deepLink,
   descDraft,
   draggedSection,
-  editMenu,
   editing,
   exifRows,
   exportAnnotations,
   exportSingle,
   extLabel,
-  extWithDotOf,
   fmtDate,
   fmtDuration,
   fmtSize,
-  focusedAnnotationId,
   folderChain,
   hasExif,
   hasGps,
-  hasGpsOf,
   ignoreAnalysis,
   inspectorCollapsed,
   inspectorPlugins,
   isBatch,
   kindBadge,
   mediaUrl,
-  loadInspectorCollapsed,
-  loadSectionOrder,
   miniMapEl,
   nameDraft,
   newBatchTag,
@@ -107,13 +88,11 @@ const {
   onSectionDrop,
   openHelp,
   openInMapView,
-  palette,
   paletteColors,
   photos,
   pickImageEdit,
   pickWallpaper,
   pluginPayload,
-  pureNameOf,
   relinkFromInspector,
   removeAnnotation,
   removeFromFolder,
@@ -125,27 +104,18 @@ const {
   revealSourcePath,
   saveDescription,
   saveSourceUrl,
-  sectionOrder,
   sectionOrderChanged,
   sectionOrderStyle,
-  setAnnotationFocus,
   setAnnotationListEl,
-  setRating,
   single,
-  tabs,
   tagInputEl,
   tagInputOpen,
-  theme,
-  toast,
   toggleInspectorSection,
   togglePinned,
   toggleRating,
-  urlDraft,
-  wallpaper
+  urlDraft
 } = usePhotoInspector(props, emit)
 </script>
-
-<style scoped src="./photo-inspector.css"></style>
 
 <template>
   <aside
@@ -221,9 +191,9 @@ const {
         <NInput
           v-model:value="nameDraft"
           class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-sm font-medium text-fg-primary dark:bg-surface-0"
+          :input-props="{ 'aria-label': '名称' }"
           @keyup.enter="commitName"
           @blur="commitName"
-          :input-props="{ 'aria-label': '名称' }"
         />
 
         <!-- 注释（Eagle：单行 32px 输入框） -->
@@ -241,12 +211,13 @@ const {
           v-model:value="urlDraft"
           placeholder="http://"
           class="mt-2 h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary dark:bg-surface-0"
+          :input-props="{ spellcheck: 'false' }"
           @keyup.enter="saveSourceUrl"
           @blur="saveSourceUrl"
-          :input-props="{ spellcheck: 'false' }"
         />
 
         <PhotoInspectorAnnotations
+          v-model:annotation-draft="annotationDraft"
           :annotations="annotations"
           :annotation-error="annotationError"
           :annotation-stamp="annotationStamp"
@@ -254,7 +225,6 @@ const {
           :remove-annotation="removeAnnotation"
           :export-annotations="exportAnnotations"
           :set-list-el="setAnnotationListEl"
-          v-model:annotation-draft="annotationDraft"
         />
 
         <!-- leaf:// 深链：贴进笔记/终端，点了就回到这条素材 -->
@@ -705,13 +675,13 @@ const {
 
       <PhotoInspectorBatchEditor
         v-else-if="isBatch"
+        v-model:batch-rating="batchRating"
+        v-model:new-batch-tag="newBatchTag"
+        v-model:batch-desc="batchDesc"
         :photos-count="photos.length"
         :apply-batch-rating="applyBatchRating"
         :apply-batch-tag="applyBatchTag"
         :apply-batch-description="applyBatchDescription"
-        v-model:batch-rating="batchRating"
-        v-model:new-batch-tag="newBatchTag"
-        v-model:batch-desc="batchDesc"
       />
 
       <p v-else class="text-2xs text-fg-muted">未选中素材。</p>
@@ -733,3 +703,5 @@ const {
     />
   </aside>
 </template>
+
+<style scoped src="./photo-inspector.css"></style>

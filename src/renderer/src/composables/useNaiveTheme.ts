@@ -77,11 +77,9 @@ export function useNaiveTheme(): {
 
   const theme = computed<GlobalTheme | null>(() => (isDark.value ? darkTheme : null))
   const themeOverrides = computed(() => buildOverrides(isDark.value))
-  const locale = computed(() =>
-    (NAIVE_LOCALES[currentLocale()] ?? NAIVE_LOCALES['zh-CN']).locale
-  )
-  const dateLocale = computed(() =>
-    (NAIVE_LOCALES[currentLocale()] ?? NAIVE_LOCALES['zh-CN']).dateLocale
+  const locale = computed(() => (NAIVE_LOCALES[currentLocale()] ?? NAIVE_LOCALES['zh-CN']).locale)
+  const dateLocale = computed(
+    () => (NAIVE_LOCALES[currentLocale()] ?? NAIVE_LOCALES['zh-CN']).dateLocale
   )
 
   return { isDark, theme, themeOverrides, locale, dateLocale }

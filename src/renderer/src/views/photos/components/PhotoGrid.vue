@@ -472,7 +472,7 @@
 
 <script setup lang="ts">
 import { NButton } from 'naive-ui'
-import { computed, onBeforeUnmount, onMounted, nextTick, onUnmounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, nextTick, onUnmounted, ref, watch } from 'vue'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'
 import {

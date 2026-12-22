@@ -1,12 +1,6 @@
 import { csvCell } from '@shared/csv'
 import type { SmartAlbumRules } from '../db/smartAlbumRules'
-import {
-  folderPathOf,
-  isDryRun,
-  smartAlbumRules,
-  stringIds,
-  type ToolDef
-} from './mcpTypes'
+import { folderPathOf, isDryRun, smartAlbumRules, stringIds, type ToolDef } from './mcpTypes'
 
 /** E-16/E-17：文件夹、智能夹、标注、软删除、撤销与 CSV 导出 */
 export const MCP_TOOLS_ORGANIZE: ToolDef[] = [

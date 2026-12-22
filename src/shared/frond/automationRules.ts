@@ -45,7 +45,8 @@ export function sanitizeAction(raw: unknown): AutomationAction | null {
           ]
         : []
       if (sources.length === 0) return null
-      const output = a.output === 'note' ? 'note' : a.output === 'notification' ? 'notification' : null
+      const output =
+        a.output === 'note' ? 'note' : a.output === 'notification' ? 'notification' : null
       if (!output) return null
       const prompt = str(a.prompt, 2000)
       return {
@@ -183,7 +184,8 @@ export function mergeRunHistory(
   const byId = new Map(previous.map((t) => [t.id, t]))
   return next.map((t) => {
     const old = byId.get(t.id)
-    if (!old || old.cron !== t.cron || JSON.stringify(old.action) !== JSON.stringify(t.action)) return t
+    if (!old || old.cron !== t.cron || JSON.stringify(old.action) !== JSON.stringify(t.action))
+      return t
     return {
       ...t,
       lastFiredAt: old.lastFiredAt,

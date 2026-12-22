@@ -68,14 +68,8 @@ import { focusShieldService } from './frond/services/FocusShieldService'
 import { calendarService } from './frond/services/CalendarService'
 import { hyperKeyService, readHyperKeyConfig } from './frond/modules/hyperKey'
 import { textExpansion } from './frond/modules/textExpansion'
-import {
-  startAutomationEngine,
-  stopAutomationEngine
-} from './frond/services/AutomationService'
-import {
-  disposeDevWatchers,
-  syncDevWatchers
-} from './frond/services/PluginDevService'
+import { startAutomationEngine, stopAutomationEngine } from './frond/services/AutomationService'
+import { disposeDevWatchers, syncDevWatchers } from './frond/services/PluginDevService'
 import { pluginMarketService } from './frond/services/PluginMarketService'
 import { pluginRegistryService } from './frond/services/PluginRegistryService'
 import { disposePluginWindows } from './frond/windows/PluginWindowManager'

@@ -68,9 +68,12 @@
 - [x] **OcrService / PdfRasterizer 等剩余零单测服务的测试补齐** — ✅ D-12/F-10：`OcrService.test.ts`、
   `pdfMatrix.test.ts`、`ocrQuality.bench.test.ts`、`pdfResourceRender.test.ts` 等已补；破坏性路径
   PhotoRepository 删除分支与 BackupScheduler 亦已补测。
-- [ ] **CI lint 存量清零**：ESLint/Stylelint 的 `|| true` 与存量 warning 渐进清掉后转必过；2026-12-22
-  实测 eslint 1242 warnings（约 834 条可 prettier --fix），Frond 合并后增量明显；`lint:css:changed`
-  在 CI 干净工作树上恒空转的问题一并处理。
+- [x] **CI lint 存量清零并转必过**：2026-12-22 完成——ESLint 初始 1230 条 warning 全量清零
+  （`eslint --fix` 自动修复 822 条格式化/属性顺序类问题，其余逐文件清理未使用解构/导入、补充
+  组合式与工厂函数返回类型说明、`v-html` 标注 DOMPurify 清洗依据）；`package.json` 的 `lint`
+  改为 `eslint --cache --max-warnings 0 .`，任何新增 warning 直接红灯；Stylelint 全量门禁已为
+  `--max-warnings 0`，CI 移除在干净检出工作树上恒空转的 `lint:css:changed` 步骤（仅保留本地增量
+  快检）；`lint` / `lint:css` / `typecheck` / `test` / `build` 全绿。
 
 ## P3 · 有空再看
 

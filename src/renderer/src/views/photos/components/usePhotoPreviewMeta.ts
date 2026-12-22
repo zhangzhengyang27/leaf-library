@@ -4,6 +4,7 @@
 import { computed } from 'vue'
 import type { Photo } from '../../../types/photo'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function usePhotoPreviewMeta(deps: { props: { photo: Photo | null } }) {
   const { props } = deps
   const formatFileSize = (bytes: number): string => {

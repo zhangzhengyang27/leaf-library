@@ -10,7 +10,10 @@ import { pluginRegistryService } from './PluginRegistryService'
 import { broadcastFrond, FROND_EVENTS } from '../ipc/broadcast'
 import { reloadPluginWindowIfActive } from '../windows/PluginWindowManager'
 
-const watchers = new Map<string, { dir: string; watcher: FSWatcher; timer: ReturnType<typeof setTimeout> | null }>()
+const watchers = new Map<
+  string,
+  { dir: string; watcher: FSWatcher; timer: ReturnType<typeof setTimeout> | null }
+>()
 
 function notifyChanged(pluginId: string): void {
   pluginRegistryService.invalidate()
@@ -72,7 +75,11 @@ export function syncDevWatchers(): void {
   for (const { id, dir } of dirs) watchDevPlugin(id, dir)
 }
 
-export function registerDevPluginDir(dir: string): { ok: boolean; pluginId?: string; error?: string } {
+export function registerDevPluginDir(dir: string): {
+  ok: boolean
+  pluginId?: string
+  error?: string
+} {
   const res = pluginRegistryService.registerDevPlugin(dir)
   if (res.ok && res.pluginId) {
     watchDevPlugin(res.pluginId, dir)

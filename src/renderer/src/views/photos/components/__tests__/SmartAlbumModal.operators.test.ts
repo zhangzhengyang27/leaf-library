@@ -88,9 +88,11 @@ function inputByPlaceholder(
 }
 
 /** Naive NSelect / NInputNumber 不在 DOM 里渲染原生 select/number，按组件实例 + 所在 DOM 范围定位 */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 function selectsIn(w: VueWrapper, fieldset: DOMWrapper<Element>) {
   return w.findAllComponents(NSelect).filter((c) => fieldset.element.contains(c.element))
 }
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
 function numberInputsIn(w: VueWrapper, fieldset: DOMWrapper<Element>) {
   return w.findAllComponents(NInputNumber).filter((c) => fieldset.element.contains(c.element))
 }
@@ -157,6 +159,7 @@ describe('SmartAlbumModal · D-023 顶层控件往返', () => {
 
 describe('SmartAlbumModal · D-023 组内新行型', () => {
   /** 组内的「键 NSelect」判别：options 含 keyword 的才是键下拉（组头连接词下拉不是） */
+  // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
   function keySelectsOf(w: VueWrapper, fieldset: DOMWrapper<Element>) {
     const found = selectsIn(w, fieldset).filter((s) =>
       optionsOf(s).some((o) => o.value === 'keyword')

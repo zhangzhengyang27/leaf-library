@@ -541,6 +541,6 @@ export function createPhotoIpcManage(deps: PhotoIpcManageDeps): PhotoHandlerMap 
       return true
     },
     /** 读取系统剪贴板文本（粘贴标签用） */
-    getClipboardText: async (): Promise<string> => clipboard.readText(),
+    getClipboardText: async (): Promise<string> => clipboard.readText()
   }
 }

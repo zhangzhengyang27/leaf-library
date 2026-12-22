@@ -7,6 +7,7 @@ import type { PhotoAnnotation } from '@shared/annotations'
 import { useAnnotationFocus } from '../composables/useAnnotationFocus'
 import { downloadAnnotations } from './photoInspectorHelpers'
 
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 组合式/工厂返回对象由实现推导
 export function useInspectorAnnotations(
   single: Ref<Photo | null>,
   toast: { error: (message: string, opts?: { description?: string }) => void }
