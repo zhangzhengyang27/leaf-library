@@ -10,6 +10,7 @@ import { ref } from 'vue'
 import { isAudioAsset } from '@shared/assetVisuals'
 import AssetThumb from './AssetThumb.vue'
 import { mediaUrl } from '@renderer/utils/mediaPath'
+import { rectOf, setHoveredForEnlarge } from '../composables/useHoverEnlarge'
 import type { Photo } from '../../../types/photo'
 
 const props = withDefaults(
@@ -26,10 +27,21 @@ const hovered = ref(false)
 const isGif = (p: Photo): boolean => p.kind === 'image' && /\.gif$/i.test(p.fileName)
 const gifSrc = (p: Photo): string => mediaUrl('image', p.filePath)
 const audioSrc = (p: Photo): string => mediaUrl('video', p.filePath)
+
+function onMouseEnter(e: MouseEvent): void {
+  hovered.value = true
+  const el = e.currentTarget as HTMLElement | null
+  if (el) setHoveredForEnlarge(props.photo, rectOf(el))
+}
+
+function onMouseLeave(): void {
+  hovered.value = false
+  setHoveredForEnlarge(props.photo, null)
+}
 </script>
 
 <template>
-  <div class="relative h-full w-full" @mouseenter="hovered = true" @mouseleave="hovered = false">
+  <div class="relative h-full w-full" @mouseenter="onMouseEnter" @mouseleave="onMouseLeave">
     <AssetThumb :photo="photo" :natural="props.natural" />
     <!-- §2.D GIF 悬停动图预览 -->
     <img

@@ -467,6 +467,8 @@
       class="h-px w-full"
       aria-hidden="true"
     />
+    <!-- 悬停放大浮层（局部放大镜停留 / 按住 Z 悬停卡片） -->
+    <HoverEnlargeLayer />
   </div>
 </template>
 
@@ -481,6 +483,7 @@ import {
   type ThumbSize
 } from '@renderer/stores/libraryTabs'
 import HoverPreview from './HoverPreview.vue'
+import HoverEnlargeLayer from './HoverEnlargeLayer.vue'
 import PhotoGridOverlay from './PhotoGridOverlay.vue'
 import PhotoGridTile from './PhotoGridTile.vue'
 import CardMeta from './CardMeta.vue'

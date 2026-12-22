@@ -53,6 +53,12 @@ export const SETTINGS_ITEM_INDEX: readonly SettingsItemEntry[] = [
     keywords: ['操控', '双击', '单击', '滚轮', '缩放']
   },
   {
+    id: 'control.hover-enlarge',
+    title: '鼠标悬停放大',
+    tab: 'control',
+    keywords: ['悬停放大', '悬停预览', '放大镜', 'hover', 'Z 键', '鼠标']
+  },
+  {
     id: 'shortcuts.global',
     title: '全局快捷键',
     tab: 'shortcuts',

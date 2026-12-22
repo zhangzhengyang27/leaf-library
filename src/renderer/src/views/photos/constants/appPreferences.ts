@@ -14,3 +14,22 @@ export function loadDoubleClickAction(): DoubleClickAction {
     return 'preview'
   }
 }
+
+/** 悬停放大（Eagle 对齐：鼠标停在卡片右下角放大镜上自动放大预览，默认开启） */
+const HOVER_ENLARGE_KEY = 'leaf.pref.hover-enlarge'
+
+export function loadHoverEnlargeEnabled(): boolean {
+  try {
+    return localStorage.getItem(HOVER_ENLARGE_KEY) !== 'false'
+  } catch {
+    return true
+  }
+}
+
+export function saveHoverEnlargeEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(HOVER_ENLARGE_KEY, enabled ? 'true' : 'false')
+  } catch {
+    /* ignore */
+  }
+}

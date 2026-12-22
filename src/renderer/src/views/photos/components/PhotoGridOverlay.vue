@@ -23,9 +23,11 @@
   <NButton
     v-if="mode === 'normal'"
     class="absolute bottom-0 right-0 flex opacity-0 transition-opacity duration-fast group-hover:opacity-100 hover:brightness-125"
-    title="预览"
+    title="预览（停在按钮上放大，或按住 Z 悬停卡片）"
     aria-label="预览"
     @click.stop="$emit('preview')"
+    @mouseenter="onZoomEnter"
+    @mouseleave="onZoomLeave"
   >
     <AppIcon icon="ic-hover-zoom" :size="28" />
   </NButton>
@@ -44,8 +46,15 @@
 import { NButton } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
 import type { Photo } from '../../../types/photo'
+import {
+  cancelScheduledHoverEnlarge,
+  rectOf,
+  scheduleHideHoverEnlarge,
+  scheduleHoverEnlarge,
+  useHoverEnlarge
+} from '../composables/useHoverEnlarge'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     photo: Photo
     selected: boolean
@@ -60,4 +69,20 @@ defineEmits<{
   restore: []
   preview: []
 }>()
+
+const { enabled: hoverEnlargeEnabled } = useHoverEnlarge()
+
+function onZoomEnter(e: MouseEvent): void {
+  if (!hoverEnlargeEnabled.value) return
+  const button = e.currentTarget as HTMLElement | null
+  const target = button?.closest('.thumb-wrap') ?? button
+  if (!target) return
+  scheduleHoverEnlarge(props.photo, rectOf(target), 'magnifier')
+}
+
+function onZoomLeave(): void {
+  if (!hoverEnlargeEnabled.value) return
+  cancelScheduledHoverEnlarge()
+  scheduleHideHoverEnlarge()
+}
 </script>

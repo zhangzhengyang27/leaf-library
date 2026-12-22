@@ -62,7 +62,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
       ]
     },
     sidebar: { group: 'organize', keywords: ['左栏', '侧栏', '显示项', '智能文件夹', '文件夹组'] },
-    control: { group: 'preview', keywords: ['操控', '双击', '单击', '滚轮', '缩放', '预览'] },
+    control: {
+      group: 'preview',
+      keywords: ['操控', '双击', '单击', '滚轮', '缩放', '预览', '悬停放大', '鼠标']
+    },
     shortcuts: { group: 'preview', keywords: ['快捷键', '键盘', 'hotkey'] },
     screenshot: { group: 'collect', keywords: ['截图', '截屏', '屏幕'] },
     notification: { group: 'system', keywords: ['通知', '提醒', '声音'] },
