@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, computed, watch, onMounted } from 'vue'
 import { isOfficeDocAsset, isTextualAsset } from '@shared/assetVisuals'
+import { isModel3DPreviewFile } from '@shared/model3d'
 import { highlightCodeFile, type CodeHighlight } from '@renderer/utils/codePreview'
 import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import { encodeMediaPath } from '@renderer/utils/mediaPath'
@@ -17,6 +18,8 @@ export function usePhotoPreviewText(ctx: Record<string, any>) {
   const isHtmlDoc = computed(() => ['html', 'htm'].includes(fileExt.value))
   /** F-03：PDF 走自己的 pdfjs 分支，其余 Office 文档走 officeparser HTML 预览 */
   const isOfficeAsset = computed(() => !!props.photo && isOfficeDocAsset(props.photo))
+  /** 3D 模型内置预览（glb/gltf/obj/stl/ply/3mf/3ds，three.js 懒加载） */
+  const isModel3DAsset = computed(() => !!props.photo && isModel3DPreviewFile(props.photo.fileName))
   const textContent = ref<string | null>(null)
   const textTooLarge = ref(false)
 
@@ -126,6 +129,7 @@ export function usePhotoPreviewText(ctx: Record<string, any>) {
     isMarkdown,
     isHtmlDoc,
     isOfficeAsset,
+    isModel3DAsset,
     textContent,
     textTooLarge,
     htmlPreviewContent,

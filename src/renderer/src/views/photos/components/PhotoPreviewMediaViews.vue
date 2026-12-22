@@ -467,6 +467,10 @@
       </div>
     </div>
   </div>
+  <!-- 3D 模型内置预览（three.js 懒加载：glb/gltf/obj/stl/ply/3mf/3ds） -->
+  <div v-else-if="ctx.isModel3DAsset" class="flex h-full min-h-0 w-full justify-center">
+    <Model3DPreview v-if="ctx.photo" :photo="ctx.photo" />
+  </div>
   <!-- F-03：Office 文档轻量可视预览（docx/xlsx/pptx/odt/ods/odp/rtf/epub） -->
   <div v-else-if="ctx.isOfficeAsset" class="flex h-full w-full items-stretch justify-center">
     <OfficeDocPreview v-if="ctx.photo" :photo="ctx.photo" />
@@ -668,6 +672,7 @@ import AppIcon from '@components/AppIcon.vue'
 import PreviewFailureCard from './PreviewFailureCard.vue'
 import AudioPlayer from './AudioPlayer.vue'
 import OfficeDocPreview from './OfficeDocPreview.vue'
+import Model3DPreview from './Model3DPreview.vue'
 import PluginSandbox from '@components/plugins/PluginSandbox.vue'
 import PhotoPreviewImageView from './PhotoPreviewImageView.vue'
 import type { PhotoPreviewCtx } from './usePhotoPreview'

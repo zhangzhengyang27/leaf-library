@@ -22,6 +22,8 @@ protocol.registerSchemesAsPrivileged([
   // video 此前只靠 <video src> 加载（不需要 scheme 特权）；与 connect-src 同口径注册后
   // 才可 fetch——AudioPlayer 的 blob 兜底正走这条，缺 CORS 时自定义协议 fetch 会失败
   { scheme: 'video', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
+  // 3D 模型预览（Model3DPreview）用 fetch 读入库模型原文件；仍由 rawfile handler 校验库内素材与锁态
+  { scheme: 'rawfile', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
   // C-04：书签离线 HTML（bookmark://<photoId>），只读、无脚本
   { scheme: 'bookmark', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   // pdfres 辅助资源（CJK cmap/标准字体/wasm 解码器）：渲染端 pdfjs 走 fetch 加载，
@@ -299,7 +301,7 @@ export function registerProtocols(): void {
       if (!filePath) {
         return new Response('Not Found', { status: 404 })
       }
-      return net.fetch(pathToFileURL(filePath).toString())
+      return withCors(await net.fetch(pathToFileURL(filePath).toString()))
     } catch (err) {
       console.error(`Error in rawfile protocol handler: ${request.url}`, err)
       return new Response('Internal Error', { status: 500 })

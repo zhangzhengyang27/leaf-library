@@ -90,7 +90,7 @@
 - [x] 旧自研截图骨架收口（2026-12-22）：J-08 已将零引用的 6 个旧截图 UI 组件与 `core/snapshot.ts` 删除（当前截图交互统一走 `electron-screenshots`，`capture` 入口只保留贴图窗 `PinWindow`）；同步删除 `tsconfig.web.json` 中针对已删文件的过期排除段，`capture.html` 入口与 `screenshot.*` IPC 保持接线。
 - [x] 遥测 remote 档已明确不做并移除（D-041）：仅保留 off/local 两档，设置页与类型中的 remote 选项已删除。
 - [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；旧 capture 截图骨架随之移除（现由 `electron-screenshots` 承担），不再保留待接线项。
-- [ ] 3D 预览（three.js 全家桶，Eagle 有 Draco/OCCT/Rhino3dm/IFC 加载器；明确暂缓，重启需重新拍板）。
+- [x] **3D 预览（D-043，three.js 按需懒加载）** — 已接入预览弹窗：支持 glb/gltf（单文件/内嵌 data URI，外部 .bin/贴图不加载并提示）、obj、stl、ply、3mf、3ds；渲染层经 `rawfile://` 取库内模型原文件（≤200MB），动态 import three.js + 官方加载器分包，不拖慢首屏；OrbitControls 拖拽旋转/缩放/平移、自动旋转开关、重置视角、网格与统计（网格数/顶点/三角面）。探针 `t51-model3d-probe.mjs` 在 Windows 真机通过 STL/OBJ/内嵌 glTF/损坏 glb 错误卡与 ESC 关闭，截图 `scripts/_probes/shots-t51/`。**边界**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等仍不内置（无 CAD 内核，用系统应用打开）；ply/3mf/3ds 走 three 官方加载器但未逐一真机样本回归；Draco/Meshopt 压缩的 glb 未带解码器（需后续按需接 `DRACOLoader`）；macOS/Linux 的 WebGL 渲染未真机回归。
 
 ## 对标决策项（Eagle 独有——要不要追需逐项拍板，不默认补课）
 
