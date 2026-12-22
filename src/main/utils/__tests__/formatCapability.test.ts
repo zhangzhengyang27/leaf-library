@@ -28,7 +28,7 @@ describe('sharp 真实解码面', () => {
   })
 
   it('不把 sharp 解不了的格式报成可用（.input 是对象不是布尔）', () => {
-    for (const e of ['heic', 'heif', 'jxl', 'pdf', 'ai', 'psd', 'exr', 'tga', 'hdr']) {
+    for (const e of ['heic', 'heif', 'jxl', 'hdr', 'dds', 'pdf', 'ai', 'psd', 'exr', 'tga']) {
       expect(readable).not.toContain(e)
     }
   })
@@ -40,8 +40,15 @@ describe('白名单与解码通道一致性', () => {
   })
 
   it('贴图组归类为图片并命中 ffmpeg 兜底档', () => {
-    for (const e of ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2']) {
+    for (const e of ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2', 'dds']) {
       expect(isRasterFile(`a.${e}`)).toBe(true)
+      expect(kindOfExt(`a.${e}`)).toBe('image')
+    }
+  })
+
+  it('jxl / hdr 归图片但走专用解码档，不混入 ffmpeg 名单', () => {
+    for (const e of ['jxl', 'hdr']) {
+      expect(isRasterFile(`a.${e}`)).toBe(false)
       expect(kindOfExt(`a.${e}`)).toBe('image')
     }
   })

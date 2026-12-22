@@ -114,7 +114,7 @@ export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opu
  * bmp 也在这里——libvips 8.18.6 无 bmp 加载器，此前它躺在 IMAGE 组里，
  * 实际每张 bmp 都落 thumbStatus=2 变字母卡（守卫用例抓出来的现存 bug）。
  */
-export const RASTER_EXTENSIONS = ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2']
+export const RASTER_EXTENSIONS = ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2', 'dds']
 
 /** 可按条目浏览内容的归档（kind 仍是 'file'，预览走 zipBrowse） */
 export const ARCHIVE_EXTENSIONS = ['zip']
@@ -314,7 +314,9 @@ export const IMAGE_EXTENSIONS = [
   'ai',
   'tif',
   'tiff',
-  'pdf'
+  'pdf',
+  'jxl',
+  'hdr'
 ]
 
 export const FIVE_KINDS: AssetKind[] = ['image', 'video', 'audio', 'font', 'file']

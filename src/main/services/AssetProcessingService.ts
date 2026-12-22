@@ -43,6 +43,7 @@ import { probeMedia } from '../utils/ffmpegProbe'
 import { MAX_ANALYZE_DURATION_MS, probeAudioFacts } from '../utils/ffmpegAudio'
 import { isPdfLikeFile, renderPdfFirstPage } from './PdfRasterizer'
 import { extractPsdThumbnail, isPsdFile } from './PsdThumbnail'
+import { probeExtraImageDimensions } from '../utils/extraImageDecode'
 import { autoTagPhotoOnImport } from './DeepSeekService'
 
 const execFileAsync = promisify(execFile)
@@ -319,7 +320,8 @@ export class AssetProcessingService {
     for (const row of rows) {
       if (this.dimBackfillSkipped.has(row.id)) continue
       try {
-        const meta = await sharp(row.file_path).metadata()
+        const extra = probeExtraImageDimensions(row.file_path)
+        const meta = extra ?? (await sharp(row.file_path).metadata())
         if (meta.width && meta.height) {
           this.deps.photos.updateBackfilledDimensions(row.id, meta.width, meta.height)
           filled += 1
@@ -605,11 +607,13 @@ export class AssetProcessingService {
       let height = pdfSize?.height ?? photo.height ?? exif?.ExifImageHeight ?? undefined
       if ((!width || !height) && existsSync(photo.filePath)) {
         try {
-          const meta = await sharp(photo.filePath).metadata()
+          // dds 走 ffmpeg 的原始尺寸从文件头读；jxl/hdr 同理，避免 sharp 解不了
+          const extra = probeExtraImageDimensions(photo.filePath)
+          const meta = extra ?? (await sharp(photo.filePath).metadata())
           width = width ?? meta.width ?? undefined
           height = height ?? meta.height ?? undefined
         } catch {
-          /* sharp 解不了的格式维持现状（HEIC 已在 EXIF 拿到） */
+          /* 解析不了的格式维持现状 */
         }
       }
 

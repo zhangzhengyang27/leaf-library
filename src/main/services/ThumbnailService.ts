@@ -7,7 +7,8 @@
  *
  * 落盘 <userData>/thumbs/<photoId>/{256,1024}.jpg，由 thumb:// 协议按需读取，
  * 未命中缓存时现场生成。sharp 解不了的格式先经一次预转换（见 toReadable）：
- * HEIC 走系统 sips，exr/tga/dpx/sgi/jp2 走自带 ffmpeg。
+ * HEIC 走系统 sips，exr/tga/dpx/sgi/jp2/dds 走自带 ffmpeg，jxl 走 libjxl wasm，
+ * hdr 走 hdrify 色调映射。
  */
 
 import { existsSync, mkdirSync, renameSync, rmSync } from 'fs'
@@ -16,6 +17,12 @@ import { join } from 'path'
 import sharp from 'sharp'
 import { convertHeicToPng, isHeicPath } from '../utils/imageConvert'
 import { isFfmpegRasterizable, toSharpReadableViaFfmpeg } from '../utils/ffmpegRaster'
+import {
+  isHdrPath,
+  isJxlPath,
+  toSharpReadableViaHdr,
+  toSharpReadableViaJxl
+} from '../utils/extraImageDecode'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { withImageDecode } from '../utils/decodeSemaphore'
 
@@ -304,6 +311,15 @@ export class ThumbnailService {
    * - exr/tga/dpx/sgi/jp2：libvips 无 MagickCore/OpenEXR/OpenJPEG → 走自带 ffmpeg
    * - 其余：原样返回，cleanup 为空操作
    */
+  private needsPreconvert(filePath: string): boolean {
+    return (
+      isHeicPath(filePath) ||
+      isFfmpegRasterizable(filePath) ||
+      isJxlPath(filePath) ||
+      isHdrPath(filePath)
+    )
+  }
+
   private async toReadable(filePath: string): Promise<{ path: string; cleanup: () => void }> {
     if (isHeicPath(filePath)) {
       const tmp = await convertHeicToPng(filePath)
@@ -311,6 +327,12 @@ export class ThumbnailService {
     }
     if (isFfmpegRasterizable(filePath)) {
       return toSharpReadableViaFfmpeg(filePath)
+    }
+    if (isJxlPath(filePath)) {
+      return toSharpReadableViaJxl(filePath)
+    }
+    if (isHdrPath(filePath)) {
+      return toSharpReadableViaHdr(filePath)
     }
     return { path: filePath, cleanup: () => {} }
   }
@@ -320,7 +342,7 @@ export class ThumbnailService {
    * 需要预转换的格式只做一次转换，两级共用（审查修复：避免重复转换 + 临时文件泄漏）。
    */
   async ensure(photoId: string, filePath: string): Promise<{ thumb: string; preview: string }> {
-    if (!isHeicPath(filePath) && !isFfmpegRasterizable(filePath)) {
+    if (!this.needsPreconvert(filePath)) {
       const thumb = await this.generate(photoId, filePath, 256)
       const preview = await this.generate(photoId, filePath, 1024)
       return { thumb, preview }

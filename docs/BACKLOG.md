@@ -59,8 +59,9 @@
   `semanticScaleReport.test.ts`）。
 - [x] **RAW / Office / CAD QuickLook 通路样本验证** — F-02/F-03/F-04 已用真实样本与兜底链路落地
   （macOS QuickLook / 外部二进制边界见《整改范围裁定-2026-12》）。
-- [ ] **jxl / hdr / dds 解码决策**：jxl 已不在代码白名单（assetTypes 零命中），hdr/dds 主要服务贴图；
-  待拍板：为 jxl 接解码通路，或把三者一并记入「明确不做」清单（3D 预览已明确暂缓）。
+- [x] **jxl / hdr / dds 解码**：2026-12-22 落地——jxl 走 `@jsquash/jxl`（libjxl wasm），
+  hdr 走 `hdrify`（Radiance RGBE 解析 + Reinhard 色调映射），dds 并入 ffmpeg 兜底档；
+  缩略图/预览回退/原始尺寸探测/格式归类/单测夹具全链路接入。
 - [x] **Electron 38 → 44 升级** — ✅ 实际依赖已是 Electron 44.4.5（2026-12-04 按 `package.json` 核验），本条为过期条目，回勾；后续升级另立新条。
 - [x] **OcrService / PdfRasterizer 等剩余零单测服务的测试补齐** — ✅ D-12/F-10：`OcrService.test.ts`、
   `pdfMatrix.test.ts`、`ocrQuality.bench.test.ts`、`pdfResourceRender.test.ts` 等已补；破坏性路径

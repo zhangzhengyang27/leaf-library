@@ -52,7 +52,9 @@ export function usePhotoPreviewImageSource(deps: {
     if (p.missingAt) return '原文件已被移动或删除（断链）。可用“复制路径”确认，或在库内重新定位。'
     if (p.thumbError) return `解码/缩略图失败：${p.thumbError}`
     const ext = fileExt.value.toLowerCase()
-    if (['psd', 'tif', 'tiff', 'exr', 'tga', 'dpx', 'heic', 'heif'].includes(ext)) {
+    if (
+      ['psd', 'tif', 'tiff', 'exr', 'tga', 'dpx', 'heic', 'heif', 'jxl', 'hdr', 'dds'].includes(ext)
+    ) {
       return `Chromium 不能直接解码 .${ext} 原图；可尝试“重新生成缩略图”，或用系统应用打开。`
     }
     return '文件可能损坏、没有读取权限，或格式不被内置预览支持。'
