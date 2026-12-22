@@ -71,9 +71,9 @@
 
 ## P3 · 有空再看
 
-- [ ] 测试去偶发：`SmartAlbumModal.groups.test.ts` 的实时计数用例在全量电池并发下偶挂
-  （2026-09-27 复现；2026-12-22 全量单测已通过，但仍需观察）——疑似 fake timers + debounce
-  与并行 worker 的时序交互，需隔离挂因后加确定性闸。
+- [x] 测试去偶发：`SmartAlbumModal.groups.test.ts` 实时计数用例偶挂 — 2026-12-22 修复：10 处挂载
+  未卸载，300ms debounce 定时器泄漏到后续用例；改用 `enableAutoUnmount(afterEach)` 在卸载钩子里
+  `clearTimeout`，单文件连跑 3 次与全量单测均通过。
 
 - [x] 大库性能：真 JS 虚拟滚动、排序下推已落地（H-01/H-02/H-03：四布局虚拟滚动 + keyset 分页 +
   表达式索引/NULLS LAST）；10 万合成库基准见 H-11。

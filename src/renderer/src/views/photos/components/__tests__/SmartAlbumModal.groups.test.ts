@@ -7,12 +7,22 @@
  * - 组内未知键原样保留并在界面上念出来
  * - 实时命中计数在嵌套形状下仍按整份规则下发（既有 debounce 通道，不另起炉灶）
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import {
+  mount,
+  flushPromises,
+  enableAutoUnmount,
+  type DOMWrapper,
+  type VueWrapper
+} from '@vue/test-utils'
 import { NSelect } from 'naive-ui'
 import SmartAlbumModal from '../SmartAlbumModal.vue'
 import type { SmartAlbum, SmartAlbumRules } from '../../../../types/photo'
 import type { SmartAlbumRuleGroup } from '@shared/smartAlbumRules'
+
+// 用例内挂载的弹窗必须逐个卸载：弹窗的实时计数 watch 带 300ms debounce，不卸载会在
+// 后续用例/并行 worker 里继续触发 queryPhotosByRules，正是本文件偶发挂的根因。
+enableAutoUnmount(afterEach)
 
 const apiMocks = vi.hoisted(() => ({
   listPhotoFolders: vi.fn(),
