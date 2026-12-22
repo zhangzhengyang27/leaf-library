@@ -2,9 +2,11 @@
 import { useI18n } from 'vue-i18n'
 import LibraryCommandPalette from './LibraryCommandPalette.vue'
 import { useModuleShortcuts } from '../../composables/useModuleShortcuts'
+import { useShortcutDispatcher } from '../../composables/useShortcutDispatcher'
 import { useTheme } from '../../composables/useTheme'
 
 useModuleShortcuts()
+useShortcutDispatcher()
 useTheme().initTheme()
 const { t } = useI18n()
 </script>

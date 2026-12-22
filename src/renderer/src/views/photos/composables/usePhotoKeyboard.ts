@@ -368,15 +368,72 @@ function build() {
     }
   }
 
+  /** 可改快捷键分发（useShortcutDispatcher → leaf:photo-shortcut） */
+  function runAction(id: string): boolean {
+    if (!ctx) return false
+    switch (id) {
+      case 'photo-copy-files':
+        ctx.copyFiles?.()
+        return true
+      case 'photo-copy-path':
+        ctx.copyPath?.()
+        return true
+      case 'photo-duplicate':
+        ctx.duplicateSelected?.()
+        return true
+      case 'photo-rename':
+        ctx.beginRename?.()
+        return true
+      case 'photo-create-folder':
+        ctx.createFolder?.()
+        return true
+      case 'photo-tag-filter':
+        ctx.openTagFilter?.()
+        return true
+      case 'photo-search':
+        ctx.focusSearch()
+        return true
+      case 'photo-select-all':
+        if (!filters.isTrashView.value && !filters.isMapView.value) ctx.selectMaybeAll()
+        return true
+      case 'photo-brief-mode':
+        ctx.toggleBriefMode?.()
+        return true
+      case 'photo-advanced-mode':
+        ctx.toggleAdvancedMode?.()
+        return true
+      case 'photo-grayscale':
+        ctx.toggleGrayscale?.()
+        return true
+      case 'photo-clear-selection':
+        ctx.selectedIds.value = []
+        ctx.isSelectionMode.value = false
+        navActiveId.value = null
+        clipboard.clearCut()
+        return true
+      default:
+        return false
+    }
+  }
+
   function bindWindow(): () => void {
     window.addEventListener('keydown', handleGlobalKeydown)
-    return () => window.removeEventListener('keydown', handleGlobalKeydown)
+    const onPhotoShortcut = (e: Event): void => {
+      const id = (e as CustomEvent).detail
+      if (typeof id === 'string') runAction(id)
+    }
+    window.addEventListener('leaf:photo-shortcut', onPhotoShortcut)
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeydown)
+      window.removeEventListener('leaf:photo-shortcut', onPhotoShortcut)
+    }
   }
 
   return {
     navActiveId,
     bind,
     bindWindow,
+    runAction,
     handleClickSelect,
     clearNav: () => {
       navActiveId.value = null

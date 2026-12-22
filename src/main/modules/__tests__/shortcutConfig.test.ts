@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   SHORTCUT_DEFS,
+  eventMatchesAccelerator,
   findConflicts,
   normalizeAccelerator,
   validateShortcutMap
@@ -29,11 +30,49 @@ afterEach(() => {
 })
 
 describe('G-02 快捷键定义与归一', () => {
-  it('定义覆盖菜单动作与 9 个模块，默认键无冲突且 id 唯一', () => {
-    expect(SHORTCUT_DEFS.length).toBeGreaterThanOrEqual(38)
+  it('定义覆盖 131 个入口（菜单/模块/工具/导航/素材/设置/效率），默认键无冲突且 id 唯一', () => {
+    expect(SHORTCUT_DEFS).toHaveLength(131)
     expect(new Set(SHORTCUT_DEFS.map((d) => d.id)).size).toBe(SHORTCUT_DEFS.length)
     expect(SHORTCUT_DEFS.filter((d) => d.id.startsWith('module-'))).toHaveLength(9)
+    expect(SHORTCUT_DEFS.filter((d) => d.id.startsWith('tool-'))).toHaveLength(31)
+    expect(SHORTCUT_DEFS.filter((d) => d.id.startsWith('settings-'))).toHaveLength(14)
     expect(findConflicts(defaultShortcutMap())).toEqual([])
+  })
+
+  it('键盘事件匹配 accelerator（Ctrl/Cmd、Alt、Shift、功能键与字母）', () => {
+    const base = { metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }
+    expect(
+      eventMatchesAccelerator({ ...base, key: 't', code: 'KeyT', altKey: true }, 'Alt+T', false)
+    ).toBe(true)
+    expect(eventMatchesAccelerator({ ...base, key: 't', code: 'KeyT' }, 'Alt+T', false)).toBe(false)
+    expect(
+      eventMatchesAccelerator(
+        { ...base, key: '1', code: 'Digit1', ctrlKey: true, shiftKey: true },
+        'CmdOrCtrl+Shift+1',
+        false
+      )
+    ).toBe(true)
+    expect(
+      eventMatchesAccelerator(
+        { ...base, key: '1', code: 'Digit1', metaKey: true, shiftKey: true },
+        'CmdOrCtrl+Shift+1',
+        true
+      )
+    ).toBe(true)
+    expect(eventMatchesAccelerator({ ...base, key: 'F7', code: 'F7' }, 'F7', false)).toBe(true)
+    expect(
+      eventMatchesAccelerator({ ...base, key: 'Escape', code: 'Escape' }, 'Escape', false)
+    ).toBe(true)
+  })
+
+  it('系统编辑快捷键不可被占用，新入口可自行绑定', () => {
+    const map = defaultShortcutMap()
+    map['go-tags'] = 'CmdOrCtrl+C'
+    expect(validateShortcutMap(map).error).toContain('系统编辑快捷键')
+    const okMap = defaultShortcutMap()
+    okMap['go-tags'] = 'Alt+T'
+    okMap['tool-ai'] = 'Alt+Shift+J'
+    expect(validateShortcutMap(okMap).ok).toBe(true)
   })
 
   it('归一修饰键顺序与别名', () => {

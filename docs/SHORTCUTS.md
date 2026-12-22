@@ -63,14 +63,23 @@
 
 > 原生菜单项由主进程经 `app:menu-action` 通道派发到渲染层执行（App.vue 订阅）。
 
-## 应用内改键（G-02）
+## 应用内改键（G-02，131 项）
 
-设置 › 快捷键 › **应用内快捷键（可改键）** 可改 38 个入口：上表原生菜单动作 + 整理菜单（评分/标签/归组）+ 模块直达 1–9。规则：
+设置 › 快捷键 › **应用内快捷键（可改键）** 共 **131 项**，按分组筛选/修改：
 
-- 值格式为 Electron accelerator，如 `CmdOrCtrl+Shift+O`、`Alt+CmdOrCtrl+N`；留空 = 不绑定。
-- 保存前查重：同一组合键被两项占用会拒绝保存并列出冲突项；修饰键顺序不影响判重。
-- 保存后原生菜单立即重建，已打开的窗口经 `shortcuts:changed` 热更新模块直达键，无需重启。
-- 配置存 `userData/shortcuts.json`；设置页可导出/导入 JSON、单项恢复默认或全局恢复默认。
+- **文件 / 查找 / 整理 / 视图 / 模块**（40 项，带默认键）：原生菜单动作 + 整理菜单（评分/标签/归组）+ 模块直达 1–9 + 胶囊启动器 `Alt+Space`。
+- **素材**（16 项）：复制选中文件、复制路径、创建副本、重命名、新建文件夹、标签筛选、聚焦搜索、全选、简报模式、高级模式、黑白预览、收藏切换、移入回收站、AI 批量摘要、素材动作弹窗等。
+- **导航**（13 项）：素材库、标签、工具箱、统计、设置、帮助、关于、代码片段、番茄钟、笔记、AI 对话、提醒、日历。
+- **设置**（14 项）：设置页 14 个页签直达。
+- **效率**（5 项）：迷你浏览器、插件中心、专注护盾、唤回主窗口、复制最近截图。
+- **工具**（31 项）：工具箱 31 个工具直达（`tool-<toolId>`）；**视图** 另含 7 个素材视图与 4 种布局预设。
+
+规则：
+
+- 值格式为 Electron accelerator，如 `CmdOrCtrl+Shift+O`、`Alt+CmdOrCtrl+N`；留空 = 不绑定。40 个核心入口有默认键，其余入口默认未绑定、可自由指定。
+- 保存前查重：同一组合键被两项占用会拒绝保存并列出冲突项；修饰键顺序不影响判重。系统编辑键（`CmdOrCtrl+C/X/V/Z/A`、`CmdOrCtrl+Shift+Z/V`）保留，不可占用。
+- 保存后原生菜单立即重建，导航/工具/素材/设置类快捷键由渲染层 `useShortcutDispatcher` 即时热更新，无需重启；输入框内不触发单键/组合动作。
+- 配置存 `userData/shortcuts.json`；设置页支持按名称/分组/标识筛选，可导出/导入 JSON、单项恢复默认或全局恢复默认；保存前会把响应式对象转成纯对象再走 IPC。
 - 编辑菜单里的撤销/剪切/复制/粘贴/全选属于系统编辑语义，不开放改键（避免改坏输入框内行为）。
 - 全局截图、全局搜索/快速导入（G-14）走 `globalShortcut`，仍在各自设置区单独配置，不在此列表。
 
@@ -88,6 +97,6 @@
 
 - 素材库按键 → `src/renderer/src/composables/usePhotoKeyboard.ts`
 - 命令面板 ⌘K → `src/renderer/src/components/shell/LibraryCommandPalette.vue`
-- 模块跳转 ⌘1-9 → `src/renderer/src/composables/useModuleShortcuts.ts`（模块清单 `src/shared/modules.ts`）
+- 模块跳转 ⌘1-9 与 131 项可改键分发 → `src/renderer/src/composables/useModuleShortcuts.ts`、`useShortcutDispatcher.ts`（动作执行复用 `LibraryCommandPalette` 的 `leaf:run-command` 与 `photos` 的 `leaf:photo-shortcut`）
 - 触控板前后导航 → `src/renderer/src/composables/useTrackpadGesture.ts`
 - 设置/关于事件订阅 → `src/renderer/src/composables/useAppMenu.ts`（等待主进程原生菜单）

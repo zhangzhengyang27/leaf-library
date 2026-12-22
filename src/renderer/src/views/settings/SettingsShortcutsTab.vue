@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { NButton, NSwitch, NInput } from 'naive-ui'
-import { toRefs } from 'vue'
+import { computed, ref, toRefs } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import AppIcon from '@components/AppIcon.vue'
 const props = defineProps<{ ctx: SettingsCtx }>()
@@ -23,6 +23,18 @@ const {
   shortcutQuery,
   filteredShortcutGroups
 } = toRefs(props.ctx)
+
+const appShortcutQuery = ref('')
+const filteredAppShortcutDefs = computed(() => {
+  const q = appShortcutQuery.value.trim().toLowerCase()
+  if (!q) return appShortcutDefs.value
+  return appShortcutDefs.value.filter(
+    (d) =>
+      d.label.toLowerCase().includes(q) ||
+      d.id.toLowerCase().includes(q) ||
+      d.group.toLowerCase().includes(q)
+  )
+})
 </script>
 
 <template>
@@ -50,19 +62,35 @@ const {
   <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
     <div class="mb-2 flex items-center justify-between">
       <h3 class="text-xs font-medium text-fg-primary">应用内快捷键（可改键）</h3>
-      <span class="text-3xs text-fg-muted">{{ appShortcutDefs.length }} 项</span>
+      <span class="text-3xs text-fg-muted"
+        >{{ filteredAppShortcutDefs.length }} / {{ appShortcutDefs.length }} 项</span
+      >
     </div>
     <p class="mb-3 text-2xs text-fg-tertiary">
-      菜单动作与模块直达都可改；留空表示不绑定。保存后原生菜单立即重建，无需重启。格式如
-      <code class="rounded bg-surface-0 px-1">CmdOrCtrl+Shift+O</code>。
+      覆盖菜单动作、模块直达、工具箱页面、导航、素材库动作与设置页签，未绑定的入口可自行指定按键；留空表示不绑定。保存后即时生效，无需重启。格式如
+      <code class="rounded bg-surface-0 px-1">CmdOrCtrl+Shift+O</code
+      >，系统编辑键（复制/粘贴/撤销等）保留不可占用。
     </p>
-    <div class="max-h-80 space-y-1 overflow-y-auto pr-1">
+    <NInput
+      v-model:value="appShortcutQuery"
+      size="small"
+      clearable
+      placeholder="筛选动作名称、分组或标识…"
+      class="mb-2"
+      :input-props="{ 'aria-label': '筛选可改快捷键' }"
+    />
+    <div class="max-h-96 space-y-1 overflow-y-auto pr-1">
       <div
-        v-for="d in appShortcutDefs"
+        v-for="d in filteredAppShortcutDefs"
         :key="d.id"
         class="flex items-center gap-2 rounded-md bg-surface-0 px-2 py-1"
       >
-        <span class="w-36 shrink-0 truncate text-2xs text-fg-secondary">
+        <span
+          class="w-10 shrink-0 rounded bg-surface-1 px-1 py-0.5 text-center text-3xs text-fg-tertiary"
+        >
+          {{ d.group }}
+        </span>
+        <span class="w-40 shrink-0 truncate text-2xs text-fg-secondary" :title="d.label">
           {{ d.label }}
         </span>
         <NInput

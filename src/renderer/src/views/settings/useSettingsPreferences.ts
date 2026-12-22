@@ -231,7 +231,11 @@ export function useSettingsPreferences(ctx: SettingsCtx): SettingsCtx {
   async function onSaveGlobalShortcuts(): Promise<void> {
     globalShortcutBusy.value = true
     try {
-      const r = await window.api.setGlobalShortcuts(globalShortcuts.value)
+      const snapshot = {
+        search: { ...globalShortcuts.value.search },
+        importFiles: { ...globalShortcuts.value.importFiles }
+      }
+      const r = await window.api.setGlobalShortcuts(snapshot)
       globalShortcutErrors.value = r.errors ?? {}
       if (r.ok) useToast().success('全局快捷键已保存')
       else useToast().warning('部分快捷键未注册，请按提示修改')
@@ -242,7 +246,7 @@ export function useSettingsPreferences(ctx: SettingsCtx): SettingsCtx {
     }
   }
 
-  // ── G-02：应用内快捷键改键（原生菜单动作 + 模块直达，共 38 项）──
+  // ── G-02：应用内快捷键改键（131 项：菜单/模块/工具/导航/素材/设置/效率）──
   interface ShortcutDefRow {
     id: string
     label: string
@@ -269,11 +273,11 @@ export function useSettingsPreferences(ctx: SettingsCtx): SettingsCtx {
     appShortcutBusy.value = true
     appShortcutError.value = ''
     try {
-      const r = await window.api.shortcuts.setConfig(appShortcutValues.value)
+      const r = await window.api.shortcuts.setConfig({ ...appShortcutValues.value })
       appShortcutConflicts.value = r.conflicts ?? []
       if (r.ok) {
         appShortcutValues.value = r.values
-        useToast().success('快捷键已保存，菜单立即生效')
+        useToast().success('快捷键已保存，即时生效')
       } else {
         appShortcutError.value = r.error ?? '存在冲突或无法识别的按键'
         useToast().warning('快捷键未保存，请按提示修改')

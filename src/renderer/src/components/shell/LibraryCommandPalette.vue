@@ -452,11 +452,24 @@ watch(
   }
 )
 
+/** 可改快捷键（useShortcutDispatcher）按命令 id 直达执行 */
+function onRunCommand(e: Event): void {
+  const id = (e as CustomEvent).detail
+  if (typeof id !== 'string') return
+  const cmd = commands.value.find((c) => c.id === id)
+  if (!cmd) return
+  palette.close()
+  query.value = ''
+  cmd.run()
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('leaf:run-command', onRunCommand)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
+  window.removeEventListener('leaf:run-command', onRunCommand)
   // 卸载时若面板仍开着，出栈防止 Esc 栈泄漏（审查 P2-34）
   if (escScope) {
     popEscScope(escScope)
