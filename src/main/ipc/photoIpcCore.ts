@@ -28,6 +28,7 @@ import {
   lockSetPassword,
   lockVerify
 } from '../services/PhotosLockService'
+import { getTouchIdStatus, setTouchIdEnabled, unlockWithTouchId } from '../modules/touchId'
 import { isBundlePath, isOpenPathAllowed } from '../utils/pathPolicy'
 import {
   importDirectoryTree,
@@ -68,6 +69,10 @@ export function createPhotoIpcCore(deps: PhotoIpcCoreDeps): PhotoHandlerMap {
     lockClear: (password: string) => lockClear(password),
     /** I-01：UI 立即锁定后同步主进程会话态，协议/MCP 随之拒绝 */
     lockLock: () => lockLock(),
+    /** Touch ID 解锁（仅 macOS；其他平台返回 unsupported 供 UI 降级） */
+    lockTouchIdStatus: () => getTouchIdStatus(),
+    lockTouchIdSetEnabled: (enabled: boolean) => setTouchIdEnabled(enabled),
+    lockTouchIdUnlock: () => unlockWithTouchId(),
     // D-008：右键菜单「在 Finder 显示」（showItemInFolder 自带文件管理器差异处理）
     // 路径白名单：userData/应用目录/已登记库根目录/已入库素材（与 system:openPath 同策略）
     showInFolder: (filePath: string) => {

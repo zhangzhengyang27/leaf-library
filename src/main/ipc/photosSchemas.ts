@@ -218,6 +218,9 @@ export const PHOTO_IPC_SCHEMAS: Record<string, IpcArgsSchema> = {
   lockVerify: z.tuple([z.string().max(256)]),
   lockClear: z.tuple([z.string().max(256)]),
   lockLock: z.tuple([]),
+  lockTouchIdStatus: z.tuple([]),
+  lockTouchIdSetEnabled: z.tuple([z.boolean()]),
+  lockTouchIdUnlock: z.tuple([]),
 
   // 媒体工具箱：启动后台任务 / 取消 / 列表 / 能力探测（只传库内 id 与结构化参数）
   mediaToolStart: z.tuple([mediaToolRequestSchema]),

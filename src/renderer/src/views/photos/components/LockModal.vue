@@ -58,6 +58,30 @@
             >移除密码锁</NButton
           >
         </div>
+        <div
+          data-test="touch-id-setting"
+          class="rounded-lg border border-line-subtle bg-surface-1 p-3"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs text-fg-primary">使用 Touch ID 解锁素材库</p>
+              <p class="mt-0.5 text-2xs text-fg-tertiary">
+                <template v-if="!touchId.supported">Touch ID 解锁仅在 macOS 可用。</template>
+                <template v-else-if="!touchId.available"
+                  >当前 Mac 未配备 Touch ID 或 Touch ID 不可用，请使用密码解锁。</template
+                >
+                <template v-else>锁屏时可用指纹快速解锁，无需输入密码。</template>
+              </p>
+            </div>
+            <NSwitch
+              :value="touchId.enabled"
+              :disabled="!touchId.supported || !touchId.available || touchIdBusy"
+              :loading="touchIdBusy"
+              aria-label="使用 Touch ID 解锁"
+              @update:value="handleToggleTouchId"
+            />
+          </div>
+        </div>
       </template>
     </div>
 
@@ -77,15 +101,18 @@
 </template>
 
 <script setup lang="ts">
-import { NButton, NModal, NInput } from 'naive-ui'
+import { NButton, NModal, NInput, NSwitch } from 'naive-ui'
 import { ref, onMounted } from 'vue'
 import { useToast } from '@composables/useToast'
+import type { TouchIdStatus } from '@shared/touchId'
 
 const emit = defineEmits<{
   close: []
   changed: []
   /** 已启用密码锁时请求立即锁定（宿主关弹窗并进入锁屏） */
   lock: []
+  /** Touch ID 解锁开关变化（不关闭弹窗、不重新锁定素材库） */
+  'touch-id-changed': []
 }>()
 
 const toast = useToast()
@@ -94,9 +121,43 @@ const password = ref('')
 const confirm = ref('')
 const current = ref('')
 const busy = ref(false)
+const touchIdBusy = ref(false)
+const touchId = ref<TouchIdStatus>({
+  platform: '',
+  supported: false,
+  available: false,
+  enabled: false
+})
+
+async function refreshTouchIdStatus(): Promise<void> {
+  try {
+    touchId.value = await window.api.photos.lockTouchIdStatus()
+  } catch {
+    /* 读取失败保持默认禁用态 */
+  }
+}
+
+async function handleToggleTouchId(next: boolean): Promise<void> {
+  touchIdBusy.value = true
+  try {
+    const result = await window.api.photos.lockTouchIdSetEnabled(next)
+    touchId.value = result.status
+    if (result.ok) {
+      toast.success(next ? '已开启 Touch ID 解锁' : '已关闭 Touch ID 解锁')
+      emit('touch-id-changed')
+    } else {
+      toast.warning(result.error ?? 'Touch ID 设置未保存')
+    }
+  } catch (error) {
+    toast.error('设置 Touch ID 失败', { description: (error as Error).message })
+  } finally {
+    touchIdBusy.value = false
+  }
+}
 
 onMounted(async () => {
   enabled.value = await window.api.photos.lockIsEnabled()
+  await refreshTouchIdStatus()
 })
 
 async function handleSet(): Promise<void> {

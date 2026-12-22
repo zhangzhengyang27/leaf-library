@@ -1,7 +1,8 @@
 /**
  * 素材操作层 · 批量转换 / 导出 / 密码锁 / 文件管理器定位（从 usePhotoActions 拆出）。
  */
-import { ref, type Ref } from 'vue'
+import { computed, ref, type Ref } from 'vue'
+import type { TouchIdStatus } from '@shared/touchId'
 import { useToast } from '@composables/useToast'
 import { isBitmapImageAsset } from '@shared/assetVisuals'
 import { toastError } from '@composables/useErrorToast'
@@ -171,6 +172,22 @@ export function createPhotoActionTools(deps: PhotoActionToolsDeps) {
   const lockEnabled = ref(false)
   const locked = ref(false)
   const unlockPassword = ref('')
+  const touchIdStatus = ref<TouchIdStatus | null>(null)
+  const touchIdBusy = ref(false)
+  const touchIdAvailable = computed(
+    () =>
+      Boolean(touchIdStatus.value?.supported) &&
+      Boolean(touchIdStatus.value?.available) &&
+      Boolean(touchIdStatus.value?.enabled)
+  )
+
+  async function refreshTouchIdStatus(): Promise<void> {
+    try {
+      touchIdStatus.value = await window.api.photos.lockTouchIdStatus()
+    } catch {
+      touchIdStatus.value = null
+    }
+  }
 
   async function refreshLockState(): Promise<void> {
     try {
@@ -180,6 +197,7 @@ export function createPhotoActionTools(deps: PhotoActionToolsDeps) {
     } catch {
       // 主进程未就绪等场景静默
     }
+    await refreshTouchIdStatus()
   }
 
   /** 🔒 统一打开管理弹窗（设置/移除/立即锁定都在弹窗内） */
@@ -213,6 +231,29 @@ export function createPhotoActionTools(deps: PhotoActionToolsDeps) {
     }
   }
 
+  /** Touch ID 解锁（仅 macOS；其他平台按钮不显示，走密码降级路径） */
+  async function handleTouchIdUnlock(): Promise<void> {
+    if (!touchIdAvailable.value || touchIdBusy.value) return
+    touchIdBusy.value = true
+    try {
+      const result = await window.api.photos.lockTouchIdUnlock()
+      if (result.ok) {
+        locked.value = false
+        unlockPassword.value = ''
+        toast.success('已通过 Touch ID 解锁')
+      } else if (result.code === 'failed') {
+        toast.error(result.error ?? 'Touch ID 验证未通过或已取消')
+      } else {
+        toast.warning(result.error ?? 'Touch ID 不可用，请使用密码解锁')
+        void refreshTouchIdStatus()
+      }
+    } catch (error) {
+      toastError('Touch ID 解锁失败', error)
+    } finally {
+      touchIdBusy.value = false
+    }
+  }
+
   // ── 在系统文件管理器中显示 ──
 
   function revealInFolder(photos: Photo[]): void {
@@ -230,9 +271,14 @@ export function createPhotoActionTools(deps: PhotoActionToolsDeps) {
     locked,
     unlockPassword,
     refreshLockState,
+    refreshTouchIdStatus,
+    touchIdStatus,
+    touchIdBusy,
+    touchIdAvailable,
     handleLockAction,
     handleQuickLock,
     handleUnlock,
+    handleTouchIdUnlock,
     revealInFolder
   }
 }

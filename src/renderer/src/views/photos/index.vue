@@ -17,6 +17,14 @@
         />
         <NButton type="primary" @click="actions.handleUnlock">解锁</NButton>
       </div>
+      <NButton
+        v-if="touchIdAvailable"
+        data-test="touch-id-unlock"
+        :loading="touchIdBusy"
+        @click="handleTouchIdUnlock"
+      >
+        使用 Touch ID 解锁
+      </NButton>
     </div>
 
     <!-- §2.A 拖拽入库遮罩（窗口级拖入文件时显示） -->
@@ -263,6 +271,7 @@
         }
       "
       @lock="actions.handleQuickLock"
+      @touch-id-changed="actions.refreshTouchIdStatus()"
     />
 
     <!-- C-15：导入失败清单 / 截断报告（重试 + 导出 CSV） -->
@@ -370,6 +379,9 @@ const { previewPhoto, autoPlayAudio } = preview
 const {
   locked,
   unlockPassword,
+  touchIdAvailable,
+  touchIdBusy,
+  handleTouchIdUnlock,
   smartAlbumModalOpen,
   folderModalOpen,
   batchRenameOpen,

@@ -11,6 +11,7 @@ import { prefRepository } from '../db/repos/PrefRepository'
  */
 
 const KEY = 'photos.lock.password.v1'
+const TOUCH_ID_KEY = 'photos.lock.touchid.enabled.v1'
 
 /**
  * 主进程会话解锁态：进程启动默认锁定（启用锁时）。UI 的 locked ref 只是镜像，
@@ -48,8 +49,32 @@ export function lockSetPassword(password: string, oldPassword?: string): void {
     throw new Error('修改密码需先验证当前密码')
   }
   prefRepository.set(KEY, safeStorage.encryptString(password).toString('base64'))
+  // 设/改密码后关闭 Touch ID 解锁，避免密码变更后沿用旧的生物识别授权
+  prefRepository.delete(TOUCH_ID_KEY)
   // 设/改密码后立刻回到锁定态：UI 的 changed 会显示锁屏
   sessionUnlocked = false
+}
+
+/** Touch ID 解锁开关（仅存偏好，macOS 可用性由主进程 touchId 模块判定） */
+export function lockTouchIdEnabled(): boolean {
+  return prefRepository.get(TOUCH_ID_KEY) === '1'
+}
+
+export function lockSetTouchIdEnabled(enabled: boolean): void {
+  if (enabled && !lockIsEnabled()) throw new Error('请先启用密码锁')
+  prefRepository.set(TOUCH_ID_KEY, enabled ? '1' : '0')
+}
+
+/** Touch ID 验证成功后的会话放行（仅由主进程 touchId 模块在系统认证成功后调用） */
+export function lockUnlockWithTouchId(): boolean {
+  if (!lockIsEnabled()) {
+    sessionUnlocked = true
+    return true
+  }
+  verifyAttempts.fails = 0
+  verifyAttempts.blockedUntil = 0
+  sessionUnlocked = true
+  return true
 }
 
 /** 校验；未启用锁时恒为 true（无需解锁）。连续失败进入退避（审查 P2-4） */
@@ -84,6 +109,7 @@ export function lockVerify(password: string): boolean {
 export function lockClear(password: string): boolean {
   if (!lockVerify(password)) return false
   prefRepository.delete(KEY)
+  prefRepository.delete(TOUCH_ID_KEY)
   sessionUnlocked = true
   return true
 }

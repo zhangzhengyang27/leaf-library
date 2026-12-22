@@ -6,7 +6,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
-  stored: null as string | null
+  prefs: new Map<string, string>()
 }))
 
 vi.mock('electron', () => ({
@@ -19,12 +19,12 @@ vi.mock('electron', () => ({
 
 vi.mock('../../db/repos/PrefRepository', () => ({
   prefRepository: {
-    get: () => state.stored,
-    set: (_key: string, value: string) => {
-      state.stored = value
+    get: (key: string) => state.prefs.get(key) ?? null,
+    set: (key: string, value: string) => {
+      state.prefs.set(key, value)
     },
-    delete: () => {
-      state.stored = null
+    delete: (key: string) => {
+      state.prefs.delete(key)
     }
   }
 }))
@@ -35,12 +35,15 @@ import {
   lockIsEnabled,
   lockLock,
   lockSetPassword,
+  lockSetTouchIdEnabled,
+  lockTouchIdEnabled,
+  lockUnlockWithTouchId,
   lockVerify
 } from '../PhotosLockService'
 
 describe('PhotosLockService · 会话锁状态', () => {
   beforeEach(() => {
-    state.stored = null
+    state.prefs.clear()
   })
 
   it('启用密码后默认锁定；验对解锁；立即锁定再次拒绝；移除密码后放行', () => {
@@ -79,5 +82,25 @@ describe('PhotosLockService · 会话锁状态', () => {
     expect(lockVerify('old-pass')).toBe(false)
     expect(lockVerify('new-pass')).toBe(true)
     expect(isLibraryLocked()).toBe(false)
+  })
+
+  it('Touch ID 开关需先有密码锁；改密码/移除密码会清除开关；生物识别放行只改会话态', () => {
+    expect(() => lockSetTouchIdEnabled(true)).toThrow('请先启用密码锁')
+    lockSetPassword('pw-1')
+    expect(isLibraryLocked()).toBe(true)
+    lockSetTouchIdEnabled(true)
+    expect(lockTouchIdEnabled()).toBe(true)
+    expect(lockUnlockWithTouchId()).toBe(true)
+    expect(isLibraryLocked()).toBe(false)
+
+    lockLock()
+    expect(isLibraryLocked()).toBe(true)
+    lockSetPassword('pw-2', 'pw-1')
+    expect(lockTouchIdEnabled()).toBe(false)
+    lockVerify('pw-2')
+    lockSetTouchIdEnabled(true)
+    expect(lockTouchIdEnabled()).toBe(true)
+    expect(lockClear('pw-2')).toBe(true)
+    expect(lockTouchIdEnabled()).toBe(false)
   })
 })

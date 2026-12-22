@@ -524,9 +524,14 @@ function build() {
     locked,
     unlockPassword,
     refreshLockState,
+    refreshTouchIdStatus,
+    touchIdStatus,
+    touchIdBusy,
+    touchIdAvailable,
     handleLockAction,
     handleQuickLock,
     handleUnlock,
+    handleTouchIdUnlock,
     revealInFolder
   } = createPhotoActionTools({ data, exportPreset, operationLog, requestConfirm, lockModalOpen })
 
@@ -590,9 +595,14 @@ function build() {
     locked,
     unlockPassword,
     refreshLockState,
+    refreshTouchIdStatus,
+    touchIdStatus,
+    touchIdBusy,
+    touchIdAvailable,
     handleLockAction,
     handleQuickLock,
-    handleUnlock
+    handleUnlock,
+    handleTouchIdUnlock
   }
 }
 

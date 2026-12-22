@@ -13,6 +13,7 @@ import type { FolderDeleteImpact } from '@shared/types'
 import type { FolderDeleteResult } from '@shared/types'
 import type { ImportDuplicatePolicy } from '@shared/importTypes'
 import type { ImportReport } from '@shared/importTypes'
+import type { TouchIdSetResult, TouchIdStatus, TouchIdUnlockResult } from '@shared/touchId'
 
 export interface PhotosAPI {
   photos: {
@@ -198,6 +199,9 @@ export interface PhotosAPI {
     lockVerify: (password: string) => Promise<boolean>
     lockClear: (password: string) => Promise<boolean>
     lockLock: () => Promise<void>
+    lockTouchIdStatus: () => Promise<TouchIdStatus>
+    lockTouchIdSetEnabled: (enabled: boolean) => Promise<TouchIdSetResult>
+    lockTouchIdUnlock: () => Promise<TouchIdUnlockResult>
     fontInfo: (filePath: string) => Promise<{
       familyName: string
       subfamilyName: string
