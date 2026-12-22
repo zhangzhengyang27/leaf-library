@@ -93,6 +93,14 @@ const {
   eagleIncludeOriginals,
   eagleMsg
 } = toRefs(props.ctx)
+async function replayOnboarding(): Promise<void> {
+  try {
+    await window.api.preferences.resetOnboarding()
+    window.location.reload()
+  } catch {
+    /* 偏好写失败时保持当前页面 */
+  }
+}
 </script>
 
 <template>
@@ -146,6 +154,13 @@ const {
           :aria-label="`主题：${sw.label}`"
           @click="onSelectTheme(sw.id)"
         />
+      </div>
+    </div>
+    <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
+      <span class="text-xs text-fg-secondary">欢迎引导</span>
+      <div class="flex items-center gap-3">
+        <NButton size="small" @click="replayOnboarding">重新播放欢迎引导</NButton>
+        <span class="text-2xs text-fg-tertiary">重新显示首次启动的 6 步入门引导</span>
       </div>
     </div>
     <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">

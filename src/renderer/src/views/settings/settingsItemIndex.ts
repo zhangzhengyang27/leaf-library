@@ -34,6 +34,12 @@ export const SETTINGS_ITEM_INDEX: readonly SettingsItemEntry[] = [
     keywords: ['色彩管理', '色彩空间', '色域', 'srgb', 'display p3', 'p3', 'color profile']
   },
   {
+    id: 'general.onboarding',
+    title: '重新播放欢迎引导',
+    tab: 'general',
+    keywords: ['欢迎引导', '新手引导', 'onboarding', '入门', '重新播放']
+  },
+  {
     id: 'general.backup',
     title: '自动备份与恢复',
     tab: 'general',

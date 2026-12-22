@@ -132,6 +132,11 @@ async function onboardingOpenAi(): Promise<void> {
   await router.push({ path: '/settings', query: { tab: 'ai' } })
 }
 
+async function onboardingOpenExtension(): Promise<void> {
+  await finishOnboarding()
+  await router.push({ path: '/settings', query: { tab: 'clip' } })
+}
+
 // 订阅主进程菜单 / dock / tray 跳转指令
 let uninstallAppMenu: (() => void) | null = null
 // 截图入库刷新订阅的取消函数
@@ -463,6 +468,7 @@ onBeforeUnmount(() => {
           @finish="finishOnboarding"
           @create-smart="onboardingCreateSmart"
           @open-ai="onboardingOpenAi"
+          @open-extension="onboardingOpenExtension"
         />
 
         <!-- 全局危险操作二次确认（所有路由共享，替代原生 confirm；D-034 改用 Naive NModal） -->

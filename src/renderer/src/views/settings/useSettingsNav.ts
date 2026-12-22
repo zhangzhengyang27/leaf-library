@@ -58,7 +58,10 @@ export function useSettingsNav(ctx: SettingsCtx): SettingsCtx {
         '语言',
         '色彩管理',
         'sRGB',
-        'P3'
+        'P3',
+        '欢迎引导',
+        '新手引导',
+        'onboarding'
       ]
     },
     sidebar: { group: 'organize', keywords: ['左栏', '侧栏', '显示项', '智能文件夹', '文件夹组'] },
