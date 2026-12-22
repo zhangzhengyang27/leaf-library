@@ -32,6 +32,42 @@
   打包产物冷启动、preload IPC、`uiohook-napi` 与文件索引探针（`docs/发布前复验-2026-12-Frond合并.md`）；
   **剩余**：干净环境真装 NSIS/卸载与 `leaf://` 协议联动、macOS dmg 真机、正式签名凭据产物（当前 `NotSigned`）。
 
+## 下一批 · 边界项收口（2026-12-22 排期）
+
+> 用户 2026-12-22 拍板将四项剩余边界排入下一批。建议顺序：**N1 Meshopt → N2 CAD（先决策）→ N3 macOS 真机 → N4 Linux 桌面真机**；N3/N4 依赖对应平台真机或带图形会话的 CI，当前 Windows 会话只能先备检查表/探针。N2 动依赖/格式白名单前必须先立新决策；所有代码项按 `AGENTS.md` 过门禁后提交。
+
+- [ ] **N1 · Meshopt 压缩 glb 解码与探针**（Windows 可完成，无外部依赖）
+  - 范围：`Model3DPreview.vue` 的 glb/gltf 分支动态 import `three/examples/jsm/libs/meshopt_decoder.module.js` 的 `MeshoptDecoder`，在现有 `DRACOLoader` 之外调用 `loader.setMeshoptDecoder(MeshoptDecoder)`，支持 `EXT_meshopt_compression`，与 Draco 可并存；decoder 随 three 懒加载分包输出，不新增协议，不引入新 npm 包（已确认 `node_modules/three/examples/jsm/libs/meshopt_decoder.module.js` 存在）。
+  - 验证：用 `@gltf-transform/cli optimize --compress meshopt` 或 `gltfpack` 生成小样本（沿用 4 顶点/2 三角面/棋盘贴图），加入 `scripts/_probes/t51b-samples.mjs` 与 `t51b-model3d-probe.mjs`，断言 stats、`data-textured="true"`、`consoleErrors=[]`；打包版 `t51c-packaged-model3d-probe.mjs` 复跑确认 asar 内 decoder 资源可加载。
+  - 文档：更新本文件 3D 条目、`docs/DECISIONS.md` D-043 风险约束、`CHANGELOG.md`（用户可感知）；核对 `THIRD_PARTY_NOTICES.md`（three 自带 decoder，MIT）。
+  - 验收：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 全绿；探针日志/截图留存；提交。
+
+- [ ] **N2 · CAD 格式预览：选型决策 + 最小 PoC**（**先决策后开工**）
+  - 背景：D-043 现明确不内置 OCCT/Rhino3dm/IFC 等重型 CAD 内核，`docs/ROADMAP.md` 与竞品分析也将 3D/CAD 内核列为不做；本项排入下一批不等于直接引入，需先立 **Decision-044** 修订 D-043 的格式边界并确认许可证/包体取舍。
+  - 候选评估（先做限于 `scripts/_probes/` 的 spike，不合主干）：
+    - STEP / IGES / BREP：`occt-import-js`（OpenCascade WASM；官方 `kovacsv/occt-import-js@0.0.23` 或维护版 `@sunbox/occt-import-js@0.0.28`，LGPL-2.1 + OCCT exception，需评估 LGPL 合规、源码/声明提供方式；WASM 约 7–10MB，必须按需懒加载）。
+    - DXF：轻量 JS 解析器（MIT 的 `dxf-parser` / `three-dxf` 一类方案），只读 2D/3D 线框与基础实体。
+    - DWG：不内置（无合规开源内核，依赖 ODA 商业许可），保持外部应用打开并在 UI 明示。
+    - IFC / SKP / RVT：本批不纳入，按需另立。
+  - PoC 验收：真实 STEP、IGES、DXF 小样本解析为三角网格，走 `Model3DPreview` 统一渲染/统计/错误卡；记录 WASM 体积、首次加载/解析耗时、内存与大文件上限（沿用 200MB 并评估 Worker 隔离/解析超时，避免卡渲染进程）；无 shell/网络访问，失败清晰降级到「用系统应用打开」。
+  - **需用户拍板**：① 首发格式范围（推荐 STEP+IGES+DXF；DWG 不做）；② 是否接受 LGPL-2.1 WASM 依赖及声明方式（或不做内核、仅外部打开）；③ 是否接受 WASM 懒加载资源增量（估算 +8～15MB，不进首屏）。决策前不改现有 3D 格式白名单。
+  - 验收（决策通过后）：D-044 落档；`src/shared/model3d.ts` 白名单/标签/提示、`Model3DPreview.vue` 懒加载解析、单测与探针、`THIRD_PARTY_NOTICES.md`/`docs/第三方依赖许可证.md`、`pnpm licenses:check`、`pnpm build` 全通过；不支持格式保持明确提示。
+
+- [ ] **N3 · macOS 钥匙串 / Touch ID 真机回归**（需 macOS + Touch ID 真机；当前 Windows 无法执行）
+  - 范围：
+    - Keychain（`safeStorage`）：干净 userData 确认 `isEncryptionAvailable()===true`；AI Provider Key、剪藏/MCP token、外部 MCP `env`/`headers`（`enc:v1:`）与自动备份 `.leafbak` 加密落盘，重启后解密可用；验证 Keychain 拒绝/损坏密文 fail-safe 与无密钥环降级提示（口径与安全复查一致）。
+    - Touch ID：密码锁 + 开启 Touch ID 的 Mac 上验证锁屏指纹按钮、`systemPreferences.promptTouchID` 成功仅解锁会话（不存/不回读明文密码）、取消/失败/合盖/无硬件时结构化错误并回退密码、设/改/移除密码自动清开关；检查打包签名、Info.plist 权限描述与 macOS dmg 冷启动。
+  - 交付：macOS 真机探针（`scripts/_probes/` 新增或 `docs/真机回归-macOS.md` 检查表）+ 截图/日志；修复缺陷并提交；更新 `docs/安全复查-2026-12-Frond合并.md`、本文件、`CHANGELOG.md`。
+  - 验收：以上两项全部通过并记录 macOS 版本/芯片/签名方式；现有 Windows 降级契约单测/探针不回归；`pnpm lint`/`typecheck`/`test` 绿。
+  - 前置：可访问一台带 Touch ID 的 Mac（Apple Silicon/Intel 均可）与可运行的 macOS 构建；暂无设备时保持阻塞，仅先补检查表/探针脚本。
+
+- [ ] **N4 · Linux 桌面工具真机回归与补齐**（需 Linux 图形桌面；当前 Windows 无法执行）
+  - 范围：在 Ubuntu 22.04/24.04 桌面（X11 为主，Wayland GNOME 作补充矩阵）运行 Linux 打包产物，逐项验证：应用扫描/启动（`.desktop`）、窗口切换（`wmctrl` 与缺失提示）、进程管理（`ps`/保护进程拒绝）、浏览器标签（CDP）、回收站（freedesktop `.trashinfo` 列表/恢复/删除/清空）、系统命令（`pactl`/`playerctl`/`xdotool` 及缺失工具提示）、剪贴板粘贴直达/OCR、文本扩展（`uiohook-napi` + `xdotool`）、专注护盾、文件索引、`safeStorage`（`gnome-libsecret`/`kwallet` 可用与不可用降级）、托盘/迷你番茄钟/全局快捷键。
+  - 已知缺口：`MenuBarService` 在 Linux 当前明确返回不支持（依赖 AT-SPI/桌面全局菜单）；`ForegroundTracker` 依赖 `xdotool`，Wayland 下静默跳过；Wayland 对 `wmctrl`/`xdotool` 的限制需在 UI/文档明确提示。是否实现 Linux 菜单栏（AT-SPI/DBus）或继续标注不支持，待真机 PoC 后拍板（若扩展实现另立决策）。
+  - 交付：Linux 真机检查表/探针（`docs/真机回归-Linux.md` + `scripts/_probes/`）；修复 Linux 专项缺陷（命令参数、路径、权限、工具缺失提示）；更新安全复查与本文件；打包产物冒烟记录。
+  - 验收：X11 桌面核心工具链路通过并有截图/日志；Wayland 下明确记录支持/降级边界；`pnpm lint`/`typecheck`/`test` 绿；打包产物可启动。
+  - 前置：可访问 Linux 图形桌面环境（虚拟机/真机/带桌面会话的 runner，可安装 `wmctrl`、`xdotool`、`pulseaudio-utils`/`playerctl`、`gnome-keyring`/`kwallet` 等）。
+
 ## P2 · 排期但别丢
 
 - [x] **图标/插画去 Eagle 化（开源收尾）**：已按 D-026 以 Lucide 183 枚开源图标替换并恢复入库；Eagle
@@ -90,7 +126,7 @@
 - [x] 旧自研截图骨架收口（2026-12-22）：J-08 已将零引用的 6 个旧截图 UI 组件与 `core/snapshot.ts` 删除（当前截图交互统一走 `electron-screenshots`，`capture` 入口只保留贴图窗 `PinWindow`）；同步删除 `tsconfig.web.json` 中针对已删文件的过期排除段，`capture.html` 入口与 `screenshot.*` IPC 保持接线。
 - [x] 遥测 remote 档已明确不做并移除（D-041）：仅保留 off/local 两档，设置页与类型中的 remote 选项已删除。
 - [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；旧 capture 截图骨架随之移除（现由 `electron-screenshots` 承担），不再保留待接线项。
-- [x] **3D 预览（D-043，three.js 按需懒加载）** — 已接入预览弹窗：支持 glb/gltf（单文件/内嵌 data URI，外部 .bin/贴图不加载并提示）、obj、stl、ply、3mf、3ds；渲染层经 `rawfile://` 取库内模型原文件（≤200MB），动态 import three.js + 官方加载器分包，不拖慢首屏；glb/gltf 接入 `DRACOLoader`（decoder 资源由 Vite 随懒加载分包输出，支持 KHR_draco_mesh_compression）；OrbitControls 拖拽旋转/缩放/平移、自动旋转开关、重置视角、网格与统计（网格数/顶点/三角面）。探针 `t51-model3d-probe.mjs` 与 `t51b-model3d-probe.mjs` 在 Windows 真机通过 STL/OBJ/内嵌 glTF/带 PNG 贴图 GLB/Draco+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭，截图 `scripts/_probes/shots-t51/`。**边界**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等仍不内置（无 CAD 内核，用系统应用打开）；Meshopt 压缩 glb 未接解码器；macOS/Linux 的 WebGL 渲染未真机回归。
+- [x] **3D 预览（D-043，three.js 按需懒加载）** — 已接入预览弹窗：支持 glb/gltf（单文件/内嵌 data URI，外部 .bin/贴图不加载并提示）、obj、stl、ply、3mf、3ds；渲染层经 `rawfile://` 取库内模型原文件（≤200MB），动态 import three.js + 官方加载器分包，不拖慢首屏；glb/gltf 接入 `DRACOLoader`（decoder 资源由 Vite 随懒加载分包输出，支持 KHR_draco_mesh_compression）；OrbitControls 拖拽旋转/缩放/平移、自动旋转开关、重置视角、网格与统计（网格数/顶点/三角面）。探针 `t51-model3d-probe.mjs` 与 `t51b-model3d-probe.mjs` 在 Windows 真机通过 STL/OBJ/内嵌 glTF/带 PNG 贴图 GLB/Draco+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭，截图 `scripts/_probes/shots-t51/`。**边界**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等仍不内置（无 CAD 内核，用系统应用打开）；Meshopt 压缩 glb 未接解码器；macOS/Linux 的 WebGL 渲染未真机回归。以上三项已排入下一批：Meshopt → N1，CAD 格式选型 PoC → N2，macOS/Linux 真机回归 → N3/N4。
 
 ## 对标决策项（Eagle 独有——要不要追需逐项拍板，不默认补课）
 
