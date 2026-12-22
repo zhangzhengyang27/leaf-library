@@ -11,6 +11,7 @@
 
 ### 修复
 
+- **文档对账**：`docs/BACKLOG.md` 按《全面整改登记册-2026-12》与 HEAD 复核，回勾已完成项（AI 看图、智能夹、图标去 Eagle 化、视频二档、缩略图背景、拼音/繁简、语义阈值、OCR/PDF 测试、大库性能、preload 契约、检查器排序、书签预览、EaglePack、批量收藏等），仅保留真实剩余项与待拍板项（字体安装筛选列、jxl/hdr/dds、CI lint 存量、打包真机安装、遥测 remote、mini 浏览器等）。
 - **子文件夹卡片右键菜单与侧栏联动**：修复卡片右键菜单未阻止冒泡、被网格「新建文件夹…」菜单覆盖的问题；补齐快速访问 / 移动文件夹 / 密码保护 / 排列 / 文件夹图标菜单项；快速访问、排列方式与会话解锁记录改由侧栏和卡片共享，卡片顺序跟随侧栏「排列」即时更新。
 - **无点文件名格式预览（Dockerfile / Containerfile / Makefile / .env）**：预览扩展名改由 `previewFormatExtOf` 归一，`Dockerfile`、`Dockerfile.dev`、`*.dockerfile` 命中内置「Dockerfile 指令清单」格式预览插件，`.env.local` 等命中环境变量查看器。
 - **全量 e2e 门禁收尾**：`tools.spec.mjs` 命令面板精确选择「工具：格式转换 工具箱」结果（命令面板新增「搜索素材」兜底项后原模糊定位命中两项）；`context-menu-types.spec.mjs` 在系统剪贴板不可用（远程/无桌面剪贴板会话）时跳过回读断言；`storage-copy.spec.mjs` 剪贴板回读段仅在剪贴板可用时执行，其余导入复制链路继续验证。

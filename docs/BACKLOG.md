@@ -1,6 +1,7 @@
 # Leaf 素材库 · 前瞻 Backlog
 
-> 建于 2026-09-25（治理评审之后），**09-26 按「对照 HEAD 逐条核验 + Eagle 4.0.0 实包清点」重排**。
+> 建于 2026-09-25（治理评审之后），**09-26 按「对照 HEAD 逐条核验 + Eagle 4.0.0 实包清点」重排**；
+> **2026-12-22 再对账**：按《全面整改登记册-2026-12》与 HEAD 复核，已落地项回勾，仅保留真实未完成/待拍板项。
 > 本文件接管「接下来做什么」：每项带优先级与状态，完成即勾掉并可择要移入 CHANGELOG；
 > 轮次式过程记录留在《素材库待办清单.md》，决策依据进 `docs/DECISIONS.md`（D-0xx）。
 > 三个大件各带实施计划：`docs/plans/`（标注消费端 / 智能夹形状 / AI 看图工作流）。
@@ -14,27 +15,27 @@
   音视频时间点笔记、卡片徽标（「标注数」开关）、有/无标注筛选维下推 SQL。留白进计划文档：
   检查器↔overlay 选中联动、标注文本进 FTS（评估缓做，独立 `photo_annotations_fts` 方案留档）、
   全链 e2e 验收。计划：`docs/plans/标注消费端-实施计划.md`。
-- [ ] **AI 看图工作流** — 计划：`docs/plans/AI看图工作流-实施计划.md`。定性（09-26 Eagle 实包核验）：
-  **Eagle 也没有内置看图**——官方路径是 MCP 插件把库交给外部 AI 客户端。Leaf 的 MCP 缺
-  `get_image`（图片内容暴露），补上即成完整「看图打标」工作流；内置视觉 BYOK 为可选第三期。
-  语义搜索轴 Leaf 已追平（内置 Chinese-CLIP vs Eagle 插件+Python），不再列差距。
-  M3 内置视觉打标已落地（`efb2105`，OpenAI 兼容 + DeepSeek 预设；真模型手测待用户 Key）。
-- [ ] **智能夹形状升级** — 计划：`docs/plans/智能夹形状-实施计划.md`。D-022 已立项；M1+M2 ✅ 2026-09-26
+- [x] **AI 看图工作流** — 计划：`docs/plans/AI看图工作流-实施计划.md`。定性（09-26 Eagle 实包核验）：
+  **Eagle 也没有内置看图**——官方路径是 MCP 插件把库交给外部 AI 客户端。Leaf 的 MCP 已补
+  `leaf_get_image`（原图/缩略图 image content，D-024/E-09）；内置视觉打标 M3 已落地（`efb2105`，
+  OpenAI 兼容 + DeepSeek 预设）；语义搜索轴 Leaf 已追平。真模型手测需用户 Key（不计入代码未完成）。
+- [x] **智能夹形状升级** — 计划：`docs/plans/智能夹形状-实施计划.md`。D-022 已立项；M1+M2 ✅ 2026-09-26
   （`1305666`：嵌套条件组 + 组级取反，深度≤8/节点≤300 双闸，v1 逐字节兼容，编辑器组容器 UI）；
-  M3 ✅ 2026-09-26（D-023 裁决正则走 UDF 下推 + 补齐 12 缺口算子含编辑器，D-024 立案 MCP get_image
-  安全边界）；剩可选 M4（嵌套夹，D-022 明确缓做）。
-- [ ] **真机人工验收清单收尾**：09-19 审查报告自列的未覆盖项——拖拽导入、右键逐项、录屏/截图/贴图、
-  插件面板、扩展全链路、跨库迁移、真实 OCR；以及「批量 AI 200 上限耗时与费用」「OCR 离线语言包下载」。
+  M3 ✅ 2026-09-26（D-023 裁决正则走 UDF 下推 + 补齐 12 缺口算子含编辑器）；剩可选 M4（嵌套夹，
+  D-022 明确缓做，不阻塞验收）。
+- [ ] **发布前真机人工验收**：无法自动化/当前会话受限的矩阵项——Windows 干净环境 NSIS 安装/卸载、
+  macOS dmg 与 Linux 真机回归、多屏/混合 DPI/HDR 截图（C-11）、拖出到微信/Figma/资源管理器（B-24）、
+  外部 AI 工具真实模型手测、真实多显示器/硬件样本；其余既有自动化项见整改登记册与 e2e 电池。
 - [x] **真库 5,001 条断链最终处置** — ✅ 2026-09-27：用户拍板；逐条复核后软删进回收站（可还原），
   活跃素材 5,188 → 187；DB 备份 leaf.db-backup-20260927-104001；如需彻底清除再清空回收站。
-- [ ] **打包态全链路验证**：asar 结构断言（09-25）+ 打包产物直启冒烟（09-26：真启 .app 壳层渲染零 pageerror，探针 `scripts/_probes/_packaged-smoke.mjs`）已过；**真机安装（dmg 装干净环境 + 完整功能走查）仍未做**——发给第一个用户前必须真装一次。
+- [ ] **打包态全链路验证**：Windows 已于 2026-12-22 完成 `pnpm build:win`（NSIS/portable/校验和/未签名口径）、
+  打包产物冷启动、preload IPC、`uiohook-napi` 与文件索引探针（`docs/发布前复验-2026-12-Frond合并.md`）；
+  **剩余**：干净环境真装 NSIS/卸载与 `leaf://` 协议联动、macOS dmg 真机、正式签名凭据产物（当前 `NotSigned`）。
 
 ## P2 · 排期但别丢
 
-- [ ] **图标/插画去 Eagle 化（开源收尾）**：eagle-icons 素材（icons 378 + masks 174）2026-09-27 起
-  只留本地不入库（.gitignore 原位忽略，归档 `references/eagle/`），fresh clone 图标为空槽；
-  插件中心空态插画与「已安装」状态点已换本仓原创 SVG。后续以原创/开源图标集（Lucide/Tabler
-  或自绘）整体替换后恢复入库（D-026）。
+- [x] **图标/插画去 Eagle 化（开源收尾）**：已按 D-026 以 Lucide 183 枚开源图标替换并恢复入库；Eagle
+  素材归档 `references/eagle/` 仅本地不入库，fresh clone 不再依赖；插件中心空态插画与状态点为原创 SVG。
 
 - [x] **Dockerfile 无点文件名不命中格式预览**：已改为 `previewFormatExtOf`（`assetTypes.ts`）
   按 basename 白名单归一：`Dockerfile`/`Dockerfile.dev`/`*.dockerfile`/`Containerfile` → `dockerfile`；
@@ -45,51 +46,59 @@
   侧栏「排列」、右键菜单补「快速访问 / 移动文件夹 / 密码保护 / 排列 / 文件夹图标」并修复卡片 `contextmenu`
   未阻止冒泡导致被网格菜单覆盖；新增 8 条单测 + `folder-cards.spec.mjs` 第 7 步真机断言。
 
-- [ ] **视频播放深度二档**：AB 循环、≤30s 自动循环、mpv 式时间轴笔记标记（±10 帧步进 09-26 已补；
-  普通 ←/→ 是否改成 Eagle 的 ±1 帧语义需单独拍板——现状是翻素材，改了会动 QuickLook 习惯）。
+- [x] **视频播放深度二档**：AB 循环、≤30s 自动循环、mpv 式时间轴笔记标记与 Shift+←/→ ±10 帧步进
+  均已落地（F-07 / 标注消费端 M2）；普通 ←/→ 维持翻素材语义，不改 QuickLook 习惯。
 - [x] **图片裁切 / 自定义缩略图** — 2026-12-05 已落地：整图封面（`custom.jpg`）+ 自由裁切框（`cropRect` 归一化、`CropThumbnailService` 非破坏裁切写 sidecar、预览弹窗框选），`thumb://` 优先自定义图；`cropRect` 4 单测、`crop-thumbnail` e2e 2 passed。见登记册 F-12。
-- [ ] **修复缩略图/缩略图背景**（Eagle fixUtils 一族）。
-- [ ] **字体安装态**：激活/未激活的标记与筛选（Eagle 字型安装状态维；Leaf 只有图标素材无逻辑）。
-- [ ] **拼音搜索与繁简互转**（Eagle 用 pinyinlite；注意 pinyin-pro 已在依赖里，先查现有用点再设计）。
-- [ ] **语义阈值大库复验**（D-021 自记边界）：0.40 是 6 张文生图小池的标定，大库/高 graphic
-  占比库未复验；复验后把结论回填 D-021。
-- [ ] **RAW / Office / CAD QuickLook 通路样本验证**：已接但无样本未验；补真样本走一遍。
-- [ ] **jxl / hdr / dds 解码决策**：jxl 已不在代码白名单（assetTypes 零命中），要么接解码通路，
-  要么明确不追并记入「明确不做」清单；hdr/dds 同批拍板。
+- [x] **修复缩略图/缩略图背景**：缩略图背景四档（棋盘/白/深/跟随主题）、右键「刷新缩略图」、素材库体检
+  「重建缺失缩略图」与 H-06 缓存治理均已落地。
+- [ ] **字体安装态**：已安装/未安装徽标与字体元数据解析已落地（F-05、`installedFonts` / `fontMeta` 测试）；
+  **剩余**：字体库专用筛选列（按已安装/未安装筛选，F-05 记为后续增强）。
+- [x] **拼音搜索与繁简互转** — ✅ D-04：`searchAlias.ts` 查询侧扩展拼音全拼/首字母、常见繁简与同义词/纠错，
+  `searchAlias.test.ts` 覆盖。
+- [x] **语义阈值大库复验** — ✅ D-05：扩展基准复验并回填阈值结论（`semanticThreshold.test.ts` /
+  `semanticScaleReport.test.ts`）。
+- [x] **RAW / Office / CAD QuickLook 通路样本验证** — F-02/F-03/F-04 已用真实样本与兜底链路落地
+  （macOS QuickLook / 外部二进制边界见《整改范围裁定-2026-12》）。
+- [ ] **jxl / hdr / dds 解码决策**：jxl 已不在代码白名单（assetTypes 零命中），hdr/dds 主要服务贴图；
+  待拍板：为 jxl 接解码通路，或把三者一并记入「明确不做」清单（3D 预览已明确暂缓）。
 - [x] **Electron 38 → 44 升级** — ✅ 实际依赖已是 Electron 44.4.5（2026-12-04 按 `package.json` 核验），本条为过期条目，回勾；后续升级另立新条。
-- [ ] **OcrService / PdfRasterizer 等剩余零单测服务的测试补齐**：破坏性路径的 PhotoRepository
-  删除分支与 BackupScheduler 已于 09-25 补上（并钓出幽灵向量 bug），这两个因依赖外部二进制仍未测。
-- [ ] **CI lint 存量清零**：ESLint/Stylelint 的 `|| true` 与存量 warning（09-25 实测 eslint 260 +
-  stylelint 11 ≈ 271 条）渐进清掉后转必过；`lint:css:changed` 在 CI 干净工作树上恒空转的问题一并处理。
+- [x] **OcrService / PdfRasterizer 等剩余零单测服务的测试补齐** — ✅ D-12/F-10：`OcrService.test.ts`、
+  `pdfMatrix.test.ts`、`ocrQuality.bench.test.ts`、`pdfResourceRender.test.ts` 等已补；破坏性路径
+  PhotoRepository 删除分支与 BackupScheduler 亦已补测。
+- [ ] **CI lint 存量清零**：ESLint/Stylelint 的 `|| true` 与存量 warning 渐进清掉后转必过；2026-12-22
+  实测 eslint 1242 warnings（约 834 条可 prettier --fix），Frond 合并后增量明显；`lint:css:changed`
+  在 CI 干净工作树上恒空转的问题一并处理。
 
 ## P3 · 有空再看
 
 - [ ] 测试去偶发：`SmartAlbumModal.groups.test.ts` 的实时计数用例在全量电池并发下偶挂
-  （单文件跑恒绿、两轮全量复跑全绿；2026-09-27 二次复现）——疑似 fake timers + debounce
+  （2026-09-27 复现；2026-12-22 全量单测已通过，但仍需观察）——疑似 fake timers + debounce
   与并行 worker 的时序交互，需隔离挂因后加确定性闸。
 
-- [ ] 大库性能：真 JS 虚拟滚动、排序下推（文档口径「库变大再做」，先立此存照）。
-- [ ] `preload/index.d.ts` 死类型清理（893 行契约文件里有已删通道的残留）；`libraryTabs.ts` 的
-  `aiSearchMode` 死字段已于 09-26 清掉。
-- [ ] 检查器区块排序（Eagle Inspector 可拖拽排序）。
-- [ ] 书签可交互预览（iframe + 前进/后退 + mhtml 离线档；现仅截图+标题+链接）。
+- [x] 大库性能：真 JS 虚拟滚动、排序下推已落地（H-01/H-02/H-03：四布局虚拟滚动 + keyset 分页 +
+  表达式索引/NULLS LAST）；10 万合成库基准见 H-11。
+- [x] `preload/index.d.ts` 死类型清理 — J-07 已完成契约对齐与残留清理；`libraryTabs.ts` 的
+  `aiSearchMode` 死字段亦已清掉。
+- [x] 检查器区块排序 — G-12：6 个可折叠区块支持拖拽排序、折叠记忆、localStorage 持久化与一键重置。
+- [x] 书签可交互预览 — C-04：`bookmark://` 归档页 iframe 预览 + 前进/后退 + 离线阅读 + 阅读模式。
 - [ ] 截图骨架 6 组件 + `core/snapshot.ts` 接线完成后，删 tsconfig.web.json 里的排除段（文件内有自注）。
 - [ ] 遥测 remote 档的取舍决策（当前 local/off 两档，remote「1.0 暂未启用」）。
-- [ ] 完整性门报出的 5 个「零引用」文件逐一判生死（dbBackup / TagManagerModal / useAutoLayout /
-  videoFrame / capture 骨架）：要么接上，要么进排期说明，要么删。
-- [ ] 3D 预览（three.js 全家桶，Eagle 有 Draco/OCCT/Rhino3dm/IFC 加载器；明确暂缓）。
+- [x] 完整性门报出的 5 个「零引用」文件逐一判生死 — J-08 已完成清零；capture 截图骨架按上条保留待接线。
+- [ ] 3D 预览（three.js 全家桶，Eagle 有 Draco/OCCT/Rhino3dm/IFC 加载器；明确暂缓，重启需重新拍板）。
 
 ## 对标决策项（Eagle 独有——要不要追需逐项拍板，不默认补课）
 
 09-26 对 Eagle 4.0.0 实包清点出的独有能力，Leaf 侧均无。建议裁决顺序：EaglePack 与网站批量收藏器
 是收集面真需求，Actions 宏服务整理重度用户，其余边缘。
 
-- [ ] **EaglePack**（.eaglepack 打包导入/导出，含重复项策略）——迁移/交换场景的真实格式。
-- [ ] **网站批量收藏器**（内置 Pinterest/花瓣网/ArtStation 抓取，按域名/格式/尺寸筛选）。
+- [x] **EaglePack**（.eaglepack 打包导入/导出，含重复项策略）— M-01/M-02 已落地：`.eaglepack` 导出/读回、
+  整库导入与元数据往返（`EagleTransfer.test.ts`）。
+- [x] **网站批量收藏器**（Pinterest/花瓣网/ArtStation，按域名/格式/尺寸筛选）— C-02 已落地：书签弹窗
+  批量收藏页，逐条结果与失败重试（`BookmarkService`）。
 - [x] **Actions 宏（MVP）** — ✅ 已有自研 MVP：`useAssetMacros.ts` + `ActionsModal.vue`（有序步骤、对当前选中批量执行、localStorage 持久化）；与 Eagle 完整版的差距是「无录制器、无全局快捷键绑定」，不再写成「无」。
 - [ ] 内置 mini 浏览器 webview（前进/后退/另存图/复制图链）。
 - [ ] 色彩管理（色彩空间切换）、通知音效 4 事件、Touch ID 解锁、悬停放大、131 组可改快捷键、
-  欢迎引导 onboarding、IPTC 关键字转标签、代理设置。
+  欢迎引导 onboarding、IPTC 关键字转标签、代理设置（未逐项实现，按需再立条）。
 
 ## 已完成（近期批次）
 
