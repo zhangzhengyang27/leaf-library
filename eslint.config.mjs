@@ -12,6 +12,8 @@ export default defineConfig(
       '**/out',
       'scripts/**',
       'extension/**',
+      'resources/**',
+      '**/__tests__/fixtures/**',
       'native/**',
       'src/main/db/migrations/**'
     ]
@@ -47,6 +49,13 @@ export default defineConfig(
     }
   },
   {
+    // CLI 是零依赖纯 JS（.mjs），没有 TS 类型注解可写返回类型，关闭该规则。
+    files: ['packages/frond-plugin-cli/**/*.mjs'],
+    rules: {
+      '@typescript-eslint/explicit-function-return-type': 'off'
+    }
+  },
+  {
     files: ['**/*.{ts,mts,tsx,vue}'],
     rules: {
       'vue/require-default-prop': 'off',
@@ -59,6 +68,8 @@ export default defineConfig(
           }
         }
       ],
+      // J-09：空 catch 必须有说明或日志，不能静默吞异常（存量已清零）
+      'no-empty': ['error', { allowEmptyCatch: false }],
       // 存量代码库严格度调整：降级为 warn，消除 lint error 阻塞，保留可见性
       // 后续增量代码建议遵循（新增文件可单独启用 error 级）
       '@typescript-eslint/no-explicit-any': 'warn',

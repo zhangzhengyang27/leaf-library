@@ -54,6 +54,21 @@ export function hammingDistance(a: string, b: string): number {
   return popcount32(pa[0] ^ pb[0]) + popcount32(pa[1] ^ pb[1])
 }
 
+/**
+ * D-16：把同一画面的多个朝向哈希折成一个规范值（取字典序最小）。
+ *
+ * pHash 对水平翻转的距离实测可达 30，直接比对会漏掉“镜像/旋转过”的二次加工图。
+ * 入库时对原图/水平翻转/垂直翻转/旋转 180° 各算一次，存规范值后：
+ * 两张互为镜像的图会得到同一个哈希，距离 0；代价是单条多 3 次 pHash。
+ */
+export function canonicalPhash(candidates: Array<string | undefined | null>): string {
+  const valid = candidates.filter(
+    (h): h is string => typeof h === 'string' && h.length === 64 && !/[^01]/.test(h)
+  )
+  if (valid.length === 0) return ''
+  return valid.sort()[0]
+}
+
 // —— 六期：多索引哈希（Multi-Index Hashing，5 万+ 库的相似聚类引擎）——
 //
 // 原 O(n²) 配对在 5 万库时不可行（待办清单低优先级项）。BK-tree 在随机高熵

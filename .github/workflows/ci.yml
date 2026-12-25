@@ -19,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Worktree state check (J-13)
+        run: node scripts/check-worktree-state.mjs --strict
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
@@ -29,22 +32,35 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # I-15：只对随包发布的生产依赖做高危阻断；devDependency 的构建链告警
+      # 由 Dependabot 与 docs/SECURITY_RESPONSE.md 跟踪，不阻塞功能 PR。
+      - name: Audit production dependencies (high+)
+        run: pnpm run audit:prod
+
+      - name: Generate CycloneDX SBOM
+        run: pnpm run sbom
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          retention-days: 30
+
       - name: Lint (ESLint)
         run: pnpm run lint
 
+      - name: Third-party license list (L-06)
+        run: pnpm run licenses:check
+
       - name: Lint (Stylelint)
-        run: pnpm run lint:css || true
+        run: pnpm run lint:css
 
       - name: Typecheck (Node)
         run: pnpm run typecheck:node
 
       - name: Typecheck (Web)
         run: pnpm run typecheck:web
-
-      - name: Lint CSS (增量：只查本次 changed / untracked)
-        # 存量 946 warnings 用 lint:css:changed 渐进清零；
-        # 增量 PR 必须用 token 写颜色
-        run: pnpm run lint:css:changed
 
   test:
     name: Unit Tests
@@ -80,6 +96,76 @@ jobs:
       # E2E（playwright + electron.launch）仅本地跑；CI 需要 xvfb-run
       # 包装 + 重新设计，暂不集成到 CI 主流程。
       # 本地命令：pnpm build && pnpm test:e2e:smoke
+
+  coverage:
+    name: Core Coverage (70%)
+    runs-on: ubuntu-latest
+    needs: [lint]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      # J-01：db/services/utils 合并 ≥70%；低于门槛即红。
+      - name: Unit coverage
+        run: pnpm test:coverage
+
+      - name: Core coverage gate
+        run: pnpm test:coverage:core
+
+  bench:
+    name: Search Bench (100k)
+    runs-on: ubuntu-latest
+    needs: [lint]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      # D-17：10 万条合成库，固定查询集；p95 / 插入吞吐 / 堆增量任一项超阈值即红。
+      - name: Search scale benchmark
+        env:
+          SEARCH_BENCH: '1'
+          SEARCH_BENCH_N: '100000'
+        run: pnpm exec vitest run src/main/db/__tests__/searchScale.bench.test.ts
+
+      # H-04/D-06：5 万条 512 维 f16 向量，分片缓存全库余弦，p95 必须 <300ms。
+      - name: Vector search benchmark (50k)
+        env:
+          VECTOR_BENCH: '1'
+          VECTOR_BENCH_N: '50000'
+        run: pnpm exec vitest run src/main/db/__tests__/vectorSearch.bench.test.ts
+
+      # H-07：100 张 100MP 全分辨率解码；并发闸下 RSS 峰值必须 <4GB。
+      - name: Image decode stress (100MP x100)
+        env:
+          IMAGE_BENCH: '1'
+          IMAGE_BENCH_COUNT: '100'
+        run: pnpm exec vitest run src/main/utils/__tests__/imageDecode100mp.bench.test.ts
 
   build:
     name: Build (Linux)
@@ -117,6 +203,7 @@ jobs:
           echo "检查 $ASAR"
           npx --yes @electron/asar list "$ASAR" > /tmp/asar.txt
           for must in \
+            'out/main/index.js' \
             'node_modules/better-sqlite3/package.json' \
             'node_modules/pdfjs-dist/cmaps/UniGB-UCS2-H.bcmap' \
             'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs'; do
@@ -134,6 +221,16 @@ jobs:
               exit 1
             fi
           done
+          # D-035：extraResources 必须真正落到 resources/（插件运行时/剪藏扩展不读 asar）
+          RES=$(ls -d dist/linux*-unpacked/resources | head -1)
+          for must_dir in plugins frond-plugins extension; do
+            [ -d "$RES/$must_dir" ] || { echo "FAIL: extraResources 缺少 $must_dir"; exit 1; }
+          done
+          [ -f "$RES/frond-plugins/com.frond.currency/plugin.json" ] || { echo "FAIL: 缺少内置插件 com.frond.currency"; exit 1; }
+          [ -f "$RES/extension/manifest.json" ] || { echo "FAIL: 缺少 Chrome 剪藏扩展 manifest"; exit 1; }
+          FROND_COUNT=$(find "$RES/frond-plugins" -mindepth 1 -maxdepth 1 -type d | wc -l)
+          [ "$FROND_COUNT" -ge 22 ] || { echo "FAIL: frond-plugins 随包插件不足 22 个（$FROND_COUNT）"; exit 1; }
+          echo "extraResources OK（frond-plugins=$FROND_COUNT）"
           echo "打包结构 OK（$(wc -l < /tmp/asar.txt) 条）"
 
       - name: Upload build artifacts
@@ -143,14 +240,14 @@ jobs:
           path: out/
           retention-days: 7
 
-  # E2E 冒烟（六期上 CI）。Linux 下 Electron 依赖系统库，用 xvfb 包装。
+  # E2E 核心 15 条（含 a11y axe/键盘门禁与右键类型裁剪）。Linux 下 Electron 依赖系统库，用 xvfb 包装。
   # 2026-09-25 起转为必过：此前 continue-on-error 挂着从未真正运行过（触发分支
   # 写死 main、仓库无远端），观察期已无意义，红灯就是需要修的信号。
   e2e-smoke:
-    name: E2E Smoke (Linux, xvfb)
+    name: E2E Core (Linux, xvfb)
     runs-on: ubuntu-latest
     needs: [lint, test]
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -177,5 +274,39 @@ jobs:
       - name: electron-vite build
         run: pnpm exec electron-vite build
 
-      - name: E2E smoke
-        run: xvfb-run -a pnpm exec playwright test e2e/launch-smoke.spec.mjs
+      - name: E2E core (15 specs, incl. a11y)
+        run: xvfb-run -a pnpm test:e2e:core
+
+  # J-04：Windows / macOS 真机核心套件。GitHub 托管 runner 有图形会话，
+  # 直接跑 core（15 spec，含 a11y），不依赖 xvfb。
+  e2e-platform-smoke:
+    name: E2E Core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: [lint, test]
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      - name: electron-vite build
+        run: pnpm exec electron-vite build
+
+      - name: E2E core
+        run: pnpm test:e2e:core
+

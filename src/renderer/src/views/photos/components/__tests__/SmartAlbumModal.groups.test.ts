@@ -15,11 +15,13 @@ import {
   type DOMWrapper,
   type VueWrapper
 } from '@vue/test-utils'
+import { NSelect } from 'naive-ui'
 import SmartAlbumModal from '../SmartAlbumModal.vue'
 import type { SmartAlbum, SmartAlbumRules } from '../../../../types/photo'
 import type { SmartAlbumRuleGroup } from '@shared/smartAlbumRules'
 
-/** 每个用例结束卸载上一次挂载的弹窗：否则其 300ms 计数防抖定时器会在后续用例里补发查询，污染共享 mock */
+// 用例内挂载的弹窗必须逐个卸载：弹窗的实时计数 watch 带 300ms debounce，不卸载会在
+// 后续用例/并行 worker 里继续触发 queryPhotosByRules，正是本文件偶发挂的根因。
 enableAutoUnmount(afterEach)
 
 const apiMocks = vi.hoisted(() => ({
@@ -29,12 +31,12 @@ const apiMocks = vi.hoisted(() => ({
   updateSmartAlbum: vi.fn()
 }))
 
-// UModal 以 stub 内联渲染插槽（Teleport 在 happy-dom 下不进 wrapper）
+// NModal 以 stub 内联渲染插槽（Teleport 在 happy-dom 下不进 wrapper）
 const globalStubs = {
   stubs: {
-    UModal: {
+    Modal: {
       template:
-        '<div class="u-modal-stub"><slot name="title" /><slot /><slot name="footer" /></div>'
+        '<div class="u-modal-stub"><slot name="header" /><slot name="title" /><slot /><slot name="footer" /></div>'
     },
     ColorPalette: true
   }
@@ -77,6 +79,17 @@ async function editThenSave(rules: SmartAlbumRules): Promise<SmartAlbumRules> {
 function groupFieldsets(w: VueWrapper): DOMWrapper<Element>[] {
   // 组 fieldset 含「不满足此组」标签；顶层「更多条件」fieldset 不含
   return w.findAll('fieldset').filter((f) => f.text().includes('不满足此组'))
+}
+/** Naive NSelect 不在 DOM 里渲染 <select>，按组件实例 + 所在 DOM 范围定位 */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
+function selectsIn(w: VueWrapper, scope: Element) {
+  return w.findAllComponents(NSelect).filter((c) => scope.contains(c.element))
+}
+function optionsOf(c: unknown): Array<{ label: string; value: string }> {
+  return ((c as { props: (name: string) => unknown }).props('options') ?? []) as Array<{
+    label: string
+    value: string
+  }>
 }
 function findButton(
   w: DOMWrapper<Element> | VueWrapper,
@@ -129,18 +142,20 @@ describe('SmartAlbumModal · 组结构往返', () => {
     await flushPromises()
     const fieldset = groupFieldsets(w)[0]
     expect(fieldset).toBeTruthy()
-    // 文本行的值
+    // 文本行的值（NInput 内部 <input>）
     const textRow = fieldset!.findAll('input[type=text]')[0]
     expect((textRow.element as HTMLInputElement).value).toBe('海报')
-    // 仅收藏勾选态（组内的 bool 行）
-    const boolRow = fieldset!.findAll('input[type=checkbox]')[1] // [0] = 不满足此组
-    expect((boolRow.element as HTMLInputElement).checked).toBe(true)
+    // 仅收藏勾选态（组内的 bool 行）：Naive NCheckbox 以 role=checkbox + aria-checked 表达
+    const boolRow = fieldset!.findAll('[role="checkbox"]')[1] // [0] = 不满足此组
+    expect(boolRow.attributes('aria-checked')).toBe('true')
     // 组级取反勾选态
     const notLabel = fieldset!.findAll('label').find((l) => l.text().includes('不满足此组'))
-    expect((notLabel!.find('input').element as HTMLInputElement).checked).toBe(true)
-    // 组内连接词
-    const matchSelect = fieldset!.find('select')
-    expect((matchSelect.element as HTMLSelectElement).value).toBe('any')
+    expect(notLabel!.find('[role="checkbox"]').attributes('aria-checked')).toBe('true')
+    // 组内连接词：NSelect 受控 value（无 keyword 选项的那个是连接词下拉）
+    const matchSelect = selectsIn(w, fieldset!.element).find(
+      (s) => !optionsOf(s).some((o) => o.value === 'keyword')
+    )
+    expect(matchSelect!.props('value')).toBe('any')
   })
 
   it('not 勾选往返：勾上保存 not:true，去掉后保存不产出 not', async () => {
@@ -155,8 +170,8 @@ describe('SmartAlbumModal · 组结构往返', () => {
     const notInput = groupFieldsets(w)[0]!
       .findAll('label')
       .find((l) => l.text().includes('不满足此组'))!
-      .find('input')
-    await notInput!.setValue(false)
+      .find('[role="checkbox"]')
+    await notInput!.trigger('click')
     const saveBtn = w.findAll('button').find((b) => b.text().includes('保存'))
     await saveBtn!.trigger('click')
     await flushPromises()
@@ -175,19 +190,25 @@ describe('SmartAlbumModal · 组结构往返', () => {
     await findButton(fieldset, '+ 添加条件').trigger('click')
     // 默认行 = 文件名/描述含（text）
     await fieldset.findAll('input[type=text]')[0].setValue('海报')
-    // 组内连接词切到「任一满足」+ 勾取反
-    await fieldset.find('select').setValue('any')
+    // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- 测试夹具类型由实现推导
+    const selects = () => selectsIn(w, fieldset.element)
+    // 组内连接词切到「任一满足」+ 勾取反（NSelect / NCheckbox）
+    await selects()[0].vm.$emit('update:value', 'any')
     await fieldset
       .findAll('label')
       .find((l) => l.text().includes('不满足此组'))!
-      .find('input')
-      .setValue(true)
+      .find('[role="checkbox"]')
+      .trigger('click')
     // 再补一行枚举条件：换键为「标注」→ 值下拉选「有标注」
     await findButton(fieldset, '+ 添加条件').trigger('click')
-    const keySelects = fieldset.findAll('select').filter((s) => s !== fieldset.find('select'))
-    await keySelects[keySelects.length - 1].setValue('annotationFilter')
-    const enumSelects = fieldset.findAll('select')
-    await enumSelects[enumSelects.length - 1].setValue('any')
+    const keySelects = selects().filter((s) => optionsOf(s).some((o) => o.value === 'keyword'))
+    await keySelects[keySelects.length - 1].vm.$emit('update:value', 'annotationFilter')
+    await flushPromises()
+    const enumSelect = selects().find((s) =>
+      optionsOf(s).some((o) => o.value === 'any' && o.label === '有标注')
+    )
+    expect(enumSelect, '标注枚举 NSelect').toBeTruthy()
+    await enumSelect!.vm.$emit('update:value', 'any')
 
     const saveBtn = w.findAll('button').find((b) => b.text().includes('保存'))
     await saveBtn!.trigger('click')
@@ -279,15 +300,18 @@ describe('SmartAlbumModal · 嵌套形状下的实时计数', () => {
         global: globalStubs
       })
       await flushPromises()
+      // 全量跑时上一个用例的 debounce 可能刚好落地，清掉调用再推进本用例的计时器
+      apiMocks.queryPhotosByRules.mockClear()
       vi.advanceTimersByTime(300)
       await flushPromises()
-      // 前序用例留下的挂在真实定时器上的弹窗可能在并发/慢机时补发一次计数查询，
-      // 不能用 at(-1) 取「最后一次」——按本用例的规则形状（favorite: true）精确定位。
-      const matching = apiMocks.queryPhotosByRules.mock.calls.find(
-        ([rules]) => (rules as SmartAlbumRules).favorite === true
+      expect(apiMocks.queryPhotosByRules).toHaveBeenCalled()
+      // 全量跑时其他用例残留的 debounce 也可能落在同一 mock 上，只认带 favorite 的这次，
+      // 不再用 at(-1) 假定调用顺序。
+      const call = apiMocks.queryPhotosByRules.mock.calls.find(
+        (c) => (c[0] as SmartAlbumRules)?.favorite === true
       )
-      expect(matching, '未收到携带 favorite 规则的计数查询').toBeTruthy()
-      const arg = matching![0] as SmartAlbumRules
+      expect(call, '没有收到带 favorite 的计数请求').toBeTruthy()
+      const arg = call![0] as SmartAlbumRules
       expect(arg.favorite).toBe(true)
       expect(arg.groups).toEqual([{ match: 'all', not: true, rules: { kinds: ['video'] } }])
       void w

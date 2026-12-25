@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 // 数据存储实例
 import { tagStore, preferencesStore, photoStore } from './stores'
@@ -7,7 +7,6 @@ import {
   registerNotificationIpcHandlers,
   registerPhotoIpcHandlers,
   registerPreferencesIpcHandlers,
-  registerPrettierIpcHandlers,
   registerTagIpcHandlers,
   registerAutoUpdateIpcHandlers,
   registerSystemInfoIpcHandlers,
@@ -17,6 +16,7 @@ import {
   registerDeepSeekIpcHandlers,
   registerWallpaperIpcHandlers,
   registerLibrariesIpcHandlers,
+  registerLibraryHealthIpcHandlers,
   registerWatchedFoldersIpcHandlers,
   registerClipboardWatchIpcHandlers,
   registerStorageIpcHandlers,
@@ -27,15 +27,29 @@ import {
   registerMediaIpcHandlers,
   registerAnnotationIpcHandlers,
   registerPluginsIpcHandlers,
-  registerScreenshotIpcHandlers
+  registerScreenshotIpcHandlers,
+  registerShortcutIpcHandlers,
+  registerVideoIpcHandlers,
+  registerPresenterIpcHandlers,
+  registerLibraryMigrationIpcHandlers,
+  registerTaskIpcHandlers,
+  registerDisplayIpcHandlers,
+  registerProxyIpcHandlers,
+  registerMiniBrowserIpcHandlers
 } from './ipc'
 // 主进程模块
 import {
+  closeAllCaptureWindows,
   createAppWindow,
   createTray,
   installAppMenu,
   registerProtocols,
   registerDeepLinkHandlers,
+  registerFileOpenHandlers,
+  registerGlobalShortcutIpc,
+  reapplyGlobalShortcuts,
+  unregisterGlobalShortcuts,
+  restorePinWindows,
   reapplyScreenshotShortcut,
   unregisterScreenshotShortcut
 } from './modules'
@@ -43,9 +57,37 @@ import { dbPathOf, ensureRegistry, getActiveLibrary } from './modules/libraryReg
 // dev 下 dock 显示 Electron 默认图标（打包态由 build/icon.icns 提供），这里补设
 import dockIconPath from '../../resources/icon.png?asset'
 import { assetPath } from './utils/assetPath'
+import { isValidWindowRoute } from './utils/windowRoute'
 // SQLite 单例
-import { installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
-import { log, installGlobalLogHandlers } from './services/LogService'
+import { database, installDatabase, setDatabasePath, uninstallDatabase } from './db/database'
+import { installAppDatabase, uninstallAppDatabase } from './db/appDatabase'
+import { registerFrondIpcHandlers } from './frond/ipc'
+import { disposeFrondLauncher, initFrondLauncher } from './frond/ipc/launcher'
+import { stopAllMcpServers } from './frond/services/mcp/store'
+import { closeAllFloatingNotes } from './frond/windows/FloatingNoteWindowManager'
+import { disposeMiniTimerWindow } from './frond/windows/MiniTimerWindowManager'
+import { pomodoroRuntimeService } from './frond/services/PomodoroRuntimeService'
+import { focusShieldService } from './frond/services/FocusShieldService'
+import { calendarService } from './frond/services/CalendarService'
+import { hyperKeyService, readHyperKeyConfig } from './frond/modules/hyperKey'
+import { textExpansion } from './frond/modules/textExpansion'
+import { startAutomationEngine, stopAutomationEngine } from './frond/services/AutomationService'
+import { disposeDevWatchers, syncDevWatchers } from './frond/services/PluginDevService'
+import { pluginMarketService } from './frond/services/PluginMarketService'
+import { pluginRegistryService } from './frond/services/PluginRegistryService'
+import { disposePluginWindows } from './frond/windows/PluginWindowManager'
+import {
+  disposeFrondReminderScheduler,
+  initFrondReminderScheduler
+} from './frond/services/FrondReminderScheduler'
+import { openDatabaseWithRecovery } from './db/startupRecovery'
+import { log, installGlobalLogHandlers, installConsoleBridge } from './services/LogService'
+import { initShortcutConfig } from './modules/shortcutConfig'
+import { initDisplayConfig } from './modules/displayConfig'
+import { applyProxyConfig, initProxyConfig } from './modules/proxyConfig'
+import { miniBrowserService } from './services/MiniBrowserService'
+import { markStartup, startupSummary } from './services/StartupMetrics'
+import { databaseHealthService } from './services/DatabaseHealthService'
 // 素材库处理管线（缩略图/EXIF/哈希/主色）
 import { AssetProcessingService } from './services/AssetProcessingService'
 import { getThumbnailService } from './services/ThumbnailService'
@@ -55,6 +97,24 @@ import { getClipServer } from './services/ClipServer'
 import { watchedFoldersService } from './services/WatchedFoldersService'
 import { screenshotService } from './services/ScreenshotService'
 import { photoRepository } from './db/repos/PhotoRepository'
+import { join } from 'node:path'
+
+import { safeHandle } from './ipc/utils'
+// K-09：electron-builder portable 目标会注入 PORTABLE_EXECUTABLE_DIR。
+// 便携版把 userData（DB/缩略图/备份/密钥）放到 exe 同目录的 LeafData，随 U 盘一起带走；
+// 安装版不受影响。必须在 app ready 前设置，且早于任何 app.getPath('userData') 调用。
+if (process.env.PORTABLE_EXECUTABLE_DIR) {
+  app.setPath('userData', join(process.env.PORTABLE_EXECUTABLE_DIR, 'LeafData'))
+}
+
+// 色彩管理：Chromium 的 --force-color-profile 只在 ready 前生效，
+// 因此必须在任何窗口创建前读取 userData/display.json 并注入命令行开关。
+const initialDisplayColorProfile = initDisplayConfig(
+  join(app.getPath('userData'), 'display.json'),
+  (key, value) => app.commandLine.appendSwitch(key, value)
+)
+// 网络代理：用户级配置，ready 后应用到默认会话与迷你浏览器（Node 全局 fetch 不经过该代理栈）
+initProxyConfig(join(app.getPath('userData'), 'proxy.json'))
 
 let mainWindow: BrowserWindow | null = null
 
@@ -89,6 +149,7 @@ process.on('unhandledRejection', (reason) => {
   log.error('main', `unhandledRejection: ${String(reason)}`, reason)
 })
 installGlobalLogHandlers()
+installConsoleBridge()
 
 // 抑制 macOS 输入法相关的警告（需要在应用启动前设置）
 if (process.platform === 'darwin') {
@@ -108,6 +169,8 @@ if (process.platform === 'darwin') {
 // leaf:// 深链：监听器必须挂在模块加载期——macOS 冷启动时 open-url 可能在
 // whenReady 兑现之前就到，晚一步这条链接就永远丢了
 registerDeepLinkHandlers(() => mainWindow)
+// K-05：macOS 的 open-file 冷启动可能早于 ready，必须在这里就挂监听
+registerFileOpenHandlers(() => mainWindow)
 
 // D-013：单实例锁（重复启动聚焦已有窗口）
 const gotTheLock = app.requestSingleInstanceLock()
@@ -132,9 +195,14 @@ if (!gotTheLock) {
     }
   })
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    markStartup('app-ready')
+    log.info('startup', `display color profile: ${initialDisplayColorProfile}`)
     // 注册协议（image:// thumb:// rawfile:// video://）
     registerProtocols()
+    // G-14：全局搜索/快速导入快捷键（默认关闭，按落盘配置注册）
+    registerGlobalShortcutIpc()
+    reapplyGlobalShortcuts()
 
     // dev 补 dock 图标：macOS 26 砍了 dock 私有 API——NativeImage 形态静默失效（electron#47327），
     // 路径字符串形态在 Electron 44 可用（zhiye 同款实证）。打包态走 icns 不需要。
@@ -154,15 +222,48 @@ if (!gotTheLock) {
     setDatabasePath(dbPathOf(getActiveLibrary()))
 
     // D-012 原生菜单（资源库子菜单依赖注册表就绪）
+    // G-02：先读 shortcuts.json 再建菜单，菜单加速键以配置为准
+    initShortcutConfig(join(app.getPath('userData'), 'shortcuts.json'))
     installAppMenu()
 
     // 初始化 SQLite 数据库（最早：service 层后面要拿 handle）
-    installDatabase()
+    // I-05：打开/迁移失败时给“用最近启动快照恢复 / 打开备份目录 / 退出”自助路径，
+    // 不再让 whenReady 静默 reject。
+    let dbStartError: Error | null = null
+    try {
+      installDatabase()
+    } catch (e) {
+      dbStartError = e as Error
+    }
+    if (dbStartError) {
+      const recovery = await openDatabaseWithRecovery({
+        open: installDatabase,
+        dbPath: database.resolvePath(),
+        userDataDir: app.getPath('userData'),
+        error: dbStartError
+      })
+      if (!recovery.ok) {
+        app.quit()
+        return
+      }
+    }
+    markStartup('db-ready')
+
+    // Leaf × Frond：应用域数据库（leaf-app.db），与素材库库文件分离；
+    // 失败不阻断素材库主流程，Frond IPC 会以明确错误返回给调用方
+    try {
+      installAppDatabase()
+      log.info('startup', `app database ready: ${join(app.getPath('userData'), 'leaf-app.db')}`)
+    } catch (error) {
+      log.error('startup', '应用域数据库初始化失败', error)
+    }
     try {
       log.loadTelemetryMode()
     } catch {
       /* ignore */
     }
+    // H-10：60s 后跑月度 quick_check，失败通知；之后每 6h 复查是否满 30 天
+    databaseHealthService.start()
 
     // 素材库后台处理管线：创建后恢复未完成的处理任务（断点续跑）
     assetProcessing = new AssetProcessingService({
@@ -173,15 +274,9 @@ if (!gotTheLock) {
       }
     })
     setAssetProcessingRef(assetProcessing)
+    assetProcessing.bindPowerSource()
 
-    // 浏览器剪藏服务：本地回环 HTTP API（扩展/MCP 共用）
-    import('./services/ClipServer')
-      .then(({ getClipServer }) => getClipServer().start())
-      .catch((error) => console.error('[Main] ClipServer 启动失败:', error))
-
-    void assetProcessing.recoverPending().catch((error) => {
-      console.error('[Main] 素材处理恢复失败:', error)
-    })
+    // 浏览器剪藏服务与未完成处理任务在窗口创建后再启动（H-08：不抢首屏）
 
     electronApp.setAppUserModelId('com.leaf.library')
 
@@ -190,9 +285,17 @@ if (!gotTheLock) {
     })
 
     // 注册所有 IPC 处理器（模块化）
+    registerFrondIpcHandlers()
     registerNotificationIpcHandlers()
+    registerShortcutIpcHandlers()
+    registerVideoIpcHandlers()
+    registerPresenterIpcHandlers()
+    registerLibraryMigrationIpcHandlers()
+    registerTaskIpcHandlers()
+    registerDisplayIpcHandlers()
+    registerProxyIpcHandlers()
+    registerMiniBrowserIpcHandlers()
     registerTagIpcHandlers(tagStore)
-    registerPrettierIpcHandlers(preferencesStore)
     registerPreferencesIpcHandlers(preferencesStore)
     registerPhotoIpcHandlers(
       () => mainWindow,
@@ -207,6 +310,7 @@ if (!gotTheLock) {
     registerDeepSeekIpcHandlers(() => mainWindow)
     registerWallpaperIpcHandlers()
     registerLibrariesIpcHandlers()
+    registerLibraryHealthIpcHandlers()
     registerWatchedFoldersIpcHandlers()
     registerPluginsIpcHandlers(() => mainWindow)
     registerScreenshotIpcHandlers(() => mainWindow)
@@ -222,7 +326,7 @@ if (!gotTheLock) {
     registerStorageIpcHandlers()
 
     // F16：库定时备份（注册即挂到期检查；开关关闭时定时器不启动）
-    registerBackupIpcHandlers()
+    registerBackupIpcHandlers(() => mainWindow)
 
     // G1：图像向量档（状态/下载/建索引/找相似/文搜图）
     registerVectorsIpcHandlers()
@@ -272,12 +376,37 @@ if (!gotTheLock) {
     setTimeout(backfillFileDatesLoop, 3000)
 
     // 创建新窗口 IPC 处理
-    ipcMain.handle('create-new-window', (_event, route: string) => {
+    markStartup('ipc-ready')
+    safeHandle('create-new-window', (_event, route: unknown) => {
+      if (!isValidWindowRoute(route)) throw new Error('无效的窗口路由')
       createAppWindow(route)
       return true
     })
 
+    // 代理设置必须在创建窗口与后台联网服务前应用（默认会话 + 迷你浏览器分区）
+    try {
+      await applyProxyConfig()
+    } catch (error) {
+      log.warn('startup', 'apply proxy config failed', error)
+    }
+
     mainWindow = createAppWindow()
+    markStartup('window-created')
+
+    // H-08：首屏之后再启动剪藏服务与断点续跑，避免与窗口加载抢主进程
+    setTimeout(() => {
+      void import('./services/ClipServer')
+        .then(({ getClipServer }) => getClipServer().start())
+        .catch((error) => console.error('[Main] ClipServer 启动失败:', error))
+      void assetProcessing?.recoverPending().catch((error) => {
+        console.error('[Main] 素材处理恢复失败:', error)
+      })
+    }, 0)
+
+    mainWindow?.webContents.once('did-finish-load', () => {
+      markStartup('renderer-loaded')
+      log.info('startup', startupSummary())
+    })
 
     mainWindow.on('closed', () => {
       mainWindow = null
@@ -295,7 +424,35 @@ if (!gotTheLock) {
     }
 
     // D-013：托盘（darwin 常驻；win/linux 亦创建，供快速唤起）
+    // 番茄钟主进程运行态（托盘 / 迷你悬浮窗 / 护盾）需在 createTray 前初始化
+    pomodoroRuntimeService.init()
+    focusShieldService.init()
+    calendarService.init()
+    startAutomationEngine()
+    // D-035：首次启动/升级时把随包内置启动器插件播种到 userData/launcher-plugins
+    try {
+      pluginRegistryService.list(true)
+    } catch (error) {
+      console.error('[Main] 内置启动器插件初始化失败:', error)
+    }
+    syncDevWatchers()
+    pluginMarketService.startAutoUpdate()
     createTray()
+
+    // Leaf × Frond：胶囊启动器全局快捷键（shortcuts.json 的 launcher 项）
+    initFrondLauncher()
+    initFrondReminderScheduler()
+    // Hyper Key（macOS）：启用态在启动时重申系统重映射（不持久化 LaunchAgent）
+    if (process.platform === 'darwin' && readHyperKeyConfig().enabled) {
+      void hyperKeyService.enable().catch((error) => {
+        console.warn('[HyperKey] 启动重申失败:', error)
+      })
+    }
+    // 片段文本扩展：按配置订阅全局按键（无触发词时不常驻钩子）
+    textExpansion.start()
+
+    // C-12：恢复上次退出时仍开着的贴图（位置已按当前显示器工作区夹紧）
+    restorePinWindows()
 
     app.on('activate', function () {
       // macOS 关窗后点 Dock 图标重建窗口
@@ -318,7 +475,29 @@ if (!gotTheLock) {
     // 应用退出前清理（代码审查 P1：补齐服务停止——旧实现只关 DB）
     app.on('will-quit', () => {
       if (backfillTimer) clearTimeout(backfillTimer)
+      try {
+        disposeFrondReminderScheduler()
+        focusShieldService.dispose()
+        pomodoroRuntimeService.dispose()
+        calendarService.dispose()
+        stopAutomationEngine()
+        pluginMarketService.stopAutoUpdate()
+        disposeDevWatchers()
+        disposePluginWindows()
+        disposeMiniTimerWindow()
+        miniBrowserService.dispose()
+        disposeFrondLauncher()
+        closeAllFloatingNotes()
+        stopAllMcpServers()
+        textExpansion.stop()
+        hyperKeyService.disposeSync()
+      } catch (error) {
+        console.error('[Main] 关闭胶囊启动器失败:', error)
+      }
       unregisterScreenshotShortcut()
+      unregisterGlobalShortcuts()
+      // C-12：先落盘贴图位置再销毁窗口，重启可恢复
+      closeAllCaptureWindows()
       // 攒批中的错误日志落盘（正常退出路径；崩溃路径由 uncaughtException 兜底）
       log.flushPending()
       try {
@@ -335,6 +514,11 @@ if (!gotTheLock) {
         getClipServer().stop()
       } catch (error) {
         console.error('[Main] 停止剪藏服务失败:', error)
+      }
+      try {
+        uninstallAppDatabase()
+      } catch (error) {
+        console.error('[Main] 关闭应用域数据库失败:', error)
       }
       try {
         uninstallDatabase()

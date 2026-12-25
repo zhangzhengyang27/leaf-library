@@ -14,6 +14,7 @@ import { usePhotoData } from './usePhotoData'
 import { useSemanticSearch } from '../constants/semanticSearch'
 import { useToast } from '@composables/useToast'
 import { useQueryWords } from './useQueryWords'
+import { markFunnel } from '@renderer/utils/onboardingFunnel'
 
 /** 关键词搜索防抖计时器 */
 let keywordDebounceTimer: number | undefined
@@ -55,6 +56,7 @@ function build() {
         // 防抖窗口内切换页签则丢弃本次输入，避免关键词写到新页签
         if (tabs.active !== tab) return
         tab.searchKeyword = query
+        markFunnel('search')
         // 阶段 3：全局搜索分页——关键词/范围/高级语法 AST 随 spec 一并下推
         // （装配统一在 buildSearchSpec，与筛选变化重载搜索池共用同一份）
         await data.loadSearchPage(true, query, buildSearchSpec(query))

@@ -5,6 +5,8 @@
   "category": "inspector",
   "entry": "index.html",
   "description": "放大检视图片局部像素：8 倍放大块、十字准星、光标处 HEX/RGB 读数与视区小地图",
-  "permissions": [],
+  "permissions": [
+    "read:selection"
+  ],
   "formats": []
 }

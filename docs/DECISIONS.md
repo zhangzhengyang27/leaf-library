@@ -514,11 +514,11 @@ Eagle 的右栏是固定宽度，所以「加宽」本来就不是对齐目标�
 `scripts/_probes/smart-album-regex-bench.mjs` 属一次性不进 git，下表数字为裁决权威，
 场景口径已列全可随时复测）**：
 
-| 场景 | UDF 下推 | 全量取出+JS 过滤 | 结论 |
-| --- | --- | --- | --- |
-| A · 只取 id 纯过滤（5 万行） | 8.7–12.3 ms | 7.2–8.2 ms | 量级相同，纯过滤 JS 略快（内存库转输出便宜） |
-| B · 真实形态：宽行 14 列 + ORDER BY + LIMIT 200（5 万行） | 9.0–13.7 ms | 29.9–30.7 ms | JS 慢 **2.2–3.4 倍** |
-| B 同场景（20 万行） | 36.4–48.6 ms | 191.6–200.8 ms | JS 慢 **3.9–5.4 倍**，随库规模线性恶化 |
+| 场景                                                      | UDF 下推     | 全量取出+JS 过滤 | 结论                                         |
+| --------------------------------------------------------- | ------------ | ---------------- | -------------------------------------------- |
+| A · 只取 id 纯过滤（5 万行）                              | 8.7–12.3 ms  | 7.2–8.2 ms       | 量级相同，纯过滤 JS 略快（内存库转输出便宜） |
+| B · 真实形态：宽行 14 列 + ORDER BY + LIMIT 200（5 万行） | 9.0–13.7 ms  | 29.9–30.7 ms     | JS 慢 **2.2–3.4 倍**                         |
+| B 同场景（20 万行）                                       | 36.4–48.6 ms | 191.6–200.8 ms   | JS 慢 **3.9–5.4 倍**，随库规模线性恶化       |
 
 JS 路径的成本是**固定的全量宽行转输出**（分页/排序被迫整体上移到应用层），库越大越亏；
 UDF 每行回调 ~0.2µs 恒定（约为内建 LIKE 参照 1.8–3ms 的 3–5 倍，绝对值可忽略）。
@@ -663,19 +663,304 @@ MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏�
 操作/TitleBar 面包屑/设置侧栏可见性行/命令面板/视图路由 `album:` 前缀/Album 类型）、
 相关单测。MCP 客户端引用 `leaf_create_album` 的编排需改用标签或文件夹维度。
 
-## Decision-029 · 图标风格统一：线性工具栏与文件夹图标
+## Decision-028 · 数据库按「非加密库」交付，优先全盘加密与加密备份
+
+**日期**：2026-12-05
+
+**决策**：当前版本不为 `leaf.db`/缩略图缓存引入 SQLCipher 或应用层字段加密；设置页
+明确展示「数据库未加密」，建议用户启用 BitLocker/FileVault 与加密备份。中期若需要
+「设备丢失不可直接读」，优先评估**加密容器/加密卷**，SQLCipher 需先完成密钥恢复、
+迁移回滚与 5 万库性能基线。
+
+**理由**：见 `docs/数据库加密评估-2026-12.md`。密码锁（I-01）只锁 UI/协议读取，不能
+被表述为磁盘加密；SQLCipher 会更换原生模块并重验 FTS、迁移、备份全链路，收益与风险
+暂不匹配。
+
+## Decision-029 · 素材类型展示与能力判定收口到 `assetVisuals`
+
+**日期**：2026-12-17
+
+**决策**：`src/shared/assetVisuals.ts` 作为素材类型展示（图标/标签/分类）与能力判定
+（位图/音频/字体/书签/Office/文本/可缩略图、单选与多选能力）的唯一来源；资源库列表、
+网格卡片、详情检查器、预览工具栏、右键菜单统一读取它，不再各自写 `kind` 判断。
+
+- PDF/AI/PSD/PSB/EPS 仍以 `kind='image'` 入库以复用缩略图与文档索引链路，但
+  `isBitmapImageAsset` 把它们排除在位图动作之外（AI 编辑、裁切封面、A/B 对比、转 WebP、
+  对比候选等）；展示层 `getAssetFileVisual` 按扩展名细分为 PDF / 设计稿扩展名标签。
+- 右键类型专属动作：单选提供类型动作；同类型多选提供批量动作，混合多选按「全部满足」
+  取交集隐藏；批量打开书签（上限 10 个）与批量安装字体（上限 5 个）先经应用内确认框
+  显示数量与超出上限的跳过数；正文提取未开启时 Toast 提供「启用并重试」。
+- `AssetThumb` 内部按 `kind` 的渲染分支与筛选器 `kindFilter` 属于展示/筛选本身，可保留
+  直接判断；后续新增素材能力必须先扩展 `assetVisuals` 谓词再接入各消费方。
+
+**理由**：
+
+- 上一轮迭代中图标、详情页、右键菜单各自按 `kind` 判断，导致 PDF/PSD 等非位图仍露出
+  位图动作、混合多选露出单文件入口、旧图标与 emoji 残留、书签标题带抓取时间戳/随机
+  短哈希等口径分叉。
+- 保持 `kind='image'` 不动，避免破坏缩略图/文档索引/既有迁移与历史数据；用能力谓词
+  而不是新增 kind 来收敛动作口径，改动面更小且无需数据库迁移。
+- 批量动作加确认框与单次上限，避免一次弹出过多浏览器标签或系统字体安装窗口。
+
+**影响面**：共享 `assetVisuals.ts` 与单测、`photoContextMenuTypeActions.ts`、
+`usePhotoContextMenu.ts`、`PhotoListView.vue`、`AssetThumb.vue`、`PhotoInspector.vue`、
+预览相关 composable/工具栏、`ic-file-design.svg` 等图标；回归见
+`e2e/context-menu-types.spec.mjs`（已入 `test:e2e:core`）与相应组件单测。
+
+## Decision-030 · 新增独立工具箱页 `/tools`，复用偏好设置与工具弹窗而非复制实现
+
+**日期**：2026-12-17
+
+**决策**：新增左侧栏固定入口「工具箱」与 `/tools` 路由，聚合素材库周边工具；
+`SettingsView.vue` 增加 `embedded` / `embeddedTab` 内嵌模式，`LibraryHealthModal.vue` /
+`OperationHistoryModal.vue` / `views/stats/index.vue` 增加 `embedded` 模式，工具页直接复用
+现有组件与 composable；依赖素材库当前选择的工具（批量重命名、格式转换、导出预设）读取
+`usePhotoSelection` 同源状态，不复制图片池。左侧栏新增 `inTools` 高亮与 `tools` 可见性项，
+`TitleBar` 在工具箱路由显示资源库选择器与「工具箱」面包屑。
+
+- 工具注册表与搜索/分类/深链接统一收口在 `views/tools/toolCatalog.ts` 与
+  `useToolsPage.ts`；`/tools?tool=<id>` 可刷新保持。
+- 开发者脚本速查放在 `views/tools/devScripts.ts`，完整说明独立交付到 `docs/TOOLS.md`。
+- 内嵌模式不注册 ESC 返回栈，避免在工具箱按 Esc 跳回素材库。
+
+**理由**：开发素材库过程中沉淀了大量工具，但入口散落在设置页签、右键菜单与多个弹窗中；
+复制一套工具实现会造成状态与口径分叉。复用现有组件并增加最小内嵌属性，改动面小，且
+设置页/旧弹窗/工具箱共享同一份状态与初始化清理链路。
+
+**影响面**：`router/index.ts`、`i18n.ts`、`App.vue`、`TitleBar.vue`、`LibraryPanel.vue`、
+`useLibraryPanel.ts`、`useSettingsPreferences.ts`、`SettingsView.vue`、
+`LibraryHealthModal.vue`、`OperationHistoryModal.vue`、`stats/index.vue`、新增
+`views/tools/**`（23 个工具面板）、`docs/TOOLS.md`。
+
+## Decision-031 · 媒体处理工具薄封装既有开源引擎，产物落库内 converted/ 不覆盖原文件
+
+**日期**：2026-12-18
+
+**决策**：工具箱新增「图片处理」「音视频处理」两个分类共 8 个工具（图片压缩、图片尺寸调整、
+隐私与元数据清理、视频压缩、音频转码、视频提取音频、视频截帧、视频转 GIF）。
+不引入新依赖、不自研编解码：图片复用 `sharp`，音视频复用 `@ffmpeg-installer/ffmpeg`。
+主进程新增 `MediaToolService`（纯文件处理 + 可单测参数构造器）与 `photoMediaToolsIpc`；
+IPC 只接收库内 UUID 与严格 zod 参数，产物统一落 `activeSubdir('converted')`、
+`uniqueFilePath` 防重名、`photoRepository.addPhoto` 入库并送 `AssetProcessingService.enqueue`。
+
+- 图片统一先 `rotate()` 烘焙 EXIF 方向再缩放/重编码，Sharp 默认不保留 metadata，从而剥离
+  EXIF/GPS/XMP/IPTC；音视频隐私清理用 `-map_metadata -1 -map_chapters -1 -c copy` 无损重封装。
+- 当前为阻塞式批处理，不提供进度事件/取消；逐条隔离失败，返回 `processed/failed/skipped` 摘要。
+
+**理由**：用户明确要求优先复用 GitHub 开源方案、尽量不自研编解码或基础算法；`sharp` 与
+FFmpeg 已是项目依赖并被缩略图/视频链路使用，薄封装改动面小、无需新增安装包或数据库迁移。
+产物作为新素材入库而非覆盖原文件，避免不可逆破坏并自动进入现有缩略图/元数据处理队列。
+
+**影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolService.ts`、
+`src/main/ipc/photoMediaToolsIpc.ts`、`photosSchemas.ts`、`photos.ts`、preload
+`mediaTools`、`views/tools/toolCatalog.ts`、`useMediaTools.ts`、`ImageToolPanel.vue`、
+`MediaToolPanel.vue`、`ToolPanelHost.vue`、相关单测与 `docs/TOOLS.md`。
+
+## Decision-032 · 媒体工具改为后台串行队列（进度/取消）+ 压缩预设 + 可选 ExifTool 无损清理
+
+**日期**：2026-12-18
+
+**决策**：在 Decision-031 基础上，把媒体工具从阻塞式直调升级为后台任务模型：
+
+- 主进程新增 `MediaToolBatchRunner`（批处理、落库、取消清理）与 `MediaToolJobQueue`（串行、并发 1、终态快照保留 30 分钟/最多 30 个）；
+- IPC 由 8 个直调通道收敛为 `photos:mediaToolStart / mediaToolCancel / mediaToolList / mediaToolCapabilities` 4 个通道，任务进度通过 `photos:mediaToolProgress` 事件推送；请求为带 `tool` 字段的判别联合，zod 严格校验；
+- 渲染层使用模块级单例任务 store 订阅进度并用 `list()` 恢复；面板展示排队/进度/当前文件/正在取消，切换工具页任务继续后台运行；
+- 结果摘要增加「在素材库查看 / 打开所在文件夹」，任务终态写入本地操作历史（撤销＝将生成副本移入回收站）；
+- 图片压缩与视频压缩内置 3 档预设（网页分享 / 微信尺寸 / 归档保真），手动修改参数显示为自定义；
+- ExifTool 作为可选外部依赖按 `LEAF_EXIFTOOL_PATH` → `resources/exiftool/` → PATH 探测并缓存；仅方向正常（未记录或 1）的图片复制后执行 `exiftool -all= -overwrite_original` 无损剥离，方向非 1、未安装或失败时回退 Sharp 重编码。
+
+**理由**：FFmpeg / Sharp 批处理耗时不可控，阻塞式 IPC 无法取消且切页会丢失结果；串行队列避免多任务争抢 CPU/IO。ExifTool 不新增 npm 依赖、不随安装包默认捆绑以控制体积，未安装时功能不降级为不可用。
+
+**影响面**：`src/shared/mediaTools.ts`、`src/main/services/MediaToolBatchRunner.ts`、`MediaToolJobQueue.ts`、`MediaToolService.ts`、`src/main/ipc/photoMediaToolsIpc.ts`、preload `api.mediaTools`、`useMediaTools.ts`、`ImageToolPanel.vue`、`MediaToolPanel.vue`、`MediaToolProgressPanel.vue`、`MediaToolResultSummary.vue`、相关单测与 `e2e/tools.spec.mjs`、`docs/TOOLS.md`、`CHANGELOG.md`。
+
+## Decision-034 · UI 组件体系统一迁移到 Naive UI（撤自研 U* 套件与页面原生控件）
+
+**日期**：2026-12-18
+
+**决策**：渲染层 UI 控件统一采用 Naive UI（MIT，`naive-ui@2.45.x`），全局替换自研 `components/ui/`
+套件（19 个文件）与页面里的原生 `button` / `input` / `select` 控件；视觉接受 Naive UI 默认外观，
+只把品牌主色三态映射到 `tokens.css` 的 brand 值，并跟随现有亮/暗主题与 `vue-i18n` 语言。
+
+- 新增 `composables/useNaiveTheme.ts`：读 `html.dark` 决定亮/暗（`darkTheme` / 默认亮色），
+  主色以字面量 hex 传入 `themeOverrides.common`（Naive 主题对象在 JS 里派生颜色，不能传 `var(--*)`），
+  `locale` / `dateLocale` 随 `currentLocale()` 在 zh-CN / zh-TW / en / ja 间切换。
+- `App.vue` 包 `NConfigProvider` + `NMessageProvider` + `NaiveFeedbackBridge`；全局确认框改用
+  `NModal preset="card"` + `NCheckbox` + `NButton`，全局输入框改为 `GlobalPromptModal.vue`（Naive 版）。
+- `useToast()` 保留原调用签名与 `items` 镜像队列，真实渲染改由 Naive 全局消息承担（`NaiveFeedbackBridge`
+  把 `useMessage()` 实例注册到 `composables/naiveFeedback.ts`，解决事件回调/单例里无法 inject 的问题；
+  带 action 的提示在消息内容里内嵌 `NButton text`）。删除 `UToastProvider.vue`。
+- 自研 `components/ui/*` 全部删除；`UButton→NButton`、`USwitch→NSwitch`、`UCheckbox→NCheckbox`、
+  `UModal→NModal`、`UTooltip→NTooltip`、`UProgress→NProgress`、`UBadge→NTag`，`UContextMenu`
+  迁到 Naive 的 `NDropdown` 方案，未在页面使用的 `UInput` / `USelect` / `UDrawer` / `UTabs` /
+  `USkeleton` / `UEmpty` 直接删除。
+- 依赖基线：`scripts/check-dependency-policy.mjs` 增加 `naive-ui: 2`；`docs/依赖升级策略.md`
+  兼容矩阵登记 `naive-ui` 行。迁移在独立 worktree（`feat/naive-ui-migration` 分支）进行，避免与在飞工作互相覆盖。
+- 第二阶段把页面散落的原生控件全部替换为 Naive 对应组件：`NButton` / `NInput`（含 textarea）/ `NInputNumber` / `NSelect` / `NCheckbox` / `NSlider` / `NRadioGroup` / `NDatePicker`；仅保留取色与本地音频选择两个隐藏原生 `input`。`tailwind.config.js` 设 `important: true`，避免 Naive 运行时注入样式覆盖既有 Tailwind 工具类。单测中依赖原生 `<select>` / `<input type=number>` / checkbox 的断言改为针对 Naive 组件实例与 `role="checkbox"`，e2e 依赖的 `data-*` / `id` 选择器通过 `input-props` 透传到内部 `<input>`。
+
+**理由**：自研 UI 套件实际只覆盖按钮/弹窗/开关等少数控件（`UInput`/`USelect` 等 6 个导出零使用），
+页面仍散落 360+ 原生 `button`、170+ `input`、35 个 `select`，弹层焦点管理与复杂控件能力靠手写；
+用户明确要求换成成套组件库并接受库默认外观，选 Naive UI 是因为它 MIT、Vue 3 + TS 原生、90+ 组件、
+tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件。
+
+**影响面**：`package.json` / `pnpm-lock.yaml`、`src/renderer/src/App.vue`、`composables/useNaiveTheme.ts`、
+`composables/naiveFeedback.ts`、`composables/useToast.ts`、`components/NaiveFeedbackBridge.vue`、
+`components/GlobalPromptModal.vue`、`components/shell/AppShell.vue`、`tailwind.config.js`、删除 `components/ui/**`、
+各页面 `.vue` 控件替换、受影响单测、`docs/COMPONENTS.md`、`CHANGELOG.md`、依赖基线脚本与升级策略文档。
+
+## Decision-035 · 合并 Frond 核心效率能力（双域数据库 + Naive UI 重写 + 胶囊启动器）
+
+**日期**：2026-12-20
+
+**决策**：按 `docs/plans/Frond全功能合并-实施计划.md` 以功能级移植方式把 Frond 在用能力合入 Leaf，不引入 Frond 的 Tailwind 4 / 自研 `U*` 组件 / 旧 `frond.db` 单库结构：
+
+- **双域单连接**：新增应用域数据库 `<userData>/leaf-app.db`（`src/main/db/appDatabase.ts` + `app-migrations/`，`app_meta` 记录版本，启动/退出接入 `src/main/index.ts`）。Frond 表统一 `frond_` 前缀（`frond_tag_tags` / `frond_folder_folders` / `frond_snip_*` / `frond_pom_*` / `frond_note*` / `frond_reminders` / `frond_launcher_*` / `frond_usage_*` / `frond_shot_index` / `frond_sync_state` / `frond_metrics_events` / `frond_log_entries`），全局偏好存 `app_pref_preferences`（`app.*` / `frond.*` 命名空间）。不建废弃的 `rec_*` / `ss_screenshots` / `photo_*` / `wall_*` / `music_*` / `om_*` / `lib_files` / `snip_snippets_fts` 等表；库级 `library.db` 与各素材表保持不动。应用域迁移失败自动回滚快照，schema 版本高于代码时拒绝启动。
+- **共享访问层**：`src/main/frond/db/` 提供兼容连接层、类型化 SQL 工具与 12 个 Frond 仓库（片段/文件夹/标签/番茄钟/计时状态/项目/项目设置/笔记/提醒/偏好/使用记录/截图索引）；日志走 `LogService` 适配器；密钥加解密 `src/main/frond/utils/crypto.ts`（AES-256-GCM，`enc:` 前缀）。
+- **IPC / preload 契约**：Frond 能力统一挂在 `window.api.frond.*`（`src/preload/api/frond.d.ts` 声明，`src/preload/index.ts` 实现），主进程处理器在 `src/main/frond/ipc/`（snippets/folders/tags/pomodoro/notes/reminders/launcher/prefs/app/import）；入参经 `sanitize.ts` 校验，写操作通过 `frond:*:changed` 事件广播。IPC 契约由 `scripts/check-ipc-contract.mjs`、`scripts/check-preload-arity.mjs` 校验。
+- **旧数据导入**：`FrondImportService` 只读打开旧 `frond.db`（`quick_check` 校验），导入前强制应用域快照，单事务搬运表并跳过 FTS 影子表；目标表非空整表跳过、偏好 `INSERT OR IGNORE` 只补缺，支持 `dryRun`；设置页「效率模块」提供试运行/导入与结果报告。`FrondReminderScheduler` 每 30 秒扫描到点提醒并发送系统通知。
+- **渲染层**：按 Naive UI + Tailwind 3 + vue-i18n 重写，路由新增 `/snippets`、`/pomodoro`、`/notes`、`/reminders`；`FrondPageLayout` 复用 TitleBar + LibraryPanel 布局；TitleBar 左段新增效率模块菜单与面包屑；设置页新增 `frond`（效率模块）页签；`launcher.html` + `LauncherApp.vue` 实现透明胶囊窗口（搜索代码片段 `quickSearch`、复制富文本/文本、输入 `>` 打开模块、键盘上下选择/Enter/Esc），入口接入 `electron.vite.config.ts` 多 HTML 构建、全局快捷键 `launcher`（默认 `Alt+Space`，仅注册失败写日志不弹系统通知）与主窗口路由事件 `frond:navigate`。
+- **范围说明**：本决策覆盖 Phase 0/1 地基与 Phase 3 核心效率模块（片段/番茄钟/笔记/提醒/胶囊启动器/旧数据导入/设置整合）。计划中的文件索引、剪贴板历史、AI Agent、MCP 客户端、自动化、启动器插件运行时与 22 个内置插件、三平台系统适配器属于后续阶段，按 `docs/BACKLOG.md` 排期推进，不在本次提交中伪造空壳开关。
+
+**理由**：Frond 的全局效率数据与 Leaf 的资源库数据生命周期不同（切库/拷贝库不应带走片段与偏好），双域隔离可回滚且不破坏现有 `library.db`；统一 Naive UI 与 Tailwind 3 避免双组件栈和样式体系冲突；胶囊窗与现有 TitleBar/LibraryPanel 视觉 token 一致。
+
+**影响面**：`src/main/db/appDatabase.ts`、`src/main/db/app-migrations/**`、`src/main/frond/**`、`src/shared/frond/**`、`src/shared/shortcut.ts`、`src/main/index.ts`、`src/preload/api/frond.d.ts`、`src/preload/index.ts`、`src/preload/index.d.ts`、`electron.vite.config.ts`、`src/renderer/launcher.html`、`src/renderer/src/launcher/**`、`src/renderer/src/views/frond/**`、`src/renderer/src/components/frond/**`、`src/renderer/src/views/settings/SettingsFrondTab.vue`、`src/renderer/src/router/index.ts`、`src/renderer/src/App.vue`、`src/renderer/src/components/shell/TitleBar.vue`、`src/renderer/src/views/SettingsView.vue`、`src/renderer/src/views/settings/useSettingsNav.ts`、`src/renderer/src/i18n.ts`、相关单测、`docs/DB_SCHEMA.md`、`docs/COMPONENTS.md`、`docs/SHORTCUTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-036 · 引入 uiohook-napi 承载全局按键监听（文本扩展与 Hyper Key）
+
+**日期**：2026-12-21
+
+**决策**：引入 `uiohook-napi@^1.5.5`（MIT，N-API 预编译原生模块）作为主进程全局键盘事件源，供片段文本扩展（键入触发词 + 分隔符展开）与 macOS Hyper Key（F18 单按/组合键判定）共用；封装在 `src/main/frond/modules/globalKeys.ts` 的 `GlobalKeyHookService` 中：
+
+- **惰性加载 + 引用计数**：原生模块仅在存在订阅者时动态 `import` 并 `start()`，最后一个监听注销后 `stop()`；文本扩展只有在总开关开启且片段库确有触发词时才订阅，零触发词用户不常驻系统钩子。
+- **只观察不拦截**：libuiohook 事件仅用于判定触发词/快按行为，按键仍传递给前台应用；注入走既有平台通道（Windows PowerShell SendKeys / macOS osascript / Linux xdotool）与剪贴板粘贴。
+- **优雅降级**：加载或 `start()` 失败（如 macOS 未授予辅助功能权限）时置 `available=false` 并写日志/UI 状态，不影响应用其他功能；权限探测由 `probeGlobalKeys` 提供。
+- **打包**：`electron-builder.yml` 的 `asarUnpack` 解包 `node_modules/uiohook-napi/**`，确保 `prebuilds/**/uiohook-napi.node` 可被 `dlopen`；许可证清单随之更新并受 `pnpm licenses:check` 校验。
+
+**理由**：Electron 的 `globalShortcut` 只能注册固定组合键、无法观察任意字符输入，`robotjs` 等已停维护或不支持 N-API；`uiohook-napi` 提供 N-API 预编译产物（无需 electron-rebuild）、覆盖三平台且只监听不拦截，与 Frond 现有语义一致，可直接复用其 `expansionBuffer`/`expansionTemplate`/`hyperKey` 纯逻辑与测试。Hyper Key 的 Caps Lock→F18 重映射依赖 macOS 自带 `hidutil`，不额外引入原生工具。
+
+**风险与约束**：原生依赖升级需跟随 N-API/Electron 主版本回归；macOS 需辅助功能授权，未授权时监听静默降级；Windows/Linux 的 Hyper Key 明确标注不支持，避免误导用户。
+
+**影响面**：`package.json` / `pnpm-lock.yaml`、`electron-builder.yml`、`src/main/frond/modules/{globalKeys,keycodes,expansionBuffer,expansionTemplate,textExpansion,hyperKey}.ts`、`src/main/frond/utils/{inputBox,pasteKeystroke}.ts`、`src/main/frond/ipc/{expansion,broadcast,index}.ts`、`src/main/index.ts`、`src/preload/index.ts`、`src/preload/api/frond.d.ts`、`src/shared/frond/wire/expansion.ts`、`src/renderer/src/views/settings/{SettingsExpansionPanel,SettingsFrondTab}.vue`、新增单测与探针、`docs/第三方依赖许可证.md`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-037 · AI 对话主入口采用主窗口 `/ai` 页，复用 Leaf Provider 并以独立 `frond:aiChat:*` 通道承载 Agent 审批
+
+**日期**：2026-12-21
+
+**决策**：按用户确认的方案，Phase 4 AI 剩余能力落在主窗口新增 `/ai`「AI 对话」页（启动器保留现有单轮 `frond:ai:ask` 快速问答，不改造为多轮）：
+
+- **单一 Provider 配置源**：流式传输层 `src/main/frond/services/ai/client.ts` 直接调用 Leaf 既有 `deepseekConfig`（`getTextProviderConfig/localChatEndpoint/readStoredKey`）、`AiProviderRegistry` 与 `AiUsageService`（仅本地开关、预算、用量记账），不复制 Frond 的 `ai.config` / SecretStore 或第二套设置页；叶子素材 AI（打标/视觉/向量）设置保持不变。
+- **独立 IPC 命名空间**：新能力使用 `frond:aiChat:*` invoke 通道与 `frond:aiChat:stream` / `frond:aiChat:agent` 推送事件，避免与 Leaf 既有素材 AI 的 `ai:*` 通道冲突；对外只经 preload 暴露 `api.frond.aiChat`。
+- **会话与流式**：会话以本地 JSON 存应用域偏好 `frond.aiChat.sessions`（上限 50 条），不进入素材库 `library.db`；OpenAI 兼容 SSE 为主、非流式 JSON 兜底；用户停止生成按正常结束处理并保留已输出部分。
+- **Agent 审批**：最多 8 轮推理 / 12 次工具调用；只读工具自动执行，写操作（`create_note`/`create_reminder`）与读取剪贴板必须逐次经 `awaiting_approval` 审批（允许一次/拒绝，2 分钟超时视为拒绝），拒绝不执行；工具返回作为不可信数据回填，参数经清洗与长度截断。
+- **Screen Awareness**：第一层只读前台应用名 + 窗口标题，仅 macOS（System Events / 辅助功能授权）实现，其它平台返回明确 `unsupported`，不静默伪造上下文。
+
+**理由**：用户明确选择主窗口 `/ai` 页而非升级启动器内联页；复用现有 Provider 配置可保证同一套端点/模型/Key/预算在素材 AI、单轮启动器问答与 `/ai` 多轮对话/Agent 中一致生效，避免两套配置互相漂移；Agent 逐次审批与独立命名空间把自动化写入风险限制在显式确认范围内，且不破坏已有 IPC 契约。
+
+**风险与约束**：流式响应依赖 Provider 的 OpenAI 兼容 `/chat/completions` 协议（Ollama / LM Studio / OpenAI / DeepSeek 均支持；不支持工具调用的本地小模型在 Agent 模式下可能只回复文本而不发起工具调用）；Agent 任务进度仅保存在当前页面内存，未写入会话历史；非 macOS 前台窗口上下文不可用；审批期间关闭窗口或退出会按停止/拒绝处理。
+
+**影响面**：`src/shared/frond/aiChat.ts`、`src/main/frond/services/ai/{client,tools}.ts`、`src/main/frond/services/{AiChatService,AiAgentService}.ts`、`src/main/frond/utils/screenAwareness.ts`、`src/main/frond/ipc/{aiChat,index}.ts`、`src/preload/{index.ts,api/frond.d.ts}`、`src/renderer/src/views/frond/AiChatPage.vue`、`src/renderer/src/router/index.ts`、`src/renderer/src/components/shell/{TitleBar,LibraryCommandPalette}.vue`、新增单测与 `scripts/_probes/frond-ai-chat-probe.mjs`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-038 · 插件开发 CLI / React SDK / Raycast 兼容层以 pnpm workspace 子包迁入本仓
+
+**日期**：2026-12-21
+
+**决策**：按用户确认选择「迁移并接入仓库」，把 Frond 的三个组件开发包原样迁入 `packages/`，保留原包名、协议与运行时契约，作为仓库内 workspace 子包维护而不是合并进 Electron 应用源码：
+
+- **包边界**：`packages/frond-plugin-cli`（零依赖作者 CLI，`pnpm plugin` 根别名）、`packages/frond-plugin-sdk`（`react-reconciler` 序列化 React 视图树）、`packages/frond-raycast-api`（`@raycast/api` 形状适配层）。宿主运行时仍由 `src/main/frond/services/Plugin*`、`src/main/frond/windows/PluginWindowManager.ts` 与 `src/preload/plugin.ts` 提供，本次不改协议。
+- **Workspace 接入**：新增 `pnpm-workspace.yaml`（仅 `packages/*`），`pnpm install` 为 SDK/Raycast 安装 devDependencies 并链接 `frond-plugin-sdk`；根生产依赖不变，许可证清单不受影响。`scripts/build-plugin-packages.mjs` 用根 TypeScript 编译 SDK → Raycast，被 `pnpm build:packages`、`pnpm typecheck` 与 Vitest 全局 setup 共用；`dist/` 保持 gitignored。
+- **CLI 同源校验内置**：把 Frond `scripts/lib/makePluginRelease.mjs` 复制为 `packages/frond-plugin-cli/lib/pluginRelease.mjs`，使 CLI 脱离仓库根脚本独立运行且与主进程 `PluginMarketService` 条目录入规则同口径；Windows zip 命令对路径做 PowerShell 单引号转义，脚手架提示/页面文案改为 Leaf 插件中心导入目录与「重载开发插件」。
+- **Raycast 契约文档化**：新增 `docs/PLUGIN_DEVELOPMENT.md`，兼容性契约表与 `packages/frond-raycast-api` 的 `notSupported()` 双向钉住（测试同步引用）。
+- **ESLint 例外**：仅对 `packages/frond-plugin-cli/**/*.mjs` 关闭 `@typescript-eslint/explicit-function-return-type`，因为纯 JS CLI 无类型注解语法。
+
+**理由**：插件模板、内置插件与外部作者资产依赖 `frond-plugin-sdk` / `frond-raycast-api` 包名与 `window.launcherApi` 协议；保留独立包可继续用标准 React 工具链编译、测试与分享，不与主应用 Vue/Electron 构建链纠缠。workspace 链接让三包单测纳入根 `pnpm test`，globalSetup 自动构建 dist 消除「新 clone 缺产物」的坑。
+
+**风险与约束**：SDK 关闭 `noImplicitAny`（`react-reconciler` 0.34 无类型声明）；`react` / `react-reconciler` 只作为包 devDependencies 安装，不进入主应用生产依赖/第三方许可清单；若未来要发布 npm 包，需改用 workspace 协议与正式版本号；CLI `pack` 依赖系统 `zip`（macOS/Linux）或 PowerShell（Windows）。
+
+**影响面**：`pnpm-workspace.yaml`、`pnpm-lock.yaml`、`package.json`、`vitest.config.mts`、`vitest.global-setup.ts`、`eslint.config.mjs`、`scripts/build-plugin-packages.mjs`、`src/renderer/src/views/tools/devScripts.ts`、`docs/PLUGIN_DEVELOPMENT.md`、`docs/TOOLS.md`、`packages/frond-plugin-cli/**`、`packages/frond-plugin-sdk/**`、`packages/frond-raycast-api/**`、`docs/COMPONENTS.md`、`CHANGELOG.md`、`docs/BACKLOG.md`。
+
+## Decision-039 · 设置页信息架构收口：MCP 服务端/客户端分区、上报开关归入隐私与数据、设置项搜索索引
+
+**日期**：2026-12-21
+
+**决策**：把 Frond 合并后的设置入口按「用户意图」而不是「来源模块」重新收口：
+
+- **MCP 工具页双分区**：`SettingsMcpTab.vue` 新增「本地 MCP 服务端（Leaf）」分区（`SettingsMcpLocalSection.vue`），复用 `ClipServer` / `api.photos.clipServer` 的状态、主 Token、最小权限 Token 与鉴权审计；下方保留「外部 MCP 客户端（连接工具服务器）」（`api.frond.mcp` 的 stdio/HTTP 服务器与工具策略）。`SettingsClipTab.vue` 仅保留浏览器扩展需要的服务地址/主 Token，并提示前往 MCP 页管理令牌，不再重复渲染令牌与审计控件。
+- **上报与诊断归入隐私与数据**：`useSettingsNav.ts` 将 `privacy` 页签更名为「隐私与数据」（id 不变，深链兼容）并扩充关键词；日志模式与本地崩溃报告开关从开发者选项页移到 `SettingsPrivacyTab.vue` 的「上报与诊断」分区（默认本地/关闭、不联网上报）；`SettingsDeveloperTab.vue` 保留日志预览导出、诊断包与崩溃包目录入口，并提供跳转按钮，避免两处重复开关。
+- **设置项级搜索**：新增 `settingsItemIndex.ts`（纯数据 + `searchSettingsItems`），`useSettingsNav` 在左侧搜索框同时返回页签 `filteredNav` 与具体设置项 `navItemResults`；`SettingsNav.vue` 显示「设置项」分组，点击经 `gotoSettingItem` 跳到对应页签，带锚点的项（如 `settings-backup`）滚动定位。
+- **i18n 边界**：现有界面以简体中文为完整语言，本次补充 `fallbackLocale` 回退单测；后续 D-040 已明确 Frond 合并做简体中文单语言，不做全量文案迁入 i18n。
+
+**理由**：合并后同一能力常有两套入口（剪藏页与 MCP 页都管 Token、开发者选项与隐私页都可能放上报开关），用户不知道去哪找；按「连接外部工具」「隐私与上报」收口后职责清晰，同时保持旧页签 id 与深链不变，避免破坏既有用户路径和测试。
+
+**风险与约束**：页签名称变化可能影响外部文档/截图（已同步 `MCP接入.md`、`FAQ.md`、`用户手册.md`）；`settingsCtx` 仍为宽松 `Record<string, any>`，后续可逐步类型化。
+
+**影响面**：`src/renderer/src/views/settings/{SettingsMcpTab,SettingsMcpLocalSection,SettingsClipTab,SettingsPrivacyTab,SettingsDeveloperTab,SettingsNav,settingsItemIndex,useSettingsNav}.ts/vue`、`src/renderer/src/views/SettingsView.vue`、`src/renderer/src/__tests__/i18n.test.ts`、`src/renderer/src/views/settings/__tests__/settingsItemIndex.test.ts`、`e2e/frond-merge.spec.mjs`、`README.md`、`docs/{COMPONENTS,DECISIONS,BACKLOG,FAQ,用户手册,MCP接入}.md`、`CHANGELOG.md`。
+
+## Decision-040 · Frond 合并不要求多语言 i18n 迁移
+
+**日期**：2026-12-22
+
+**决策**：按用户明确确认，Frond 全功能合并不做多语言 i18n 迁移：界面以简体中文为准，不把 Frond 页面约 925 行硬编码中文迁入 `i18n.ts`，也不新增英文/繁体/日文翻译；已存在的应用壳层 i18n 与 `fallbackLocale` 回退机制保持现状，作为防御性兜底而非交付项。
+
+**理由**：Frond 合并阶段的剩余价值集中在功能完整性与三平台稳定性，多语言翻译不阻塞当前使用场景；保持中文单语言可避免大规模文案改动引入回归与维护双份文案的成本。
+
+**风险与约束**：海外用户或需要多语言的场景下界面仍以简体中文展示；未来若立项多语言，需重新评估全量文案抽取与翻译流程，而不是在本分支顺手补丁。
+
+**影响面**：`docs/BACKLOG.md`、`docs/安全复查-2026-12-Frond合并.md`；不涉及代码改动。
+
+## Decision-041 · 遥测明确不做远程上报，移除 remote 选项
+
+**日期**：2026-12-22
+
+**决策**：按用户确认，遥测仅保留「本地（落盘可导出）」与「关闭（仅内存）」两档，明确不做远程上报；移除 `TelemetryMode` 中的 `remote`、设置页「远程（1.0 暂未启用）」选项与相关占位注释，主进程 IPC 对非 `off`/`local` 入参直接拒绝。历史 `telemetry_mode='remote'` 偏好读取时按默认 `local` 处理。
+
+**理由**：Leaf 的隐私口径是本地优先（见 `PRIVACY.md`），远程遥测长期作为占位选项存在于设置页会误导用户并增加无效选择；保留本地日志、诊断包与本地崩溃包已满足排障需要。
+
+**风险与约束**：未来如需远程错误上报需重新立项并评估隐私合规与上报端点。
+
+**影响面**：`src/shared/types.ts`、`src/preload/types.ts`、`src/renderer/src/types/log.ts`、`src/main/services/LogService.ts`、`src/main/ipc/log.ts`、`src/renderer/src/views/settings/useSettingsDeveloper.ts`、`docs/BACKLOG.md`、`docs/安全复查-2026-12-Frond合并.md`、`CHANGELOG.md`。
+
+## Decision-042 · 内置迷你浏览器与三档色彩管理（对齐 Eagle）
+
+**日期**：2026-12-22
+
+**决策**：
+
+- **迷你浏览器**采用独立小窗 + `WebContentsView`：窗口本身只加载应用渲染层的本地工具栏路由 `/mini-browser`，远程网页放入子视图并使用独立持久化会话分区 `persist:leaf-mini-browser`；拒绝页面权限请求/检查、非 http(s) 导航与外链下载，远程页不开启 Node。地址栏输入由共享 `normalizeMiniBrowserUrl` 归一（显式 http(s) 校验、域名补 https、localhost/IPv4 补 http、其余走 Bing 搜索，`file://`/`javascript:`/`data:` 等一律拒绝）。网页右键菜单提供「另存图片到素材库 / 复制图片链接 / 复制链接地址 / 复制选中文字 / 导航 / 收藏当前页 / 系统浏览器打开」；入库图片落盘 `mini-browser/` 目录并以 `source='browser'` 登记素材，主窗口通过 `miniBrowser:imported` 事件刷新素材池。
+- **色彩管理**采用与 Eagle 对齐的三档：未管理（默认）/ sRGB / Display P3。偏好写入 `userData/display.json`；应用启动时按档位向 Chromium 注入 `--force-color-profile`（`srgb` / `display-p3`；未管理不注入）。入口为设置 › 常用 › 外观与「显示」菜单；切换后由 `appliedProfile` 与 `profile` 差异计算 `restartRequired`，界面提示重启并提供「立即重启」入口。
+- 两者入口补充：文件菜单「迷你浏览器…」与命令面板「工具：迷你浏览器」；设置项搜索索引新增「色彩管理」。
+
+**理由**：独立窗口 + 隔离分区能避免远程页面接触应用权限与本地数据，同时保留完整浏览器交互；色彩管理作为启动级 Chromium 开关需要显式重启提醒，避免用户切换后困惑于无即时变化。
+
+**风险与约束**：`--force-color-profile` 的具体表现依赖 Chromium/系统显示器色彩配置，多屏混合色域/HDR 场景需真机回归；mini 浏览器的收藏当前页复用 `BookmarkService` 的内网地址防护，本地/内网页面收藏会被拒绝（另存图片不受该防护影响）。当前 `interaction_ask` 未获用户回复时按推荐方案（独立小窗、菜单+设置页入口、重启生效）先行落地，如用户要求改为嵌入主窗或即时生效需按反馈调整。
+
+**影响面**：`src/shared/{colorManagement,miniBrowser,ipc-contract}.ts`、`src/main/modules/displayConfig.ts`、`src/main/services/MiniBrowserService.ts`、`src/main/ipc/{display,miniBrowser}.ts`、`src/main/{index,modules/appMenu,modules/libraryRegistry}.ts`、`src/preload/{index,api/core.d}.ts`、`src/renderer/src/views/{MiniBrowserView.vue,SettingsView.vue,settings/SettingsGeneralTab.vue,settings/useSettingsPreferences.ts,settings/settingsItemIndex.ts,settings/useSettingsNav.ts}`、`src/renderer/src/{App.vue,router/index.ts,components/shell/LibraryCommandPalette.vue}`、`docs/BACKLOG.md`、`CHANGELOG.md`。
+
+## Decision-043 · 3D 模型预览采用 three.js 按需懒加载
+
+**日期**：2026-12-22
+
+**决策**：按用户确认的「评估后直接接入」，3D 预览采用 `three`（MIT，^0.188.0）+ 官方示例加载器，渲染层动态 import 形成独立分包；首期内置 glb/gltf（单文件/内嵌 data URI）、obj、stl、ply、3mf、3ds，glb/gltf 通过 `DRACOLoader` 支持 KHR_draco_mesh_compression（decoder 文件由 Vite 以 URL 资源随懒加载分包输出，无需自定义协议），并通过 three 自带 `MeshoptDecoder` 支持 EXT_meshopt_compression（`meshopt_decoder.module.js` 随懒加载分包输出）；支持内嵌贴图。支持轨道控制（旋转/缩放/平移）、自动旋转、重置视角、网格与几何统计。模型读取复用 `rawfile://` 库内素材协议（新增 `supportFetchAPI/corsEnabled` 与 CORS 头，仍校验入库路径与锁态），单文件上限 200MB；CSP `connect-src` 补充 `data:` 与 `blob:` 仅供 GLTFLoader 读取内嵌 data URI 与 bufferView 贴图，不新增网络出口。
+
+**理由**：three.js 是 MIT 开源、维护活跃、WebGL 生态最成熟的方案，官方加载器覆盖常见交换格式，无需自研解析器；懒加载 + 仅打官方 loader 控制包体增量（不引入 OCCT/Rhino3dm/IFC 等重型 CAD 内核）；纯渲染进程解析无脚本执行面，且读取路径仍受 rawfile 素材白名单约束。
+
+**风险与约束**：STEP/IGES/DWG/DXF/IFC/SKP/RVT 等依赖 CAD 内核的格式不内置（用户 2026-12-22 明确不做 CAD 内核）；Meshopt 与 Draco 解码器均已接入；glTF 外部 .bin/贴图不加载（UI 已提示改用 .glb 或内嵌 data URI）；macOS/Linux WebGL 表现需真机回归。Windows 探针覆盖 STL/OBJ/内嵌 glTF/带贴图 GLB/Draco+贴图 GLB/Meshopt+贴图 GLB/PLY/3MF/3DS/损坏 glb 错误卡与 ESC 关闭。
+
+**影响面**：`package.json`、`src/shared/model3d.ts`、`src/renderer/src/views/photos/components/{Model3DPreview.vue,PhotoPreviewMediaViews.vue,usePhotoPreviewText.ts,usePhotoPreview.ts}`、`src/main/modules/protocols.ts`、`src/renderer/index.html`、`THIRD_PARTY_NOTICES.md`、`docs/第三方依赖许可证.md`、`docs/BACKLOG.md`、`CHANGELOG.md`。
+
+## Decision-044 · 图标风格统一与工具栏重叠修复（合并 master UI 整改）
 
 **日期**：2026-12-25
 
-**决策**：全应用图标收敛为单色线性风格。工具栏 23/24px 声明的 Lucide 兜底图标统一按
-16px 视觉盒渲染（与 Eagle 24 画布主体 16px 一致）；缩略图缩放按钮用纯 −/+ 而非放大镜；
-侧栏树与文件夹卡片的文件夹图标统一为灰蓝线性图形，不再显示自定义 emoji，并移除右键
-「文件夹图标」emoji 子菜单（数据库 `photo_folders.icon` 与 `setFolderIcon` IPC 保留以兼容
-历史数据，UI 不再消费）。树节点折叠箭头改用 chevron 而非带杆箭头。
+**决策**：全应用图标收敛为单色线性风格。工具栏缩放区改为正常 flex 剩余空间居中（不再用
+`absolute left-1/2` 与 `ml-auto` 工具组相撞）；AppIcon 沿用新架构 D-034 的 Lucide 24px+ 收口到 20px 视觉盒
+（合并时曾试 16px，与 AppIcon.test.ts 回归闸冲突，故以 20px + flex 居中为准）；缩略图缩放按钮用纯 −/+ 而非放大镜；树节点折叠箭头改为兄弟真 `<button>` +
+`ic-chevron-right` chevron（消除嵌套 `span[role=button]` 键盘不可达）；侧栏树与文件夹卡片
+统一灰蓝线性文件夹图标，不再显示自定义 emoji（`photo_folders.icon` 与 `setFolderIcon` IPC
+保留兼容历史数据，UI 不再消费）。同时保留 master UI 整改中的 AA 对比度语义 token、主操作
+`--primary-*`、≥11px 排版下限（`2xs`/`3xs` 均为 11px）与 TitleBar 显性设置入口。
 
-**理由**：截图审查发现工具栏缩放滑块与右侧按钮组以 `absolute left-1/2` 定位相撞，且
-Lucide 兜底图标沿用 Eagle 24 画布声明值后墨迹铺满、线重明显偏粗；侧栏 emoji 文件夹与
-灰蓝线性图标混排破坏视觉一致性，保留 emoji 菜单会形成「点了没变化」的死入口。
+**理由**：截图审查发现工具栏图标互相压叠、线重粗细不一；侧栏 emoji 与线性文件夹混排破坏
+视觉一致性。合并最新主干（D-034 Naive UI 迁移）时，以新架构为基底移植上述改进，避免自研
+U* 组件与新体系并存。
 
-**影响面**：AppIcon 视觉盒收口、TitleBar 缩放区改为正常 flex 流居中、zoom in/out 资产、
-新增 ic-chevron-right、LibraryPanelRow / LibraryPanel / FolderCard 渲染与菜单清理。
+**影响面**：Tokens / Tailwind fontSize / AppIcon / TitleBar / LibraryPanelRow / FolderCard /
+designSystem 单测；D-034 已撤的自研 U* 套件不复活。

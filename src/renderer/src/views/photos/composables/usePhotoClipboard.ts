@@ -13,6 +13,7 @@ import { useToast } from '@composables/useToast'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from './usePhotoData'
 import { usePhotoSelection } from './usePhotoSelection'
+import { useOperationLog } from './useOperationLog'
 
 const toast = useToast()
 
@@ -28,6 +29,7 @@ function build() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()
   const { selectedIds } = usePhotoSelection()
+  const operationLog = useOperationLog()
 
   /** 剪切待粘贴的素材 id（Eagle：剪切后缩略图半透明） */
   const cutPhotoIds = ref<string[]>([])
@@ -68,6 +70,12 @@ function build() {
       await window.api.photos.assignPhotosToFolder(target, ids)
       await data.loadFolders()
       await data.refreshAllPools()
+      operationLog.logOperation({
+        action: 'move',
+        label: '移动素材',
+        detail: `${ids.length} 项移动到「${folder?.name ?? '未分类'}」`,
+        affected: ids.length
+      })
       toast.success(`已移动 ${ids.length} 项到「${folder?.name ?? '未分类'}」`, {
         action: { label: '撤销', onClick: () => void undoMove(ids, from) }
       })

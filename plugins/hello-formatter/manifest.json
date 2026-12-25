@@ -4,6 +4,17 @@
   "version": "1.0.0",
   "category": "format",
   "entry": "index.html",
-  "permissions": [],
-  "formats": ["txt", "md", "markdown", "log", "json", "yaml", "yml", "csv"]
+  "permissions": [
+    "read:file"
+  ],
+  "formats": [
+    "txt",
+    "md",
+    "markdown",
+    "log",
+    "json",
+    "yaml",
+    "yml",
+    "csv"
+  ]
 }

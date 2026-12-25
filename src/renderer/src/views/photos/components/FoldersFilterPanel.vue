@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * FoldersFilterPanel · 文件夹筛选弹层（五轮对齐 Eagle 实测；二十六轮补全）
  *
@@ -87,16 +88,13 @@ function setMatchAll(v: boolean): void {
     <!-- 顶栏：搜索 + 逻辑（Eagle 原生图标） -->
     <div class="flex items-center gap-2 border-b border-line-subtle px-3 py-2">
       <AppIcon icon="ic_search" :size="14" class="shrink-0 text-fg-muted" />
-      <input
-        v-model="search"
-        type="text"
-        aria-label="搜索文件夹"
+      <NInput
+        v-model:value="search"
         placeholder="搜索..."
-        class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
+        class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary"
       />
-      <span class="shrink-0 text-[11px] text-fg-muted">逻辑:</span>
-      <button
-        type="button"
+      <span class="shrink-0 text-2xs text-fg-muted">逻辑:</span>
+      <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
           !tabs.active.folderMatchAll
@@ -107,9 +105,8 @@ function setMatchAll(v: boolean): void {
         @click="setMatchAll(false)"
       >
         <AppIcon icon="ic-logic-any" :size="14" />
-      </button>
-      <button
-        type="button"
+      </NButton>
+      <NButton
         class="flex size-6 items-center justify-center rounded-sm transition-colors"
         :class="
           tabs.active.folderMatchAll
@@ -120,14 +117,13 @@ function setMatchAll(v: boolean): void {
         @click="setMatchAll(true)"
       >
         <AppIcon icon="ic-logic-all" :size="14" />
-      </button>
+      </NButton>
     </div>
 
     <!-- 列表 -->
     <div class="h-72 overflow-y-auto py-1 app-scroll">
-      <button
+      <NButton
         v-if="showUntaggedRow"
-        type="button"
         class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
         :title="rowState('none') === 'exclude' ? '右键取消排除' : '左键包含 / 右键排除'"
         @click="toggleInclude('none')"
@@ -137,24 +133,21 @@ function setMatchAll(v: boolean): void {
           v-if="rowState('none') === 'include'"
           icon="context-menu/ic-context-menu-checkbox"
           :size="14"
-          class="text-fg-brand"
+          class="text-brand-500"
         />
         <AppIcon
           v-else-if="rowState('none') === 'exclude'"
           icon="ic-condition-remove"
           :size="14"
-          class="text-fg-danger"
+          class="text-danger"
         />
         <span v-else class="leaf-checkbox" />
         <span class="min-w-0 flex-1 truncate text-fg-primary">未分类</span>
-        <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{
-          folderCount('none')
-        }}</span>
-      </button>
-      <button
+        <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ folderCount('none') }}</span>
+      </NButton>
+      <NButton
         v-for="f in visibleFolders"
         :key="f.id"
-        type="button"
         class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-surface-hover"
         :title="rowState(f.id) === 'exclude' ? '右键取消排除' : '左键包含 / 右键排除'"
         @click="toggleInclude(f.id)"
@@ -164,13 +157,13 @@ function setMatchAll(v: boolean): void {
           v-if="rowState(f.id) === 'include'"
           icon="context-menu/ic-context-menu-checkbox"
           :size="14"
-          class="text-fg-brand"
+          class="text-brand-500"
         />
         <AppIcon
           v-else-if="rowState(f.id) === 'exclude'"
           icon="ic-condition-remove"
           :size="14"
-          class="text-fg-danger"
+          class="text-danger"
         />
         <span v-else class="leaf-checkbox" />
         <span
@@ -179,11 +172,11 @@ function setMatchAll(v: boolean): void {
         >
           {{ f.name }}
         </span>
-        <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{ folderCount(f.id) }}</span>
-      </button>
+        <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ folderCount(f.id) }}</span>
+      </NButton>
       <p
         v-if="visibleFolders.length === 0 && !showUntaggedRow"
-        class="px-3 py-2 text-[11px] text-fg-muted"
+        class="px-3 py-2 text-2xs text-fg-muted"
       >
         没有匹配的文件夹
       </p>

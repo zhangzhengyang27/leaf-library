@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
+import { resetFontInstallStatusCache } from '@renderer/stores/fontInstallStatus'
+import { resetInstalledFontFamiliesCache } from '@renderer/utils/installedFonts'
 import { usePhotoData } from '../usePhotoData'
 import { usePhotoFilters, installSearchPools, descendantFolderIds } from '../usePhotoFilters'
 import { buildFiltersSpec } from '../usePhotoFilterSpec'
@@ -42,6 +44,8 @@ beforeEach(() => {
   localStorage.clear()
   useLibraryTabs().resetForTests()
   installSearchPools().similarMatches.value = []
+  resetFontInstallStatusCache()
+  resetInstalledFontFamiliesCache()
 })
 
 describe('usePhotoFilters · 图库视图与快筛', () => {
@@ -176,6 +180,84 @@ describe('usePhotoFilters · 图库视图与快筛', () => {
     expect(buildFiltersSpec().annotationFilter).toBe('none')
     filters.tab.value.annotationFilter = ''
     expect(buildFiltersSpec().annotationFilter).toBeUndefined()
+  })
+
+  it('字体状态筛选：两档只命中对应字体，非字体与无法解析的坏字体不误入', async () => {
+    const data = usePhotoData()
+    const filters = usePhotoFilters()
+    const fontInfo = vi.fn(async (filePath: string) => {
+      if (filePath.endsWith('installed.ttf')) {
+        return {
+          familyName: 'Source Han Sans SC',
+          subfamilyName: 'Regular',
+          fullName: 'Source Han Sans SC',
+          variationAxes: []
+        }
+      }
+      if (filePath.endsWith('missing.ttf')) {
+        return {
+          familyName: 'Missing Font',
+          subfamilyName: 'Bold',
+          fullName: 'Missing Font Bold',
+          variationAxes: []
+        }
+      }
+      return null
+    })
+    Object.defineProperty(window, 'api', {
+      configurable: true,
+      value: {
+        ...(window.api as unknown as Record<string, unknown> | undefined),
+        photos: {
+          fontInfo,
+          installedFontFamilies: async () => ['Source Han Sans SC'],
+          // 字体状态激活 → canPageMain 翻假 → loadPhotos 走全量路径
+          getByDateSection: async () => [
+            { dateSection: '2026-09-01', photos: data.allPhotos.value }
+          ],
+          getUnsorted: async () => [],
+          getRecent: async () => [],
+          getPage: async () => ({ items: [], nextCursor: null, total: 0 }),
+          getSidebarCounts: async () => ({})
+        }
+      }
+    })
+    data.allPhotos.value = [
+      makePhoto({
+        id: 'font-installed',
+        kind: 'font',
+        fileName: 'installed.ttf',
+        filePath: '/fonts/installed.ttf'
+      }),
+      makePhoto({
+        id: 'font-missing',
+        kind: 'font',
+        fileName: 'missing.ttf',
+        filePath: '/fonts/missing.ttf'
+      }),
+      makePhoto({
+        id: 'font-broken',
+        kind: 'font',
+        fileName: 'broken.ttf',
+        filePath: '/fonts/broken.ttf'
+      }),
+      makePhoto({ id: 'img', fileName: 'img.png' })
+    ]
+
+    filters.tab.value.fontInstalledFilter = 'installed'
+    expect(filters.hasDimensionFilters.value).toBe(true)
+    await vi.waitFor(() => {
+      expect(filters.flatDisplayPhotos.value.map((p) => p.id)).toEqual(['font-installed'])
+    })
+
+    filters.tab.value.fontInstalledFilter = 'notInstalled'
+    await vi.waitFor(() => {
+      expect(filters.flatDisplayPhotos.value.map((p) => p.id)).toEqual(['font-missing'])
+    })
+
+    filters.tab.value.fontInstalledFilter = ''
+    expect(filters.hasDimensionFilters.value).toBe(false)
+    expect(filters.flatDisplayPhotos.value).toHaveLength(4)
   })
 })
 

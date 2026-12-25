@@ -17,6 +17,8 @@ export interface NotificationItem {
   description?: string
   ts: number
   read: boolean
+  /** K-07：更新失败可一键重试；其他通知为空 */
+  action?: 'retry-update'
 }
 
 const MAX_ITEMS = 30
@@ -41,6 +43,11 @@ function push(item: Omit<NotificationItem, 'id' | 'ts' | 'read'>): void {
     read: false
   })
   if (items.value.length > MAX_ITEMS) items.value.splice(MAX_ITEMS)
+}
+
+/** G-13：允许业务模块（备份/AI/导出）主动投递一条通知，走同一开关与上限 */
+export function notify(item: Omit<NotificationItem, 'id' | 'ts' | 'read'>): void {
+  push(item)
 }
 
 export function useNotifications(): {
@@ -99,7 +106,12 @@ export function useNotifications(): {
             description: e.version ? `版本 ${e.version} 可在设置中重启安装` : undefined
           })
         } else if (e.status === 'error') {
-          push({ kind: 'update', title: '更新失败', description: e.error ?? undefined })
+          push({
+            kind: 'update',
+            title: '更新失败',
+            description: e.error ?? undefined,
+            action: 'retry-update'
+          })
         }
       })
     )

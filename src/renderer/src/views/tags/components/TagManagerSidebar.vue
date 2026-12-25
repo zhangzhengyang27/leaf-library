@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * TagManagerSidebar · 标签管理左栏菜单（028，Eagle .tag-manager-sidebar 形态）
  *
@@ -224,10 +225,10 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
   >
     <div class="app-scroll min-h-0 flex-1 overflow-y-auto pb-3 pt-3">
       <!-- 固定项 -->
-      <button
+      <NButton
         v-for="item in fixedItems"
         :key="item.key"
-        type="button"
+        quaternary
         class="sidebar-item"
         :class="{ 'is-active': item.active, 'is-drop': dragOverKey === item.key }"
         @click="openFixed(item.key)"
@@ -238,7 +239,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
         <AppIcon :icon="item.icon" :size="16" class="shrink-0 text-fg-secondary" />
         <span class="item-name">{{ item.label }}</span>
         <span v-if="item.count > 0" class="item-count">{{ item.count }}</span>
-      </button>
+      </NButton>
 
       <!-- 群组 label 行（Eagle groupsLabel + 计数 + 添加群组按钮） -->
       <div class="group-label">
@@ -247,16 +248,16 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
             >({{ m.groups.value.length }})</template
           >
         </span>
-        <button type="button" class="add-group-btn" title="添加群组" @click="promptAddGroup">
+        <NButton quaternary class="add-group-btn" title="添加群组" @click="promptAddGroup">
           <AppIcon icon="ic-sidebar-add" :size="15" />
-        </button>
+        </NButton>
       </div>
 
       <!-- 群组行列表（可拖拽排序 / 拖放目标） -->
-      <button
+      <NButton
         v-for="g in m.groups.value"
         :key="g.id"
-        type="button"
+        quaternary
         class="sidebar-item"
         :class="{
           'is-active': m.currentGroupId.value === g.id,
@@ -273,11 +274,10 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
         @drop="onDropIntoGroup($event, g.id)"
       >
         <span class="group-dot" :style="{ backgroundColor: g.color || 'var(--text-secondary)' }" />
-        <input
+        <NInput
           v-if="renamingId === g.id"
           :ref="setRenameRef"
-          v-model="renameDraft"
-          type="text"
+          v-model:value="renameDraft"
           class="rename-input"
           @click.stop
           @blur="commitRename(g)"
@@ -286,7 +286,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
         />
         <span v-else class="item-name">{{ g.name }}</span>
         <span class="item-count">{{ m.childrenOf(g.id).length }}</span>
-      </button>
+      </NButton>
     </div>
 
     <!-- 东缘拖宽（Eagle resizable e） -->
@@ -339,7 +339,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
 .item-count {
   flex: none;
   margin-left: auto;
-  font-family: var(--font-family-mono, ui-monospace);
+  font-family: var(--font-mono, ui-monospace);
   font-size: 11px;
   opacity: 0.5;
 }

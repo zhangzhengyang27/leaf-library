@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * LibraryInfoPanel · 右侧常驻信息面板（四轮对齐 Eagle：无选中/非文件夹视图时显示）
  *
@@ -74,12 +75,11 @@ function toggleHelp(): void {
     <!-- 顶部：当前视图名称（只读）——「全部」等固定入口的名称不可修改（Eagle 同）；
          此前误做成 placeholder=「全部」的搜索框，视觉上像可改名的可编辑字段 -->
     <div class="p-3">
-      <input
+      <NInput
         :value="tabs.active.title"
-        type="text"
         readonly
-        class="h-8 w-full cursor-default rounded-md border border-line-default bg-surface-0 px-3 text-xs text-fg-primary focus:outline-none"
-        aria-label="视图名称"
+        class="h-8 w-full cursor-default rounded-md border border-line-default bg-surface-0 px-3 text-xs text-fg-primary"
+        :input-props="{ 'aria-label': '视图名称' }"
       />
     </div>
 
@@ -103,22 +103,21 @@ function toggleHelp(): void {
     </div>
 
     <!-- 右下角 ? 帮助按钮（Eagle 同位） -->
-    <button
-      type="button"
+    <NButton
       class="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full border border-line-default bg-surface-1 text-xs text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
       aria-label="帮助"
       title="快捷键速查"
       @click="toggleHelp"
     >
       ?
-    </button>
+    </NButton>
 
     <!-- 快捷键速查弹层 -->
     <div
       v-if="helpOpen"
       class="absolute bottom-10 right-2 z-50 w-56 rounded-md border border-line-default bg-surface-1 py-1 shadow-lg"
     >
-      <p class="px-3 py-1.5 text-[11px] font-medium tracking-wider text-fg-tertiary uppercase">
+      <p class="px-3 py-1.5 text-3xs font-medium tracking-wider text-fg-tertiary uppercase">
         快捷键速查
       </p>
       <div class="max-h-64 overflow-y-auto">
@@ -128,7 +127,7 @@ function toggleHelp(): void {
           class="flex items-center justify-between px-3 py-1 text-xs"
         >
           <span class="text-fg-secondary">{{ sc.label }}</span>
-          <kbd class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-primary">{{
+          <kbd class="rounded bg-surface-2 px-1.5 py-0.5 text-3xs text-fg-primary">{{
             sc.keys
           }}</kbd>
         </div>

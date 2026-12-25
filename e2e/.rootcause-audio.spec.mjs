@@ -71,17 +71,33 @@ async function launch() {
     launchOptions: { env }
   })
   const deadline = Date.now() + 30_000
+  let page = null
   while (Date.now() < deadline) {
     for (const w of app.windows()) {
       try {
-        if (/本地工具箱|Leaf/.test(await w.title())) return w
+        if (/本地工具箱|Leaf/.test(await w.title())) {
+          page = w
+          break
+        }
       } catch {
         /* ignore */
       }
     }
+    if (page) break
     await new Promise((r) => setTimeout(r, 200))
   }
-  return app.firstWindow()
+  page ||= await app.firstWindow()
+  await page.waitForFunction(() => !!document.querySelector('#app .LeafAppShell'), undefined, {
+    timeout: 25_000
+  })
+  await page.evaluate(async () => {
+    await window.api?.preferences?.setOnboardingCompleted?.()
+  })
+  if (await page.locator('[aria-labelledby="onboarding-title"]').count()) {
+    await page.getByRole('button', { name: '跳过引导' }).click()
+    await page.locator('[aria-labelledby="onboarding-title"]').waitFor({ state: 'detached' })
+  }
+  return page
 }
 
 /**

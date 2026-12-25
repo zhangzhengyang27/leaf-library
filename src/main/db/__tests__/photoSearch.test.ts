@@ -41,6 +41,42 @@ describe('PhotoRepository · searchPhotos（FTS + LIKE 混合）', () => {
     expect(photos.searchPhotos('12345').map((x) => x.id)).toEqual([b.id])
   })
 
+  it('D-02: getSearchPageRanked 偏移游标分页无重无漏，筛选条件不丢', () => {
+    const created = [] as string[]
+    for (let i = 0; i < 5; i++) created.push(photos.addPhoto(`/cat-${i}.png`).id)
+    photos.setDescription(created[0]!, 'cat')
+    const picked: string[] = []
+    let cursor: string | null = null
+    let total = 0
+    for (let n = 0; n < 10; n++) {
+      const page = photos.getSearchPageRanked({
+        where: 'deleted_at IS NULL',
+        query: 'cat',
+        limit: 2,
+        cursor: cursor ?? undefined
+      })
+      total = page.total
+      picked.push(...page.items.map((p) => p.id))
+      cursor = page.nextCursor
+      if (!cursor) break
+    }
+    expect(total).toBe(5)
+    expect(picked).toHaveLength(5)
+    expect(new Set(picked).size).toBe(5)
+    expect(new Set(picked)).toEqual(new Set(created))
+  })
+
+  it('D-02: 相关性把文件名前缀排在标签/描述命中之前', () => {
+    const tagged = photos.addPhoto('/other.png')
+    photos.updatePhoto(tagged.id, { tags: ['cat'] })
+    const described = photos.addPhoto('/note.png')
+    photos.setDescription(described.id, 'cat in a hat')
+    const named = photos.addPhoto('/cat.png')
+    const page = photos.getSearchPageRanked({ where: 'deleted_at IS NULL', query: 'cat' })
+    expect(page.items.map((p) => p.id)[0]).toBe(named.id)
+    expect(page.total).toBe(3)
+  })
+
   it('两条路径都命中标签名', () => {
     const p = photos.addPhoto('/p1.jpg')
     photos.updatePhoto(p.id, { tags: ['风光摄影'] })
@@ -95,6 +131,54 @@ describe('PhotoRepository · searchPhotos（FTS + LIKE 混合）', () => {
  * useAdvancedSearch.evalNode 同构。旧实现把 %词% 交给 INSTR（不认 LIKE 通配）
  * → 谓词恒假 → 任何含引号/括号/OR/排除词的查询都返回 0 条。
  */
+describe('buildSmartAlbumWhere · D-01 字段限定语法', () => {
+  let db: Database.Database
+  let photos: PhotoRepository
+
+  beforeEach(() => {
+    db = createTestDb()
+    photos = new PhotoRepository(db)
+  })
+  afterEach(() => closeTestDb(db))
+
+  function ids(rules: Record<string, unknown>): string[] {
+    const c = buildSmartAlbumWhere(rules as never)
+    return (
+      db
+        .prepare(`SELECT id FROM photo_photos WHERE ${c.whereSql} ORDER BY file_name ASC`)
+        .all(...c.params) as Array<{ id: string }>
+    ).map((r) => r.id)
+  }
+
+  it('tag: 只搜标签名，不误命中文件名', () => {
+    const a = photos.addPhoto('/red-poster.jpg') // 文件名含 red，但没有标签
+    const b = photos.addPhoto('/cat.jpg')
+    photos.updatePhoto(b.id, { tags: ['red'] })
+    expect(
+      ids({ searchKeyword: 'tag:red', advancedAst: { type: 'term', value: 'red', field: 'tag' } })
+    ).toEqual([b.id])
+    expect(a.id).not.toBe(b.id)
+  })
+
+  it('name:/ext:/kind: 各搜自己的列', () => {
+    const a = photos.addPhoto('/cat.png')
+    const b = photos.addPhoto('/dog.jpg')
+    photos.setDescription(b.id, 'cat in a hat')
+    expect(
+      ids({ searchKeyword: 'name:cat', advancedAst: { type: 'term', value: 'cat', field: 'name' } })
+    ).toEqual([a.id])
+    expect(
+      ids({ searchKeyword: 'ext:png', advancedAst: { type: 'term', value: 'png', field: 'ext' } })
+    ).toEqual([a.id])
+    expect(
+      ids({
+        searchKeyword: 'kind:image',
+        advancedAst: { type: 'term', value: 'image', field: 'kind' }
+      })
+    ).toEqual([a.id, b.id])
+  })
+})
+
 describe('buildSmartAlbumWhere · 高级语法 AST 下推', () => {
   let db: Database.Database
   let photos: PhotoRepository

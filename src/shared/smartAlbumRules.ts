@@ -1,3 +1,5 @@
+import safeRegex from 'safe-regex2'
+
 /**
  * Leaf · 素材筛选规则（shared：渲染层构建语义 spec，主进程拼 WHERE——
  * 信任模型与 getPage 一致：渲染层不可传 SQL 片段）
@@ -6,10 +8,14 @@
  * 全部字段可选，空对象 = 不限。
  */
 /** 高级搜索 AST 序列化形态（渲染层 parseSearchQuery 的 JSON 视图） */
+export type SearchField = 'name' | 'tag' | 'kind' | 'ext' | 'note' | 'ocr' | 'doc'
+
 export interface SearchAstNode {
   type: 'term' | 'phrase' | 'and' | 'or'
   value?: string
   exclude?: boolean
+  /** D-01 字段限定：tag:foo / kind:image / ext:png / name:foo / note:foo / ocr:foo / doc:foo */
+  field?: SearchField
   children?: SearchAstNode[]
 }
 
@@ -91,7 +97,7 @@ export interface SmartAlbumRules {
    * CIEDE2000 ≤ accuracyToMaxDelta(accuracy)。走 color_close() UDF。
    * accuracy 方向同 Eagle（越大越严），量程 5–40。
    */
-  colorClose?: { hex: string; accuracy: number }
+  colorClose?: import('./colorMatch').ColorCloseSpec
   /** 文件大小区间（字节） */
   minFileSize?: number
   maxFileSize?: number
@@ -117,6 +123,16 @@ export interface SmartAlbumRules {
   modifiedTo?: number
   /** D-012 所属文件夹（photo_folders.id；'none' = 未分类到文件夹） */
   folderIds?: string[]
+  /** 仅看缩略图生成失败（B-20：thumb_status = 2，含损坏/解码失败） */
+  thumbFailed?: boolean
+  /** A-05：仅看待生成缩略图（thumb_status = 0，后台队列尚未处理） */
+  thumbPending?: boolean
+  /** A-05：仅看断链素材（missing_at 非空，由库体检/断链扫描标记） */
+  missing?: boolean
+  /** A-05：仅看尚未建立向量索引的素材（photo_vectors 无记录） */
+  vectorMissing?: boolean
+  /** A-05：仅看分析阶段有失败项的素材（analysis_status 内任一 stage=failed） */
+  analysisFailed?: boolean
   /** 文件名/描述关键词 */
   keyword?: string
   // ── 分页化阶段 3：右键/快筛维度下推补齐（与渲染层 matchAll 语义逐项对齐） ──
@@ -225,8 +241,23 @@ export interface SmartAlbumRules {
 export const SMART_ALBUM_MAX_REGEX_LEN = 256
 
 /**
+ * 是否是“可安全执行”的正则：语法合法 + 无灾难性回溯风险。
+ * safe-regex2 基于 ret 的 AST 分析，能拦住 `(a+)+$` 这类指数回溯；
+ * 多项式级模式（如 `(a|aa)+$`）不在此列，仍受 256 字符上限约束。
+ */
+export function isSafeRegexPattern(pattern: string): boolean {
+  if (pattern.length > SMART_ALBUM_MAX_REGEX_LEN) return false
+  try {
+    new RegExp(pattern)
+    return safeRegex(pattern)
+  } catch {
+    return false
+  }
+}
+
+/**
  * 正则模式编译校验（D-023）：合法返回 null，否则返回可念给人的错误文案。
- * 编辑器行内即时校验与主进程编译期拒绝共用这一个口径——非法正则必须在
+ * 编辑器行内即时校验与主进程编译期拒绝共用这一个口径——非法/危险正则必须在
  * SQL 执行**之前**被拦下，UDF 里的兜底只做纵深防御不负责报错。
  */
 export function checkRegexPattern(pattern: string): string | null {
@@ -235,10 +266,19 @@ export function checkRegexPattern(pattern: string): string | null {
   }
   try {
     new RegExp(pattern)
-    return null
   } catch (e) {
     return `非法正则：${(e as Error).message}`
   }
+  let safe: boolean
+  try {
+    safe = safeRegex(pattern)
+  } catch {
+    return '正则无法完成安全校验，请简化后再保存'
+  }
+  if (!safe) {
+    return '正则存在灾难性回溯风险（嵌套量词/重复可选组），请简化后再保存'
+  }
+  return null
 }
 
 /** v2 结构校验结果（照 annotations.normalizeAnnotationInput 的 {ok, error} 风格） */

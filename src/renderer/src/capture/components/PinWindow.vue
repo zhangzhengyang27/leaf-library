@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton } from 'naive-ui'
 /**
  * 贴图：置顶小窗。手动拖动（app-region 会吞 dblclick/contextmenu，故走
  * screenX/Y 增量 + screenshot.pin.drag IPC）、滚轮等比缩放（窗口 ±10%）、
@@ -135,24 +136,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
       class="fixed z-10 rounded-md border border-line-subtle bg-surface-1 py-1 text-xs shadow-xl"
       :style="{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }"
     >
-      <button
+      <NButton
         class="block w-full px-3 py-1.5 text-left text-fg-primary hover:bg-surface-2"
         @click="copyImage"
       >
         复制图片
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="block w-full px-3 py-1.5 text-left text-fg-primary hover:bg-surface-2"
         @click="toLibrary"
       >
         入库
-      </button>
-      <button
+      </NButton>
+      <NButton
         class="block w-full px-3 py-1.5 text-left text-fg-primary hover:bg-surface-2"
         @click="close"
       >
         关闭
-      </button>
+      </NButton>
     </div>
   </div>
 </template>

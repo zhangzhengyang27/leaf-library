@@ -71,6 +71,7 @@ export const APP_ICON_MAP = {
   'ic-toolbar-comment': 'message-square',
   'ic-toolbar-filter': 'filter',
   'ic-toolbar-flip': 'flip-horizontal',
+  'ic-toolbar-layout': 'panel-left',
   'ic-toolbar-next': 'chevron-right',
   'ic-toolbar-pin': 'pin',
   'ic-toolbar-plugin': 'puzzle',

@@ -111,7 +111,7 @@ export interface AnnotationOverlayApi {
     rect: AnnotationRect
     body: string
   } | null>
-  editorInputRef: Ref<HTMLInputElement | null>
+  editorInputRef: Ref<{ focus: () => void } | null>
   editorStyle: ComputedRef<Record<string, string>>
   rectList: ComputedRef<RectAnnotation[]>
   syncBox: () => void
@@ -152,7 +152,7 @@ export function useAnnotationOverlay(
   }
   /** 内联输入框（新建填词 / 已有改词共用一个）；null = 没开 */
   const editor = ref<EditorState | null>(null)
-  const editorInputRef = ref<HTMLInputElement | null>(null)
+  const editorInputRef = ref<{ focus: () => void } | null>(null)
 
   const rectList = computed<RectAnnotation[]>(() =>
     deps.annotations().filter((a): a is RectAnnotation => a.rect !== undefined)

@@ -12,6 +12,7 @@
  */
 import { defineStore } from 'pinia'
 import type { AssetKind } from '@shared/assetTypes'
+import { normalizeColorHexes, type ColorCloseSpec } from '@shared/colorMatch'
 import type { HueBucket } from '@utils/photoColor'
 
 /** 布局（Eagle 实测 4 种 + F10 自由网格——仅文件夹视图可选） */
@@ -28,6 +29,7 @@ export type LibrarySort =
   | 'rating'
   | 'modified'
   | 'created'
+  | 'taken'
   | 'extension'
   | 'dimensions'
   | 'duration'
@@ -99,8 +101,8 @@ export interface LibraryTab {
    * 近似色=Eagle 的「吸管 + 准确度」，走 color_close() 的 CIEDE2000 判定。
    */
   colorMatch: 'bucket' | 'close'
-  /** 近似色档：取到的色 + 准确度（5–40，越大越严，同 Eagle） */
-  colorClose: { hex: string; accuracy: number } | null
+  /** 近似色档：主色 + 准确度；D-11 可追加辅色/排除色，mode=all 时全部命中 */
+  colorClose: ColorCloseSpec | null
   /** 二十六轮：格式多选包含（扩展名小写，空 = 不限；Eagle 格式弹层 左键选择） */
   formatInclude: string[]
   /** 二十六轮：格式右键排除（Eagle 格式弹层 排除 右键） */
@@ -135,6 +137,8 @@ export interface LibraryTab {
   untaggedOnly: boolean
   /** M4（Eagle 筛选器「标注」维）：''=不限，'any'=有标注，'none'=无标注 */
   annotationFilter: '' | 'any' | 'none'
+  /** 字体库安装态（客户端比对系统字体库，SQL 无对应列）：''=不限 */
+  fontInstalledFilter: '' | 'installed' | 'notInstalled'
   /** D-012 文件夹筛选（folder id；'' = 不限，'none' = 未分类到文件夹） */
   folderFilter: string
   /** 五轮：文件夹多选包含（id 列表含 'none'，空=不限） */
@@ -171,6 +175,8 @@ export interface LibraryTab {
 
 const STORAGE_KEY = 'library.tab.v2'
 const LEGACY_STORAGE_KEY = 'library.tabs.v1'
+/** A-09：按库保存视图/筛选，切库回来能回到原视角；键里带库 id，不跨库串 folder/smart id */
+const SCOPED_STORAGE_PREFIX = 'library.tab.v3:'
 /** 历史栈上限（防无限增长） */
 const HISTORY_LIMIT = 50
 
@@ -201,6 +207,7 @@ export function makeTab(view = 'all', title = '全部'): LibraryTab {
     tagExclude: [],
     untaggedOnly: false,
     annotationFilter: '',
+    fontInstalledFilter: '',
     customTime: null,
     modifiedTimeRange: null,
     durationRange: null,
@@ -245,6 +252,7 @@ const FILTER_FIELD_KEYS = [
   'tagExclude',
   'untaggedOnly',
   'annotationFilter',
+  'fontInstalledFilter',
   'folderFilter',
   'folderFilterIds',
   'folderExcludeIds',
@@ -298,13 +306,33 @@ function migrateLegacyFilterFields(tab: Record<string, unknown>): void {
   // 二十九轮 G3 的两个新键同样要归一：旧持久化标签上它们是 undefined，
   // 不归一的话「近似色」档一刷新就掉回色系，形状像没生效
   if (tab.colorMatch !== 'close') tab.colorMatch = 'bucket'
-  const legacyClose = tab.colorClose as { hex?: unknown; accuracy?: unknown } | null
+  if (tab.fontInstalledFilter !== 'installed' && tab.fontInstalledFilter !== 'notInstalled') {
+    tab.fontInstalledFilter = ''
+  }
+  const legacyClose = tab.colorClose as {
+    hex?: unknown
+    accuracy?: unknown
+    colors?: unknown
+    exclude?: unknown
+    mode?: unknown
+  } | null
   if (
     !legacyClose ||
     typeof legacyClose.hex !== 'string' ||
     typeof legacyClose.accuracy !== 'number'
   ) {
     tab.colorClose = null
+  } else {
+    const normalized: ColorCloseSpec = {
+      hex: legacyClose.hex,
+      accuracy: legacyClose.accuracy
+    }
+    const colors = normalizeColorHexes(legacyClose.colors, 8)
+    if (colors.length > 0) normalized.colors = colors
+    const exclude = normalizeColorHexes(legacyClose.exclude, 8)
+    if (exclude.length > 0) normalized.exclude = exclude
+    if (legacyClose.mode === 'all') normalized.mode = 'all'
+    tab.colorClose = normalized
   }
   const legacyFormat = tab.formatFilter
   if (
@@ -345,9 +373,9 @@ function migrateLegacyFilterFields(tab: Record<string, unknown>): void {
   delete tab.aiSearchMode
 }
 
-function loadPersisted(): PersistedState | null {
+function loadPersisted(storageKey = STORAGE_KEY): PersistedState | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey)
     // 三条一次性迁移标志必须无条件先写（审查 P2-22）：旧实现只在读到持久化数据时
     // 才写标志——新装用户首轮无 raw 提前 return，标志永不落盘，第二次启动时
     // 首轮产生的默认值（waterfall/showName/摘要）被误判为「旧数据」遭到改写
@@ -425,7 +453,9 @@ export const useLibraryTabs = defineStore('libraryTabs', {
       history,
       histIdx: bootView ? 0 : (persisted?.histIdx ?? 0),
       /** 二十六轮：锁定筛选（Eagle ic-filter-lock）——切换视图时维度筛选跟随 */
-      filterLocked: persisted?.filterLocked ?? false
+      filterLocked: persisted?.filterLocked ?? false,
+      /** A-09：当前视图状态归属的资源库 id；null=尚未拿到主进程活动库 */
+      libraryScopeId: null as string | null
     }
   },
 
@@ -450,18 +480,46 @@ export const useLibraryTabs = defineStore('libraryTabs', {
       try {
         // 十五轮 D18：引导窗口（新窗口打开）不回写持久化，主窗口保持持久化真理源
         if (sessionStorage.getItem('leaf.boot-window') === '1') return
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            tab: this.tab,
-            history: this.history,
-            histIdx: this.histIdx,
-            filterLocked: this.filterLocked
-          } satisfies PersistedState)
-        )
+        const payload = JSON.stringify({
+          tab: this.tab,
+          history: this.history,
+          histIdx: this.histIdx,
+          filterLocked: this.filterLocked
+        } satisfies PersistedState)
+        // 兼容旧版本仍读全局键；同时按库写一份，A-09 切库回来恢复自己的视角
+        localStorage.setItem(STORAGE_KEY, payload)
+        if (this.libraryScopeId)
+          localStorage.setItem(SCOPED_STORAGE_PREFIX + this.libraryScopeId, payload)
       } catch {
         /* 隐私模式等场景忽略 */
       }
+    },
+
+    /**
+     * A-09：主进程活动库确定后切换持久化作用域。
+     * - 首次（启动）：优先读该库自己的快照；没有则把当前全局状态迁给它；
+     * - 运行中切到另一个库：先存旧库，再读新库；新库没有快照则从「全部」开始，
+     *   避免把上一个库的 folder:/smart: id 带进来。
+     */
+    setLibraryScope(id: string): void {
+      const next = id.trim()
+      if (!next || next === this.libraryScopeId) return
+      const previous = this.libraryScopeId
+      if (previous) this.persist()
+      this.libraryScopeId = next
+      const stored = loadPersisted(SCOPED_STORAGE_PREFIX + next)
+      if (stored) {
+        this.tab = stored.tab
+        this.history = stored.history
+        this.histIdx = stored.histIdx
+        this.filterLocked = stored.filterLocked ?? false
+      } else if (previous) {
+        this.tab = makeTab()
+        this.history = ['all']
+        this.histIdx = 0
+        this.filterLocked = false
+      }
+      this.persist()
     },
 
     /**

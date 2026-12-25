@@ -1,0 +1,25 @@
+{
+  "name": "frond-raycast-api",
+  "version": "0.1.0",
+  "description": "Frond 启动器 · @raycast/api 兼容别名层（#11 M3）：把 Raycast 组件形态适配到 frond-plugin-sdk",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "frond-plugin-sdk": "file:../frond-plugin-sdk"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0",
+    "typescript": "^5.0.0"
+  }
+}

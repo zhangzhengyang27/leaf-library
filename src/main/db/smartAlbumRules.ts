@@ -23,6 +23,7 @@ export interface CompiledWhere {
 }
 
 import { segmentQuery } from '../services/querySegment'
+import { normalizeColorHexes } from '../../shared/colorMatch'
 import {
   SEMANTIC_ID_CAP,
   SEARCH_SCOPE_IDS,
@@ -317,13 +318,25 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
   }
 
   // 颜色相似度（吸管 + 准确度滑杆）：ΔE2000 在 color_close() 里算，见 registerFunctions。
+  // D-11：hex + colors 为主色/辅色，mode=all 时全部命中，默认任一；exclude 为排除色。
   // hex/accuracy 来自渲染层 → 这里按边界输入校验：不是 #rrggbb 就当没设，
   // 不能把它原样带进 UDF（accuracyToMaxDelta 已有钳位，但格式错的色值会静默全表不命中）
-  const closeHex = rules.colorClose?.hex?.trim() ?? ''
-  if (/^#?[0-9a-f]{6}$/i.test(closeHex)) {
-    const acc = Number(rules.colorClose?.accuracy ?? 20)
-    conds.push(`color_close(color_dominant, palette, ?, ?) = 1`)
-    params.push(closeHex.startsWith('#') ? closeHex : `#${closeHex}`, acc)
+  const close = rules.colorClose
+  const closeHexes = normalizeColorHexes([close?.hex ?? '', ...(close?.colors ?? [])], 8)
+  if (closeHexes.length > 0) {
+    const acc = Number(close?.accuracy ?? 20)
+    const join = close?.mode === 'all' ? ' AND ' : ' OR '
+    const clauses = closeHexes.map(() => `color_close(color_dominant, palette, ?, ?) = 1`)
+    conds.push(`(${clauses.join(join)})`)
+    for (const hex of closeHexes) params.push(hex, acc)
+    const excludes = normalizeColorHexes(close?.exclude ?? [], 8)
+    for (const hex of excludes) {
+      // 无色素材（主色/色板都为空）不参与排除，否则“排除红”会把未分析的素材一起清掉
+      conds.push(
+        `((color_dominant IS NULL AND (palette IS NULL OR palette = '[]')) OR color_close(color_dominant, palette, ?, ?) = 0)`
+      )
+      params.push(hex, acc)
+    }
   }
 
   // 形状（宽高比归类；无宽高 = NULL，与 shapeOf 一致）
@@ -441,6 +454,16 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
     )
   }
 
+  // B-20：损坏/缩略图生成失败（thumb_status=2，失败原因在 thumb_error）
+  if (rules.thumbFailed) conds.push('thumb_status = 2')
+  if (rules.thumbPending) conds.push('thumb_status = 0')
+  // A-05：库体检问题项可直接下推成临时智能夹。三者都只读，不改任何标记。
+  if (rules.missing) conds.push('missing_at IS NOT NULL')
+  if (rules.vectorMissing) {
+    conds.push(`NOT EXISTS (SELECT 1 FROM photo_vectors pv WHERE pv.photo_id = photo_photos.id)`)
+  }
+  if (rules.analysisFailed) conds.push(`analysis_status LIKE '%"state":"failed"%'`)
+
   // 全局搜索词 / 高级语法 AST（二者可独立存在，不可互相 gating）：
   //   a) 高级语法 AST → 递归 SQL（haystack = scope 列拼接；与客户端 evalNode 同构）
   //   b) 词拆分 AND：带搜索范围 → 九列 scope OR-group；无范围 → FTS5 + 标签名
@@ -475,6 +498,16 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
     // a) 高级语法：AST 递归转 SQL（term → INSTR haystack；and/or 递归；exclude → NOT）
     if (rules.advancedAst) {
       const haystackExpr = scopes.map((s) => scopeColExpr[s]).join(' || char(10) || ')
+      // D-01 字段限定：name:/tag:/kind:/ext:/note:/ocr:/doc:
+      const fieldColExpr: Record<NonNullable<SearchAstNode['field']>, string> = {
+        name: scopeColExpr.name,
+        tag: scopeColExpr.tags,
+        kind: 'LOWER(kind)',
+        ext: scopeColExpr.ext,
+        note: scopeColExpr.note,
+        ocr: scopeColExpr.ocr,
+        doc: scopeColExpr.docText
+      }
       const astToCond = (node: SearchAstNode): string => {
         if (node.type === 'and' || node.type === 'or') {
           const joiner = node.type === 'and' ? ' AND ' : ' OR '
@@ -483,9 +516,12 @@ function compileFlatRules(rules: SmartAlbumRules, params: unknown[]): string[] {
         }
         const value = (node.value ?? '').toLowerCase()
         if (value === '') return '1=1'
+        // 字段限定只搜指定列；未限定仍搜搜索范围拼出的 haystack
+        const target = node.field ? fieldColExpr[node.field] : haystackExpr
+        if (!target) return '1=1'
         // INSTR 是字面子串定位、不认 LIKE 通配：绑定原值（scope 列已 LOWER，故大小写不敏感）
         params.push(value)
-        const cond = `INSTR(${haystackExpr}, ?) > 0`
+        const cond = `INSTR(${target}, ?) > 0`
         return node.exclude ? `NOT ${cond}` : cond
       }
       conds.push(astToCond(rules.advancedAst))

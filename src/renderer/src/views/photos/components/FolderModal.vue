@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic_folder-close" />
         文件夹
@@ -14,17 +24,16 @@
           {{ selectedCount > 0 ? `把选中的 ${selectedCount} 项归入：` : '现有文件夹：' }}
         </p>
         <div class="max-h-48 space-y-1 overflow-y-auto app-scroll pr-1">
-          <button
+          <NButton
             v-for="folder in folders"
             :key="folder.id"
-            type="button"
             class="flex w-full items-center gap-2 rounded-md border border-line-subtle bg-surface-1 px-3 py-2 text-left text-sm text-fg-primary transition-colors hover:border-brand-400 hover:bg-surface-hover"
             @click="handleAssign(folder.id)"
           >
             <AppIcon icon="ic_folder-close" :size="14" class="shrink-0 text-fg-tertiary" />
             <span class="min-w-0 flex-1 truncate">{{ folder.name }}</span>
             <span class="shrink-0 text-xs text-fg-muted">{{ folder.photoCount }}</span>
-          </button>
+          </NButton>
         </div>
       </div>
       <p v-else class="text-xs text-fg-muted">
@@ -34,25 +43,28 @@
       <!-- 新建 -->
       <div class="space-y-2">
         <label class="block text-xs text-fg-muted">父级文件夹</label>
-        <select
-          v-model="parentId"
-          class="w-full rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
-        >
-          <option v-for="opt in folderOptions" :key="opt.id ?? 'none'" :value="opt.id">
-            {{ ' '.repeat(opt.depth * 2) }}{{ opt.name }}
-          </option>
-        </select>
+        <NSelect
+          :value="parentId ?? '__root__'"
+          size="small"
+          :options="
+            folderOptions.map((opt) => ({
+              label: ' '.repeat(opt.depth * 2) + opt.name,
+              value: opt.id ?? '__root__'
+            }))
+          "
+          class="w-full"
+          @update:value="(v: string) => (parentId = v === '__root__' ? null : v)"
+        />
         <div class="flex gap-2">
-          <input
-            v-model="newName"
-            type="text"
+          <NInput
+            v-model:value="newName"
             placeholder="新建文件夹..."
-            class="min-w-0 flex-1 h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+            class="min-w-0 flex-1 h-8 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
             @keyup.enter="handleCreate"
           />
-          <UButton variant="primary" :disabled="!newName.trim()" @click="handleCreate">{{
+          <NButton type="primary" :disabled="!newName.trim()" @click="handleCreate">{{
             editFolderId ? '保存' : '新建'
-          }}</UButton>
+          }}</NButton>
         </div>
       </div>
 
@@ -64,16 +76,15 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">关闭</UButton>
+      <NButton quaternary @click="$emit('close')">关闭</NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal, NInput, NSelect } from 'naive-ui'
 import { computed, ref, onMounted } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import FolderViewSettings, { type FolderViewOverrides } from './FolderViewSettings.vue'
 import type { PhotoFolder } from '../../../types/photo'
 import { useToast } from '@composables/useToast'

@@ -7,14 +7,12 @@
  * - color-no-hex
  * - color-named（禁止 white / black 等）
  *
- * 用途：pre-push / CI 增量检查。
- * 为什么不直接跑整套 lint:css？因为存量 946 个 warning（color-no-hex:884
- * + color-named:61 + length-zero:1），一次性清零风险大（多个 Material
- * Design 调色无对应 token 且会破坏视觉）。
+ * 用途：本地 pre-push / 改动文件快速反馈。
+ * CI 已改为直接跑全量 `pnpm lint:css --max-warnings 0`（存量告警清零后必过），
+ * 不再调用本脚本，避免干净检出工作树上恒空转。
  *
  * 用法：
  *   - 本地：pnpm lint:css:changed
- *   - CI（在 lint job 末尾跑）：pnpm lint:css:changed
  *
  * 行为：
  *   - 没有 changed → 静默通过

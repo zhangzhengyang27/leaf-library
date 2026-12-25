@@ -15,6 +15,9 @@
       supportFetchAPI，但 Chromium 还看文档 CSP 的 connect-src——两边不一致时
       「协议看着能用、fetch 一律 Failed to fetch」（二轮审查真机踩过）。
       这些 scheme 只能取已入库素材或包内只读资源，不构成对外出口。
+      connect-src 另放行 data: 与 blob:：3D 模型预览的 GLTFLoader 会用 fetch 读取
+      模型文件内嵌的 data URI 缓冲/贴图，并把 bufferView 贴图转成同源 blob: URL；
+      两者都只是进程内数据，不产生网络出口。
       base-uri 额外放行 rawfile:：HTML 预览往沙箱 iframe 的 srcdoc 注入
       <base href="rawfile://素材目录/"> 让相对资源按素材目录解析；srcdoc 继承本文档 CSP，
       这里不放行则 base 被拒、相对资源回落到应用自身目录（真机报
@@ -22,7 +25,7 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self' file: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file: image: thumb: rawfile: video: https:; font-src 'self' data: rawfile:; media-src 'self' file: data: blob: video: https:; worker-src 'self' blob:; connect-src 'self' thumb: image: video: rawfile: pdfres: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self' rawfile:"
+      content="default-src 'self' file: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: file: image: thumb: rawfile: video: https:; font-src 'self' data: rawfile:; media-src 'self' file: data: blob: video: https:; worker-src 'self' blob:; connect-src 'self' data: blob: thumb: image: video: rawfile: pdfres: https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://nominatim.openstreetmap.org; frame-src 'self' blob: data:; object-src 'none'; base-uri 'self' rawfile:"
     />
   </head>
 

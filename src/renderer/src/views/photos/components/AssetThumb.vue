@@ -1,14 +1,15 @@
 <template>
   <!-- M3：整体包一层 relative 根容器——本组件模板是多分支碎片，各调用方容器未必
        relative（列表行小缩略图/自由网格），徽标需要确定贴住缩略图自身的定位上下文 -->
-  <div class="relative h-full w-full">
+  <div class="relative h-full w-full" :data-file-type="fileVisual.category">
     <!-- 位图/SVG/PDF：缩略图；生成失败（thumbStatus=2，如 PSD）→ 扩展名徽章兜底 -->
     <div
       v-if="photo.kind === 'image' && photo.thumbStatus === 2"
-      class="flex h-full w-full flex-col items-center justify-center bg-surface-1"
+      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
+      :title="photo.thumbError ? `缩略图生成失败：${photo.thumbError}` : '缩略图生成失败'"
     >
-      <AppIcon icon="ic_photo" :size="28" class="text-fg-muted" />
-      <span class="mt-1 max-w-[90%] truncate px-1 text-[11px] text-fg-tertiary">
+      <AppIcon :icon="fileVisual.icon" :size="32" class="text-fg-muted" />
+      <span class="mt-1 max-w-[90%] truncate px-1 text-3xs text-gray-500">
         {{ fileExtension.toUpperCase() }}
       </span>
     </div>
@@ -59,10 +60,10 @@
     <!-- 音频卡片 -->
     <div
       v-else-if="photo.kind === 'audio'"
-      class="flex h-full w-full flex-col items-center justify-center bg-surface-1"
+      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-100 dark:from-gray-800 dark:to-teal-900/60"
     >
-      <AppIcon icon="ic-toolbar-play" :size="28" class="text-fg-muted" />
-      <span v-if="durationLabel" class="mt-1 text-[11px] text-fg-tertiary">
+      <AppIcon icon="ic-file-audio" :size="32" class="text-fg-muted" />
+      <span v-if="durationLabel" class="mt-1 text-3xs text-gray-500 dark:text-gray-300">
         {{ durationLabel }}
       </span>
     </div>
@@ -70,46 +71,62 @@
     <!-- 字体卡片 -->
     <div
       v-else-if="photo.kind === 'font'"
-      class="flex h-full w-full flex-col items-center justify-center bg-surface-1"
+      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-800 dark:to-gray-900"
     >
-      <span class="font-serif text-4xl text-fg-primary">Aa</span>
-      <span class="mt-1 max-w-[90%] truncate px-1 text-[11px] text-fg-tertiary">
+      <span class="text-4xl font-serif text-gray-700 dark:text-gray-200">Aa</span>
+      <span class="mt-1 max-w-[90%] truncate px-1 text-3xs text-gray-500">
         {{ fontDisplayName }}
       </span>
+      <span
+        v-if="fontInstalled === true"
+        class="mt-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-3xs leading-none text-emerald-600"
+        >已安装</span
+      >
+      <span
+        v-else-if="fontInstalled === false"
+        class="mt-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-3xs leading-none text-amber-600"
+        >未安装</span
+      >
     </div>
 
     <!-- 书签卡片（六期）：🌐 + 标题 + 域名 -->
     <div
       v-else-if="photo.kind === 'bookmark'"
-      class="flex h-full w-full flex-col items-center justify-center gap-1 bg-surface-1 px-1"
+      class="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-sky-50 to-indigo-100 dark:from-gray-800 dark:to-indigo-900/60"
     >
-      <AppIcon icon="preferences/ic-link" :size="26" class="text-fg-muted" />
-      <span class="max-w-[90%] truncate px-1 text-[11px] font-medium text-fg-primary">
+      <AppIcon icon="ic-bookmark" :size="32" class="text-fg-muted" />
+      <span class="max-w-[90%] truncate px-1 text-2xs font-medium text-gray-600 dark:text-gray-200">
         {{ bookmarkTitle }}
       </span>
-      <span class="max-w-[90%] truncate px-1 text-[11px] text-fg-tertiary">{{
-        bookmarkDomain
-      }}</span>
+      <span class="max-w-[90%] truncate px-1 text-3xs text-gray-400">{{ bookmarkDomain }}</span>
     </div>
 
     <!-- 十五轮 D16 + 二十一轮：文本内容预览卡（Eagle：暗色面板底 + 加粗标题 + 正文预览） -->
     <div
       v-else-if="isTextFile && textContent"
-      class="h-full w-full overflow-hidden bg-surface-1 p-2.5"
+      class="h-full w-full overflow-hidden bg-white p-2.5 dark:bg-surface-2"
     >
-      <p class="mb-1 truncate text-[13px] font-bold leading-tight text-fg-primary">
-        {{ textTitle }}
-      </p>
+      <div class="mb-1 flex items-center gap-1.5">
+        <AppIcon :icon="fileVisual.icon" :size="14" class="shrink-0 text-fg-muted" />
+        <p
+          class="min-w-0 truncate text-[13px] font-bold leading-tight text-gray-800 dark:text-gray-100"
+        >
+          {{ textTitle }}
+        </p>
+      </div>
       <pre
-        class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-[11px] leading-snug text-fg-secondary"
+        class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-2xs leading-snug text-gray-600 dark:text-gray-300"
         >{{ textContent }}</pre>
     </div>
 
     <!-- 兜底文件卡片 -->
-    <div v-else class="flex h-full w-full flex-col items-center justify-center bg-surface-1">
-      <AppIcon icon="context-menu/ic-filter-item-ext" :size="26" class="text-fg-muted" />
+    <div
+      v-else
+      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
+    >
+      <AppIcon :icon="fileVisual.icon" :size="32" class="text-fg-muted" />
       <span
-        class="mt-1 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] font-medium uppercase text-fg-secondary"
+        class="mt-1 rounded bg-black/10 px-1.5 py-0.5 text-3xs font-medium uppercase text-gray-600 dark:text-gray-300"
       >
         {{ fileExtension }}
       </span>
@@ -121,7 +138,7 @@
     <span
       v-if="showAnnotationBadge"
       data-test="annotation-count-badge"
-      class="absolute bottom-1.5 left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 font-mono text-[11px] leading-none text-white"
+      class="absolute bottom-1.5 left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 font-mono text-3xs leading-none text-white"
       :title="`${annotationCount} 条标注`"
     >
       {{ annotationCount }}
@@ -132,11 +149,16 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch, onUnmounted } from 'vue'
 import { CODE_EXTENSIONS, isFontFile, TEXT_EXTENSIONS } from '@shared/assetTypes'
+import { bookmarkTitleOf, getAssetFileVisual } from '@shared/assetVisuals'
+import AppIcon from '@components/AppIcon.vue'
 import { mediaUrl } from '@renderer/utils/mediaPath'
+import {
+  ensureFontInstalledStatuses,
+  getFontInstallRecord
+} from '@renderer/stores/fontInstallStatus'
 import type { Photo } from '../../../types/photo'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from '../composables/usePhotoData'
-import AppIcon from '@components/AppIcon.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -218,54 +240,38 @@ const durationLabel = computed(() => {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `0:${String(s).padStart(2, '0')}`
 })
 
-// ---- 字体真实名（fontkit，组件级 reactive 缓存，带上限避免无限增长） ----
-const FONT_CACHE_MAX = 500
-const fontNameCache = reactive(new Map<string, string>())
-
-function cacheFontName(id: string, name: string): void {
-  if (fontNameCache.size >= FONT_CACHE_MAX) {
-    const oldest = fontNameCache.keys().next().value
-    if (oldest !== undefined) fontNameCache.delete(oldest)
-  }
-  fontNameCache.set(id, name)
-}
-
-// 异步请求放在 watch（computed 不允许副作用/异步），结果写回 reactive 缓存驱动重算
+// ---- 字体真实名与系统安装态（共享缓存，与筛选列同源） ----
 const fallbackFontName = (fileName: string): string =>
   fileName.replace(/\.(ttf|otf|woff2?|ttc)$/i, '').replace(/[-_]/g, ' ')
+
+const fontRecord = computed(() => getFontInstallRecord(props.photo.id))
 
 const fontDisplayName = computed(() => {
   const photo = props.photo
   if (!isFontFile(photo.fileName)) return ''
-  return fontNameCache.get(photo.id) ?? fallbackFontName(photo.fileName)
+  return fontRecord.value?.label ?? fallbackFontName(photo.fileName)
+})
+
+/** F-05：null=检测中/未知，true/false=系统字体库比对结果 */
+const fontInstalled = computed<boolean | null>(() => {
+  const state = fontRecord.value?.state
+  if (state === 'installed') return true
+  if (state === 'not-installed') return false
+  return null
 })
 
 watch(
   () => props.photo.id,
   () => {
     const photo = props.photo
-    if (!isFontFile(photo.fileName) || fontNameCache.has(photo.id)) return
-    cacheFontName(photo.id, fallbackFontName(photo.fileName))
-    void window.api.photos
-      .fontInfo(photo.filePath)
-      .then((info) => {
-        if (info?.familyName) {
-          const label =
-            info.subfamilyName && !/^regular$/i.test(info.subfamilyName)
-              ? `${info.familyName} ${info.subfamilyName}`
-              : info.familyName
-          cacheFontName(photo.id, label)
-        }
-      })
-      .catch(() => {})
+    if (!isFontFile(photo.fileName)) return
+    ensureFontInstalledStatuses([photo])
   },
   { immediate: true }
 )
 
 // —— 六期：书签卡片字段（文件名形如 `${ts}_${title}.png`） ——
-const bookmarkTitle = computed(() =>
-  props.photo.fileName.replace(/\.png$/i, '').replace(/^\d+_/, '')
-)
+const bookmarkTitle = computed(() => bookmarkTitleOf(props.photo.fileName))
 const bookmarkDomain = computed(() => {
   try {
     return new URL(props.photo.sourceUrl ?? '').hostname
@@ -278,6 +284,8 @@ const fileExtension = computed(() => {
   const idx = props.photo.fileName.lastIndexOf('.')
   return idx >= 0 ? props.photo.fileName.slice(idx + 1) : 'file'
 })
+
+const fileVisual = computed(() => getAssetFileVisual(props.photo))
 
 // —— ④-4（Eagle 4 文件列表选项）：GIF/WebP 自动播放 ——
 // 开：缩略图直接用原图（浏览器原生持续动图）；关（默认）：静态 thumb://，悬停才动。

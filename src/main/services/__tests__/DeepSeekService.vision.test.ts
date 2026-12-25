@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { app } from 'electron'
@@ -8,8 +7,8 @@ import {
   VISION_MAX_BYTES,
   VISION_MAX_EDGE,
   VISION_PROBE_PNG_BASE64,
-  batchVisionMeta,
   getConfig,
+  isAllowedVisionEndpoint,
   isVisionConfigured,
   resolveVisionEndpoint,
   setApiKey,
@@ -17,13 +16,19 @@ import {
   suggestVisionMeta,
   testVisionConnection,
   toVisionJpeg,
-  type BatchMetaProgress,
-  type BatchMetaResult,
   type ChatResult
 } from '../DeepSeekService'
+import {
+  chatResponse,
+  cleanupVisionImageFixtures,
+  createVisionImageFixtures,
+  makePhoto,
+  SUGGEST_JSON,
+  type VisionImageFixtures
+} from './deepseekVisionTestKit'
 
 /**
- * M3 看图工作流 · 视觉打标链（DeepSeekService 的 OpenAI 兼容视觉路径）。
+ * M3 看图工作流 · DeepSeekService 视觉链单测（测试夹具与 mock 约定见 deepseekVisionTestKit.ts）。
  *
  * 主进程侧单测，外部依赖全部 mock：
  * - electron：app.getPath 指向一次性目录（deepseek.json 落那里），safeStorage 用可逆桩
@@ -58,12 +63,29 @@ const repos = vi.hoisted(() => ({
   photoRepository: {
     getPhotoById: vi.fn(),
     setDescription: vi.fn(),
-    addTagToPhotos: vi.fn()
+    addTagToPhotos: vi.fn(),
+    setTags: vi.fn(),
+    setAnalysisStage: vi.fn()
   },
-  tagRepository: { all: vi.fn(() => []) }
+  tagRepository: { all: vi.fn(() => []) },
+  photoFolderRepository: {
+    list: vi.fn((): Array<{ id: string; name: string }> => []),
+    assignPhotos: vi.fn(() => 1)
+  }
 }))
 vi.mock('../../db/repos/PhotoRepository', () => ({ photoRepository: repos.photoRepository }))
-vi.mock('../../db/repos/TagRepository', () => ({ tagRepository: repos.tagRepository }))
+vi.mock('../../db/repos/PhotoFolderRepository', () => ({
+  photoFolderRepository: repos.photoFolderRepository
+}))
+vi.mock('../../db/repos/PrefRepository', () => {
+  const store = new Map<string, string>()
+  return {
+    prefRepository: {
+      get: (key: string) => store.get(key) ?? null,
+      set: (key: string, value: string) => store.set(key, value)
+    }
+  }
+})
 
 // ── 缩略图桩：视觉输入只来自这里 ──
 const thumbs = vi.hoisted(() => ({
@@ -72,52 +94,10 @@ const thumbs = vi.hoisted(() => ({
 }))
 vi.mock('../ThumbnailService', () => ({ getThumbnailService: () => thumbs }))
 
-// ── 被测对象 ──
-
-interface RepoPhoto {
-  id: string
-  kind: 'image' | 'video' | 'audio' | 'font' | 'text' | 'file' | 'bookmark'
-  fileName: string
-  filePath: string
-  tags: string[]
-  description?: string
-  width?: number
-  height?: number
-  takenAt?: number
-}
-
-function makePhoto(over: Partial<RepoPhoto> & { id: string }): RepoPhoto {
-  return {
-    kind: 'image',
-    fileName: `${over.id}.jpg`,
-    filePath: `/tmp/${over.id}.jpg`,
-    tags: [],
-    width: 4000,
-    height: 3000,
-    ...over
-  }
-}
-
-interface FetchLikeResponse {
-  ok: boolean
-  status: number
-  json: () => Promise<unknown>
-  text: () => Promise<string>
-}
-
-function chatResponse(
-  content: string,
-  usage?: { prompt_tokens: number; completion_tokens: number }
-): FetchLikeResponse {
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({ choices: [{ message: { content } }], usage }),
-    text: async () => ''
-  }
-}
-
-const SUGGEST_JSON = '```json\n{"description":"一只橘猫趴在窗台","tags":["猫","橘猫","窗台"]}\n```'
+let fixtures: VisionImageFixtures = { dir: '', bigJpgPath: '', smallJpgPath: '' }
+let bigJpgPath = ''
+let smallJpgPath = ''
+let fetchMock: ReturnType<typeof vi.fn>
 
 const cfgDir = (): string => join(app.getPath('userData'), 'deepseek.json')
 
@@ -134,37 +114,14 @@ async function configureVision(endpoint = ''): Promise<void> {
   expect(configureVisionSync(endpoint)).toBe(true)
 }
 
-let fixturesDir = ''
-let bigJpgPath = ''
-let smallJpgPath = ''
-let fetchMock: ReturnType<typeof vi.fn>
-
 beforeAll(async () => {
-  fixturesDir = mkdtempSync(join(tmpdir(), 'leaf-vision-fixtures-'))
-  // 大图：高斯噪声让 jpeg 压不小，逼出 200KB/768px 双闸的降质量路径
-  bigJpgPath = join(fixturesDir, 'big.jpg')
-  await sharp({
-    create: {
-      width: 2000,
-      height: 1500,
-      channels: 3,
-      background: { r: 128, g: 128, b: 128 },
-      noise: { type: 'gaussian', mean: 128, sigma: 30 }
-    }
-  })
-    .jpeg({ quality: 95 })
-    .toFile(bigJpgPath)
-  // 小图：断言 withoutEnlargement 不放大
-  smallJpgPath = join(fixturesDir, 'small.jpg')
-  await sharp({
-    create: { width: 100, height: 80, channels: 3, background: { r: 200, g: 30, b: 40 } }
-  })
-    .jpeg()
-    .toFile(smallJpgPath)
+  fixtures = await createVisionImageFixtures()
+  bigJpgPath = fixtures.bigJpgPath
+  smallJpgPath = fixtures.smallJpgPath
 }, 30000)
 
 afterAll(() => {
-  rmSync(fixturesDir, { recursive: true, force: true })
+  cleanupVisionImageFixtures(fixtures.dir)
   rmSync((globalThis as { __leafVisionCfgDir?: string }).__leafVisionCfgDir ?? '', {
     recursive: true,
     force: true
@@ -178,6 +135,11 @@ beforeEach(() => {
   repos.photoRepository.getPhotoById.mockReset()
   repos.photoRepository.setDescription.mockReset()
   repos.photoRepository.addTagToPhotos.mockReset()
+  repos.photoRepository.setTags.mockReset()
+  repos.photoRepository.setAnalysisStage.mockReset()
+  repos.photoFolderRepository.list.mockReset()
+  repos.photoFolderRepository.list.mockReturnValue([])
+  repos.photoFolderRepository.assignPhotos.mockReset()
   thumbs.getCachedPath.mockReset()
   thumbs.generate.mockReset()
   thumbs.getCachedPath.mockReturnValue(smallJpgPath)
@@ -205,6 +167,19 @@ describe('resolveVisionEndpoint（端点覆盖归一）', () => {
       'https://x.example/v1/chat/completions'
     )
   })
+
+  it('E-15：http 只允许本机回环；非 localhost 明文端点请求前拒绝', () => {
+    expect(isAllowedVisionEndpoint('http://localhost:11434/v1')).toBe(true)
+    expect(isAllowedVisionEndpoint('http://127.0.0.1:1234/v1')).toBe(true)
+    expect(isAllowedVisionEndpoint('http://[::1]:8080/v1')).toBe(true)
+    expect(isAllowedVisionEndpoint('http://api.example.com/v1')).toBe(false)
+    expect(isAllowedVisionEndpoint('http://localhost.evil.com/v1')).toBe(false)
+    expect(isAllowedVisionEndpoint('ftp://localhost/v1')).toBe(false)
+    expect(resolveVisionEndpoint('http://localhost:11434/v1')).toBe(
+      'http://localhost:11434/v1/chat/completions'
+    )
+    expect(() => resolveVisionEndpoint('http://api.example.com/v1')).toThrow('必须使用 HTTPS')
+  })
 })
 
 describe('视觉配置存储与入口判定', () => {
@@ -231,10 +206,24 @@ describe('视觉配置存储与入口判定', () => {
     expect(isVisionConfigured()).toBe(true)
   })
 
-  it('校验：enabled 缺模型名拒绝、非 http(s) 端点拒绝、保存后 getConfig 回读', () => {
+  it('校验：enabled 缺模型名拒绝、非 http(s)/非本机明文端点拒绝、保存后 getConfig 回读', () => {
     expect(setApiKey('sk-vision-test-key-12345678').ok).toBe(true)
     expect(setVisionConfig({ model: '', endpoint: '', enabled: true }).ok).toBe(false)
     expect(setVisionConfig({ model: 'm', endpoint: 'ftp://x', enabled: true }).ok).toBe(false)
+    expect(
+      setVisionConfig({
+        model: 'm',
+        endpoint: 'http://api.example.com/v1',
+        enabled: true
+      }).ok
+    ).toBe(false)
+    expect(
+      setVisionConfig({
+        model: 'm',
+        endpoint: 'http://localhost:11434/v1',
+        enabled: true
+      }).ok
+    ).toBe(true)
     expect(
       setVisionConfig({
         model: 'deepseek-vl2',
@@ -247,6 +236,17 @@ describe('视觉配置存储与入口判定', () => {
     expect(cfg.vision.endpoint).toBe('https://api.siliconflow.cn/v1')
     expect(cfg.vision.enabled).toBe(true)
     expect(cfg.vision.configured).toBe(true)
+  })
+
+  it('旧配置里的 http 非本机端点：入口判定直接 false（不会拿 Key 去明文请求）', () => {
+    expect(setApiKey('sk-vision-test-key-12345678').ok).toBe(true)
+    const raw = JSON.parse(readFileSync(cfgDir(), 'utf-8')) as Record<string, unknown>
+    raw.vision = { model: 'deepseek-vl2', endpoint: 'http://api.example.com/v1', enabled: true }
+    writeFileSync(cfgDir(), JSON.stringify(raw), { mode: 0o600 })
+
+    expect(getConfig().vision.configured).toBe(false)
+    expect(isVisionConfigured()).toBe(false)
+    expect(() => resolveVisionEndpoint('http://api.example.com/v1')).toThrow('必须使用 HTTPS')
   })
 
   it('Key 与视觉档互不覆盖：setApiKey 不清 vision，setVisionConfig 不清 Key', () => {
@@ -412,81 +412,5 @@ describe('testVisionConnection（1×1 png 探针）', () => {
     const r: ChatResult = await testVisionConnection()
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.error).toContain('响应里没有内容')
-  })
-})
-
-describe('batchVisionMeta（批量看图打标）', () => {
-  it('位图生成、非位图跳过（预期缺席），token 按条数累加，落库走既有通道', async () => {
-    await configureVision()
-    repos.photoRepository.getPhotoById.mockImplementation((id: string) =>
-      id === 'img1' ? makePhoto({ id: 'img1' }) : makePhoto({ id: 'vid1', kind: 'video' })
-    )
-    fetchMock.mockResolvedValue(
-      chatResponse(SUGGEST_JSON, { prompt_tokens: 40, completion_tokens: 6 })
-    )
-    const progress: BatchMetaProgress[] = []
-    const r: BatchMetaResult = await batchVisionMeta(['img1', 'vid1'], (p) => progress.push(p))
-    expect(r).toMatchObject({ done: 1, skipped: 1, failed: 0, requested: 2 })
-    // 成本随图片条数：只有位图那张发了请求（1 次 × 40/6）
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(r.tokens).toEqual({ prompt: 40, completion: 6 })
-    // 描述只在为空时写入；标签走 addTagToPhotos
-    expect(repos.photoRepository.setDescription).toHaveBeenCalledWith('img1', '一只橘猫趴在窗台')
-    expect(repos.photoRepository.addTagToPhotos).toHaveBeenCalledWith(['img1'], '猫')
-    expect(repos.photoRepository.setDescription).not.toHaveBeenCalledWith('vid1', expect.anything())
-    // 进度流：running 起步、idle 收尾
-    expect(progress[0]).toMatchObject({ done: 0, total: 2, phase: 'running' })
-    expect(progress[progress.length - 1]).toMatchObject({ done: 2, total: 2, phase: 'idle' })
-  })
-
-  it('已有备注不覆盖（描述非空时不写 setDescription）', async () => {
-    await configureVision()
-    repos.photoRepository.getPhotoById.mockReturnValue(
-      makePhoto({ id: 'img1', description: '手写的备注' })
-    )
-    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
-    const r = await batchVisionMeta(['img1'])
-    expect(r.done).toBe(1)
-    expect(repos.photoRepository.setDescription).not.toHaveBeenCalled()
-    expect(repos.photoRepository.addTagToPhotos).toHaveBeenCalled()
-  })
-
-  it('两张位图 → 两次请求，token 累加是两份（成本随图片条数）', async () => {
-    await configureVision()
-    repos.photoRepository.getPhotoById.mockImplementation((id: string) => makePhoto({ id }))
-    fetchMock.mockResolvedValue(
-      chatResponse(SUGGEST_JSON, { prompt_tokens: 40, completion_tokens: 6 })
-    )
-    const r = await batchVisionMeta(['img1', 'img2'])
-    expect(r.done).toBe(2)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(r.tokens).toEqual({ prompt: 80, completion: 12 })
-  })
-
-  it('未配置视觉模型直接抛错（渲染层 toast 可见原因）', async () => {
-    repos.photoRepository.getPhotoById.mockReturnValue(makePhoto({ id: 'img1' }))
-    await expect(batchVisionMeta(['img1'])).rejects.toThrow('未配置视觉模型')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('入参超 200 条截断（与文本链同一上限）', async () => {
-    await configureVision()
-    repos.photoRepository.getPhotoById.mockImplementation((id: string) => makePhoto({ id }))
-    fetchMock.mockResolvedValue(chatResponse(SUGGEST_JSON))
-    const ids = Array.from({ length: 210 }, (_, i) => `img${i}`)
-    const r = await batchVisionMeta(ids)
-    expect(r.requested).toBe(200)
-    expect(fetchMock).toHaveBeenCalledTimes(200)
-  }, 60000)
-
-  it('写盘文件里 Key 密文与 vision 明文配置共存（setApiKey 不清 vision）', () => {
-    expect(configureVisionSync()).toBe(true)
-    expect(setApiKey('sk-another-key-12345678').ok).toBe(true)
-    const raw = JSON.parse(readFileSync(cfgDir(), 'utf-8')) as {
-      key?: string
-      vision?: { model?: string }
-    }
-    expect(typeof raw.key).toBe('string')
-    expect(raw.vision?.model).toBe('deepseek-vl2')
   })
 })

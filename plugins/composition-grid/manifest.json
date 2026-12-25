@@ -5,6 +5,8 @@
   "category": "inspector",
   "entry": "index.html",
   "description": "在选中图片上叠加可多选的构图参考线（三分线 / 黄金分割 / 中心框 / 对角线）",
-  "permissions": [],
+  "permissions": [
+    "read:selection"
+  ],
   "formats": []
 }

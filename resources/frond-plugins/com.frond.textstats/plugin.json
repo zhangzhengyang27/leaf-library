@@ -1,0 +1,19 @@
+{
+  "id": "com.frond.textstats",
+  "name": "文本统计",
+  "version": "2.0.0",
+  "description": "文本统计：字数/行数/字符数/字节数/词频，从剪贴板读取，一键复制统计结果",
+  "author": "Frond",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "stats",
+      "title": "文本统计",
+      "description": "统计文本的字数/行数/字符数等"
+    }
+  ],
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write"
+  ]
+}

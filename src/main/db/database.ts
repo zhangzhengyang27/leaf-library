@@ -14,11 +14,40 @@
 import { app } from 'electron'
 import Database from 'better-sqlite3'
 import { registerSqlFunctions } from './registerFunctions'
+import { copyFileSync, existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { backupDatabase } from './backup'
 import { migrations, type Migration } from './migrations'
 
 const DB_FILE = 'leaf.db'
+
+/** I-17：迁移失败时携带迁移前快照，供 ensureOpen 自动回滚 */
+class MigrationError extends Error {
+  constructor(
+    message: string,
+    readonly snapshot?: string
+  ) {
+    super(message)
+    this.name = 'MigrationError'
+  }
+}
+
+/**
+ * I-17：用迁移前快照覆盖当前库。调用方必须先关闭数据库连接；
+ * 同时清掉 -wal/-shm，避免旧 WAL 回放把失败迁移的页又写回去。
+ */
+export function restoreDatabaseSnapshot(dbPath: string, snapshot: string): void {
+  if (!existsSync(snapshot)) throw new Error(`迁移前快照不存在：${snapshot}`)
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      rmSync(`${dbPath}${suffix}`, { force: true })
+    } catch {
+      /* 文件被占用时让 copy 抛更明确的错误 */
+    }
+  }
+  copyFileSync(snapshot, dbPath)
+  if (existsSync(`${snapshot}-wal`)) copyFileSync(`${snapshot}-wal`, `${dbPath}-wal`)
+}
 
 /** D-013：激活库 db 路径覆盖（启动早期 setDatabasePath，重启切库） */
 let dbPathOverride: string | null = null
@@ -93,6 +122,22 @@ class LeafDatabase {
       } catch {
         // ignore
       }
+      // I-17：有迁移前快照时自动回滚，避免半升级的库继续被打开
+      if (e instanceof MigrationError && e.snapshot) {
+        try {
+          restoreDatabaseSnapshot(dbPath, e.snapshot)
+          throw new Error(`数据库迁移失败，已自动回滚到迁移前快照。${(e as Error).message}`, {
+            cause: e
+          })
+        } catch (restoreError) {
+          if ((restoreError as Error).cause === e) throw restoreError
+          throw new Error(
+            `数据库迁移失败，且自动回滚失败：${(restoreError as Error).message}。` +
+              `请手动用快照恢复：${e.snapshot}`,
+            { cause: e }
+          )
+        }
+      }
       throw e
     }
     this.db = db
@@ -107,18 +152,53 @@ class LeafDatabase {
 
     const row = db.prepare('SELECT MAX(version) AS v FROM meta').get() as { v: number | null }
     let current = row.v ?? 0
+    const latest = migrations.reduce((max, m) => Math.max(max, m.version), 0)
 
-    for (const m of migrations) {
-      if (m.version <= current) continue
-      const tx = db.transaction(() => {
-        m.up(db)
-        db.prepare('INSERT INTO meta (version, applied_at) VALUES (?, ?)').run(
-          m.version,
-          Date.now()
-        )
-      })
-      tx()
-      current = m.version
+    // I-17：旧版应用打开新版库时明确拒绝，不能在缺列/多列 schema 上带病运行
+    if (current > latest) {
+      throw new Error(
+        `数据库 schema v${current} 高于当前应用支持的 v${latest}。` +
+          `请升级 Leaf 后再打开此库，或从备份恢复旧版本数据库。`
+      )
+    }
+
+    // I-17：有实际迁移时强制留一份迁移前快照（不受 50MB/每天一次限制）
+    let snapshot: string | undefined
+    if (current > 0 && current < latest && this.dbPath) {
+      try {
+        // 先 checkpoint，保证主库文件自身一致；迁移尚未开始，没有新写入
+        db.pragma('wal_checkpoint(FULL)')
+        const result = backupDatabase({
+          dbPath: this.dbPath,
+          userDataDir: app.getPath('userData'),
+          force: true,
+          label: `pre-migration-v${latest}`
+        })
+        if (result.created) snapshot = result.path
+      } catch (e) {
+        console.warn('[database] pre-migration snapshot skipped:', (e as Error).message)
+      }
+    }
+
+    try {
+      for (const m of migrations) {
+        if (m.version <= current) continue
+        const tx = db.transaction(() => {
+          m.up(db)
+          db.prepare('INSERT INTO meta (version, applied_at) VALUES (?, ?)').run(
+            m.version,
+            Date.now()
+          )
+        })
+        tx()
+        current = m.version
+      }
+    } catch (e) {
+      const hint = snapshot ? `\n迁移前快照：${snapshot}` : ''
+      throw new MigrationError(
+        `数据库迁移到 v${latest} 失败：${(e as Error).message}${hint}`,
+        snapshot
+      )
     }
   }
 

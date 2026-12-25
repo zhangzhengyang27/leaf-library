@@ -5,7 +5,8 @@
  * 对每个 missing 素材：求其在旧根下的相对路径（越界跳过），拼到新根下
  * 并用 exists 回调验证（默认 existsSync 语义，调用方注入）。
  */
-import { isAbsolute, join, relative } from 'path'
+import { join, relative } from 'path'
+import { isStrictlyInside } from './pathContainment'
 
 export interface MoveRepairItem {
   id: string
@@ -29,7 +30,7 @@ export function planLibraryMoveRepair(
   for (const it of missing) {
     const rel = relative(oldNorm, it.filePath)
     // 不在旧根内（越界/跨盘）→ 无法按相对结构映射
-    if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue
+    if (!isStrictlyInside(it.filePath, oldNorm)) continue
     const candidate = join(newNorm, rel)
     if (candidate !== it.filePath && exists(candidate)) out.push({ id: it.id, newPath: candidate })
   }

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#0f172a"/>
+  <g font-family="Inter, Arial, sans-serif">
+    <text x="64" y="86" font-size="20" fill="#7dd3fc" letter-spacing="4">SYSTEM MAP</text>
+    <text x="64" y="132" font-size="36" font-weight="700" fill="#f8fafc">素材处理链路</text>
+  </g>
+  <g stroke="#38bdf8" stroke-width="2" fill="none">
+    <rect x="70" y="210" width="220" height="86" rx="12" fill="#172554"/>
+    <rect x="370" y="210" width="220" height="86" rx="12" fill="#172554"/>
+    <rect x="670" y="210" width="220" height="86" rx="12" fill="#172554"/>
+    <rect x="970" y="210" width="160" height="86" rx="12" fill="#172554"/>
+    <path d="M290 253 H370 M590 253 H670 M890 253 H970"/>
+  </g>
+  <g fill="#e0f2fe" font-family="Inter, Arial, sans-serif" font-size="20" text-anchor="middle">
+    <text x="180" y="246">导入 Import</text>
+    <text x="180" y="274" opacity="0.65">路径 / 剪贴板 / 深链</text>
+    <text x="480" y="246">解析 Pipeline</text>
+    <text x="480" y="274" opacity="0.65">缩略图 / EXIF / OCR</text>
+    <text x="780" y="246">索引 Index</text>
+    <text x="780" y="274" opacity="0.65">FTS / 向量 / pHash</text>
+    <text x="1050" y="246">检索 Search</text>
+    <text x="1050" y="274" opacity="0.65">关键词 / 语义</text>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" fill="#94a3b8" font-size="18">
+    <text x="70" y="420">约束：</text>
+    <text x="70" y="458">· 原文件不搬动，库只存索引与缩略图</text>
+    <text x="70" y="494">· 处理队列串行让出，导入优先</text>
+    <text x="70" y="530">· AI 只读缩略图（≤768px / 200KB），可仅本地</text>
+    <text x="70" y="566">· 所有路径经 pathPolicy 白名单</text>
+  </g>
+  <rect x="70" y="640" width="1060" height="1" fill="#1e293b"/>
+  <text x="70" y="690" fill="#64748b" font-family="ui-monospace, monospace" font-size="16">leaf://architecture / remediation-2026-12</text>
+</svg>

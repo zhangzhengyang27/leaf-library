@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { currentLocale } from './i18n'
 import RouteLoading from './components/RouteLoading.vue'
+import { routeLoadingState } from './router'
+import { NButton, NCheckbox, NConfigProvider, NMessageProvider, NModal, NSpace } from 'naive-ui'
 import AppShell from './components/shell/AppShell.vue'
-import AppIcon from './components/AppIcon.vue'
-import UButton from './components/ui/UButton.vue'
-import UCheckbox from './components/ui/UCheckbox.vue'
-import UModal from './components/ui/UModal.vue'
-import UPromptModal from './components/ui/UPromptModal.vue'
+import OnboardingWizard from './components/OnboardingWizard.vue'
+import NaiveFeedbackBridge from './components/NaiveFeedbackBridge.vue'
+import GlobalPromptModal from './components/GlobalPromptModal.vue'
+import { useNaiveTheme } from './composables/useNaiveTheme'
 import { useAppMenu } from './composables/useAppMenu'
 import { installTrackpadSwipe } from './composables/useTrackpadGesture'
 import { useLibraryUI } from './composables/useLibraryUI'
@@ -18,31 +21,67 @@ import { useDuplicateScan } from './views/photos/composables/useDuplicateScan'
 import { useTheme } from './composables/useTheme'
 import { useToast } from './composables/useToast'
 import { usePhotoData } from './views/photos/composables/usePhotoData'
+import { usePhotoImport } from './views/photos/composables/usePhotoImport'
 import { useDialogs } from './views/photos/composables/useDialogs'
+import { playNotificationSound } from './composables/useNotificationSounds'
 
 // 代码审查：全局二次确认 / 输入弹窗（tags 等非 photos 路由也能调用 requestConfirm/requestPrompt）
 const { pendingConfirm, confirmChecked, confirming, runConfirmed } = useDialogs()
 
-type LoadingVariant =
-  | 'default'
-  | 'editor'
-  | 'recorder-record'
-  | 'recorder-history'
-  | 'recorder-playback'
-  | 'recorder-clip'
-  | 'capture'
-
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
+
+// D-034：Naive UI 全局主题 / 语言（跟随 html.dark 与 vue-i18n）
+const {
+  theme: naiveTheme,
+  themeOverrides: naiveThemeOverrides,
+  locale: naiveLocale,
+  dateLocale: naiveDateLocale
+} = useNaiveTheme()
 
 /**
  * 哪些路由不显示 AppShell（顶栏 + 侧边栏）：
  * - screenshotCapture：截图捕获层，沉浸式覆盖
  * - screenRecorderClip：录屏剪辑画布，沉浸式
+ * - miniBrowser：独立迷你浏览器小窗的工具栏页
  */
-const HIDE_SHELL_ROUTES = new Set<string>(['screenshotCapture', 'screenRecorderClip'])
+const HIDE_SHELL_ROUTES = new Set<string>([
+  'screenshotCapture',
+  'screenRecorderClip',
+  'presenter',
+  'miniBrowser'
+])
 
 const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')))
+
+// G-04：读屏路由播报（无 router meta 的旧路由用兜底文案）
+const ROUTE_LABEL_KEYS: Record<string, string> = {
+  photos: 'routes.photos',
+  tags: 'routes.tags',
+  tools: 'routes.tools',
+  stats: 'routes.stats',
+  settings: 'routes.settings',
+  snippets: 'routes.snippets',
+  pomodoro: 'routes.pomodoro',
+  notes: 'routes.notes',
+  reminders: 'routes.reminders',
+  duplicateGroups: 'routes.duplicateGroups',
+  screenshotCapture: 'routes.screenshotCapture',
+  screenRecorderClip: 'routes.screenRecorderClip'
+}
+const routeAnnouncement = ref('')
+watch(
+  () => [route.fullPath, currentLocale()] as const,
+  () => {
+    const key = ROUTE_LABEL_KEYS[String(route.name || '')]
+    const label = key ? t(key) : t('routes.fallback')
+    nextTick(() => {
+      routeAnnouncement.value = label
+    })
+  },
+  { immediate: true }
+)
 
 /**
  * 十五轮 C14：选择/批量类菜单动作依赖 photos 视图挂载的弹层与选中态，
@@ -55,19 +94,83 @@ function runInLibrary(fn: () => void): void {
   })()
 }
 
+// A-03：首启向导（主进程 preferences 记录完成态，重装/换库不会重复弹）
+const onboardingOpen = ref(false)
+const onboardingBusy = ref(false)
+
+async function checkOnboarding(): Promise<void> {
+  try {
+    const done = await window.api.preferences.isOnboardingCompleted()
+    onboardingOpen.value = !done
+  } catch {
+    onboardingOpen.value = false
+  }
+}
+
+async function finishOnboarding(): Promise<void> {
+  if (onboardingBusy.value) return
+  onboardingBusy.value = true
+  try {
+    await window.api.preferences.setOnboardingCompleted()
+  } catch {
+    /* 偏好写失败不阻塞进入应用，下次启动再弹一次 */
+  } finally {
+    onboardingBusy.value = false
+    onboardingOpen.value = false
+  }
+}
+
+async function onboardingCreateSmart(): Promise<void> {
+  await finishOnboarding()
+  await router.push('/photos')
+  await nextTick()
+  usePhotoActions().openSmartAlbumModal(null)
+}
+
+async function onboardingOpenAi(): Promise<void> {
+  await finishOnboarding()
+  await router.push({ path: '/settings', query: { tab: 'ai' } })
+}
+
+async function onboardingOpenExtension(): Promise<void> {
+  await finishOnboarding()
+  await router.push({ path: '/settings', query: { tab: 'clip' } })
+}
+
 // 订阅主进程菜单 / dock / tray 跳转指令
 let uninstallAppMenu: (() => void) | null = null
 // 截图入库刷新订阅的取消函数
 let unbindScreenshotImported: (() => void) | null = null
+let unbindExtensionImported: (() => void) | null = null
+let uninstallMiniBrowserImported: (() => void) | null = null
 let uninstallTrackpad: (() => void) | null = null
 let uninstallMenuAction: (() => void) | null = null
+let uninstallOpenFiles: (() => void) | null = null
+let uninstallFrondNavigate: (() => void) | null = null
 onMounted(() => {
+  void checkOnboarding()
   uninstallAppMenu = useAppMenu().install()
+  uninstallFrondNavigate = window.api.frond.launcher.onNavigate((target) => {
+    void router.push(target)
+  })
 
   // 截图入库联动：遮罩窗是独立渲染进程，主窗口监听入库事件刷新素材池
   unbindScreenshotImported = window.api.screenshot.onImported(() => {
+    playNotificationSound('screenshot')
     void usePhotoData().refreshAllPools()
   })
+  // 浏览器扩展收藏入库：刷新素材池并播放收藏提示音
+  unbindExtensionImported = window.api.photos.onExtensionImported(() => {
+    playNotificationSound('extension-collect')
+    void usePhotoData().refreshAllPools()
+  })
+
+  // 迷你浏览器保存图片/收藏当前页同样走独立窗口，入库后刷新主窗口素材池
+  if (String(route.name || '') !== 'miniBrowser') {
+    uninstallMiniBrowserImported = window.api.miniBrowser.onImported(() => {
+      void usePhotoData().refreshAllPools()
+    })
+  }
 
   // D-012 原生菜单动作（文件导入 / 查找 / 标签 / 显示）
   // 注意：这里不能在回调里调 useRouter()——IPC 回调执行时无组件实例，
@@ -94,6 +197,13 @@ onMounted(() => {
         break
       case 'focus-search':
         document.getElementById('library-search')?.focus()
+        break
+      // G-14：托盘「最近」子菜单，复用主窗口既有视图
+      case 'recent-added':
+        runInLibrary(() => useLibraryTabs().setView('recent', '最近添加'))
+        break
+      case 'recent-viewed':
+        runInLibrary(() => useLibraryTabs().setView('recents', '最近查看'))
         break
       case 'synthesize-shortcut': {
         // 编辑菜单加速键（⌘C/⌘X/⌘A）在 macOS 会被原生菜单吞掉 renderer 的
@@ -284,6 +394,16 @@ onMounted(() => {
     }
   })
 
+  // K-05：文件关联「用 Leaf 打开」——热启动 push，冷启动 take 一次
+  const handleOpenFiles = async (paths: string[]): Promise<void> => {
+    if (!Array.isArray(paths) || paths.length === 0) return
+    await router.push('/photos')
+    await nextTick()
+    await usePhotoImport().importPaths(paths)
+  }
+  uninstallOpenFiles = window.api.onAppOpenFiles((paths) => void handleOpenFiles(paths))
+  void window.api.takeAppOpenFiles().then((paths) => handleOpenFiles(paths))
+
   // Trackpad 双指水平 swipe → 视图历史前进/后退
   // （代码审查 P1：旧实现走 window.history（路由），与工具栏 ‹ › 的
   //   libraryTabs 视图历史语义不一致——photos 内横滑会跳出路由）
@@ -301,109 +421,92 @@ onMounted(() => {
 onBeforeUnmount(() => {
   unbindScreenshotImported?.()
   unbindScreenshotImported = null
+  unbindExtensionImported?.()
+  unbindExtensionImported = null
+  uninstallMiniBrowserImported?.()
+  uninstallMiniBrowserImported = null
   uninstallAppMenu?.()
   uninstallAppMenu = null
   uninstallMenuAction?.()
   uninstallMenuAction = null
+  uninstallOpenFiles?.()
+  uninstallOpenFiles = null
+  uninstallFrondNavigate?.()
+  uninstallFrondNavigate = null
   uninstallTrackpad?.()
   uninstallTrackpad = null
-})
-
-const loadingVariant = computed<LoadingVariant>(() => {
-  const routeName = String(route.name || '')
-
-  if (routeName === 'snippets') {
-    return 'editor'
-  }
-
-  if (routeName === 'screenRecorderRecord') {
-    return 'recorder-record'
-  }
-
-  if (routeName === 'screenRecorderHistory') {
-    return 'recorder-history'
-  }
-
-  if (routeName === 'screenRecorderPlayback') {
-    return 'recorder-playback'
-  }
-
-  if (routeName === 'screenRecorderClip') {
-    return 'recorder-clip'
-  }
-
-  if (routeName === 'screenshot' || routeName === 'screenshotCapture') {
-    return 'capture'
-  }
-
-  return 'default'
-})
-
-const loadingDelay = computed(() => {
-  if (loadingVariant.value.startsWith('recorder') || loadingVariant.value === 'capture') {
-    return 160
-  }
-
-  return 120
 })
 </script>
 
 <template>
-  <!-- 沉浸式路由：直接渲染（无壳子） -->
-  <div v-if="!showShell" class="App-router h-screen overflow-auto">
-    <router-view v-slot="{ Component }">
-      <Suspense timeout="0">
-        <component :is="Component" />
-        <template #fallback>
-          <RouteLoading :variant="loadingVariant" :delay="loadingDelay" />
-        </template>
-      </Suspense>
-    </router-view>
-  </div>
-
-  <!-- 普通路由：AppShell 包裹（顶栏 + 侧边栏） -->
-  <AppShell v-else>
-    <router-view v-slot="{ Component }">
-      <Suspense timeout="0">
-        <component :is="Component" />
-        <template #fallback>
-          <RouteLoading :variant="loadingVariant" :delay="loadingDelay" />
-        </template>
-      </Suspense>
-    </router-view>
-  </AppShell>
-
-  <!-- 全局危险操作二次确认（所有路由共享，替代原生 confirm） -->
-  <!-- overlay-z 1050：必须浮在功能弹窗（插件中心/图片预览等 z-1000）之上，否则确认框被盖住 -->
-  <UModal
-    :model-value="pendingConfirm !== null"
-    size="sm"
-    :overlay-z="1050"
-    @update:model-value="pendingConfirm = null"
+  <NConfigProvider
+    :theme="naiveTheme"
+    :theme-overrides="naiveThemeOverrides"
+    :locale="naiveLocale"
+    :date-locale="naiveDateLocale"
   >
-    <template #title>
-      <span class="flex items-center gap-2 text-fg-danger">
-        <AppIcon icon="ic-modal-status-warning" />
-        {{ pendingConfirm?.title }}
-      </span>
-    </template>
-    <p class="whitespace-pre-line text-sm leading-relaxed text-fg-secondary">
-      {{ pendingConfirm?.body }}
-    </p>
-    <UCheckbox
-      v-if="pendingConfirm?.checkbox"
-      v-model="confirmChecked"
-      :label="pendingConfirm.checkbox.label"
-      class="mt-3"
-    />
-    <template #footer>
-      <UButton variant="ghost" :disabled="confirming" @click="pendingConfirm = null">取消</UButton>
-      <UButton variant="danger" :loading="confirming" @click="runConfirmed">
-        {{ pendingConfirm?.confirmLabel }}
-      </UButton>
-    </template>
-  </UModal>
+    <NMessageProvider>
+      <NaiveFeedbackBridge>
+        <!-- G-04：路由切换读屏播报（视觉隐藏，不打断当前焦点） -->
+        <div class="sr-only" aria-live="polite" aria-atomic="true">{{ routeAnnouncement }}</div>
 
-  <!-- 全局输入弹窗（重命名等） -->
-  <UPromptModal />
+        <!-- 沉浸式路由：直接渲染（无壳子） -->
+        <div v-if="!showShell" class="App-router h-screen overflow-auto">
+          <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
+          <router-view v-else />
+        </div>
+
+        <!-- 普通路由：AppShell 包裹（顶栏 + 侧边栏） -->
+        <AppShell v-else>
+          <RouteLoading v-if="routeLoadingState" :variant="routeLoadingState.variant" :delay="0" />
+          <router-view v-else />
+        </AppShell>
+
+        <!-- A-03：首启向导（只在 photos 路由、未完成时出现；跳过也记完成） -->
+        <OnboardingWizard
+          v-if="onboardingOpen && String(route.name || '') !== 'miniBrowser'"
+          @finish="finishOnboarding"
+          @create-smart="onboardingCreateSmart"
+          @open-ai="onboardingOpenAi"
+          @open-extension="onboardingOpenExtension"
+        />
+
+        <!-- 全局危险操作二次确认（所有路由共享，替代原生 confirm；D-034 改用 Naive NModal） -->
+        <NModal
+          :show="pendingConfirm !== null"
+          preset="card"
+          :title="pendingConfirm?.title"
+          :bordered="false"
+          :mask-closable="true"
+          :style="{ width: '420px' }"
+          @update:show="
+            (v: boolean) => {
+              if (!v) pendingConfirm = null
+            }
+          "
+        >
+          <p class="whitespace-pre-line text-sm leading-relaxed">
+            {{ pendingConfirm?.body }}
+          </p>
+          <NCheckbox
+            v-if="pendingConfirm?.checkbox"
+            v-model:checked="confirmChecked"
+            :label="pendingConfirm.checkbox.label"
+            class="mt-3"
+          />
+          <template #footer>
+            <NSpace justify="end">
+              <NButton :disabled="confirming" @click="pendingConfirm = null">取消</NButton>
+              <NButton type="error" :loading="confirming" @click="runConfirmed">
+                {{ pendingConfirm?.confirmLabel }}
+              </NButton>
+            </NSpace>
+          </template>
+        </NModal>
+
+        <!-- 全局输入弹窗（重命名等） -->
+        <GlobalPromptModal />
+      </NaiveFeedbackBridge>
+    </NMessageProvider>
+  </NConfigProvider>
 </template>

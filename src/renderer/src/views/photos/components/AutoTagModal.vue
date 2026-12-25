@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="context-menu/ic-folder-auto-tag" />
         设置自动标签
@@ -11,10 +21,9 @@
       <!-- 文件夹名称（Eagle 同款：对话框内可直接改名） -->
       <div>
         <label class="mb-1 block text-xs text-fg-muted">文件夹名称</label>
-        <input
-          v-model="name"
-          type="text"
-          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+        <NInput
+          v-model:value="name"
+          class="h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary"
           @keyup.enter="save"
         />
       </div>
@@ -33,21 +42,19 @@
               class="flex items-center gap-1 rounded-full bg-brand-500/15 py-0.5 pl-2.5 pr-1 text-xs text-fg-primary"
             >
               {{ tag }}
-              <button
-                type="button"
+              <NButton
                 class="flex size-3.5 items-center justify-center rounded-full text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
                 :aria-label="`移除标签 ${tag}`"
                 @click.stop="removeTag(tag)"
               >
                 <AppIcon icon="ic-modal-close" :size="8" />
-              </button>
+              </NButton>
             </span>
-            <input
+            <NInput
               ref="inputRef"
-              v-model="query"
-              type="text"
+              v-model:value="query"
               placeholder="添加标签"
-              class="h-6 min-w-[120px] flex-1 bg-transparent text-sm text-fg-primary placeholder:text-fg-muted focus:outline-none"
+              class="h-6 min-w-[120px] flex-1 bg-transparent text-sm text-fg-primary"
               @keydown.enter.prevent="commitQuery"
               @keydown.backspace="onBackspace"
             />
@@ -58,27 +65,25 @@
             v-if="query.trim() && suggestions.length + (canCreate ? 1 : 0) > 0"
             class="absolute inset-x-0 top-full z-10 mt-1 max-h-44 overflow-y-auto rounded-md border border-line-default bg-surface-3 py-1 shadow-md app-scroll"
           >
-            <button
+            <NButton
               v-for="s in suggestions"
               :key="s"
-              type="button"
               class="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-fg-primary transition-colors hover:bg-surface-hover"
               @click.stop="addTag(s)"
             >
               <AppIcon icon="ic_search" :size="11" class="text-fg-muted" />
               {{ s }}
-            </button>
-            <button
+            </NButton>
+            <NButton
               v-if="canCreate"
-              type="button"
-              class="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-fg-brand transition-colors hover:bg-surface-hover"
+              class="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-brand-500 transition-colors hover:bg-surface-hover"
               @click.stop="addTag(query.trim())"
             >
               + 新建 "{{ query.trim() }}"
-            </button>
+            </NButton>
           </div>
         </div>
-        <p class="mt-1 text-[11px] leading-relaxed text-fg-muted">
+        <p class="mt-1 text-2xs leading-relaxed text-fg-muted">
           归入此文件夹的素材将自动打上这些标签；保存时也会应用到文件夹内现有素材。
         </p>
       </div>
@@ -86,14 +91,15 @@
 
     <template #footer>
       <div class="flex w-full items-center justify-end gap-2">
-        <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-        <UButton variant="primary" @click="save">保存设置</UButton>
+        <NButton quaternary @click="$emit('close')">取消</NButton>
+        <NButton type="primary" @click="save">保存设置</NButton>
       </div>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal, NInput } from 'naive-ui'
 /**
  * AutoTagModal · 文件夹自动标签可视化编辑器（二十四轮，对齐 Eagle 右键
  * 「设置自动标签」对话框：文件夹名称 + 标签胶囊选择器（搜索建议 + 新建）
@@ -105,8 +111,6 @@
  */
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import type { PhotoFolder } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 

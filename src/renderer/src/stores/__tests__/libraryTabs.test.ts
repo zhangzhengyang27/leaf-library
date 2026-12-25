@@ -118,6 +118,26 @@ describe('useLibraryTabs · 标题与失效', () => {
   })
 })
 
+describe('useLibraryTabs · A-09 按库恢复视图', () => {
+  it('切库保存/恢复各自的视角与筛选，不串 folder id', () => {
+    const tabs = useLibraryTabs()
+    tabs.setLibraryScope('lib-a')
+    tabs.setView('favorites', '收藏')
+    tabs.active.kindFilter = 'image'
+
+    tabs.setLibraryScope('lib-b')
+    expect(tabs.activeView).toBe('all')
+    tabs.setView('folder:b1', 'B 文件夹')
+
+    tabs.setLibraryScope('lib-a')
+    expect(tabs.activeView).toBe('favorites')
+    expect(tabs.active.kindFilter).toBe('image')
+
+    tabs.setLibraryScope('lib-b')
+    expect(tabs.activeView).toBe('folder:b1')
+  })
+})
+
 describe('useLibraryTabs · 持久化', () => {
   it('状态写入新 key 且新 store 恢复（含历史栈）', () => {
     const tabs = useLibraryTabs()

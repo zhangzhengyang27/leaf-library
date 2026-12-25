@@ -1,0 +1,69 @@
+/**
+ * Naive 的全局样式（n-global）在运行时向 <head> 末尾注入：
+ *   body { font-size: 14px; font-family: v-sans, system-ui, ...; line-height: 1.6 }
+ * 会盖掉 tokens.css / Tailwind preflight 建立的 Lato + CJK 字体栈与 16px/1.5 正文基准。
+ * 用 `html body` 提高特异度，恢复应用原有正文排版基准（不改组件内部显式字号）。
+ */
+html body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/**
+ * D-034 · Naive UI 迁移兼容层
+ *
+ * Naive 的 NButton 会在根节点与默认插槽之间插入一层 `.n-button__content`
+ * （display:flex; align-items:center; flex-wrap:nowrap）。迁移前的原生 <button>
+ * 把 flex/gap/align/justify/flex-col 等工具类直接作用在子元素上；换成 NButton 后
+ * 这些类落在根节点，若不同步下沉到内容层，会出现：
+ * - `flex-col` 的多行按钮被压成一行（场景列表 / 预设列表 / 书签预览）
+ * - `justify-between` 的整行按钮两端不展开（检查器折叠头 / 体检文件列表）
+ * - `gap-*` / `items-*` 对插槽内容失效，图标与文案贴在一起
+ * - `text-left` 只改了 text-align，根节点仍用 Naive 默认 justify-content:center
+ *
+ * 这里用 `html` 前缀提高特异度，确保盖过 Naive 运行时后注入的 `.n-button__content`
+ * 规则，不依赖样式表先后顺序。
+ */
+html .n-button.text-left {
+  justify-content: flex-start;
+}
+
+html .n-button > .n-button__content {
+  gap: inherit;
+  align-items: inherit;
+  justify-content: inherit;
+  flex-direction: inherit;
+  flex-wrap: inherit;
+}
+
+html .n-button.w-full > .n-button__content,
+html .n-button.size-full > .n-button__content,
+html .n-button.flex-1 > .n-button__content {
+  flex: 1 1 auto;
+}
+
+/**
+ * 表单控件焦点态：迁移时大量 NInput 根节点仍带旧的 `focus:outline-none` /
+ * `focus:border-brand-500` 工具类。Naive 的焦点落在内部 <input> 上，根节点
+ * 不触发 `:focus`，而 Tailwind 的 `border-line-default !important` 又把 Naive
+ * 自带的 `.n-input--focus` 边框色盖掉，导致键盘 Tab 到输入框时没有任何焦点提示。
+ * 这里统一用 :focus-within + 品牌焦点环恢复可见焦点态（NInputNumber 外层同样适用）。
+ */
+html .n-input.n-input--focus,
+html .n-input:focus-within {
+  border-color: var(--brand-500) !important;
+  box-shadow: var(--shadow-ring-focus) !important;
+}
+
+html .n-input-number .n-input.n-input--focus,
+html .n-input-number .n-input:focus-within {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html .n-input-number.n-input-number--focus,
+html .n-input-number:focus-within {
+  border-color: var(--brand-500) !important;
+  box-shadow: var(--shadow-ring-focus) !important;
+}

@@ -8,6 +8,7 @@ import { join } from 'path'
 import { tmpdir } from 'os'
 import yazl from 'yazl'
 import { crc32 } from 'zlib'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { PluginService } from '../PluginService'
 
 /** 测试夹具：构造 .leafplugin zip（yazl 写、yauzl 读，同作者包配对） */
@@ -29,6 +30,25 @@ function makeLeafPlugin(
   })
 }
 
+/** I-09：给已写好的 zip 旁写分离签名（Ed25519 over sha256 hex） */
+function signLeafPlugin(
+  zipPath: string,
+  publisher: string
+): { publicKey: string; fingerprint: string } {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
+  const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString()
+  const sha256 = createHash('sha256').update(readFileSync(zipPath)).digest('hex')
+  const signature = sign(null, Buffer.from(sha256, 'utf-8'), privateKey).toString('base64')
+  writeFileSync(
+    `${zipPath}.sig`,
+    JSON.stringify({ publisher, publicKey: publicKeyPem, signature, sha256 })
+  )
+  return {
+    publicKey: publicKeyPem,
+    fingerprint: createHash('sha256').update(publicKeyPem).digest('hex').slice(0, 32)
+  }
+}
+
 function makePlugin(dir: string, id: string, category = 'inspector'): void {
   mkdirSync(dir, { recursive: true })
   writeFileSync(
@@ -39,7 +59,7 @@ function makePlugin(dir: string, id: string, category = 'inspector'): void {
       version: '1.0.0',
       category,
       entry: 'index.html',
-      permissions: ['photos:read']
+      permissions: ['read:selection']
     })
   )
   writeFileSync(join(dir, 'index.html'), '<html></html>')
@@ -200,13 +220,115 @@ describe('PluginService · .leafplugin 导入', () => {
       version: '1.0.0',
       category: 'inspector',
       entry: 'index.html',
-      permissions: ['photos:read']
+      permissions: ['read:selection']
     })
-    const res = await s.importPlugin(zip)
+    const res = await s.importPlugin(zip, undefined, true)
     if (!res.ok) console.error('importPlugin res:', JSON.stringify(res))
     expect(res.ok).toBe(true)
     expect(existsSync(join(root, 'nice', 'index.html'))).toBe(true)
     expect(s.listAll().find((p) => p.id === 'nice')?.source).toBe('imported')
+  })
+
+  it('I-09 inspect 回传插件包 SHA256，供安装前核对', async () => {
+    const s = svc()
+    const zip = join(base, 'hash.leafplugin')
+    await makeLeafPlugin(zip, {
+      id: 'hashed',
+      name: 'Hashed',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html',
+      permissions: ['read:selection']
+    })
+    const res = await s.inspectPlugin(zip)
+    expect(res.ok).toBe(true)
+    const expected = createHash('sha256').update(readFileSync(zip)).digest('hex')
+    expect(res.meta?.sha256).toBe(expected)
+    expect(res.meta?.signature).toBe('unsigned')
+  })
+
+  it('I-09 签名包：未确认拒绝；首次确认后记录发布者指纹；换钥包拒绝', async () => {
+    const s = svc()
+    const zip = join(base, 'signed.leafplugin')
+    await makeLeafPlugin(zip, {
+      id: 'signed-one',
+      name: 'Signed',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html'
+    })
+    const { fingerprint } = signLeafPlugin(zip, 'Leaf Labs')
+    const inspected = await s.inspectPlugin(zip)
+    expect(inspected.ok).toBe(true)
+    expect(inspected.meta).toMatchObject({
+      signature: 'verified',
+      publisher: 'Leaf Labs',
+      fingerprint,
+      publisherKnown: false
+    })
+
+    const refused = await s.importPlugin(zip, inspected.meta?.sha256)
+    expect(refused.ok).toBe(false)
+    expect(refused.error).toContain('首次使用')
+
+    const installed = await s.importPlugin(zip, inspected.meta?.sha256, true)
+    expect(installed.ok).toBe(true)
+    expect(prefs.get('plugins:publisher:Leaf Labs')).toBe(fingerprint)
+
+    // 同发布者、不同密钥：即便显式 allowUntrusted 也拒绝（防仿冒）
+    const fake = join(base, 'fake.leafplugin')
+    await makeLeafPlugin(fake, {
+      id: 'fake-one',
+      name: 'Fake',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html'
+    })
+    signLeafPlugin(fake, 'Leaf Labs')
+    const fakeRes = await s.importPlugin(fake, undefined, true)
+    expect(fakeRes.ok).toBe(false)
+    expect(fakeRes.error).toContain('密钥已变化')
+  })
+
+  it('I-09 确认后包被替换：SHA256 不一致拒绝安装', async () => {
+    const s = svc()
+    const zip = join(base, 'tamper.leafplugin')
+    await makeLeafPlugin(zip, {
+      id: 'tamper-one',
+      name: 'Tamper',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html'
+    })
+    const inspected = await s.inspectPlugin(zip)
+    const expected = inspected.meta?.sha256 ?? ''
+    const bytes = readFileSync(zip)
+    writeFileSync(zip, Buffer.concat([bytes, Buffer.from('tampered')]))
+    const res = await s.importPlugin(zip, expected, true)
+    expect(res.ok).toBe(false)
+    expect(res.error).toContain('SHA256 不一致')
+    expect(existsSync(join(root, 'tamper-one'))).toBe(false)
+  })
+
+  it('I-09 签名不匹配：inspect 直接拒绝，不进入安装确认', async () => {
+    const s = svc()
+    const zip = join(base, 'badsig.leafplugin')
+    await makeLeafPlugin(zip, {
+      id: 'bad-sig',
+      name: 'BadSig',
+      version: '1.0.0',
+      category: 'inspector',
+      entry: 'index.html'
+    })
+    const { publicKey } = signLeafPlugin(zip, 'Leaf Labs')
+    const sigPath = `${zip}.sig`
+    const sig = JSON.parse(readFileSync(sigPath, 'utf-8')) as Record<string, unknown>
+    sig.signature = Buffer.from('not-the-signature').toString('base64')
+    sig.publicKey = publicKey
+    writeFileSync(sigPath, JSON.stringify(sig))
+    const res = await s.inspectPlugin(zip)
+    expect(res.ok).toBe(false)
+    expect(res.error).toContain('签名校验失败')
   })
 
   it('zip slip（../ 逃逸）整包拒绝且不落盘', async () => {
@@ -215,9 +337,34 @@ describe('PluginService · .leafplugin 导入', () => {
     // 验证的是「读侧（yauzl + extractPluginZip）必须自己挡」
     const zip = join(base, 'slip.leafplugin')
     writeFileSync(zip, storedZip('../evil.txt', Buffer.from('x')))
-    const res = await s.importPlugin(zip)
+    const res = await s.importPlugin(zip, undefined, true)
     expect(res.ok).toBe(false)
     expect(existsSync(join(base, 'evil.txt'))).toBe(false)
+  })
+
+  it('声明的解压体积超过上限整包拒绝（zip bomb 防线，审查 2026-12-17）', async () => {
+    const s = svc()
+    const zip = join(base, 'bomb.leafplugin')
+    // yazl 写一个 deflate 条目（方法 8，不做 comp==uncomp 校验），再把 local/central 两处
+    // uncompressedSize 改成 300MB：解包侧应在开流前就按声明体积拒绝
+    const z = new yazl.ZipFile()
+    z.addBuffer(Buffer.from('<html></html>'), 'index.html')
+    z.end()
+    await new Promise<void>((res, rej) => {
+      const out = createWriteStream(zip)
+      out.on('close', () => res())
+      out.on('error', rej)
+      ;(z as unknown as { outputStream: NodeJS.ReadableStream }).outputStream.pipe(out)
+    })
+    const buf = readFileSync(zip)
+    const centralStart = buf.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]))
+    expect(centralStart).toBeGreaterThan(0)
+    buf.writeUInt32LE(300 * 1024 * 1024, 22)
+    buf.writeUInt32LE(300 * 1024 * 1024, centralStart + 24)
+    writeFileSync(zip, buf)
+    const res = await s.importPlugin(zip, undefined, true)
+    expect(res.ok).toBe(false)
+    expect(res.error).toContain('体积超过上限')
   })
 
   it('id 路径穿越（../../../ 逃逸）整包拒绝且不写盘（终审 C1）', async () => {
@@ -230,7 +377,7 @@ describe('PluginService · .leafplugin 导入', () => {
       category: 'inspector',
       entry: 'index.html'
     })
-    const res = await s.importPlugin(zip)
+    const res = await s.importPlugin(zip, undefined, true)
     expect(res.ok).toBe(false)
     expect(existsSync(join(base, 'pwned'))).toBe(false)
     expect(existsSync(join(root, 'pwned'))).toBe(false)
@@ -252,7 +399,7 @@ describe('PluginService · .leafplugin 导入', () => {
     buf[dataOff + 8] ^= 0xff
     buf[dataOff + 9] ^= 0xff
     writeFileSync(zip, buf)
-    const res = await s.importPlugin(zip)
+    const res = await s.importPlugin(zip, undefined, true)
     expect(res.ok).toBe(false)
     expect(existsSync(join(root, 'c'))).toBe(false)
   })
@@ -263,7 +410,7 @@ describe('PluginService · .leafplugin 导入', () => {
     makePlugin(join(root, 'nice'), 'nice')
     const bad1 = join(base, 'bad1.leafplugin')
     await makeLeafPlugin(bad1, { id: 'x', name: 'x' }) // 缺 version/category/entry
-    expect((await s.importPlugin(bad1)).ok).toBe(false)
+    expect((await s.importPlugin(bad1, undefined, true)).ok).toBe(false)
     const bad2 = join(base, 'bad2.leafplugin')
     await makeLeafPlugin(bad2, {
       id: 'y',

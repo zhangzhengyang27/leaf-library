@@ -97,10 +97,9 @@ test('合并把字节一起搬进当前库：源库不再被依赖，重复合�
     await (await launch('aa')).waitForTimeout(500)
     await close()
     const pageB = await launch('bb')
-    const [inB] = await pageB.evaluate(
-      async (p) => await window.api.photos.importPaths([p]),
-      origin
-    )
+    const inB = (
+      await pageB.evaluate(async (p) => await window.api.photos.importPaths([p]), origin)
+    ).photos[0]
     await expect
       .poll(
         () =>

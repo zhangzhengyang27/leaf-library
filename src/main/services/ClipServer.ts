@@ -15,18 +15,37 @@
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'http'
-import { randomBytes, randomUUID, timingSafeEqual } from 'crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto'
 import { join } from 'path'
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
-import { app, safeStorage } from 'electron'
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  appendFileSync,
+  renameSync,
+  statSync
+} from 'fs'
+import { app, BrowserWindow, safeStorage } from 'electron'
 import { getAssetProcessingRef } from './assetProcessingRef'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { photoFolderRepository } from '../db/repos/PhotoFolderRepository'
+import { smartAlbumRepository } from '../db/repos/SmartAlbumRepository'
+import { photoAnnotationRepository } from '../db/repos/PhotoAnnotationRepository'
 import { addBookmark as addBookmarkService } from './BookmarkService'
-import { handleMcpJsonRpc, type McpContext } from './McpHandler'
+import {
+  handleMcpJsonRpc,
+  type McpContext,
+  type McpAuditEvent,
+  type McpPrincipal,
+  type McpScope,
+  type McpUndoEntry
+} from './McpHandler'
 import { getThumbnailService } from './ThumbnailService'
+import { isLibraryLocked } from './PhotosLockService'
 import { activeSubdir } from '../modules/libraryRegistry'
 import { assertPublicUrl } from '../utils/netSafety'
+import type { ClipAudit, ClipAuthEvent, ClipClientSource } from '../../shared/types'
 import { IMAGE_EXTENSIONS as SHARED_IMAGE_EXT, RASTER_EXTENSIONS } from '@shared/assetTypes'
 
 /**
@@ -42,10 +61,40 @@ const MAX_BODY_BYTES = 64 * 1024 * 1024
 const MAX_DOWNLOAD_BYTES = 32 * 1024 * 1024
 /** 代码审查 P0-3：手动跟随重定向的最大跳数 */
 const MAX_REDIRECT_HOPS = 5
+/** I-11：60 秒内鉴权失败 20 次后封禁 60 秒，挡住本地暴力猜 token */
+const AUTH_WINDOW_MS = 60_000
+const AUTH_MAX_FAILURES = 20
 
 interface ClipServerConfig {
   port: number
   token: string
+}
+
+/** I-10：落盘的 scoped token 只存 SHA256，不存明文 */
+interface StoredScopedToken {
+  id: string
+  name: string
+  sha256: string
+  scopes: McpScope[]
+  createdAt: number
+  expiresAt: number | null
+  lastUsedAt: number | null
+  revokedAt: number | null
+}
+
+export interface ScopedTokenView {
+  id: string
+  name: string
+  scopes: McpScope[]
+  createdAt: number
+  expiresAt: number | null
+  lastUsedAt: number | null
+  revokedAt: number | null
+  expired: boolean
+}
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value).digest('hex')
 }
 
 const IMAGE_MIME_EXT: Record<string, string> = {
@@ -81,10 +130,106 @@ function sanitizeFileName(input: string, fallbackExt: string): string {
 export class ClipServer {
   private server: ReturnType<typeof createServer> | null = null
   private config: ClipServerConfig | null = null
+  /** I-11：鉴权失败时间戳（滑动窗口）与封禁截止时间 */
+  private authFailures: number[] = []
+  private authBlockedUntil = 0
+  /** I-11：最近鉴权失败/封禁与成功来源（内存环形，最多 100/50 条） */
+  private authEvents: ClipAuthEvent[] = []
+  private clientSources = new Map<string, ClipClientSource>()
+  /** E-17：MCP 写操作撤销栈（内存，重启即失效；最多 20 条） */
+  private mcpUndoStack: McpUndoEntry[] = []
+  /** I-10：scoped token（只存哈希；主 token 仍走 config.token） */
+  private scopedTokens: StoredScopedToken[] = []
 
   /** 端口 + token（插件配置用）。服务未启动时为 null。 */
   getConfig(): ClipServerConfig | null {
     return this.config
+  }
+
+  /** I-10：持久化主 token（safeStorage 可用则加密）与 scoped token 哈希 */
+  private persistConfig(): void {
+    if (!this.config) return
+    const cfgPath = join(app.getPath('userData'), 'clip-server.json')
+    try {
+      const persisted = {
+        port: this.config.port,
+        token: safeStorage.isEncryptionAvailable()
+          ? safeStorage.encryptString(this.config.token).toString('base64')
+          : this.config.token,
+        tokens: this.scopedTokens
+      }
+      writeFileSync(cfgPath, JSON.stringify(persisted))
+    } catch (persistErr) {
+      console.error('[ClipServer] persist config failed:', persistErr)
+    }
+  }
+
+  private tokenExpired(t: StoredScopedToken, now = Date.now()): boolean {
+    return t.expiresAt !== null && t.expiresAt <= now
+  }
+
+  private toTokenView(t: StoredScopedToken): ScopedTokenView {
+    return {
+      id: t.id,
+      name: t.name,
+      scopes: [...t.scopes],
+      createdAt: t.createdAt,
+      expiresAt: t.expiresAt,
+      lastUsedAt: t.lastUsedAt,
+      revokedAt: t.revokedAt,
+      expired: this.tokenExpired(t)
+    }
+  }
+
+  /** I-10：设置页列表（不含明文/哈希）；按创建时间倒序 */
+  listScopedTokens(): ScopedTokenView[] {
+    return this.scopedTokens
+      .map((t) => this.toTokenView(t))
+      .sort((a, b) => b.createdAt - a.createdAt)
+  }
+
+  /**
+   * I-10：创建 scoped token；明文只在此刻返回一次。
+   * scopes 只接受 read/write/import/organize（admin 仅主 token 拥有）；
+   * read 永远包含，避免生成“连看都看不了”的 token。
+   */
+  createScopedToken(input: { name: string; scopes: McpScope[]; expiresInDays?: number | null }): {
+    token: string
+    record: ScopedTokenView
+  } {
+    const allowed: McpScope[] = ['read', 'write', 'import', 'organize']
+    const scopes = Array.from(new Set<McpScope>(['read', ...input.scopes])).filter((s) =>
+      allowed.includes(s)
+    )
+    const name = input.name.trim().slice(0, 40) || '未命名 Token'
+    const days = input.expiresInDays
+    const expiresAt =
+      typeof days === 'number' && days > 0
+        ? Date.now() + Math.round(days) * 24 * 60 * 60 * 1000
+        : null
+    const token = randomBytes(24).toString('hex')
+    const stored: StoredScopedToken = {
+      id: randomUUID(),
+      name,
+      sha256: sha256Hex(token),
+      scopes,
+      createdAt: Date.now(),
+      expiresAt,
+      lastUsedAt: null,
+      revokedAt: null
+    }
+    this.scopedTokens.push(stored)
+    this.persistConfig()
+    return { token, record: this.toTokenView(stored) }
+  }
+
+  /** I-10：撤销（软删，保留审计可见）；不存在返回 false */
+  revokeScopedToken(id: string): boolean {
+    const t = this.scopedTokens.find((item) => item.id === id)
+    if (!t || t.revokedAt !== null) return false
+    t.revokedAt = Date.now()
+    this.persistConfig()
+    return true
   }
 
   start(): Promise<{ port: number; token: string }> {
@@ -97,8 +242,21 @@ export class ClipServer {
     const cfgPath = join(app.getPath('userData'), 'clip-server.json')
     let cfg: ClipServerConfig
     try {
-      const parsed = JSON.parse(readFileSync(cfgPath, 'utf-8')) as { port?: number; token?: string }
+      const parsed = JSON.parse(readFileSync(cfgPath, 'utf-8')) as {
+        port?: number
+        token?: string
+        tokens?: StoredScopedToken[]
+      }
       if (!parsed.port || !parsed.token) throw new Error('invalid')
+      this.scopedTokens = Array.isArray(parsed.tokens)
+        ? parsed.tokens.filter(
+            (t) =>
+              t &&
+              typeof t.id === 'string' &&
+              typeof t.sha256 === 'string' &&
+              Array.isArray(t.scopes)
+          )
+        : []
       if (safeStorage.isEncryptionAvailable()) {
         try {
           cfg = {
@@ -113,6 +271,7 @@ export class ClipServer {
         cfg = { port: parsed.port, token: parsed.token }
       }
     } catch {
+      this.scopedTokens = []
       cfg = { port: 0, token: randomBytes(24).toString('hex') }
     }
 
@@ -135,14 +294,7 @@ export class ClipServer {
           const address = server.address()
           const boundPort = typeof address === 'object' && address ? address.port : 0
           this.config = { port: boundPort, token: cfg.token }
-          try {
-            const persisted = safeStorage.isEncryptionAvailable()
-              ? { port: boundPort, token: safeStorage.encryptString(cfg.token).toString('base64') }
-              : { port: boundPort, token: cfg.token }
-            writeFileSync(cfgPath, JSON.stringify(persisted))
-          } catch (persistErr) {
-            console.error('[ClipServer] persist config failed:', persistErr)
-          }
+          this.persistConfig()
           console.log(`[ClipServer] listening on 127.0.0.1:${boundPort}`)
           resolve(this.config)
         })
@@ -167,38 +319,160 @@ export class ClipServer {
   regenerateToken(): { port: number | null; token: string | null } {
     if (!this.config) return { port: null, token: null }
     this.config.token = randomBytes(24).toString('hex')
-    const cfgPath = join(app.getPath('userData'), 'clip-server.json')
-    try {
-      const persisted = safeStorage.isEncryptionAvailable()
-        ? {
-            port: this.config.port,
-            token: safeStorage.encryptString(this.config.token).toString('base64')
-          }
-        : { port: this.config.port, token: this.config.token }
-      writeFileSync(cfgPath, JSON.stringify(persisted))
-    } catch (persistErr) {
-      console.error('[ClipServer] persist regenerated config failed:', persistErr)
-    }
+    this.persistConfig()
     return { port: this.config.port, token: this.config.token }
   }
 
-  private authorized(req: IncomingMessage): boolean {
-    if (!this.config) return false
-    // 代码审查 P0-8：常量时间比较，防时序侧信道探测 token
-    const given = req.headers['x-leaf-token']
-    const expected = this.config.token
-    if (typeof given !== 'string') return false
-    const a = Buffer.from(given)
-    const b = Buffer.from(expected)
-    if (a.length !== b.length || !timingSafeEqual(a, b)) return false
-    // Origin：浏览器扩展发出为 chrome-extension://<id>；无 Origin 的 curl 等本地工具放行（token 已把关）
+  /**
+   * I-10：认证并返回 principal。主 token = admin；scoped token 按哈希匹配，
+   * 过期/撤销立即失效。Origin/Host 校验对所有 token 一视同仁。
+   */
+  private authenticate(req: IncomingMessage): McpPrincipal | null {
+    if (!this.config) return null
     const origin = req.headers.origin
     if (origin && !/^chrome-extension:\/\//i.test(origin) && !/^moz-extension:\/\//i.test(origin)) {
-      return false
+      return null
     }
-    // Host 必须是 127.0.0.1（防 DNS rebinding）
     const host = req.headers.host ?? ''
-    return host.startsWith('127.0.0.1:')
+    if (!host.startsWith('127.0.0.1:')) return null
+
+    const given = req.headers['x-leaf-token']
+    if (typeof given !== 'string' || given.length === 0) return null
+
+    // 主 token：常量时间比较，防时序侧信道探测
+    const a = Buffer.from(given)
+    const b = Buffer.from(this.config.token)
+    if (a.length === b.length && timingSafeEqual(a, b)) {
+      this.recordClient(req)
+      return { tokenId: 'master', name: '主 Token', scopes: ['admin'] }
+    }
+
+    // scoped token：只存哈希；逐条比较，命中后更新 lastUsedAt
+    const digest = Buffer.from(sha256Hex(given))
+    const now = Date.now()
+    for (const token of this.scopedTokens) {
+      if (token.revokedAt !== null || this.tokenExpired(token, now)) continue
+      const expected = Buffer.from(token.sha256)
+      if (digest.length === expected.length && timingSafeEqual(digest, expected)) {
+        token.lastUsedAt = now
+        this.recordClient(req)
+        return { tokenId: token.id, name: token.name, scopes: [...token.scopes] }
+      }
+    }
+    return null
+  }
+
+  private can(principal: McpPrincipal, scope: McpScope): boolean {
+    return principal.scopes.includes('admin') || principal.scopes.includes(scope)
+  }
+
+  private audit(req: IncomingMessage, kind: ClipAuthEvent['kind']): void {
+    try {
+      const path = (req.url ?? '/').split('?')[0] ?? '/'
+      this.authEvents.unshift({
+        at: Date.now(),
+        remote: req.socket.remoteAddress ?? 'unknown',
+        kind,
+        path
+      })
+      if (this.authEvents.length > 100) this.authEvents.length = 100
+    } catch {
+      /* 审计失败不影响鉴权 */
+    }
+  }
+
+  /** E-17：MCP 写调用落 JSONL；超过 5MB 轮转一份，审计失败绝不阻断工具 */
+  private auditMcp(event: McpAuditEvent): void {
+    try {
+      const file = join(app.getPath('userData'), 'mcp-audit.jsonl')
+      try {
+        if (existsSync(file) && statSync(file).size > 5 * 1024 * 1024) {
+          renameSync(file, `${file}.1`)
+        }
+      } catch {
+        /* 轮转失败就继续追加 */
+      }
+      appendFileSync(file, `${JSON.stringify(event)}\n`, 'utf-8')
+    } catch {
+      /* 审计失败不影响 MCP 调用 */
+    }
+  }
+
+  /** E-17：登记撤销点；内存栈只在本次运行内有效，重启后需从审计日志人工恢复 */
+  private recordMcpUndo(entry: Omit<McpUndoEntry, 'id' | 'at'>): string {
+    const id = randomUUID()
+    this.mcpUndoStack.unshift({ ...entry, id, at: Date.now() })
+    if (this.mcpUndoStack.length > 20) this.mcpUndoStack.length = 20
+    return id
+  }
+
+  private undoLastMcp(): McpUndoEntry | undefined {
+    return this.mcpUndoStack.shift()
+  }
+
+  private recordClient(req: IncomingMessage): void {
+    try {
+      const remote = req.socket.remoteAddress ?? 'unknown'
+      const prev = this.clientSources.get(remote)
+      this.clientSources.set(remote, {
+        remote,
+        lastSeen: Date.now(),
+        count: (prev?.count ?? 0) + 1
+      })
+      if (this.clientSources.size > 50) {
+        const oldest = [...this.clientSources.values()].sort((a, b) => a.lastSeen - b.lastSeen)[0]
+        if (oldest) this.clientSources.delete(oldest.remote)
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** I-11：设置页“来源/鉴权失败”面板用；只读内存，不落盘。 */
+  getAudit(): ClipAudit {
+    return {
+      events: this.authEvents.slice(),
+      clients: [...this.clientSources.values()].sort((a, b) => b.lastSeen - a.lastSeen)
+    }
+  }
+
+  /** I-11：失败计数 + 滑动窗口封禁；封禁期内合法请求也拒绝，避免绕过计数。 */
+  private isAuthBlocked(req: IncomingMessage, res: ServerResponse): boolean {
+    const now = Date.now()
+    if (now < this.authBlockedUntil) {
+      this.audit(req, 'blocked')
+      const retryAfter = Math.ceil((this.authBlockedUntil - now) / 1000)
+      res.writeHead(429, {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*',
+        'Retry-After': String(retryAfter)
+      })
+      res.end(
+        JSON.stringify({ ok: false, code: 'TOO_MANY_AUTH_FAILURES', error: 'too many attempts' })
+      )
+      return true
+    }
+    return false
+  }
+
+  /** I-11：记录一次鉴权失败；达到阈值后封禁并留下可检索的审计日志。 */
+  private denyAuth(req: IncomingMessage, res: ServerResponse): void {
+    const now = Date.now()
+    this.audit(req, 'unauthorized')
+    this.authFailures = this.authFailures.filter((t) => now - t < AUTH_WINDOW_MS)
+    this.authFailures.push(now)
+    const remote = req.socket.remoteAddress ?? 'unknown'
+    console.warn(
+      `[ClipServer] auth failed from ${remote} (${this.authFailures.length}/${AUTH_MAX_FAILURES})`
+    )
+    if (this.authFailures.length >= AUTH_MAX_FAILURES) {
+      this.authBlockedUntil = now + AUTH_WINDOW_MS
+      this.authFailures = []
+      console.warn(
+        `[ClipServer] auth temporarily blocked until ${new Date(this.authBlockedUntil).toISOString()}`
+      )
+    }
+    this.reply(res, 401, { ok: false, error: 'unauthorized' })
   }
 
   private reply(res: ServerResponse, status: number, body: unknown): void {
@@ -210,6 +484,11 @@ export class ClipServer {
       'Access-Control-Allow-Headers': 'Content-Type, x-leaf-token'
     })
     res.end(JSON.stringify(body))
+  }
+
+  /** I-01：锁启用且未解锁时，剪藏/MCP 的读写入口统一 403（ping 仍可用） */
+  private lockedReply(res: ServerResponse): void {
+    this.reply(res, 403, { ok: false, code: 'LIBRARY_LOCKED', error: 'library locked' })
   }
 
   private async readBody(req: IncomingMessage): Promise<string> {
@@ -301,6 +580,15 @@ export class ClipServer {
       }
     }
     getAssetProcessingRef()?.enqueue(photo.id)
+    // 通知主窗口刷新素材池并播放「浏览器扩展收藏」提示音
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isDestroyed()) continue
+      try {
+        win.webContents.send('photos:extension-imported', { id: photo.id })
+      } catch {
+        /* 窗口正在销毁时忽略 */
+      }
+    }
     return { id: photo.id }
   }
 
@@ -320,15 +608,26 @@ export class ClipServer {
         return
       }
 
+      // I-11：封禁期内连合法 token 也拒绝，先于任何端点解析
+      if (this.isAuthBlocked(req, res)) return
+
       if (url.pathname === '/api/v1/ping') {
         // 探活也要求 token：避免恶意网页探测应用存在
-        if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        if (!this.authenticate(req)) return this.denyAuth(req, res)
         return this.reply(res, 200, { ok: true, app: 'leaf' })
       }
 
       // F7.1：文件夹清单（扩展剪藏时选目标文件夹）
       if (url.pathname === '/api/v1/folders') {
-        if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        const principal = this.authenticate(req)
+        if (!principal) return this.denyAuth(req, res)
+        if (!this.can(principal, 'read'))
+          return this.reply(res, 403, {
+            ok: false,
+            code: 'PERMISSION_DENIED',
+            error: 'token lacks read scope'
+          })
+        if (isLibraryLocked()) return this.lockedReply(res)
         const folders = photoFolderRepository.list().map((f) => ({
           id: f.id,
           name: f.name,
@@ -341,12 +640,29 @@ export class ClipServer {
       if (url.pathname === '/mcp' || url.pathname === '/mcp/') {
         if (req.method !== 'POST')
           return this.reply(res, 405, { ok: false, error: 'method not allowed' })
-        if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+        const principal = this.authenticate(req)
+        if (!principal) return this.denyAuth(req, res)
+        if (!this.can(principal, 'read'))
+          return this.reply(res, 403, {
+            ok: false,
+            code: 'PERMISSION_DENIED',
+            error: 'token lacks read scope'
+          })
+        if (isLibraryLocked()) return this.lockedReply(res)
         const rpc = JSON.parse(await this.readBody(req)) as Record<string, unknown>
         const mcpCtx: McpContext = {
           photos: photoRepository,
           addBookmark: addBookmarkService,
           enqueue: (id) => getAssetProcessingRef()?.enqueue(id),
+          folders: photoFolderRepository,
+          smartAlbums: smartAlbumRepository,
+          annotations: photoAnnotationRepository,
+          audit: (event) => this.auditMcp(event),
+          recordUndo: (entry) => this.recordMcpUndo(entry),
+          undoLast: () => this.undoLastMcp(),
+          listUndo: () => this.mcpUndoStack.slice(),
+          isLocked: isLibraryLocked,
+          principal,
           // get_image（AI 看图工作流 M1）：照 thumb:// 协议同语义解析图片路径——
           // 缩略图缓存未命中现场生成；original 直取库里登记的 file_path
           // （客户端只传 id，白名单语义 = 路径只来自 DB，不接受外部传路径）
@@ -372,7 +688,15 @@ export class ClipServer {
 
       if (req.method !== 'POST')
         return this.reply(res, 405, { ok: false, error: 'method not allowed' })
-      if (!this.authorized(req)) return this.reply(res, 401, { ok: false, error: 'unauthorized' })
+      const clipPrincipal = this.authenticate(req)
+      if (!clipPrincipal) return this.denyAuth(req, res)
+      if (!this.can(clipPrincipal, 'import'))
+        return this.reply(res, 403, {
+          ok: false,
+          code: 'PERMISSION_DENIED',
+          error: 'token lacks import scope'
+        })
+      if (isLibraryLocked()) return this.lockedReply(res)
 
       const body = JSON.parse(await this.readBody(req)) as Record<string, string>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * PluginCenterModal · 插件中心（P1 离线核心，D-025）
  *
@@ -37,6 +38,7 @@ import { usePluginRegistry } from '@renderer/composables/usePluginRegistry'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
 import { PLUGIN_CATEGORY_LABELS } from '@renderer/types/plugin'
 import type { PluginCategory } from '@renderer/types/plugin'
+import { describePluginPermissions } from '@renderer/utils/pluginPayload'
 import { useDialogs } from '@views/photos/composables/useDialogs'
 import illuSearchEmptyLight from '../../assets/illustrations/plugin-search-empty-light.svg'
 import illuSearchEmptyDark from '../../assets/illustrations/plugin-search-empty-dark.svg'
@@ -65,60 +67,17 @@ onBeforeUnmount(() => {
   themeObserver = null
 })
 
-// ─────────────────────────────────────────────────────────────
-// 分类（Eagle slugs 全量 + Leaf 类别映射）
-// ─────────────────────────────────────────────────────────────
+import {
+  CATEGORIES,
+  catIconOf,
+  describeLauncherPermissions,
+  filterLauncherPlugins,
+  slugOf
+} from './pluginCenterModel'
+import type { CategorySlug, LauncherPluginFilter, RowItem, RegistryRow } from './pluginCenterModel'
+import type { FrondPluginMarketItem, InstalledFrondPlugin } from '@shared/frond/wire/plugins'
 
-/** Eagle 分类侧栏条目（名称照 Eagle 中文语序；图标 = ic-plugin-type-{slug}） */
-const CATEGORIES = [
-  { slug: 'all', name: '全部', icon: 'ic-plugin-type-all' },
-  { slug: 'ai-tools', name: 'AI 工具', icon: 'ic-plugin-type-ai-tools' },
-  { slug: 'image', name: '图像', icon: 'ic-plugin-type-image' },
-  { slug: 'productivity', name: '效率', icon: 'ic-plugin-type-productivity' },
-  { slug: 'converter', name: '转换器', icon: 'ic-plugin-type-converter' },
-  { slug: 'format', name: '格式', icon: 'ic-plugin-type-format' },
-  { slug: 'video', name: '视频', icon: 'ic-plugin-type-video' },
-  { slug: 'inspector', name: '检查器', icon: 'ic-plugin-type-inspector' },
-  { slug: 'others', name: '其他', icon: 'ic-plugin-type-others' },
-  { slug: 'update', name: '待更新', icon: 'ic-plugin-type-update' }
-] as const
-
-type CategorySlug = (typeof CATEGORIES)[number]['slug']
-
-/** Leaf 插件类别 → Eagle 分类 slug（window≈效率、development 归入其他） */
-const LEAF_TO_EAGLE_SLUG: Record<PluginCategory, Exclude<CategorySlug, 'all' | 'update'>> = {
-  inspector: 'inspector',
-  format: 'format',
-  window: 'productivity',
-  development: 'others'
-}
-
-function slugOf(category: PluginCategory): Exclude<CategorySlug, 'all' | 'update'> {
-  return LEAF_TO_EAGLE_SLUG[category]
-}
-
-/** Eagle 分类图标名（列表 logo 占位 / props 分类行复用） */
-function catIconOf(category: PluginCategory): string {
-  return `ic-plugin-type-${slugOf(category)}`
-}
-
-// ─────────────────────────────────────────────────────────────
-// 数据装配：安装件（registry 全量含禁用）+ 未安装内置项
-// ─────────────────────────────────────────────────────────────
-
-/** 中心面板统一行模型（安装件与未安装内置项归一） */
-interface RowItem {
-  id: string
-  name: string
-  version: string
-  description?: string
-  category: PluginCategory
-  installed: boolean
-  enabled: boolean
-  source: 'builtin' | 'imported' | 'dev'
-  permissions: string[]
-  entry: string
-}
+const registryRaw = ref<RegistryRow[]>([])
 
 const builtinRaw = ref<
   Array<{
@@ -144,7 +103,8 @@ const filteredBuiltin = computed(() =>
 const SOURCE_LABEL: Record<RowItem['source'], string> = {
   builtin: 'Leaf 内置',
   imported: '本地导入',
-  dev: '开发者目录'
+  dev: '开发者目录',
+  registry: '在线目录'
 }
 
 const allRows = computed<RowItem[]>(() => {
@@ -176,7 +136,23 @@ const allRows = computed<RowItem[]>(() => {
       permissions: b.permissions ?? [],
       entry: b.entry
     }))
-  return [...installedRows.sort(byName), ...builtinRows.sort(byName)]
+  const registryRows: RowItem[] = registryRaw.value
+    .filter((r) => !installedIds.has(r.id))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      version: r.version,
+      description: r.description,
+      category: r.category ?? 'inspector',
+      installed: false,
+      enabled: false,
+      source: 'registry' as const,
+      permissions: r.permissions ?? [],
+      entry: '',
+      url: r.url,
+      sha256: r.sha256
+    }))
+  return [...installedRows.sort(byName), ...builtinRows.sort(byName), ...registryRows.sort(byName)]
 })
 
 const query = ref('')
@@ -271,6 +247,254 @@ function switchTab(tab: 'overview' | 'logs'): void {
 const searchRef = ref<HTMLInputElement | null>(null)
 let escScope: symbol | null = null
 
+// ─────────────────────────────────────────────────────────────
+// 插件中心双 Tab：素材插件（Leaf PluginService）/ 启动器插件（Frond PluginRegistry）
+// ─────────────────────────────────────────────────────────────
+const centerTab = ref<'leaf' | 'launcher'>('leaf')
+const launcherPlugins = ref<InstalledFrondPlugin[]>([])
+const launcherInvalid = ref<Array<{ dir: string; reason: string }>>([])
+const launcherRootDir = ref('')
+const launcherLoading = ref(false)
+const launcherFilter = ref<LauncherPluginFilter>('all')
+const launcherBusy = ref(false)
+const launcherUpdates = ref<Record<string, FrondPluginMarketItem>>({})
+
+const LAUNCHER_FILTERS: Array<{ key: LauncherPluginFilter; name: string }> = [
+  { key: 'all', name: '全部' },
+  { key: 'enabled', name: '已启用' },
+  { key: 'disabled', name: '已停用' }
+]
+
+const launcherFilterCounts = computed<Record<LauncherPluginFilter, number>>(() => {
+  const total = launcherPlugins.value.length
+  const enabled = launcherPlugins.value.filter((p) => p.enabled).length
+  return { all: total, enabled, disabled: total - enabled }
+})
+
+const launcherRows = computed(() =>
+  filterLauncherPlugins(launcherPlugins.value, query.value, launcherFilter.value)
+)
+
+const launcherDetail = computed<InstalledFrondPlugin | null>(() =>
+  centerTab.value === 'launcher'
+    ? (launcherPlugins.value.find((p) => p.id === selectedId.value) ?? null)
+    : null
+)
+
+const launcherFilterName = computed(
+  () => LAUNCHER_FILTERS.find((f) => f.key === launcherFilter.value)?.name ?? '全部'
+)
+
+async function loadLauncherPlugins(force = false): Promise<void> {
+  launcherLoading.value = true
+  try {
+    const res = await window.api.frond.plugins.list(force)
+    launcherPlugins.value = res.plugins
+    launcherInvalid.value = res.invalid
+    launcherRootDir.value = res.rootDir
+  } catch (error) {
+    toast.error('读取启动器插件失败', { description: (error as Error).message })
+  } finally {
+    launcherLoading.value = false
+  }
+}
+
+function switchCenterTab(tab: 'leaf' | 'launcher'): void {
+  if (centerTab.value === tab) return
+  centerTab.value = tab
+  query.value = ''
+  selectedId.value = null
+  activePage.value = 'list'
+  currentTab.value = 'overview'
+  if (tab === 'launcher') void loadLauncherPlugins(true)
+  void nextTick(() => searchRef.value?.focus())
+}
+
+function openLauncherDetail(p: InstalledFrondPlugin): void {
+  selectedId.value = p.id
+  currentTab.value = 'overview'
+  activePage.value = 'detail'
+  void nextTick(updateTabIndicator)
+}
+
+async function toggleLauncherEnabled(p: InstalledFrondPlugin): Promise<void> {
+  try {
+    const ok = await window.api.frond.plugins.setEnabled(p.id, !p.enabled)
+    if (!ok) {
+      toast.error('启停失败', { description: `未找到启动器插件：${p.id}` })
+      return
+    }
+    await loadLauncherPlugins(false)
+    toast.success(p.enabled ? '已停用启动器插件' : '已启用启动器插件')
+  } catch (error) {
+    toast.error('启停失败', { description: (error as Error).message })
+  }
+}
+
+async function openLauncherPlugin(p: InstalledFrondPlugin, cmd?: string): Promise<void> {
+  if (!p.enabled) {
+    toast.warning('插件已停用，请先启用后再打开')
+    return
+  }
+  try {
+    const ctx = await window.api.frond.plugins.open(p.id, cmd ?? p.commands[0]?.code)
+    if (!ctx) {
+      toast.error('打开插件失败', { description: '插件窗口未能创建' })
+      return
+    }
+    close()
+    toast.success(`已打开：${p.name}`)
+  } catch (error) {
+    toast.error('打开插件失败', { description: (error as Error).message })
+  }
+}
+
+async function openLauncherDir(): Promise<void> {
+  try {
+    const ok = await window.api.frond.plugins.openDir()
+    if (!ok) toast.error('打开插件目录失败')
+  } catch (error) {
+    toast.error('打开插件目录失败', { description: (error as Error).message })
+  }
+}
+
+async function importLauncherFolder(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.importFolder()
+    if (res.ok) {
+      toast.success(`已导入：${res.plugin?.name ?? ''}`)
+      await loadLauncherPlugins(true)
+    } else if (res.error !== '已取消') {
+      toast.error('导入目录失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('导入目录失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function importLauncherZip(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.importZip()
+    if (res.ok) {
+      toast.success(`已导入：${res.plugin?.name ?? ''}`)
+      await loadLauncherPlugins(true)
+    } else if (res.error !== '已取消') {
+      toast.error('导入插件包失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('导入插件包失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function checkLauncherUpdates(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.market.checkUpdates()
+    const map: Record<string, FrondPluginMarketItem> = {}
+    for (const item of res.items) map[item.id] = item
+    launcherUpdates.value = map
+    if (res.error) {
+      toast.warning(
+        res.items.length > 0
+          ? `发现 ${res.items.length} 个更新（远程索引获取失败）`
+          : '检查更新失败',
+        {
+          description: res.error
+        }
+      )
+    } else if (res.items.length === 0) {
+      toast.success('启动器插件均为最新版本')
+    } else {
+      toast.success(`发现 ${res.items.length} 个可更新插件`)
+    }
+    await loadLauncherPlugins(true)
+  } catch (error) {
+    toast.error('检查更新失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function updateLauncherPlugin(p: InstalledFrondPlugin): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.market.install(p.id)
+    if (!res.ok) {
+      toast.error('更新失败', { description: res.error })
+      return
+    }
+    const next = { ...launcherUpdates.value }
+    delete next[p.id]
+    launcherUpdates.value = next
+    await loadLauncherPlugins(true)
+    toast.success(`已更新：${p.name}`)
+  } catch (error) {
+    toast.error('更新失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function uninstallLauncherPlugin(p: InstalledFrondPlugin): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.uninstall(p.id)
+    if (!res.ok) {
+      toast.error('卸载失败', { description: res.error })
+      return
+    }
+    if (selectedId.value === p.id) {
+      activePage.value = 'list'
+      selectedId.value = null
+    }
+    await loadLauncherPlugins(true)
+    toast.success(`已卸载：${p.name}`)
+  } catch (error) {
+    toast.error('卸载失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function registerLauncherDevDir(): Promise<void> {
+  if (launcherBusy.value) return
+  launcherBusy.value = true
+  try {
+    const res = await window.api.frond.plugins.dev.register()
+    if (res.ok) {
+      toast.success(`已登记开发插件：${res.pluginId}`)
+      await loadLauncherPlugins(true)
+    } else if (res.error !== '已取消') {
+      toast.error('登记开发目录失败', { description: res.error })
+    }
+  } catch (error) {
+    toast.error('登记开发目录失败', { description: (error as Error).message })
+  } finally {
+    launcherBusy.value = false
+  }
+}
+
+async function reloadLauncherDevPlugin(p: InstalledFrondPlugin): Promise<void> {
+  try {
+    const res = await window.api.frond.plugins.dev.reload(p.id)
+    if (res.ok) toast.success('已重载开发插件')
+    else toast.error('重载失败', { description: res.error })
+  } catch (error) {
+    toast.error('重载失败', { description: (error as Error).message })
+  }
+}
+
 function close(): void {
   emit('update:modelValue', false)
 }
@@ -300,6 +524,8 @@ watch(
   (open) => {
     if (open) {
       if (!escScope) escScope = pushEscScope()
+      centerTab.value = 'leaf'
+      launcherFilter.value = 'all'
       activePage.value = 'list'
       selectedId.value = null
       currentTab.value = 'overview'
@@ -340,12 +566,14 @@ async function toggleEnabled(row: RowItem): Promise<void> {
 const installingIds = reactive(new Set<string>())
 
 /** 安装内置插件（列表与详情页共用；敏感动作过 requestConfirm） */
-function installBuiltin(row: RowItem): void {
+function installRow(row: RowItem): void {
+  if (row.source === 'registry' && row.url) {
+    void installFromUrl(row.url, row.sha256)
+    return
+  }
   dialogs.requestConfirm(
     '安装内置插件',
-    `安装「${row.name}」到 userData/plugins/。\n\n权限：${
-      row.permissions.length ? row.permissions.join('、') : '未声明'
-    }`,
+    `安装「${row.name}」到 userData/plugins/。\n\n权限：${describePluginPermissions(row.permissions)}`,
     '安装',
     async () => {
       installingIds.add(row.id)
@@ -394,6 +622,49 @@ function uninstallSelected(): void {
 
 const importing = ref(false)
 
+/** 两个入口共用：inspect → 权限/签名确认 → importPlugin（会再次核对 SHA256） */
+async function inspectAndInstall(zipPath: string): Promise<void> {
+  const inspected = await window.api.plugins.inspectPlugin(zipPath)
+  if (!inspected.ok || !inspected.meta) {
+    toast.error('导入失败', { description: inspected.error ?? '未知错误' })
+    return
+  }
+  const meta = inspected.meta
+  const trustLine =
+    meta.signature === 'verified'
+      ? `来源：已签名 · ${meta.publisher}（指纹 ${meta.fingerprint}${meta.publisherKnown ? '，已记录' : '，首次使用'}）`
+      : '来源：未签名（无法验证发布者）'
+  if (meta.signature !== 'verified' || !meta.publisherKnown) {
+    const accepted = window.confirm(
+      `${trustLine}\n\n该插件来源未经过本机信任记录，安装后仅以沙箱 iframe 运行。确认继续？`
+    )
+    if (!accepted) return
+  }
+  await new Promise<void>((resolveConfirm, rejectConfirm) => {
+    dialogs.requestConfirm(
+      '安装插件',
+      `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${describePluginPermissions(meta.permissions)}\nSHA256：${meta.sha256}\n${trustLine}\n\n安装时会再次核对 SHA256；包内容变化将拒绝。`,
+      '安装',
+      async () => {
+        try {
+          const res = await window.api.plugins.importPlugin(zipPath, meta.sha256, true)
+          if (!res.ok) {
+            toast.error('导入失败', { description: res.error ?? '未知错误' })
+            rejectConfirm(new Error(res.error ?? '导入失败'))
+            return
+          }
+          await refresh()
+          selectedId.value = res.id ?? null
+          toast.success(`插件已导入：${res.id}`)
+          resolveConfirm()
+        } catch (error) {
+          rejectConfirm(error as Error)
+        }
+      }
+    )
+  })
+}
+
 /** 导入 .leafplugin（Leaf 独有，Eagle 无此按钮）：两段式选文件 → inspect → 权限确认 → 落盘 */
 async function pickAndImport(): Promise<void> {
   if (importing.value) return
@@ -401,39 +672,51 @@ async function pickAndImport(): Promise<void> {
   try {
     const zipPath = await window.api.plugins.pickPluginZip()
     if (!zipPath) return // 用户取消选择
-    const inspected = await window.api.plugins.inspectPlugin(zipPath)
-    if (!inspected.ok || !inspected.meta) {
-      toast.error('导入失败', { description: inspected.error ?? '未知错误' })
-      return
-    }
-    const meta = inspected.meta
-    await new Promise<void>((resolveConfirm, rejectConfirm) => {
-      dialogs.requestConfirm(
-        '安装插件',
-        `安装「${meta.name}」v${meta.version} 到 userData/plugins/。\n\n权限：${meta.permissions.length ? meta.permissions.join('、') : '未声明'}`,
-        '安装',
-        async () => {
-          try {
-            const res = await window.api.plugins.importPlugin(zipPath)
-            if (!res.ok) {
-              toast.error('导入失败', { description: res.error ?? '未知错误' })
-              rejectConfirm(new Error(res.error ?? '导入失败'))
-              return
-            }
-            await refresh()
-            selectedId.value = res.id ?? null
-            toast.success(`插件已导入：${res.id}`)
-            resolveConfirm()
-          } catch (error) {
-            rejectConfirm(error as Error)
-          }
-        }
-      )
-    })
+    await inspectAndInstall(zipPath)
   } catch {
     /* 用户在确认弹窗点了取消——静默 */
   } finally {
     importing.value = false
+  }
+}
+
+/** M-06：从 https 地址下载 .leafplugin，再走同一套 inspect/confirm/import */
+async function installFromUrl(url: string, expectedSha256?: string): Promise<void> {
+  if (importing.value) return
+  importing.value = true
+  try {
+    const dl = await window.api.plugins.downloadPlugin(url, expectedSha256)
+    if (!dl.ok || !dl.path) {
+      toast.error('下载失败', { description: dl.error ?? '未知错误' })
+      return
+    }
+    await inspectAndInstall(dl.path)
+  } catch {
+    /* 用户取消确认——静默 */
+  } finally {
+    importing.value = false
+  }
+}
+
+/** 让用户粘一个 registry JSON 地址，拉回条目并入列表（安装仍逐条走 URL 流程） */
+async function loadRegistry(): Promise<void> {
+  const url = window.prompt('插件 registry 地址（JSON，https://…）')
+  if (!url) return
+  installingIds.add('__registry__')
+  try {
+    const res = await window.api.plugins.fetchRegistry(url)
+    if (!res.ok) {
+      toast.error('目录加载失败', { description: res.error ?? '未知错误' })
+      return
+    }
+    registryRaw.value = res.entries ?? []
+    toast.success(`已载入 ${registryRaw.value.length} 个在线插件`, {
+      description: res.skipped ? `${res.skipped} 条非法/重复条目已跳过` : undefined
+    })
+  } catch (error) {
+    toast.error('目录加载失败', { description: (error as Error).message })
+  } finally {
+    installingIds.delete('__registry__')
   }
 }
 </script>
@@ -453,14 +736,40 @@ async function pickAndImport(): Promise<void> {
         <!-- ═══════════ page.list：列表页 ═══════════ -->
         <div class="page list" :class="{ show: activePage === 'list' }">
           <div class="pc-container">
-            <!-- 左栏 198px：标题 + 搜索 + 分类 + 导入（Leaf 独有） -->
+            <!-- 左栏 198px：标题 + 双 Tab + 搜索 + 分类 + 操作 -->
             <aside class="left-panel">
               <div class="title">插件中心</div>
+              <div class="pc-scope-tabs" role="tablist" aria-label="插件类型">
+                <button
+                  type="button"
+                  class="pc-scope-tab"
+                  :class="{ active: centerTab === 'leaf' }"
+                  role="tab"
+                  :aria-selected="centerTab === 'leaf'"
+                  @click="switchCenterTab('leaf')"
+                >
+                  素材插件
+                </button>
+                <button
+                  type="button"
+                  class="pc-scope-tab"
+                  :class="{ active: centerTab === 'launcher' }"
+                  role="tab"
+                  :aria-selected="centerTab === 'launcher'"
+                  @click="switchCenterTab('launcher')"
+                >
+                  启动器插件
+                </button>
+              </div>
               <div class="search-box">
                 <AppIcon icon="ic_search" :size="16" class="search-glyph" />
-                <input ref="searchRef" v-model="query" type="text" placeholder="搜索插件..." />
+                <NInput
+                  ref="searchRef"
+                  v-model:value="query"
+                  :placeholder="centerTab === 'launcher' ? '搜索启动器插件...' : '搜索插件...'"
+                />
               </div>
-              <nav class="plugin-category-list">
+              <nav v-if="centerTab === 'leaf'" class="plugin-category-list">
                 <div
                   v-for="c in CATEGORIES"
                   :key="c.slug"
@@ -473,112 +782,249 @@ async function pickAndImport(): Promise<void> {
                   <div class="badge">{{ categoryCounts[c.slug] ?? 0 }}</div>
                 </div>
               </nav>
-              <button
-                type="button"
-                class="pc-btn grey import-btn"
-                :disabled="importing"
-                @click="pickAndImport"
-              >
-                导入 .leafplugin…
-              </button>
+              <nav v-else class="plugin-category-list" aria-label="启动器插件筛选">
+                <div
+                  v-for="f in LAUNCHER_FILTERS"
+                  :key="f.key"
+                  class="plugin-category"
+                  :class="{ active: launcherFilter === f.key }"
+                  @click="launcherFilter = f.key"
+                >
+                  <div class="icon"><AppIcon icon="ic-plugin-type-others" :size="16" /></div>
+                  <div class="name">{{ f.name }}</div>
+                  <div class="badge">{{ launcherFilterCounts[f.key] }}</div>
+                </div>
+                <p
+                  v-if="launcherInvalid.length > 0"
+                  class="launcher-invalid-note"
+                  :title="launcherInvalid.map((x) => `${x.dir}：${x.reason}`).join('\n')"
+                >
+                  {{ launcherInvalid.length }} 个清单异常已跳过
+                </p>
+              </nav>
+              <template v-if="centerTab === 'leaf'">
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :disabled="importing || installingIds.has('__registry__')"
+                  @click="loadRegistry"
+                >
+                  在线目录…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :disabled="importing"
+                  @click="pickAndImport"
+                >
+                  导入 .leafplugin…
+                </NButton>
+              </template>
+              <template v-else>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :disabled="launcherLoading || launcherBusy"
+                  @click="openLauncherDir"
+                >
+                  打开插件目录
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="importLauncherFolder"
+                >
+                  导入目录…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="importLauncherZip"
+                >
+                  导入 zip…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="checkLauncherUpdates"
+                >
+                  检查更新
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherBusy"
+                  @click="registerLauncherDevDir"
+                >
+                  登记开发目录…
+                </NButton>
+                <NButton
+                  class="pc-btn grey import-btn"
+                  :loading="launcherLoading"
+                  @click="loadLauncherPlugins(true)"
+                >
+                  刷新清单
+                </NButton>
+              </template>
             </aside>
 
             <!-- 右栏：header 48 + 空态 / 插件列表 -->
             <section class="right-panel">
               <header class="panel-header">
-                <div class="panel-title">{{ activeCategory.name }}</div>
-                <button type="button" class="close" aria-label="关闭" @click="close">
+                <div class="panel-title">
+                  {{
+                    centerTab === 'leaf'
+                      ? activeCategory.name
+                      : launcherFilter === 'all'
+                        ? '启动器插件'
+                        : `启动器插件 · ${launcherFilterName}`
+                  }}
+                </div>
+                <NButton class="close" aria-label="关闭" @click="close">
                   <AppIcon icon="ic-modal-close" :size="24" />
-                </button>
+                </NButton>
               </header>
 
-              <!-- 空态（Eagle empty-state：搜索无结果 / 无需更新 / 重新加载） -->
-              <div v-if="resultList.length === 0" class="empty-state">
-                <template v-if="query.trim()">
-                  <div class="icon">
-                    <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
-                    <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
-                  </div>
-                  <div class="title">无结果</div>
-                  <p>请尝试其他关键词。</p>
-                </template>
-                <template v-else-if="activeCategory.slug === 'update'">
-                  <div class="icon">
-                    <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
-                    <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
-                  </div>
-                  <div class="title">无需更新</div>
-                  <p>没有需要更新的插件</p>
-                </template>
-                <template v-else>
-                  <button type="button" class="pc-btn grey" @click="void refresh()">
-                    重新加载
-                  </button>
-                </template>
-              </div>
+              <template v-if="centerTab === 'leaf'">
+                <!-- 空态（Eagle empty-state：搜索无结果 / 无需更新 / 重新加载） -->
+                <div v-if="resultList.length === 0" class="empty-state">
+                  <template v-if="query.trim()">
+                    <div class="icon">
+                      <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
+                      <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
+                    </div>
+                    <div class="title">无结果</div>
+                    <p>请尝试其他关键词。</p>
+                  </template>
+                  <template v-else-if="activeCategory.slug === 'update'">
+                    <div class="icon">
+                      <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
+                      <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
+                    </div>
+                    <div class="title">无需更新</div>
+                    <p>没有需要更新的插件</p>
+                  </template>
+                  <template v-else>
+                    <NButton class="pc-btn grey" @click="void refresh()"> 重新加载 </NButton>
+                  </template>
+                </div>
 
-              <!-- 插件列表（Eagle .plugin-list > .plugin） -->
-              <div v-else class="plugin-list">
-                <div
-                  v-for="row in resultList"
-                  :key="row.id"
-                  class="plugin"
-                  @click="openDetail(row)"
-                >
-                  <div class="logo">
-                    <AppIcon :icon="catIconOf(row.category)" :size="20" class="logo-glyph" />
-                    <!-- 右下 14px 状态圆点：已安装=绿、禁用=灰（去饱和） -->
-                    <div v-if="row.installed" class="status" :class="{ off: !row.enabled }">
-                      <img :src="statusInstalledDot" alt="" />
-                    </div>
-                  </div>
-                  <div class="info">
-                    <div class="info-main">
-                      <div class="name">
-                        {{ row.name }}
-                        <span class="version">{{ row.version }}</span>
+                <!-- 插件列表（Eagle .plugin-list > .plugin） -->
+                <div v-else class="plugin-list">
+                  <div
+                    v-for="row in resultList"
+                    :key="row.id"
+                    class="plugin"
+                    @click="openDetail(row)"
+                  >
+                    <div class="logo">
+                      <AppIcon :icon="catIconOf(row.category)" :size="20" class="logo-glyph" />
+                      <!-- 右下 14px 状态圆点：已安装=绿、禁用=灰（去饱和） -->
+                      <div v-if="row.installed" class="status" :class="{ off: !row.enabled }">
+                        <img :src="statusInstalledDot" alt="" />
                       </div>
-                      <div class="desc">{{ row.description || '该插件没有提供描述。' }}</div>
                     </div>
-                    <div class="more">
-                      <!-- 状态机：正在安装 → 安装（主色） ⇄ 已安装/禁用中（灰，点击启停） -->
-                      <button
-                        v-if="installingIds.has(row.id)"
-                        type="button"
-                        class="pc-btn grey"
-                        disabled
-                      >
-                        正在安装
-                      </button>
-                      <button
-                        v-else-if="!row.installed"
-                        type="button"
-                        class="pc-btn primary"
-                        @click.stop="installBuiltin(row)"
-                      >
-                        <AppIcon icon="ic-plugin-list-download" :size="16" />
-                        安装
-                      </button>
-                      <button
-                        v-else-if="row.enabled"
-                        type="button"
-                        class="pc-btn grey"
-                        @click.stop="toggleEnabled(row)"
-                      >
-                        已安装
-                      </button>
-                      <button
-                        v-else
-                        type="button"
-                        class="pc-btn grey"
-                        @click.stop="toggleEnabled(row)"
-                      >
-                        禁用中
-                      </button>
+                    <div class="info">
+                      <div class="info-main">
+                        <div class="name">
+                          {{ row.name }}
+                          <span class="version">{{ row.version }}</span>
+                        </div>
+                        <div class="desc">{{ row.description || '该插件没有提供描述。' }}</div>
+                      </div>
+                      <div class="more">
+                        <!-- 状态机：正在安装 → 安装（主色） ⇄ 已安装/禁用中（灰，点击启停） -->
+                        <NButton v-if="installingIds.has(row.id)" class="pc-btn grey" disabled>
+                          正在安装
+                        </NButton>
+                        <NButton
+                          v-else-if="!row.installed"
+                          class="pc-btn primary"
+                          @click.stop="installRow(row)"
+                        >
+                          <AppIcon icon="ic-plugin-list-download" :size="16" />
+                          安装
+                        </NButton>
+                        <NButton
+                          v-else-if="row.enabled"
+                          class="pc-btn grey"
+                          @click.stop="toggleEnabled(row)"
+                        >
+                          已安装
+                        </NButton>
+                        <NButton v-else class="pc-btn grey" @click.stop="toggleEnabled(row)">
+                          禁用中
+                        </NButton>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              </template>
+
+              <template v-else>
+                <div v-if="launcherLoading && launcherPlugins.length === 0" class="empty-state">
+                  <p>读取启动器插件…</p>
+                </div>
+                <div v-else-if="launcherRows.length === 0" class="empty-state">
+                  <template v-if="query.trim()">
+                    <div class="icon">
+                      <img v-if="isDark" class="illu" :src="illuSearchEmptyDark" alt="" />
+                      <img v-else class="illu" :src="illuSearchEmptyLight" alt="" />
+                    </div>
+                    <div class="title">无结果</div>
+                    <p>请尝试其他关键词。</p>
+                  </template>
+                  <template v-else>
+                    <div class="title">
+                      {{ launcherPlugins.length === 0 ? '未发现启动器插件' : '没有符合条件的插件' }}
+                    </div>
+                    <p v-if="launcherPlugins.length === 0">
+                      插件目录：{{ launcherRootDir || '用户数据目录/launcher-plugins' }}
+                    </p>
+                    <NButton
+                      class="pc-btn grey"
+                      :loading="launcherLoading"
+                      @click="loadLauncherPlugins(true)"
+                    >
+                      重新加载
+                    </NButton>
+                  </template>
+                </div>
+                <div v-else class="plugin-list">
+                  <div
+                    v-for="p in launcherRows"
+                    :key="p.id"
+                    class="plugin launcher-plugin"
+                    @click="openLauncherDetail(p)"
+                  >
+                    <div class="logo">
+                      <AppIcon icon="ic-plugin-type-others" :size="20" class="logo-glyph" />
+                      <div class="status" :class="{ off: !p.enabled }">
+                        <img :src="statusInstalledDot" alt="" />
+                      </div>
+                    </div>
+                    <div class="info">
+                      <div class="info-main">
+                        <div class="name">
+                          {{ p.name }}
+                          <span class="version">{{ p.version }}</span>
+                        </div>
+                        <div class="desc">
+                          {{ p.commands.length }} 个命令 · {{ p.description || p.id }}
+                        </div>
+                      </div>
+                      <div class="more">
+                        <NButton
+                          class="pc-btn primary"
+                          :disabled="!p.enabled"
+                          @click.stop="openLauncherPlugin(p)"
+                        >
+                          打开
+                        </NButton>
+                        <NButton class="pc-btn grey" @click.stop="toggleLauncherEnabled(p)">
+                          {{ p.enabled ? '已启用' : '已停用' }}
+                        </NButton>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
             </section>
           </div>
         </div>
@@ -588,61 +1034,153 @@ async function pickAndImport(): Promise<void> {
           <div class="pc-container">
             <!-- 左栏 280px：plugin-card 居中 + props 属性表 -->
             <aside class="left-panel detail-left-panel">
-              <div v-if="detail" class="plugin-detail-info">
+              <template v-if="centerTab === 'leaf'">
+                <div v-if="detail" class="plugin-detail-info">
+                  <div class="plugin-card">
+                    <div class="logo">
+                      <AppIcon :icon="catIconOf(detail.category)" :size="32" class="logo-glyph" />
+                    </div>
+                    <div class="name">{{ detail.name }}</div>
+                    <div class="desc">{{ detail.description || '该插件没有提供描述。' }}</div>
+                    <div class="card-actions">
+                      <NButton
+                        v-if="installingIds.has(detail.id)"
+                        class="pc-btn grey block"
+                        disabled
+                      >
+                        正在安装...
+                      </NButton>
+                      <NButton
+                        v-else-if="!detail.installed"
+                        class="pc-btn primary block"
+                        @click="installRow(detail)"
+                      >
+                        <AppIcon icon="ic-plugin-list-download" :size="16" />
+                        安装
+                      </NButton>
+                      <NButton
+                        v-else-if="detail.enabled"
+                        class="pc-btn grey block"
+                        @click="toggleEnabled(detail)"
+                      >
+                        已安装
+                      </NButton>
+                      <NButton v-else class="pc-btn grey block" @click="toggleEnabled(detail)">
+                        禁用中
+                      </NButton>
+                      <NButton
+                        v-if="detail.installed && detail.source !== 'dev'"
+                        class="pc-btn danger block"
+                        @click="uninstallSelected"
+                      >
+                        卸载
+                      </NButton>
+                    </div>
+                    <p v-if="detail.installed && detail.source === 'dev'" class="dev-hint">
+                      开发者目录插件请在设置中管理（卸载会删除你的工作目录）
+                    </p>
+                  </div>
+                  <!-- props 属性表（Eagle .plugin-props 两列：图标+标签 ｜ 值） -->
+                  <div class="plugin-props">
+                    <div class="props">
+                      <div class="prop">
+                        <div class="icon">
+                          <AppIcon icon="ic-plugin-prop-developer" :size="16" />
+                        </div>
+                        开发者
+                      </div>
+                      <div class="prop">
+                        <div class="icon"><AppIcon icon="ic-plugin-prop-version" :size="16" /></div>
+                        版本
+                      </div>
+                      <div class="prop">
+                        <div class="icon">
+                          <AppIcon :icon="catIconOf(detail.category)" :size="16" />
+                        </div>
+                        分类
+                      </div>
+                      <div class="prop">
+                        <div class="icon">
+                          <AppIcon icon="context-menu/ic-privacy" :size="16" />
+                        </div>
+                        权限
+                      </div>
+                      <div class="prop">
+                        <div class="icon"><AppIcon icon="ic-plugin-local" :size="16" /></div>
+                        入口
+                      </div>
+                    </div>
+                    <div class="values">
+                      <div class="value">{{ SOURCE_LABEL[detail.source] }}</div>
+                      <div class="value mono">{{ detail.version }}</div>
+                      <div class="value">
+                        {{ PLUGIN_CATEGORY_LABELS[detail.category] ?? detail.category }}
+                      </div>
+                      <div class="value" :title="describePluginPermissions(detail.permissions)">
+                        {{ describePluginPermissions(detail.permissions) }}
+                      </div>
+                      <div class="value mono" :title="detail.entry">{{ detail.entry }}</div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else-if="launcherDetail" class="plugin-detail-info">
                 <div class="plugin-card">
                   <div class="logo">
-                    <AppIcon :icon="catIconOf(detail.category)" :size="32" class="logo-glyph" />
+                    <AppIcon icon="ic-plugin-type-others" :size="32" class="logo-glyph" />
                   </div>
-                  <div class="name">{{ detail.name }}</div>
-                  <div class="desc">{{ detail.description || '该插件没有提供描述。' }}</div>
+                  <div class="name">{{ launcherDetail.name }}</div>
+                  <div class="desc">{{ launcherDetail.description || '该插件没有提供描述。' }}</div>
                   <div class="card-actions">
-                    <button
-                      v-if="installingIds.has(detail.id)"
-                      type="button"
-                      class="pc-btn grey block"
-                      disabled
-                    >
-                      正在安装...
-                    </button>
-                    <button
-                      v-else-if="!detail.installed"
-                      type="button"
+                    <NButton
                       class="pc-btn primary block"
-                      @click="installBuiltin(detail)"
+                      :disabled="!launcherDetail.enabled"
+                      @click="openLauncherPlugin(launcherDetail)"
                     >
-                      <AppIcon icon="ic-plugin-list-download" :size="16" />
-                      安装
-                    </button>
-                    <button
-                      v-else-if="detail.enabled"
-                      type="button"
+                      打开插件
+                    </NButton>
+                    <NButton
                       class="pc-btn grey block"
-                      @click="toggleEnabled(detail)"
+                      @click="toggleLauncherEnabled(launcherDetail)"
                     >
-                      已安装
-                    </button>
-                    <button
-                      v-else
-                      type="button"
+                      {{ launcherDetail.enabled ? '已启用' : '已停用' }}
+                    </NButton>
+                    <NButton
+                      v-if="launcherUpdates[launcherDetail.id]"
+                      class="pc-btn primary block"
+                      :loading="launcherBusy"
+                      @click="updateLauncherPlugin(launcherDetail)"
+                    >
+                      更新到 {{ launcherUpdates[launcherDetail.id]?.version }}
+                    </NButton>
+                    <NButton
+                      v-if="launcherDetail.installMeta?.origin === 'dev'"
                       class="pc-btn grey block"
-                      @click="toggleEnabled(detail)"
+                      @click="reloadLauncherDevPlugin(launcherDetail)"
                     >
-                      禁用中
-                    </button>
-                    <button
-                      v-if="detail.installed && detail.source !== 'dev'"
-                      type="button"
-                      class="pc-btn danger block"
-                      @click="uninstallSelected"
+                      重载开发插件
+                    </NButton>
+                    <NButton
+                      v-if="launcherDetail.installMeta?.origin !== 'builtin'"
+                      class="pc-btn grey block"
+                      :loading="launcherBusy"
+                      @click="uninstallLauncherPlugin(launcherDetail)"
                     >
                       卸载
-                    </button>
+                    </NButton>
                   </div>
-                  <p v-if="detail.installed && detail.source === 'dev'" class="dev-hint">
-                    开发者目录插件请在设置中管理（卸载会删除你的工作目录）
+                  <p class="dev-hint">
+                    {{
+                      launcherDetail.installMeta?.origin === 'dev'
+                        ? '开发插件原地加载，目录变化自动重载。'
+                        : launcherDetail.installMeta?.origin === 'local'
+                          ? '本地导入插件，安装于用户数据目录 launcher-plugins。'
+                          : launcherDetail.installMeta?.origin === 'market'
+                            ? '市场安装插件，安装于用户数据目录 launcher-plugins。'
+                            : '启动器内置插件随应用分发（resources/frond-plugins），首次启动安装到用户目录 launcher-plugins，在独立沙箱窗口中运行。'
+                    }}
                   </p>
                 </div>
-                <!-- props 属性表（Eagle .plugin-props 两列：图标+标签 ｜ 值） -->
                 <div class="plugin-props">
                   <div class="props">
                     <div class="prop">
@@ -654,9 +1192,7 @@ async function pickAndImport(): Promise<void> {
                       版本
                     </div>
                     <div class="prop">
-                      <div class="icon">
-                        <AppIcon :icon="catIconOf(detail.category)" :size="16" />
-                      </div>
+                      <div class="icon"><AppIcon icon="ic-plugin-type-others" :size="16" /></div>
                       分类
                     </div>
                     <div class="prop">
@@ -671,15 +1207,18 @@ async function pickAndImport(): Promise<void> {
                     </div>
                   </div>
                   <div class="values">
-                    <div class="value">{{ SOURCE_LABEL[detail.source] }}</div>
-                    <div class="value mono">{{ detail.version }}</div>
-                    <div class="value">
-                      {{ PLUGIN_CATEGORY_LABELS[detail.category] ?? detail.category }}
+                    <div class="value">{{ launcherDetail.author || 'Frond' }}</div>
+                    <div class="value mono">{{ launcherDetail.version }}</div>
+                    <div class="value">启动器插件</div>
+                    <div
+                      class="value"
+                      :title="describeLauncherPermissions(launcherDetail.permissions)"
+                    >
+                      {{ describeLauncherPermissions(launcherDetail.permissions) }}
                     </div>
-                    <div class="value" :title="detail.permissions.join('、')">
-                      {{ detail.permissions.length ? detail.permissions.join('、') : '未声明' }}
+                    <div class="value mono" :title="launcherDetail.main">
+                      {{ launcherDetail.main }}
                     </div>
-                    <div class="value mono" :title="detail.entry">{{ detail.entry }}</div>
                   </div>
                 </div>
               </div>
@@ -688,9 +1227,9 @@ async function pickAndImport(): Promise<void> {
             <!-- 右栏：back + segmented-tabs + close，tabs-container 介绍/版本记录 -->
             <section class="right-panel">
               <header class="panel-header detail-panel-header">
-                <button type="button" class="back" aria-label="返回列表" @click="backToList">
+                <NButton class="back" aria-label="返回列表" @click="backToList">
                   <AppIcon icon="ic-plugin-panel-back" :size="20" />
-                </button>
+                </NButton>
                 <div ref="tabsRef" class="segmented-tabs">
                   <div class="tab-indicator" :class="{ dark: isDark }" :style="tabIndicator" />
                   <div
@@ -705,25 +1244,60 @@ async function pickAndImport(): Promise<void> {
                     :class="{ active: currentTab === 'logs' }"
                     @click="switchTab('logs')"
                   >
-                    版本记录
+                    {{ centerTab === 'launcher' ? '命令清单' : '版本记录' }}
                   </div>
                 </div>
-                <button type="button" class="close" aria-label="关闭" @click="close">
+                <NButton class="close" aria-label="关闭" @click="close">
                   <AppIcon icon="ic-modal-close" :size="24" />
-                </button>
+                </NButton>
               </header>
 
               <div v-show="currentTab === 'overview'" class="tabs-container">
-                <div class="plugin-intro">
+                <div v-if="centerTab === 'leaf'" class="plugin-intro">
                   <p>{{ detail?.description || '该插件没有提供描述。' }}</p>
                   <p>插件运行在隔离沙箱中，仅可读取注入的素材数据。</p>
+                </div>
+                <div v-else-if="launcherDetail" class="plugin-intro">
+                  <p>{{ launcherDetail.description || '该插件没有提供描述。' }}</p>
+                  <p>
+                    启动器插件运行在独立沙箱窗口中，仅可调用 plugin.json 中声明的权限；
+                    可在「命令清单」中按命令单独打开。
+                  </p>
                 </div>
               </div>
 
               <div v-show="currentTab === 'logs'" class="tabs-container">
-                <div class="logs">
+                <div v-if="centerTab === 'leaf'" class="logs">
                   <!-- Leaf manifest 无 changelog 字段：有数据时按 .log 结构渲染，当前显示占位 -->
                   <p v-if="detail" class="logs-empty">该插件未提供版本记录。</p>
+                </div>
+                <div v-else-if="launcherDetail" class="logs">
+                  <p v-if="launcherDetail.commands.length === 0" class="logs-empty">
+                    该插件没有声明命令。
+                  </p>
+                  <div
+                    v-for="c in launcherDetail.commands"
+                    :key="c.code"
+                    class="launcher-command-row"
+                  >
+                    <div class="launcher-command-main">
+                      <div class="launcher-command-title">
+                        {{ c.title }}
+                        <span class="launcher-command-code">{{ c.code }}</span>
+                      </div>
+                      <div class="launcher-command-desc">
+                        {{ c.description || '（无说明）' }} ·
+                        {{ c.mode === 'action' ? '动作' : '视图' }}
+                      </div>
+                    </div>
+                    <NButton
+                      size="small"
+                      :disabled="!launcherDetail.enabled"
+                      @click="openLauncherPlugin(launcherDetail, c.code)"
+                    >
+                      打开
+                    </NButton>
+                  </div>
                 </div>
               </div>
             </section>
@@ -734,753 +1308,4 @@ async function pickAndImport(): Promise<void> {
   </Teleport>
 </template>
 
-<style scoped>
-/* ═══════════════ 容器与 overlay（Eagle .modal.plugin-center 实测值） ═══════════════ */
-
-.pc-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--overlay-bg);
-  backdrop-filter: blur(2px);
-}
-
-.plugin-center {
-  pointer-events: all;
-  -webkit-font-smoothing: antialiased;
-  width: 1080px;
-  max-width: calc(100% - 40px);
-  height: 800px;
-  max-height: calc(100% - 60px);
-  position: relative;
-  border-radius: 10px;
-  border: 1px solid var(--border-default);
-  background: var(--surface-3);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-  /* Eagle pluginCenterPopup：150ms super 曲线 scale .96→1 */
-  animation: pc-popup 150ms cubic-bezier(0.4, 0, 0.22, 1) both;
-}
-
-@keyframes pc-popup {
-  0% {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* 双页滑动（Eagle .page / .page.list / .page.detail） */
-.page {
-  height: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  transition: all 200ms cubic-bezier(0.4, 0, 0.22, 1);
-}
-.page.list {
-  opacity: 0.5;
-  transform: translateX(-100%);
-}
-.page.list.show {
-  opacity: 1;
-  transform: translateX(0%);
-}
-.page.detail {
-  opacity: 0.5;
-  transform: translateX(100%);
-}
-.page.detail.show {
-  opacity: 1;
-  transform: translateX(0%);
-}
-
-.pc-container {
-  display: flex;
-  gap: 12px;
-  padding-right: 8px;
-  height: 100%;
-}
-
-/* ═══════════════ 左栏（list 198px / detail 280px） ═══════════════ */
-
-.left-panel {
-  box-sizing: border-box;
-  width: 198px;
-  padding: 8px 0 0 12px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.left-panel > .title {
-  display: flex;
-  height: 48px;
-  flex-shrink: 0;
-  align-items: center;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-  padding-left: 4px;
-}
-
-.search-box {
-  position: relative;
-  flex-shrink: 0;
-  margin: 0 4px 12px 0;
-}
-.search-box input {
-  font-size: 13px;
-  width: 100%;
-  height: 36px;
-  box-sizing: border-box;
-  background: var(--surface-0);
-  border: 1px solid var(--border-default);
-  border-radius: 6px;
-  padding: 0 8px 0 32px;
-  color: var(--text-primary);
-  outline: none;
-}
-.search-box input::placeholder {
-  color: var(--text-muted);
-}
-.search-glyph {
-  position: absolute;
-  left: 9px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.plugin-category-list {
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
-}
-
-.plugin-category {
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  height: 32px;
-  font-size: 13px;
-  color: var(--text-secondary);
-  background-color: transparent;
-  transition: all 250ms cubic-bezier(0.4, 0, 0.22, 1);
-  border-radius: 6px;
-  margin-bottom: 2px;
-  cursor: pointer;
-}
-.plugin-category:hover,
-.plugin-category.active {
-  color: var(--text-primary);
-  background-color: var(--surface-active);
-}
-.plugin-category .icon {
-  display: flex;
-  margin-right: 8px;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-.plugin-category .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 主色计数徽标（Eagle .badge：mono、20 高胶囊） */
-.plugin-category .badge {
-  font-size: 12px;
-  margin-left: auto;
-  background: var(--primary-bg);
-  color: var(--primary-fg);
-  display: inline-block;
-  height: 20px;
-  line-height: 20px;
-  align-self: center;
-  padding: 0 7px;
-  border-radius: 20px;
-  font-family: var(--font-mono);
-}
-/* update 分类：分割线 + 上方留白（Eagle .category-update） */
-.plugin-category.category-update {
-  position: relative;
-  margin-top: 20px;
-}
-.plugin-category.category-update::before {
-  position: absolute;
-  content: '';
-  top: -10px;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: var(--border-subtle);
-}
-
-/* 导入 .leafplugin（Leaf 独有，button-grey 弱化，置左栏底部） */
-.import-btn {
-  flex-shrink: 0;
-  align-self: stretch;
-  margin: 8px 4px 8px 0;
-}
-
-/* ═══════════════ 右栏（surface-3 圆角 8 + border + shadow） ═══════════════ */
-
-.right-panel {
-  flex: 1;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  border-radius: 8px;
-  margin: 8px 0;
-  background: var(--surface-3);
-  border: 1px solid var(--border-subtle);
-  /* --shadow-lg 随主题换值（light 8% / dark 55% 黑），对应 Eagle 亮暗两套右栏投影 */
-  box-shadow:
-    0 0 0 1px var(--border-subtle),
-    var(--shadow-lg);
-}
-
-.panel-header {
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  height: 48px;
-  min-height: 48px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.panel-header .panel-title {
-  flex: 1;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-  padding-left: 4px;
-}
-
-/* close 24×24 圆角 4（Eagle ic-modal-close 底图 → mask 渲染随主题） */
-.panel-header .close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: var(--text-secondary);
-  border: none;
-  background: transparent;
-  padding: 0;
-  transition: all 250ms ease;
-}
-.panel-header .close:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-/* ═══════════════ 空态（Eagle .empty-state） ═══════════════ */
-
-.empty-state {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translateX(-50%) translateY(-50%);
-  width: calc(100% - 40px);
-  text-align: center;
-  font-size: 13px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
-}
-.empty-state .icon {
-  margin-bottom: 24px;
-}
-.empty-state .icon .illu {
-  width: 90px;
-  -webkit-user-drag: none;
-  display: block;
-}
-.empty-state .title {
-  font-size: 16px;
-  line-height: 24px;
-  margin-bottom: 8px;
-  color: var(--text-primary);
-  font-weight: 700;
-}
-.empty-state p {
-  line-height: 1.5;
-  font-size: 12px;
-  color: var(--text-tertiary);
-  margin: 0;
-}
-.empty-state .pc-btn {
-  margin-top: 16px;
-  padding: 0 16px;
-}
-
-/* ═══════════════ 插件列表（Eagle .plugin-list > .plugin） ═══════════════ */
-
-.plugin-list {
-  padding: 4px;
-  overflow-y: auto;
-  flex: 1;
-}
-
-.plugin {
-  --row-name: var(--text-secondary);
-  --row-desc: var(--text-tertiary);
-  display: flex;
-  padding: 12px 8px;
-  gap: 12px;
-  transition: all 250ms cubic-bezier(0.4, 0, 0.22, 1);
-  border-radius: 6px;
-  cursor: pointer;
-  background-color: transparent;
-}
-.plugin:hover {
-  --row-name: var(--text-primary);
-  --row-desc: var(--text-secondary);
-  background-color: var(--surface-hover);
-}
-
-/* logo 40×40 圆角 10 + 右下 14px 状态圆点 */
-.plugin .logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--surface-0);
-  box-shadow: 0 0 0 1px var(--border-default);
-  position: relative;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.plugin .logo .logo-glyph {
-  color: var(--text-tertiary);
-}
-.plugin .logo .status {
-  position: absolute;
-  bottom: -4px;
-  right: -4px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--surface-3);
-}
-.plugin .logo .status img {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  display: block;
-}
-.plugin .logo .status.off img {
-  filter: grayscale(1);
-  opacity: 0.55;
-}
-
-.plugin .info {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-.plugin .info-main {
-  flex: 1;
-  min-width: 0;
-}
-.plugin .name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 13px;
-  line-height: 22px;
-  font-weight: 700;
-  color: var(--row-name);
-  margin-bottom: 4px;
-}
-.plugin .name .version {
-  font-size: 12px;
-  opacity: 0.5;
-  margin-left: 8px;
-  font-weight: 400;
-  font-family: var(--font-mono);
-}
-.plugin .desc {
-  font-size: 12px;
-  color: var(--row-desc);
-  line-height: 1.5em;
-  max-height: 1.5em;
-  overflow: hidden;
-}
-.plugin .more {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  padding: 0 0 0 20px;
-  justify-content: flex-end;
-  white-space: nowrap;
-  gap: 16px;
-  flex-shrink: 0;
-}
-.plugin .more .pc-btn {
-  min-width: 88px;
-}
-
-/* ═══════════════ 按钮（Eagle .button.button-xs + plugin-center 覆写：高 32 / min-width 88） ═══════════════ */
-
-.pc-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  box-sizing: border-box;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  border: 1px solid transparent;
-  margin: 0;
-  transition: all 150ms cubic-bezier(0.4, 0, 0.22, 1);
-}
-.pc-btn.primary {
-  background-color: var(--brand-500);
-  color: var(--text-inverse);
-}
-.pc-btn.primary:hover {
-  background-color: var(--brand-600);
-}
-.pc-btn.grey {
-  background-color: var(--surface-hover);
-  border-color: var(--border-subtle);
-  color: var(--text-secondary);
-}
-.pc-btn.grey:hover {
-  background-color: var(--surface-active);
-  color: var(--text-primary);
-}
-.pc-btn.danger {
-  background-color: transparent;
-  border-color: var(--color-danger);
-  color: var(--text-danger);
-}
-.pc-btn.danger:hover {
-  background-color: var(--color-danger);
-  color: var(--color-on-accent);
-}
-.pc-btn.block {
-  width: 100%;
-}
-.pc-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-  pointer-events: none;
-}
-
-/* ═══════════════ 详情页左栏（280px：plugin-card + plugin-props） ═══════════════ */
-
-.detail-left-panel {
-  width: 280px;
-  padding: 8px 0 8px 8px;
-}
-
-.plugin-detail-info {
-  overflow-y: auto;
-  overflow-x: hidden;
-  flex: 1;
-  border-radius: 8px;
-  padding-top: 36px;
-}
-
-.plugin-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  color: var(--text-primary);
-  padding: 0 16px 20px 16px;
-}
-.plugin-card .logo {
-  width: 80px;
-  height: 80px;
-  border-radius: 20px;
-  box-shadow: 0 0 0 1px var(--border-default);
-  background: var(--surface-0);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 16px;
-  flex-shrink: 0;
-}
-.plugin-card .logo .logo-glyph {
-  color: var(--text-tertiary);
-}
-.plugin-card .name {
-  user-select: text;
-  font-weight: 700;
-  font-size: 16px;
-  line-height: 24px;
-  margin-bottom: 8px;
-  text-align: center;
-}
-.plugin-card .desc {
-  user-select: text;
-  color: var(--text-tertiary);
-  font-size: 13px;
-  line-height: 18px;
-  text-align: center;
-  margin-bottom: 12px;
-}
-.plugin-card .card-actions {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.plugin-card .dev-hint {
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--text-muted);
-  text-align: center;
-  margin: 8px 0 0;
-}
-
-/* props 属性表（Eagle .plugin-props 两列） */
-.plugin-props {
-  display: flex;
-  font-size: 12px;
-  gap: 8px;
-  overflow: hidden;
-  user-select: text;
-  margin: 0 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border-default);
-}
-.plugin-props .props {
-  color: var(--text-primary);
-  padding-right: 12px;
-}
-.plugin-props .props .prop {
-  height: 26px;
-  display: flex;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  align-items: center;
-  margin-bottom: 2px;
-  gap: 2px;
-}
-.plugin-props .props .prop .icon {
-  margin-right: 4px;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.plugin-props .values {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-primary);
-}
-.plugin-props .values .value {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  margin-bottom: 2px;
-  min-height: 26px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mono {
-  font-family: var(--font-mono);
-}
-
-/* ═══════════════ 详情页右栏（back + segmented-tabs + tabs-container） ═══════════════ */
-
-.panel-header.detail-panel-header {
-  justify-content: space-between;
-  border-bottom: none;
-  opacity: 0.8;
-}
-
-.panel-header.detail-panel-header .back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: var(--text-secondary);
-  border: none;
-  background: transparent;
-  padding: 0;
-  transition: all 250ms ease;
-  opacity: 0.8;
-}
-.panel-header.detail-panel-header .back:hover {
-  background: var(--surface-hover);
-  opacity: 1;
-  color: var(--text-primary);
-}
-
-.segmented-tabs {
-  display: flex;
-  gap: 2px;
-  align-items: center;
-  justify-content: center;
-  padding: 3px;
-  border-radius: 6px;
-  position: relative;
-  background: var(--surface-hover);
-}
-.tab-indicator {
-  position: absolute;
-  top: 2px;
-  left: 0;
-  height: 28px;
-  border-radius: 4px;
-  transition:
-    transform 200ms cubic-bezier(0.4, 0, 0.22, 1),
-    width 200ms cubic-bezier(0.4, 0, 0.22, 1);
-  z-index: 0;
-  background: var(--surface-1);
-  border: 1px solid var(--surface-1);
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.1);
-}
-/* Eagle dark：lightgray-10 底 + 深投影（无边框） */
-.tab-indicator.dark {
-  background: var(--surface-active);
-  border: none;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.2);
-}
-.segmented-tabs .tab {
-  padding: 0 16px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-size: 13px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition:
-    color 150ms ease,
-    font-weight 150ms ease;
-  color: var(--text-tertiary);
-  position: relative;
-  z-index: 1;
-  white-space: nowrap;
-}
-.segmented-tabs .tab:hover {
-  color: var(--text-secondary);
-}
-.segmented-tabs .tab.active {
-  color: var(--text-primary);
-}
-
-.tabs-container {
-  padding: 8px 16px 16px;
-  user-select: text;
-  overflow-y: auto;
-  flex: 1;
-}
-
-/* 插件介绍（Eagle .plugin-intro：14px/1.7 富文本容器） */
-.plugin-intro {
-  font-size: 14px;
-  line-height: 1.7;
-  overflow: hidden;
-  padding: 0 4px;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  color: var(--text-secondary);
-}
-.plugin-intro > :first-child {
-  margin-top: 0;
-}
-.plugin-intro > :last-child {
-  margin-bottom: 0;
-}
-.plugin-intro p {
-  line-height: 1.7;
-  margin: 0.75em 0;
-}
-
-/* 版本记录（Eagle .logs：版本号 mono + 日期胶囊 + 列表；Leaf 暂无 changelog 数据） */
-.logs {
-  color: var(--text-primary);
-}
-.logs .log {
-  padding: 0 0 24px;
-}
-.logs .log .version {
-  font-weight: 700;
-  font-size: 16px;
-  margin-bottom: 10px;
-}
-.logs .log .version .number {
-  font-family: var(--font-mono);
-}
-.logs .log .version .date {
-  color: var(--text-secondary);
-  font-weight: 400;
-  font-size: 12px;
-  margin-left: 12px;
-  line-height: 22px;
-  padding: 0 8px;
-  display: inline-block;
-  border-radius: 3px;
-  background: var(--surface-hover);
-}
-.logs .log ul {
-  list-style: disc;
-  padding-left: 14px;
-  font-size: 13px;
-  line-height: 24px;
-  opacity: 0.8;
-}
-.logs-empty {
-  font-size: 13px;
-  color: var(--text-tertiary);
-  margin: 0;
-}
-
-/* 滚动条走全局 app-scroll；此处仅补弱化滚动条样式 */
-.plugin-category-list,
-.plugin-list,
-.tabs-container,
-.plugin-detail-info {
-  scrollbar-width: thin;
-}
-
-/* 尊重 reduced-motion：动画与滑动过渡全部省略 */
-@media (prefers-reduced-motion: reduce) {
-  .plugin-center {
-    animation: none;
-  }
-  .page,
-  .pc-btn,
-  .plugin-category,
-  .plugin,
-  .tab-indicator {
-    transition: none;
-  }
-}
-</style>
+<style scoped src="./plugin-center-modal.css"></style>

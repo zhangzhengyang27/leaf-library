@@ -9,186 +9,37 @@
  */
 import { computed, ref, watch } from 'vue'
 import { hueBucketOf, type HueBucket } from '@utils/photoColor'
-import { accuracyToMaxDelta, colorListCloseTo } from '@shared/colorMatch'
+import { colorCloseMatches } from '@shared/colorMatch'
 import type { Photo, PhotoSection } from '@renderer/types/photo'
 import {
   useLibraryTabs,
   type DisplayOptions,
   type LibraryLayout,
-  type LibrarySort,
-  type OrientationValue
+  type LibrarySort
 } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from './usePhotoData'
-import { searchMatch, type SearchScopeOptions } from './useAdvancedSearch'
-import { useQueryWords } from './useQueryWords'
+import {
+  ensureFontInstalledStatuses,
+  getFontInstallState
+} from '@renderer/stores/fontInstallStatus'
 import { useSearchScopes } from '../constants/searchScopes'
+import { searchLocation } from '../constants/searchLocation'
 import { buildFiltersSpec, buildSearchSpec, RESOLUTION_MIN } from './usePhotoFilterSpec'
-import type { PhotoFolder } from '@renderer/types/photo'
 
-const DAY_MS = 86_400_000
+import {
+  matchImportTimePreset,
+  importTimePresetBounds,
+  extOfFile,
+  shapeOf,
+  ratioMatches,
+  matchKeyword,
+  folderScopeTextOf,
+  groupByDate,
+  descendantFolderIds,
+  sortPhotos
+} from './photoFilterUtils'
 
-let cachedDayKey = -1
-let cachedTodayStart = 0
-/** 今日 0 点（按天缓存；审查 M12：计数循环避免对每张图构造 Date） */
-function todayStart(): number {
-  const dayKey = Math.floor(Date.now() / DAY_MS)
-  if (dayKey !== cachedDayKey) {
-    cachedDayKey = dayKey
-    cachedTodayStart = new Date().setHours(0, 0, 0, 0)
-  }
-  return cachedTodayStart
-}
-
-/**
- * 二十六轮：导入时间预设判定（matchQuick 与筛选行计数共用）。
- * 昨日=仅昨天当天（不含今日），其余=自今日 0 点/ N 日前起算。
- */
-function matchImportTimePreset(p: Photo, t: string): boolean {
-  const ts = todayStart()
-  if (t === 'today') return p.importedAt >= ts
-  if (t === 'yesterday') return p.importedAt >= ts - DAY_MS && p.importedAt < ts
-  const days = t === '7d' ? 7 : t === '90d' ? 90 : t === '365d' ? 365 : 30
-  return p.importedAt >= Date.now() - days * DAY_MS
-}
-
-/** 二十七轮：时间预设 → [start, end) 边界（保存筛选→智能夹规则映射用；end=0 无上界） */
-function importTimePresetBounds(t: string): [number, number] {
-  const ts = todayStart()
-  if (t === 'today') return [ts, 0]
-  if (t === 'yesterday') return [ts - DAY_MS, ts]
-  const days = t === '7d' ? 7 : t === '90d' ? 90 : t === '365d' ? 365 : 30
-  return [Date.now() - days * DAY_MS, 0]
-}
-
-/** 二十六轮：扩展名（小写，无扩展名 = ''）——格式维度多选/排除共用 */
-function extOfFile(p: Photo): string {
-  const idx = p.fileName.lastIndexOf('.')
-  return idx >= 0 ? p.fileName.slice(idx + 1).toLowerCase() : ''
-}
-
-/** 二十六轮：形状归类（无宽高 = null）——形状维度多选/排除与计数共用 */
-function shapeOf(p: Photo): OrientationValue | null {
-  if (!p.width || !p.height) return null
-  const ratio = p.width / p.height
-  if (ratio >= 3) return 'panoramic'
-  if (ratio <= 1 / 3) return 'panoramicPortrait'
-  if (ratio > 1.1) return 'landscape'
-  if (ratio < 0.9) return 'portrait'
-  return 'square'
-}
-
-/** 二十六轮：比例容差匹配（Eagle 形状弹层 3:4 等比例行；±2% 相对容差） */
-function ratioMatches(p: Photo, target: [number, number]): boolean {
-  if (!p.width || !p.height) return false
-  const t = target[0] / target[1]
-  if (t <= 0) return false
-  return Math.abs(p.width / p.height - t) / t <= 0.02
-}
-
-/**
- * 关键词匹配（round20：集成高级搜索 OR/括号/引号/排除词）。
- * 无高级语法时走原快速路径（空格 AND），保证性能。
- */
-function matchKeyword(p: Photo, query: string, opts?: SearchScopeOptions): boolean {
-  // 词由主进程分词后经 useQueryWords 缓存传过来：两侧各切一次会得出两套结果
-  return searchMatch(p, query, {
-    ...opts,
-    words: opts?.words ?? useQueryWords().wordsFor(query)
-  })
-}
-
-/** 素材所属文件夹的名称/描述（folderName/folderDesc 搜索范围用）。
- *  收 Map：筛选每次变化对全池逐图调用，旧实现 folders.find 是 O(N×F)。 */
-function folderScopeTextOf(
-  p: Photo,
-  folderMap: Map<string, PhotoFolder>
-): { folderName: string; folderDesc: string } {
-  if (p.folderId == null) return { folderName: '', folderDesc: '' }
-  const f = folderMap.get(p.folderId)
-  return { folderName: f?.name ?? '', folderDesc: f?.description ?? '' }
-}
-
-function groupByDate(photos: Photo[]): PhotoSection[] {
-  const grouped = new Map<string, Photo[]>()
-  for (const photo of photos) {
-    if (!grouped.has(photo.dateSection)) {
-      grouped.set(photo.dateSection, [])
-    }
-    grouped.get(photo.dateSection)!.push(photo)
-  }
-  return Array.from(grouped.entries())
-    .map(([dateSection, photos]) => ({ dateSection, photos }))
-    .sort((a, b) => b.dateSection.localeCompare(a.dateSection))
-}
-
-/** D-012「显示子文件夹内容」：根文件夹 ∪ 全部后代的 id 集（导出供单测断言形状） */
-export function descendantFolderIds(
-  folders: Array<{ id: string; parentId: string | null }>,
-  rootId: string
-): Set<string> {
-  const childrenOf = new Map<string, string[]>()
-  for (const f of folders) {
-    if (f.parentId == null) continue
-    const arr = childrenOf.get(f.parentId) ?? []
-    arr.push(f.id)
-    childrenOf.set(f.parentId, arr)
-  }
-  const out = new Set<string>([rootId])
-  const queue = [rootId]
-  while (queue.length > 0) {
-    const cur = queue.pop() as string
-    for (const c of childrenOf.get(cur) ?? []) {
-      if (!out.has(c)) {
-        out.add(c)
-        queue.push(c)
-      }
-    }
-  }
-  return out
-}
-
-/**
- * 组内排序（D-012：对齐 Eagle 排列方式；imported 保持导入序/日期分组序）。
- * 随机模式不走这里——由 shuffle 字段驱动 stableShuffleOrder。
- */
-function sortPhotos(photos: Photo[], sortBy: string, asc = false): Photo[] {
-  const sorted = sortPhotosBase(photos, sortBy)
-  if (!asc) return sorted
-  // 升序：整组反转后置顶项仍保持在最前（Eagle 行为）
-  const rev = [...sorted].reverse()
-  return [...rev.filter((p) => p.pinnedAt), ...rev.filter((p) => !p.pinnedAt)]
-}
-
-function sortPhotosBase(photos: Photo[], sortBy: string): Photo[] {
-  // R5 置顶：pinnedAt 优先（稳定排序，组内保持原序）
-  const by = (cmp: (a: Photo, b: Photo) => number): Photo[] =>
-    [...photos].sort((a, b) => Number(!!b.pinnedAt) - Number(!!a.pinnedAt) || cmp(a, b))
-  const extOf = (p: Photo): string => {
-    const i = p.fileName.lastIndexOf('.')
-    return i < 0 ? '' : p.fileName.slice(i + 1).toLowerCase()
-  }
-  const pixelsOf = (p: Photo): number => (p.width ?? 0) * (p.height ?? 0)
-  switch (sortBy) {
-    case 'name': // Eagle「标题」
-      return by((a, b) => a.fileName.localeCompare(b.fileName))
-    case 'modified': // 文件系统修改时间，缺列回退 updated_at
-      return by((a, b) => (b.fsModifiedAt ?? b.modifiedAt) - (a.fsModifiedAt ?? a.modifiedAt))
-    case 'created': // 文件系统创建时间，缺列回退拍摄/更新时间
-      return by((a, b) => (b.fsCreatedAt ?? b.createdAt) - (a.fsCreatedAt ?? a.createdAt))
-    case 'extension':
-      return by((a, b) => extOf(a).localeCompare(extOf(b)) || a.fileName.localeCompare(b.fileName))
-    case 'size':
-      return by((a, b) => b.fileSize - a.fileSize)
-    case 'dimensions':
-      return by((a, b) => pixelsOf(b) - pixelsOf(a))
-    case 'rating':
-      return by((a, b) => b.rating - a.rating)
-    case 'duration':
-      return by((a, b) => (b.durationMs ?? 0) - (a.durationMs ?? 0))
-    default: // imported（置顶仍优先，组内保持导入序）
-      return [...photos].sort((a, b) => Number(!!b.pinnedAt) - Number(!!a.pinnedAt))
-  }
-}
+export { descendantFolderIds } from './photoFilterUtils'
 
 // ── 相似结果池（由 useDuplicateScan 反向注入，避免循环依赖）──
 
@@ -312,7 +163,7 @@ function build() {
       // 近似色档与主进程 color_close() 必须同口径（同一份 @shared/colorMatch）：
       // 两条路径不一致就会「切一下分页开关，同一筛选的结果变了」
       const colors = [p.colorDominant, ...(p.palette ?? [])].filter((c): c is string => !!c)
-      return colorListCloseTo(colors, close.hex, accuracyToMaxDelta(close.accuracy))
+      return colorCloseMatches(colors, close)
     }
     if (!tab.value.colorFilter) return true
     return !!p.colorDominant && hueBucketOf(p.colorDominant) === tab.value.colorFilter
@@ -475,6 +326,21 @@ function build() {
     return f === 'any' ? has : !has
   }
 
+  /**
+   * 字体库安装态（客户端比对系统字体库，DB/主进程无此列）：
+   * 仅字体类素材参与；检测中（undefined）先放行避免首帧误杀，结果落地后 computed 重算；
+   * 无法解析字体元数据（unknown）的坏文件不归入已安装/未安装任一档。
+   */
+  function matchFontInstalled(p: Photo): boolean {
+    const f = tab.value.fontInstalledFilter
+    if (!f) return true
+    if (p.kind !== 'font') return false
+    const state = getFontInstallState(p.id)
+    if (state === undefined) return true
+    if (state === 'unknown') return false
+    return f === 'installed' ? state === 'installed' : state === 'not-installed'
+  }
+
   function matchQuick(p: Photo): boolean {
     if (tab.value.resolutionFilter) {
       const min = RESOLUTION_MIN[tab.value.resolutionFilter]
@@ -515,7 +381,8 @@ function build() {
       matchUrlKeyword(p) &&
       matchFolderFilter(p) &&
       matchModifiedTime(p) &&
-      matchAnnotation(p)
+      matchAnnotation(p) &&
+      matchFontInstalled(p)
     )
   }
 
@@ -543,6 +410,7 @@ function build() {
       t.tagExclude.length > 0 ||
       t.untaggedOnly ||
       !!t.annotationFilter ||
+      !!t.fontInstalledFilter ||
       !!t.folderFilter ||
       t.folderFilterIds.length > 0 ||
       t.folderExcludeIds.length > 0 ||
@@ -570,7 +438,9 @@ function build() {
       !isSimilarView.value &&
       !isTrashView.value &&
       !tab.value.shuffle &&
-      tab.value.view !== 'random'
+      tab.value.view !== 'random' &&
+      // 字体安装态是客户端筛选（无法下推 SQL），激活时回退全量路径
+      !tab.value.fontInstalledFilter
   )
   // 静态回滚开关（设计文档不变式 #4）：localStorage 置 'leaf:use-paged-main'='0'
   // 强制走全量路径；动态门控负责筛选激活时的自动切换
@@ -673,6 +543,36 @@ function build() {
     return data.allPhotos.value
   })
 
+  // 字体安装态需按当前候选池的字体素材异步补齐（共享缓存，网格缩略图同源）
+  const fontPoolPhotos = computed(() => currentPool.value.filter((p) => p.kind === 'font'))
+  watch(
+    fontPoolPhotos,
+    (photos) => {
+      if (photos.length > 0) ensureFontInstalledStatuses(photos)
+    },
+    { immediate: true }
+  )
+  // 字体安装态切换：本维度不进 SQL spec，需手动重载当前展示的分页池（主池由
+  // canPageMain 翻转监听触发 loadPhotos；收藏/文件夹/搜索在这里补）
+  watch(
+    () => tab.value.fontInstalledFilter,
+    () => {
+      if (isSearchMode.value) {
+        const q = tab.value.searchKeyword
+        if (data.usePagedSearch()) void data.loadSearchPage(true, q, buildSearchSpec(q))
+        return
+      }
+      if (tab.value.view === 'favorites') {
+        if (data.usePagedFavorites()) void data.loadFavoritesPage(true)
+        return
+      }
+      if (activeFolderId.value) {
+        // 两个方向都要重载：激活 → 全量（refreshFolderPhotos 内部按 usePagedFolder 分派）
+        void data.refreshFolderPhotos(activeFolderId.value)
+      }
+    }
+  )
+
   // ── M4 标注维：客户端在场信息（photoId → 是否有标注）──
   // 维度激活时才拉（不激活零 IPC）；与 usePhotoData 的徽标计数缓存（M3）解耦——
   // 那份只在徽标开关打开时补拉，且截断在 2000 id，做筛选判据不够格。
@@ -739,8 +639,14 @@ function build() {
     if (isSearchMode.value) {
       // 阶段 3：全局搜索池（FTS/scope 下推；默认范围 + 无高级语法时启用）。
       // 池与关键词同步校验防错页（防抖窗口内旧池不显示）。
-      // 高级语法已下推（advancedAst），与普通词同池
-      if (data.usePagedSearch() && data.searchPoolQuery.value === tab.value.searchKeyword) {
+      // 高级语法已下推（advancedAst），与普通词同池。
+      // D-08：搜索位置切到“当前”时强制走客户端分支，保留当前文件夹/智能夹/快筛条件。
+      if (
+        searchLocation.value === 'library' &&
+        data.usePagedSearch() &&
+        !tab.value.fontInstalledFilter &&
+        data.searchPoolQuery.value === tab.value.searchKeyword
+      ) {
         return groupByDate(data.searchPoolPhotos.value).map((s) => ({
           ...s,
           photos: sortForView(s.photos)
@@ -781,7 +687,7 @@ function build() {
 
     if (tab.value.view === 'favorites') {
       // 分页化阶段 2：收藏窗口取数（门控开 → 独立收藏池；关 → 主池就地过滤）
-      if (data.usePagedFavorites()) {
+      if (data.usePagedFavorites() && !tab.value.fontInstalledFilter) {
         // 阶段 3：维度已下推，窗口内不再二次 matchAll
         return groupByDate(data.favoritesPhotos.value).map((s) => ({
           ...s,
@@ -806,7 +712,7 @@ function build() {
     if (activeFolderId.value) {
       // 分页态（直属与「显示子文件夹内容」拍平同池）：维度与 folderIds 均已下推 SQL，
       // 窗口内不再二次 matchAll（loadFolderPage 的两种取数形状见 usePhotoData）
-      if (data.usePagedFolder()) {
+      if (data.usePagedFolder() && !tab.value.fontInstalledFilter) {
         return groupByDate(data.folderPhotos.value).map((s) => ({
           ...s,
           photos: sortForView(s.photos)
@@ -840,7 +746,7 @@ function build() {
     }
 
     // 阶段 3：分页态下维度筛选已下推 SQL，窗口内不再二次 matchAll
-    if (data.mainPagedActive.value) {
+    if (data.mainPagedActive.value && !tab.value.fontInstalledFilter) {
       return groupByDate(data.allPhotos.value).map((s) => ({
         ...s,
         photos: sortForView(s.photos)

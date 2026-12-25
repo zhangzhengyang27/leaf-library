@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * LibraryCommandPalette · 全局唯一命令面板（D-011 审查修复）
  *
@@ -12,16 +13,16 @@ import AppIcon from '@components/AppIcon.vue'
 import { useLibraryCommandPalette } from '../../composables/useLibraryCommandPalette'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoActions } from '@views/photos/composables/usePhotoActions'
-import { useDuplicateScan } from '@views/photos/composables/useDuplicateScan'
 import { useToast } from '@composables/useToast'
 import { useRunInLibrary } from '@composables/useRunInLibrary'
+import { TOOLS } from '@views/tools/toolCatalog'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
+import { describeNlCommand, parseNlCommand, type NlCommand } from '@shared/nlCommand'
 
 const router = useRouter()
 const palette = useLibraryCommandPalette()
 const tabs = useLibraryTabs()
 const actions = usePhotoActions()
-const scan = useDuplicateScan()
 const toast = useToast()
 const runInLib = useRunInLibrary()
 let escScope: symbol | null = null
@@ -29,6 +30,45 @@ let escScope: symbol | null = null
 const query = ref('')
 const inputRef = ref<HTMLInputElement | null>(null)
 const activeIdx = ref(0)
+const searchHistory = ref<string[]>([])
+
+function refreshSearchHistory(): void {
+  const historyApi = window.api?.frond?.searchHistory
+  if (!historyApi) return
+  void historyApi
+    .get()
+    .then((list) => {
+      searchHistory.value = list
+    })
+    .catch(() => {
+      searchHistory.value = []
+    })
+}
+
+/** 搜索历史 + 写入（fire-and-forget，不阻塞跳转） */
+function recordSearch(term: string): void {
+  const q = term.trim()
+  if (!q) return
+  const historyApi = window.api?.frond?.searchHistory
+  if (!historyApi) return
+  void historyApi
+    .add(q)
+    .then((list) => {
+      searchHistory.value = list
+    })
+    .catch(() => {
+      /* 忽略历史记录失败 */
+    })
+}
+
+function runSearch(term: string): void {
+  recordSearch(term)
+  goView('all', '全部')
+  window.setTimeout(
+    () => window.dispatchEvent(new CustomEvent('leaf:search-text', { detail: term })),
+    30
+  )
+}
 
 interface Cmd {
   id: string
@@ -58,6 +98,39 @@ const commands = computed<Cmd[]>(() => {
       }
     },
     {
+      id: 'import-files',
+      title: '导入：文件…',
+      hint: '⇧⌘O',
+      run: () => runInLib(() => void actions.handleImportFiles())
+    },
+    {
+      id: 'import-folder',
+      title: '导入：文件夹…',
+      hint: '⌘O',
+      run: () => runInLib(() => void actions.handleImportFolder())
+    },
+    {
+      id: 'layout-grid',
+      title: '布局：方格',
+      hint: '⌘\\ 循环',
+      run: () => setLayout('grid')
+    },
+    {
+      id: 'layout-waterfall',
+      title: '布局：瀑布流',
+      run: () => setLayout('waterfall')
+    },
+    {
+      id: 'layout-list',
+      title: '布局：列表',
+      run: () => setLayout('list')
+    },
+    {
+      id: 'layout-auto',
+      title: '布局：自适应',
+      run: () => setLayout('auto')
+    },
+    {
       id: 'new-folder',
       title: '新建：文件夹',
       hint: '弹窗',
@@ -75,19 +148,178 @@ const commands = computed<Cmd[]>(() => {
       hint: '弹窗',
       run: () => runInLib(() => (actions.bookmarkModalOpen.value = true))
     },
-    { id: 'duplicates', title: '工具：相似查重', run: () => void scan.openDuplicateScan() },
+    {
+      id: 'mini-browser',
+      title: '工具：迷你浏览器',
+      hint: '独立窗口',
+      run: () => {
+        void window.api.miniBrowser.open()
+      }
+    },
+    {
+      id: 'export-selected',
+      title: '导出：选中素材…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:export-selected'))
+    },
+    {
+      id: 'rate-selected-5',
+      title: '评分：选中素材 5 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 5 }))
+    },
+    {
+      id: 'rate-selected-4',
+      title: '评分：选中素材 4 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 4 }))
+    },
+    {
+      id: 'rate-selected-3',
+      title: '评分：选中素材 3 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 3 }))
+    },
+    {
+      id: 'rate-selected-2',
+      title: '评分：选中素材 2 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 2 }))
+    },
+    {
+      id: 'rate-selected-1',
+      title: '评分：选中素材 1 星',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 1 }))
+    },
+    {
+      id: 'favorite-selected',
+      title: '收藏：切换选中素材',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:toggle-favorite-selected'))
+    },
+    {
+      id: 'tag-selected',
+      title: '标签：给选中素材添加…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-tag'))
+    },
+    {
+      id: 'ai-summary-selected',
+      title: 'AI：批量摘要与标签…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:ai-batch-summary'))
+    },
+    {
+      id: 'rate-selected-clear',
+      title: '评分：清除选中评分',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:batch-rating', { detail: 0 }))
+    },
+    {
+      id: 'move-selected',
+      title: '批量：移到文件夹…',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:move-selected'))
+    },
+    {
+      id: 'delete-selected',
+      title: '批量：移入回收站',
+      hint: '需先选中',
+      run: () => window.dispatchEvent(new CustomEvent('leaf:delete-selected'))
+    },
+    ...TOOLS.map((tool) => ({
+      id: `tool-${tool.id}`,
+      title: `工具：${tool.name}`,
+      hint: '工具箱',
+      run: () => router.push({ path: '/tools', query: { tool: tool.id } })
+    })),
+    { id: 'open-tools', title: '打开：工具箱', run: () => router.push('/tools') },
     {
       id: 'open-actions',
       title: '打开：素材动作',
       hint: '弹窗',
       run: () => window.dispatchEvent(new CustomEvent('leaf:open-actions'))
     },
+    {
+      id: 'go-snippets',
+      title: '打开：代码片段',
+      hint: '效率模块',
+      run: () => router.push('/snippets')
+    },
+    {
+      id: 'go-pomodoro',
+      title: '打开：番茄钟',
+      hint: '效率模块',
+      run: () => router.push('/pomodoro')
+    },
+    {
+      id: 'go-notes',
+      title: '打开：笔记',
+      hint: '效率模块',
+      run: () => router.push('/notes')
+    },
+    {
+      id: 'go-ai',
+      title: '打开：AI 对话',
+      hint: '效率模块',
+      run: () => router.push('/ai')
+    },
+    {
+      id: 'go-reminders',
+      title: '打开：提醒',
+      hint: '效率模块',
+      run: () => router.push('/reminders')
+    },
+    {
+      id: 'go-calendar',
+      title: '打开：日历',
+      hint: '效率模块',
+      run: () => router.push('/calendar')
+    },
+    {
+      id: 'open-launcher',
+      title: '唤起：胶囊启动器',
+      hint: '效率模块',
+      run: () => void window.api.frond.launcher.show()
+    },
+    {
+      id: 'open-focus-shield',
+      title: '打开：专注护盾',
+      hint: '效率模块',
+      run: () => void window.api.frond.shield.show()
+    },
+    {
+      id: 'copy-latest-shot',
+      title: '复制：最近截图',
+      hint: '效率模块',
+      run: () => {
+        void window.api.frond.shots
+          .copyLatest()
+          .then((res) => {
+            if (res.ok) toast.success(`已复制：${res.fileName ?? '最近截图'}（可直接粘贴）`)
+            else toast.warning('未复制最近截图', { description: res.error })
+          })
+          .catch((error: Error) => {
+            toast.error('复制最近截图失败', { description: error.message })
+          })
+      }
+    },
     { id: 'go-stats', title: '打开：统计面板', run: () => router.push('/stats') },
     { id: 'go-settings', title: '打开：设置', run: () => router.push('/settings') },
+    { id: 'go-help', title: '打开：帮助与快捷键', run: () => router.push('/help') },
     { id: 'go-about', title: '打开：关于', run: () => router.push('/about') }
   ]
   const q = query.value.trim().toLowerCase()
-  if (!q) return list
+  if (!q) {
+    const recent: Cmd[] = searchHistory.value.slice(0, 5).map((term, i) => ({
+      id: `search-history-${i}`,
+      title: `搜索：${term}`,
+      hint: '最近搜索',
+      run: () => runSearch(term)
+    }))
+    return [...recent, ...list]
+  }
   return list.filter((c) => c.title.toLowerCase().includes(q))
 })
 
@@ -99,10 +331,64 @@ function goView(view: string, title: string): void {
   }
 }
 
+function setLayout(layout: 'grid' | 'waterfall' | 'list' | 'auto'): void {
+  tabs.active.layout = layout
+  tabs.persist()
+  if (router.currentRoute.value.path !== '/photos') {
+    router.push('/photos').catch(() => {})
+  }
+  toast.success(
+    `布局已切换为${layout === 'grid' ? '方格' : layout === 'list' ? '列表' : layout === 'waterfall' ? '瀑布流' : '自适应'}`
+  )
+}
+
+/** E-19：自然语言只做“一条指令”，搜索走搜索框，写动作走既有确认入口 */
+function runNl(cmd: NlCommand): void {
+  if (cmd.kind === 'search') {
+    runSearch(cmd.text)
+    return
+  }
+  if (cmd.kind !== 'action') return
+  goView('all', '全部')
+  const events: Record<string, string> = {
+    rate: 'leaf:batch-rating',
+    favorite: 'leaf:toggle-favorite-selected',
+    tag: 'leaf:batch-tag',
+    move: 'leaf:move-selected',
+    delete: 'leaf:delete-selected',
+    export: 'leaf:export-selected'
+  }
+  if (cmd.action === 'rename') {
+    actions.batchRenameOpen.value = true
+    return
+  }
+  window.setTimeout(() => {
+    window.dispatchEvent(new CustomEvent(events[cmd.action], { detail: cmd.value }))
+  }, 30)
+}
+
 const filtered = computed<Cmd[]>(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return commands.value
-  return commands.value.filter((c) => c.title.toLowerCase().includes(q))
+  const raw = query.value.trim()
+  if (!raw) return commands.value
+  const base = commands.value.filter((c) => c.title.toLowerCase().includes(raw.toLowerCase()))
+  const nl = parseNlCommand(raw)
+  const searchCmd: Cmd = {
+    id: 'search-query',
+    title: `搜索素材：“${raw}”`,
+    hint: '回车搜索',
+    run: () => runSearch(raw)
+  }
+  if (nl.kind === 'unknown') return [searchCmd, ...base]
+  return [
+    {
+      id: 'nl-command',
+      title: describeNlCommand(nl),
+      hint: '自然语言 · 回车执行',
+      run: () => runNl(nl)
+    },
+    ...(nl.kind === 'search' ? [] : [searchCmd]),
+    ...base
+  ]
 })
 
 watch(filtered, () => {
@@ -156,6 +442,7 @@ watch(
       escScope = pushEscScope()
       query.value = ''
       activeIdx.value = 0
+      refreshSearchHistory()
       await nextTick()
       inputRef.value?.focus()
     } else if (escScope) {
@@ -165,11 +452,24 @@ watch(
   }
 )
 
+/** 可改快捷键（useShortcutDispatcher）按命令 id 直达执行 */
+function onRunCommand(e: Event): void {
+  const id = (e as CustomEvent).detail
+  if (typeof id !== 'string') return
+  const cmd = commands.value.find((c) => c.id === id)
+  if (!cmd) return
+  palette.close()
+  query.value = ''
+  cmd.run()
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('leaf:run-command', onRunCommand)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
+  window.removeEventListener('leaf:run-command', onRunCommand)
   // 卸载时若面板仍开着，出栈防止 Esc 栈泄漏（审查 P2-34）
   if (escScope) {
     popEscScope(escScope)
@@ -190,22 +490,21 @@ onBeforeUnmount(() => {
       >
         <div class="flex items-center gap-2 border-b border-line-subtle px-3 py-2.5">
           <AppIcon icon="ic_search" :size="16" class="text-fg-muted" />
-          <input
+          <NInput
             ref="inputRef"
-            v-model="query"
-            aria-label="搜索命令、跳转视图"
+            v-model:value="query"
             placeholder="搜索命令、跳转视图…"
-            class="flex-1 bg-transparent text-sm text-fg-primary outline-none placeholder:text-fg-muted"
+            class="flex-1"
           />
-          <kbd class="rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted">ESC</kbd>
+          <kbd class="rounded bg-surface-hover px-1.5 py-0.5 text-3xs text-fg-muted">ESC</kbd>
         </div>
         <ul class="max-h-[50vh] overflow-y-auto py-1">
           <li v-if="filtered.length === 0" class="px-4 py-6 text-center text-xs text-fg-muted">
             没有匹配的命令
           </li>
           <li v-for="(cmd, idx) in filtered" :key="cmd.id">
-            <button
-              type="button"
+            <NButton
+              quaternary
               class="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm transition-colors duration-instant"
               :class="
                 idx === activeIdx
@@ -216,8 +515,8 @@ onBeforeUnmount(() => {
               @click="exec(cmd)"
             >
               <span class="min-w-0 flex-1 truncate">{{ cmd.title }}</span>
-              <span v-if="cmd.hint" class="shrink-0 text-[11px] text-fg-muted">{{ cmd.hint }}</span>
-            </button>
+              <span v-if="cmd.hint" class="shrink-0 text-3xs text-fg-muted">{{ cmd.hint }}</span>
+            </NButton>
           </li>
         </ul>
       </div>

@@ -5,9 +5,9 @@
  * 数据源 = usePhotoData.childFolders（parentId === 活动文件夹，数据库序）；
  * 计数徽标 = PhotoFolder.photoCount（直属素材数、不含后代/回收站，与侧栏树行同源）。
  * 交互（useFolderCardActions 单点出口，全部照侧栏既有链路）：
- * - 单击 = 选中高亮（v1 边界：不进多选集，不参与框选橡皮筋/键盘全选/连选）；
+ * - 单击 = 选中高亮（B-12：支持 ⌘/Ctrl 切换、Shift 连选；多选态由宿主记账）；
  * - 双击 = 进入该文件夹（= 侧栏 openItem 的导航语义，含密码解锁前置）；
- * - 右键 = 文件夹上下文菜单（打开/重命名/在父文件夹显示子文件夹内容/删除）；
+ * - 右键 = 文件夹上下文菜单（打开/快速访问/重命名/移动/显示子文件夹内容/密码/排列/图标/删除）；
  * - 拖拽素材到卡片 = 移入该文件夹（库内载荷走 addToFolder；外部文件走导入漏斗）。
  * 视觉照既有卡片体系 token（无新色值）：hover 提亮、选中/拖落 ring-brand-500 描边。
  */
@@ -19,7 +19,7 @@ import { useFolderCardActions } from '../composables/useFolderCardActions'
 const props = withDefaults(
   defineProps<{
     folder: PhotoFolder
-    /** 单击选中的高亮态（宿主组件记账，v1 不进多选集） */
+    /** 单击选中的高亮态（宿主组件记账，支持多选） */
     selected?: boolean
     /** card = 网格单元形态（方格裁切）；row = 列表布局行形态 */
     variant?: 'card' | 'row'
@@ -28,21 +28,31 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  /** 单击选中（宿主记录 selectedFolderId） */
-  select: [folderId: string]
+  /** 单击选中（宿主记录选中集合；modifiers 供 ⌘/Ctrl 切换、Shift 连选） */
+  select: [
+    folderId: string,
+    modifiers: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }
+  ]
 }>()
 
 const cardActions = useFolderCardActions()
 /** 拖拽悬停高亮（照侧栏行 dragOver 落点提示） */
 const dragOver = ref(false)
 
-function onClick(): void {
-  emit('select', props.folder.id)
+function onClick(e: MouseEvent): void {
+  emit('select', props.folder.id, {
+    metaKey: e.metaKey,
+    ctrlKey: e.ctrlKey,
+    shiftKey: e.shiftKey
+  })
 }
 function onDblClick(): void {
   cardActions.openFolderView(props.folder.id)
 }
 function onContextMenu(e: MouseEvent): void {
+  // 防止冒泡到网格/列表容器的右键菜单（否则卡片菜单会被外层「新建文件夹…」覆盖）
+  e.preventDefault()
+  e.stopPropagation()
   cardActions.openFolderCardMenu(props.folder.id, e.clientX, e.clientY)
 }
 function onDragOver(e: DragEvent): void {
@@ -84,7 +94,7 @@ function onDrop(e: DragEvent): void {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <!-- 封面：有封面显封面缩略图（侧栏树行同款 thumb:// 通路）；无则线性文件夹图形 -->
+    <!-- 封面：有封面显封面缩略图（侧栏树行同款 thumb:// 通路）；无则线性文件夹图形（D-029） -->
     <div class="relative aspect-square w-full overflow-hidden rounded-[3px] bg-surface-hover">
       <img
         v-if="folder.coverPhotoId"
@@ -98,14 +108,14 @@ function onDrop(e: DragEvent): void {
         v-else
         icon="ic_folder-close"
         :size="44"
-        :color="folder.color ?? '#64748b'"
+        :color="folder.color ?? 'var(--text-muted)'"
         class="absolute inset-0 m-auto"
       />
     </div>
     <div class="mt-1.5 flex items-center gap-1.5 px-0.5">
       <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{ folder.name }}</span>
       <!-- 素材计数徽标（口径见 usePhotoData.childFolders 注释） -->
-      <span class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{ folder.photoCount }}</span>
+      <span class="shrink-0 text-2xs tabular-nums text-fg-muted">{{ folder.photoCount }}</span>
     </div>
   </div>
 
@@ -139,7 +149,12 @@ function onDrop(e: DragEvent): void {
         :alt="folder.name"
         draggable="false"
       />
-      <AppIcon v-else icon="ic_folder-close" :size="18" :color="folder.color ?? '#64748b'" />
+      <AppIcon
+        v-else
+        icon="ic_folder-close"
+        :size="18"
+        :color="folder.color ?? 'var(--text-muted)'"
+      />
     </span>
     <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{ folder.name }}</span>
     <span class="shrink-0 text-[12px] tabular-nums text-fg-muted">{{ folder.photoCount }}</span>

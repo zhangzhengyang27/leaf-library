@@ -9,4 +9,4 @@
  * - vue-tsc 优先解析 .ts，preload/index.ts 不 export TelemetryMode
  */
 
-export type TelemetryMode = 'off' | 'local' | 'remote'
+export type TelemetryMode = 'off' | 'local'

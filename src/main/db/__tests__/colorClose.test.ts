@@ -89,4 +89,30 @@ describe('buildSmartAlbumWhere · color_close', () => {
     photos.updateBackfilledPalette(p.id, ['#1a2bd4', '#0a0a0a', '#ff0000'])
     expect(idsFor({ colorClose: { hex: '#ff0000', accuracy: 40 } })).toContain(p.id)
   })
+
+  it('D-11：主色 + 辅色默认任一命中；mode=all 要求同一素材都含', () => {
+    const both = photos.addPhoto('/both.png')
+    photos.updateBackfilledPalette(both.id, ['#ff0000', '#1a2bd4'])
+    const any = idsFor({
+      colorClose: { hex: '#ff0000', colors: ['#1a2bd4'], accuracy: 40 }
+    })
+    expect(any).toContain(red.id)
+    expect(any).toContain(blue.id)
+    expect(any).toContain(both.id)
+    expect(any).not.toContain(paleRed.id)
+
+    const all = idsFor({
+      colorClose: { hex: '#ff0000', colors: ['#1a2bd4'], mode: 'all', accuracy: 40 }
+    })
+    expect(all).toEqual([both.id])
+  })
+
+  it('D-11：排除色剔除命中素材，但不会把未命中的蓝色一起清掉', () => {
+    const ids = idsFor({
+      colorClose: { hex: '#ff0000', colors: ['#1a2bd4'], exclude: ['#ff0000'], accuracy: 40 }
+    })
+    expect(ids).not.toContain(red.id)
+    expect(ids).not.toContain(nearRed.id)
+    expect(ids).toContain(blue.id)
+  })
 })

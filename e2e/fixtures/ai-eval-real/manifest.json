@@ -1,0 +1,659 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-05T09:57:47.969Z",
+  "note": "50 张 Wikimedia Commons 真实照片（5 类×10），CC 授权；查询/指标与合成集一致",
+  "images": [
+    {
+      "id": "apple-01",
+      "file": "images/apple-01.jpg",
+      "category": "apple",
+      "title": "红苹果 1",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Tomato_je.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "apple-02",
+      "file": "images/apple-02.jpg",
+      "category": "apple",
+      "title": "红苹果 2",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Raj%C4%8De1.jpg",
+      "license": "Public domain"
+    },
+    {
+      "id": "apple-03",
+      "file": "images/apple-03.jpg",
+      "category": "apple",
+      "title": "红苹果 3",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Tomato_P5260299b.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "apple-04",
+      "file": "images/apple-04.jpg",
+      "category": "apple",
+      "title": "红苹果 4",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Bright_red_tomato_and_cross_section02.jpg",
+      "license": "GFDL 1.2"
+    },
+    {
+      "id": "apple-05",
+      "file": "images/apple-05.jpg",
+      "category": "apple",
+      "title": "红苹果 5",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Red_Apple.jpg",
+      "license": "CC BY 2.0"
+    },
+    {
+      "id": "apple-06",
+      "file": "images/apple-06.jpg",
+      "category": "apple",
+      "title": "红苹果 6",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Young_apple_trees_bearing_fruit_-_geograph.org.uk_-_1476095.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "id": "apple-07",
+      "file": "images/apple-07.jpg",
+      "category": "apple",
+      "title": "红苹果 7",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Beautiful_red_apple_01.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "apple-08",
+      "file": "images/apple-08.jpg",
+      "category": "apple",
+      "title": "红苹果 8",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Red_apple_on_a_plate_2017_A.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "apple-09",
+      "file": "images/apple-09.jpg",
+      "category": "apple",
+      "title": "红苹果 9",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Paul_Ranson_-_Apple_Tree_with_Red_Fruit_-_98.248_-_Museum_of_Fine_Arts.jpg",
+      "license": "Public domain"
+    },
+    {
+      "id": "apple-10",
+      "file": "images/apple-10.jpg",
+      "category": "apple",
+      "title": "红苹果 10",
+      "tags": [
+        "红苹果"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Tree_with_red_apples_in_Barkedal_4.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "car-01",
+      "file": "images/car-01.jpg",
+      "category": "car",
+      "title": "蓝色汽车 1",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Blue_car_toy.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "car-02",
+      "file": "images/car-02.jpg",
+      "category": "car",
+      "title": "蓝色汽车 2",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Blue_Comet_observation_car_interior.jpg",
+      "license": "Public domain"
+    },
+    {
+      "id": "car-03",
+      "file": "images/car-03.jpg",
+      "category": "car",
+      "title": "蓝色汽车 3",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Blue_Car,_Cuba.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "id": "car-04",
+      "file": "images/car-04.jpg",
+      "category": "car",
+      "title": "蓝色汽车 4",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Car_radio_antenna_on_Mazda_323_compacted_in_Tuntorp.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "car-05",
+      "file": "images/car-05.jpg",
+      "category": "car",
+      "title": "蓝色汽车 5",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Abandoned_car_in_Marine_Park_(10852p).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "car-06",
+      "file": "images/car-06.jpg",
+      "category": "car",
+      "title": "蓝色汽车 6",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Blue_Mountain_%26_Reading_Railroad_Baggage_Car_-1250.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "car-07",
+      "file": "images/car-07.jpg",
+      "category": "car",
+      "title": "蓝色汽车 7",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grantchester,_blue_sky,_blue_car,_blue_bin_and_Blue_Ball_-_geograph.org.uk_-_3331130.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "id": "car-08",
+      "file": "images/car-08.jpg",
+      "category": "car",
+      "title": "蓝色汽车 8",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Blue_Elephant_Car_Wash_in_Salem,_Oregon.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "car-09",
+      "file": "images/car-09.jpg",
+      "category": "car",
+      "title": "蓝色汽车 9",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Car_park_on_Blue_Bank_-_geograph.org.uk_-_7983992.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "id": "car-10",
+      "file": "images/car-10.jpg",
+      "category": "car",
+      "title": "蓝色汽车 10",
+      "tags": [
+        "蓝色汽车"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Vintage_blue_car_in_St._Catharines.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "leaf-01",
+      "file": "images/leaf-01.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 1",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Leaf_1_web.jpg",
+      "license": "Public domain"
+    },
+    {
+      "id": "leaf-02",
+      "file": "images/leaf-02.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 2",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Lisc_lipy.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "leaf-03",
+      "file": "images/leaf-03.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 3",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Sawtooth_Oak_Quercus_acutissima_Dried_Leaves_2100px.jpg",
+      "license": "GFDL 1.2"
+    },
+    {
+      "id": "leaf-04",
+      "file": "images/leaf-04.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 4",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Tulip_Tree_Liriodendron_tulipifera_Leaf_Underside_Red_Mite_2700px.jpg",
+      "license": "GFDL 1.2"
+    },
+    {
+      "id": "leaf-05",
+      "file": "images/leaf-05.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 5",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Drosera_rotundifolia_leaf1.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "leaf-06",
+      "file": "images/leaf-06.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 6",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Vein_skeleton_of_a_leaf_(de-ghosted).jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "leaf-07",
+      "file": "images/leaf-07.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 7",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Copper_Beech_Fagus_sylvatica_f._purpurea_Autumn_Leaves_Closeup_3008px.jpg",
+      "license": "GFDL 1.2"
+    },
+    {
+      "id": "leaf-08",
+      "file": "images/leaf-08.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 8",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Snipe-fly_Rhagio_scolopaceus_copulation.jpg",
+      "license": "CC BY-SA 2.5"
+    },
+    {
+      "id": "leaf-09",
+      "file": "images/leaf-09.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 9",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Rhombodera_basalis_1_Luc_Viatour.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "leaf-10",
+      "file": "images/leaf-10.jpg",
+      "category": "leaf",
+      "title": "绿色树叶 10",
+      "tags": [
+        "绿色树叶"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Taro_leaf_underside,_backlit_by_sun_-_edit.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "flower-01",
+      "file": "images/flower-01.jpg",
+      "category": "flower",
+      "title": "黄色花朵 1",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Yellow_star_thistle.jpg",
+      "license": "Public domain"
+    },
+    {
+      "id": "flower-02",
+      "file": "images/flower-02.jpg",
+      "category": "flower",
+      "title": "黄色花朵 2",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Yellow_flower_with_critters.jpg",
+      "license": "CC BY 2.5"
+    },
+    {
+      "id": "flower-03",
+      "file": "images/flower-03.jpg",
+      "category": "flower",
+      "title": "黄色花朵 3",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Hoverfly_on_flower_edit.jpg",
+      "license": "CC BY 2.5"
+    },
+    {
+      "id": "flower-04",
+      "file": "images/flower-04.jpg",
+      "category": "flower",
+      "title": "黄色花朵 4",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Yellow_Coneflower_Echinacea_paradoxa_Twisted_Pair_DoF_2000px.jpg",
+      "license": "GFDL 1.2"
+    },
+    {
+      "id": "flower-05",
+      "file": "images/flower-05.jpg",
+      "category": "flower",
+      "title": "黄色花朵 5",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Flower_and_bud_of_yellow_chamomile_(Anthemis_tinctoria).jpg",
+      "license": "CC BY 2.5"
+    },
+    {
+      "id": "flower-06",
+      "file": "images/flower-06.jpg",
+      "category": "flower",
+      "title": "黄色花朵 6",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Lily_Lilium_%27Citronella%27_Flower.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "flower-07",
+      "file": "images/flower-07.jpg",
+      "category": "flower",
+      "title": "黄色花朵 7",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Male_yellow_flower_wasp02.jpg",
+      "license": "GFDL 1.2"
+    },
+    {
+      "id": "flower-08",
+      "file": "images/flower-08.jpg",
+      "category": "flower",
+      "title": "黄色花朵 8",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Yellow_flowers_a.jpg",
+      "license": "CC BY-SA 3.0"
+    },
+    {
+      "id": "flower-09",
+      "file": "images/flower-09.jpg",
+      "category": "flower",
+      "title": "黄色花朵 9",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Paphiopedilum_Pinocchio_(yellow).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "flower-10",
+      "file": "images/flower-10.jpg",
+      "category": "flower",
+      "title": "黄色花朵 10",
+      "tags": [
+        "黄色花朵"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Yellow_insects_on_yellow_marigold.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "cat-01",
+      "file": "images/cat-01.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 1",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grey_cat_-_geograph.org.uk_-_640480.jpg",
+      "license": "CC BY-SA 2.0"
+    },
+    {
+      "id": "cat-02",
+      "file": "images/cat-02.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 2",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Al_Grey_(Gottlieb).jpg",
+      "license": "Public domain"
+    },
+    {
+      "id": "cat-03",
+      "file": "images/cat-03.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 3",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grey_and_white_cat_standing_in_a_garden.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "cat-04",
+      "file": "images/cat-04.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 4",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Cat_Sphynx._Kittens._img_11.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "cat-05",
+      "file": "images/cat-05.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 5",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grey_Cat_in_Mykolaiv.jpg",
+      "license": "CC BY 4.0"
+    },
+    {
+      "id": "cat-06",
+      "file": "images/cat-06.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 6",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:A_blue_(grey)_cat_2018_(cropped_2022).jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "cat-07",
+      "file": "images/cat-07.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 7",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grey_and_white_cat_sitting_on_the_ground.jpg",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "cat-08",
+      "file": "images/cat-08.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 8",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grey_cat_next_to_stone_wall.jpg",
+      "license": "CC0"
+    },
+    {
+      "id": "cat-09",
+      "file": "images/cat-09.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 9",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Madeira_Grey_Cat.JPG",
+      "license": "CC BY-SA 4.0"
+    },
+    {
+      "id": "cat-10",
+      "file": "images/cat-10.jpg",
+      "category": "cat",
+      "title": "灰色猫咪 10",
+      "tags": [
+        "灰色猫咪"
+      ],
+      "source": "https://commons.wikimedia.org/wiki/File:Grey_cat_sleeping.jpg",
+      "license": "CC BY-SA 4.0"
+    }
+  ],
+  "queries": [
+    {
+      "id": "hit-1",
+      "text": "红苹果",
+      "expect": "apple"
+    },
+    {
+      "id": "hit-2",
+      "text": "蓝色的车",
+      "expect": "car"
+    },
+    {
+      "id": "hit-3",
+      "text": "绿色树叶",
+      "expect": "leaf"
+    },
+    {
+      "id": "hit-4",
+      "text": "黄色花朵",
+      "expect": "flower"
+    },
+    {
+      "id": "hit-5",
+      "text": "灰色猫咪",
+      "expect": "cat"
+    },
+    {
+      "id": "hit2-1",
+      "text": "红苹果 图片",
+      "expect": "apple"
+    },
+    {
+      "id": "hit2-2",
+      "text": "蓝色汽车 图片",
+      "expect": "car"
+    },
+    {
+      "id": "hit2-3",
+      "text": "绿色树叶 图片",
+      "expect": "leaf"
+    },
+    {
+      "id": "hit2-4",
+      "text": "黄色花朵 图片",
+      "expect": "flower"
+    },
+    {
+      "id": "hit2-5",
+      "text": "灰色猫咪 图片",
+      "expect": "cat"
+    },
+    {
+      "id": "miss-1",
+      "text": "钢琴",
+      "expect": null
+    },
+    {
+      "id": "miss-2",
+      "text": "雪山",
+      "expect": null
+    },
+    {
+      "id": "miss-3",
+      "text": "紫色蝴蝶",
+      "expect": null
+    },
+    {
+      "id": "miss-4",
+      "text": "橙色篮球",
+      "expect": null
+    },
+    {
+      "id": "miss-5",
+      "text": "黑色键盘",
+      "expect": null
+    },
+    {
+      "id": "miss-6",
+      "text": "白色杯子",
+      "expect": null
+    },
+    {
+      "id": "miss-7",
+      "text": "红色跑车",
+      "expect": null
+    },
+    {
+      "id": "miss-8",
+      "text": "绿色青蛙",
+      "expect": null
+    },
+    {
+      "id": "miss-9",
+      "text": "黄色香蕉",
+      "expect": null
+    },
+    {
+      "id": "miss-10",
+      "text": "灰色大楼",
+      "expect": null
+    }
+  ]
+}

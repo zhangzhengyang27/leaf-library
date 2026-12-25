@@ -1,0 +1,19 @@
+{
+  "id": "com.frond.jwt",
+  "name": "JWT 解码",
+  "version": "2.0.0",
+  "description": "解码 JWT Token：解析 Header/Payload/Signature，显示过期时间、签发者等声明，从剪贴板读取",
+  "author": "Frond",
+  "main": "index.html",
+  "commands": [
+    {
+      "code": "decode",
+      "title": "解码 JWT",
+      "description": "解码 JWT Token，显示 Header 和 Payload"
+    }
+  ],
+  "permissions": [
+    "clipboard.read",
+    "clipboard.write"
+  ]
+}

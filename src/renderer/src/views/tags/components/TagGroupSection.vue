@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * TagGroupSection · 群组分节（028，Eagle .group-header 形态）
  *
@@ -25,8 +26,11 @@ const emit = defineEmits<{
   select: [tag: TagSummary, mods: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }]
   open: [tag: TagSummary]
   menu: [tag: TagSummary, x: number, y: number]
+  /** B-05：群组行右键菜单（改组名/解散群组），与标签菜单分开 */
+  groupMenu: [groupId: string, x: number, y: number]
   addTags: [groupId: string]
   saveDescription: [groupId: string, text: string]
+  moveTags: [tagIds: string[], groupId: string]
   dragstart: [tag: TagSummary]
   dragend: []
 }>()
@@ -34,6 +38,37 @@ const emit = defineEmits<{
 const editingDesc = ref(false)
 const descDraft = ref('')
 const descInput = ref<HTMLInputElement | null>(null)
+/** B-05：标签拖到群组行时整节高亮，明确“这是容器不是标签” */
+const dragOver = ref(false)
+
+function onGroupDragOver(e: DragEvent): void {
+  if (props.section.kind !== 'group' || !props.section.groupId) return
+  if (!e.dataTransfer?.types.includes('application/x-leaf-tag-ids')) return
+  e.preventDefault()
+  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+  dragOver.value = true
+}
+function onGroupDragLeave(e: DragEvent): void {
+  const section = e.currentTarget as HTMLElement | null
+  const next = e.relatedTarget as Node | null
+  if (section && next && section.contains(next)) return
+  dragOver.value = false
+}
+function onGroupDrop(e: DragEvent): void {
+  dragOver.value = false
+  if (props.section.kind !== 'group' || !props.section.groupId) return
+  const raw = e.dataTransfer?.getData('application/x-leaf-tag-ids')
+  if (!raw) return
+  e.preventDefault()
+  try {
+    const ids = JSON.parse(raw) as unknown
+    if (Array.isArray(ids) && ids.every((id) => typeof id === 'string')) {
+      emit('moveTags', ids, props.section.groupId)
+    }
+  } catch {
+    /* 非法载荷不落库 */
+  }
+}
 
 watch(
   () => props.section.description,
@@ -59,31 +94,45 @@ async function commitDesc(): Promise<void> {
     emit('saveDescription', groupId, descDraft.value.trim())
   }
 }
+
+/** B-05：群组行右键只出「组」的菜单，标签 chip 仍是原来的标签菜单 */
+function onGroupContextMenu(e: MouseEvent): void {
+  if (props.section.kind !== 'group' || !props.section.groupId) return
+  e.preventDefault()
+  emit('groupMenu', props.section.groupId, e.clientX, e.clientY)
+}
 </script>
 
 <template>
-  <section class="tag-group-section">
+  <section
+    class="tag-group-section"
+    :class="{ 'is-drop-target': dragOver }"
+    @dragover="onGroupDragOver"
+    @dragleave="onGroupDragLeave"
+    @drop="onGroupDrop"
+  >
     <!-- 群组名行（Eagle .group-name 16px + count + 加号） -->
-    <div class="group-header">
+    <div class="group-header" @contextmenu="onGroupContextMenu">
       <span class="group-title">{{ section.title }}</span>
-      <span class="group-count">({{ section.count }})</span>
-      <button
+      <span v-if="section.kind === 'group'" class="group-kind"
+        >组 · 含 {{ section.count }} 个标签</span
+      >
+      <span v-else class="group-count">({{ section.count }})</span>
+      <NButton
         v-if="section.kind === 'group'"
-        type="button"
         class="add-btn"
         title="向此群组添加标签"
         @click="emit('addTags', section.groupId!)"
       >
         <AppIcon icon="ic-sidebar-add" :size="14" />
-      </button>
+      </NButton>
     </div>
 
     <!-- 描述行（Eagle .group-description：点击即编辑，placeholder 添加描述...） -->
-    <input
+    <NInput
       v-if="section.kind === 'group' && editingDesc"
       ref="descInput"
-      v-model="descDraft"
-      type="text"
+      v-model:value="descDraft"
       class="group-desc-input"
       placeholder="添加描述..."
       @blur="commitDesc"
@@ -124,7 +173,14 @@ async function commitDesc(): Promise<void> {
 .tag-group-section {
   padding: 4px 0 10px 6px;
   margin-bottom: 10px;
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tag-group-section.is-drop-target {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--brand-500) 8%, transparent);
+  outline: 1px dashed var(--brand-500);
+  outline-offset: -1px;
 }
 
 .group-header {
@@ -141,9 +197,15 @@ async function commitDesc(): Promise<void> {
 }
 
 .group-count {
-  font-family: var(--font-family-mono, ui-monospace);
+  font-family: var(--font-mono, ui-monospace);
   font-size: 12px;
   opacity: 0.5;
+}
+
+.group-kind {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono, ui-monospace);
 }
 
 .add-btn {
@@ -165,7 +227,7 @@ async function commitDesc(): Promise<void> {
   min-height: 20px;
   margin: 2px 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--line-subtle);
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 13px;
   line-height: 1.4;
   color: var(--text-secondary);

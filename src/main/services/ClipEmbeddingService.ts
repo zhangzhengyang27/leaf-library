@@ -39,7 +39,13 @@ import { join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import sharp from 'sharp'
 import * as ort from 'onnxruntime-node'
-import { cosine, l2Normalize, parseVector, vectorToBlob } from '@shared/vectors'
+import {
+  cosine,
+  cosineFloat16,
+  l2Normalize,
+  parseStoredVector,
+  vectorToFloat16Blob
+} from '@shared/vectors'
 import type { VectorProgress, VectorStatus } from '@shared/vectorTypes'
 
 export type { VectorProgress, VectorStatus }
@@ -72,11 +78,23 @@ const SIDE = 224
  */
 const MAX_TEXT_TOKENS = 77
 /**
- * 文搜图的最低余弦。48 张池实测：命中的 top-1 分数区间 0.404–0.522，
- * 而"池子里确实没有"的 8 条查询最高只到 0.386 —— 0.40 卡在两者之间。
- * 没有这道闸，搜"钢琴"会返回一张不相干的图并假装它是答案。
+ * 文搜图的最低余弦。两套评估集的结果：
+ *  - 50 张 Wikimedia 真实照片（5 类×10，见 `e2e/fixtures/ai-eval-real/`）：
+ *    10 条有目标查询 top-1 最低 0.447，10 条无目标查询最高 0.407；
+ *  - 旧 48 张池：命中 top-1 0.404–0.522，无匹配最高 0.386。
+ * 0.41 卡在真实照片的两侧之间；0.40 会放过“紫色蝴蝶/绿色青蛙”两条无目标查询。
+ * 旧池里 0.404–0.41 的弱命中会被这条线挡掉——召回优先时可设 `LEAF_SEMANTIC_MIN_SCORE=0.40`。
  */
-export const SEMANTIC_MIN_SCORE = 0.4
+export const SEMANTIC_MIN_SCORE = 0.41
+
+/**
+ * D-05：阈值可在换模型/换库后覆盖，不把 0.41 写死。
+ * 环境变量只接受 (0,1) 的数；坏值回落 0.41，避免 0 让所有查询都“命中”。
+ */
+export function semanticMinScore(): number {
+  const raw = Number(process.env.LEAF_SEMANTIC_MIN_SCORE)
+  return Number.isFinite(raw) && raw > 0 && raw < 1 ? raw : SEMANTIC_MIN_SCORE
+}
 /**
  * 图像档的下限。**它是"挡脏数据"的闸，不是相似度判据**——别再拿它当文本档那个 0.40 用。
  *
@@ -127,8 +145,23 @@ export class ClipEmbeddingService {
 
   /** status() 要查库，测试里没有 production database 单例可拿 */
   private repo: PhotoVectorRepository = new PhotoVectorRepository()
+  /** H-04：按模型缓存 f16 行，避免每次搜索重新从 SQLite 读 50MB；写代数变化即失效 */
+  private rowsCache: {
+    revision: number
+    rows: ReturnType<PhotoVectorRepository['allByModel']>
+  } | null = null
+
   setRepoForTests(repo: PhotoVectorRepository): void {
     this.repo = repo
+    this.rowsCache = null
+  }
+
+  private cachedRows(): ReturnType<PhotoVectorRepository['allByModel']> {
+    const rev = this.repo.revision
+    if (this.rowsCache && this.rowsCache.revision === rev) return this.rowsCache.rows
+    const rows = this.repo.allByModel(CLIP_MODEL_ID)
+    this.rowsCache = { revision: rev, rows }
+    return rows
   }
 
   get dir(): string {
@@ -182,7 +215,7 @@ export class ClipEmbeddingService {
       modelUrl: MODEL_URL,
       approxBytes: APPROX_MODEL_BYTES,
       lastError: this.lastError ?? this.lastEmbedError,
-      minScore: { text: SEMANTIC_MIN_SCORE, image: IMAGE_MIN_SCORE }
+      minScore: { text: semanticMinScore(), image: IMAGE_MIN_SCORE }
     }
   }
 
@@ -430,7 +463,7 @@ export class ClipEmbeddingService {
   async indexOne(photoId: string, filePath: string): Promise<boolean> {
     const v = await this.embedPhoto(photoId, filePath)
     if (!v) return false
-    this.repo.upsert(photoId, CLIP_MODEL_ID, v.length, vectorToBlob(v))
+    this.repo.upsert(photoId, CLIP_MODEL_ID, v.length, vectorToFloat16Blob(v), 'f16')
     return true
   }
 
@@ -502,14 +535,25 @@ export class ClipEmbeddingService {
     excludeId?: string,
     minScore = IMAGE_MIN_SCORE
   ): Array<{ id: string; score: number }> {
-    const rows = this.repo.allByModel(CLIP_MODEL_ID)
+    const rows = this.cachedRows()
     const scored: Array<{ id: string; score: number }> = []
-    for (const r of rows) {
-      if (r.photo_id === excludeId) continue
-      const v = parseVector(r.vec, r.dim)
-      if (!v) continue
-      const s = cosine(vec, v)
-      if (s > minScore) scored.push({ id: r.photo_id, score: s })
+    // H-04：分片扫描（8k/片）保持单次工作集可控；行来自内存缓存，避免每查一次读 50MB BLOB
+    const CHUNK = 8192
+    for (let start = 0; start < rows.length; start += CHUNK) {
+      const end = Math.min(start + CHUNK, rows.length)
+      for (let i = start; i < end; i++) {
+        const r = rows[i]
+        if (r.photo_id === excludeId) continue
+        // f16 直接点积（查表），不逐条分配 Float32；f32 旧行仍走解析校验
+        let s = -1
+        if (r.encoding === 'f16') {
+          s = cosineFloat16(vec, r.vec)
+        } else {
+          const v = parseStoredVector(r.vec, r.dim, r.encoding)
+          if (v) s = cosine(vec, v)
+        }
+        if (Number.isFinite(s) && s > minScore) scored.push({ id: r.photo_id, score: s })
+      }
     }
     scored.sort((a, b) => b.score - a.score)
     return scored.slice(0, topK)
@@ -536,7 +580,7 @@ export class ClipEmbeddingService {
   async searchText(
     text: string,
     topK = 60,
-    minScore = SEMANTIC_MIN_SCORE
+    minScore = semanticMinScore()
   ): Promise<Array<{ id: string; score: number }>> {
     if (!this.isReady()) return []
     const v = await this.embedText(text)

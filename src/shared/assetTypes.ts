@@ -114,7 +114,7 @@ export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opu
  * bmp 也在这里——libvips 8.18.6 无 bmp 加载器，此前它躺在 IMAGE 组里，
  * 实际每张 bmp 都落 thumbStatus=2 变字母卡（守卫用例抓出来的现存 bug）。
  */
-export const RASTER_EXTENSIONS = ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2']
+export const RASTER_EXTENSIONS = ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2', 'dds']
 
 /** 可按条目浏览内容的归档（kind 仍是 'file'，预览走 zipBrowse） */
 export const ARCHIVE_EXTENSIONS = ['zip']
@@ -190,6 +190,30 @@ export const CAMERA_RAW_EXTENSIONS = [
 ]
 
 /**
+ * F-04：CAD / 3D 交换格式。Leaf 不做内核渲染，但至少保证入库、按文件名搜、
+ * 格式筛选，并在 macOS 交给系统 QuickLook 出代表图；其他平台显示类型卡。
+ */
+export const CAD_3D_EXTENSIONS = [
+  'dwg',
+  'dxf',
+  'dwf',
+  'step',
+  'stp',
+  'iges',
+  'igs',
+  'stl',
+  'obj',
+  '3ds',
+  '3mf',
+  'ply',
+  'gltf',
+  'glb',
+  'skp',
+  'rvt',
+  'ifc'
+]
+
+/**
  * 我们自己没有解码器、但 macOS 系统（sips/ImageIO → QuickLook）大概率能出代表图的族：
  * 相机 RAW + iWork + Adobe/Affinity/矢量/CAD/mindmap。
  * 与 OFFICE_DOC_EXTENSIONS 有重叠（docx 等）是故意的：正文抽取走 officeparser，
@@ -197,6 +221,7 @@ export const CAMERA_RAW_EXTENSIONS = [
  */
 export const SYSTEM_PREVIEW_EXTENSIONS: string[] = [
   ...CAMERA_RAW_EXTENSIONS,
+  ...CAD_3D_EXTENSIONS,
   // open-format Office 才是今天的主流；只登记 doc/xls/ppt 会让最常见的样本落回字母卡
   'docx',
   'xlsx',
@@ -289,7 +314,9 @@ export const IMAGE_EXTENSIONS = [
   'ai',
   'tif',
   'tiff',
-  'pdf'
+  'pdf',
+  'jxl',
+  'hdr'
 ]
 
 export const FIVE_KINDS: AssetKind[] = ['image', 'video', 'audio', 'font', 'file']
@@ -300,6 +327,39 @@ export const ALL_KINDS: AssetKind[] = [...FIVE_KINDS, 'bookmark']
 export function extensionOf(fileName: string): string {
   const idx = fileName.lastIndexOf('.')
   return idx >= 0 ? fileName.slice(idx + 1).toLowerCase() : ''
+}
+
+/**
+ * 格式预览插件匹配用的「扩展名」：普通文件等同 extensionOf；
+ * 无点文件名（Dockerfile / Makefile）与点文件（.env / .env.local）按 basename 白名单归一。
+ * `Dockerfile.dev`、`app.dockerfile`、`Containerfile` 都归到 `dockerfile`。
+ */
+const FORMAT_FILE_BASENAMES: Record<string, string> = {
+  makefile: 'makefile',
+  justfile: 'justfile',
+  gemfile: 'gemfile',
+  rakefile: 'rakefile',
+  procfile: 'procfile',
+  brewfile: 'brewfile',
+  vagrantfile: 'vagrantfile'
+}
+
+export function previewFormatExtOf(fileName: string): string {
+  const base = fileName.replace(/^.*[\\/]/, '').toLowerCase()
+  if (!base) return ''
+  if (base === '.env' || base.startsWith('.env.')) return 'env'
+  if (
+    base === 'dockerfile' ||
+    base.startsWith('dockerfile.') ||
+    base.endsWith('.dockerfile') ||
+    base === 'containerfile' ||
+    base.startsWith('containerfile.') ||
+    base.endsWith('.containerfile')
+  ) {
+    return 'dockerfile'
+  }
+  if (Object.hasOwn(FORMAT_FILE_BASENAMES, base)) return FORMAT_FILE_BASENAMES[base]
+  return extensionOf(base)
 }
 
 /** 按扩展名归类素材类型；未知扩展 → 'file'（兜底卡片） */
@@ -356,7 +416,8 @@ export const FORMAT_FILTER_EXTENSIONS: string[] = [
     ...FONT_EXTENSIONS,
     ...TEXT_EXTENSIONS,
     ...OFFICE_DOC_EXTENSIONS,
-    ...ARCHIVE_EXTENSIONS
+    ...ARCHIVE_EXTENSIONS,
+    ...CAD_3D_EXTENSIONS
   ])
 ]
 

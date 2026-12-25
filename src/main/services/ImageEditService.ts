@@ -22,6 +22,7 @@ import { EDITABLE_IMAGE_EXTENSIONS } from '@shared/assetTypes'
 import { photoRepository } from '../db/repos'
 import { getThumbnailService } from './ThumbnailService'
 import { getAssetProcessingRef } from './assetProcessingRef'
+import { withImageDecode } from '../utils/decodeSemaphore'
 import { photoStore } from '../stores'
 
 // 白名单单源在 @shared/assetTypes：渲染层按它决定按钮显不显示，
@@ -47,17 +48,19 @@ export function editableOrThrow(filePath: string): void {
  * "需要转 90° 显示"的图会被转成看起来 180°——手机照片十有八九是这种。
  */
 export async function transform(filePath: string, fn: (img: Sharp) => Sharp): Promise<Buffer> {
-  const oriented = await sharp(readFileSync(filePath)).rotate().toBuffer()
-  let img = fn(sharp(oriented)).withMetadata()
-  // 显式选编码器：不指定的话 sharp 会把 PNG/TIFF 也按 JPEG 吐出来。
-  // JPEG 重编码给到 92，避免每次旋转都掉一档画质。
-  const ext = extname(filePath).toLowerCase()
-  if (ext === '.jpg' || ext === '.jpeg') img = img.jpeg({ quality: 92 })
-  else if (ext === '.png') img = img.png()
-  else if (ext === '.webp') img = img.webp({ quality: 92 })
-  else if (ext === '.tif' || ext === '.tiff') img = img.tiff()
-  else if (ext === '.avif') img = img.avif({ quality: 92 })
-  return img.toBuffer()
+  return withImageDecode(async () => {
+    const oriented = await sharp(readFileSync(filePath)).rotate().toBuffer()
+    let img = fn(sharp(oriented)).withMetadata()
+    // 显式选编码器：不指定的话 sharp 会把 PNG/TIFF 也按 JPEG 吐出来。
+    // JPEG 重编码给到 92，避免每次旋转都掉一档画质。
+    const ext = extname(filePath).toLowerCase()
+    if (ext === '.jpg' || ext === '.jpeg') img = img.jpeg({ quality: 92 })
+    else if (ext === '.png') img = img.png()
+    else if (ext === '.webp') img = img.webp({ quality: 92 })
+    else if (ext === '.tif' || ext === '.tiff') img = img.tiff()
+    else if (ext === '.avif') img = img.avif({ quality: 92 })
+    return img.toBuffer()
+  })
 }
 
 /** 原子写回：先落 .leaf-edit-tmp 再 rename，避免中途失败留下半截文件覆盖原图 */

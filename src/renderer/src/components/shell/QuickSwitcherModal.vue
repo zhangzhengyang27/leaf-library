@@ -9,8 +9,8 @@
  */
 import { computed, ref, watch, nextTick } from 'vue'
 import { pinyin } from 'pinyin-pro'
+import { NModal, NInput, NButton } from 'naive-ui'
 import AppIcon from '@components/AppIcon.vue'
-import UModal from '@components/ui/UModal.vue'
 import { usePhotoData } from '@views/photos/composables/usePhotoData'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoSelection } from '@views/photos/composables/usePhotoSelection'
@@ -208,23 +208,30 @@ function onKeydown(e: KeyboardEvent): void {
 </script>
 
 <template>
-  <UModal :model-value="modelValue" size="md" :close-on-overlay="true" @update:model-value="close">
+  <NModal
+    :show="modelValue"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '512px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) close()
+      }
+    "
+  >
     <div class="flex flex-col" @keydown="onKeydown">
       <!-- 搜索框（Eagle：支持拼音、模糊关键字；Leaf：原文+首字母+全拼匹配） -->
-      <input
-        id="quick-switcher-input"
-        v-model="keyword"
-        type="text"
-        aria-label="搜索（支持拼音、模糊关键字）"
+      <NInput
+        v-model:value="keyword"
         placeholder="搜索（支持拼音、模糊关键字）"
-        class="h-10 w-full border-0 border-b border-line-default bg-transparent px-3 text-sm text-fg-primary placeholder:text-fg-muted focus:outline-none"
+        class="h-10 w-full border-0 border-b border-line-default bg-transparent px-3 text-sm text-fg-primary"
+        :input-props="{ id: 'quick-switcher-input' }"
       />
       <!-- 分类页签 -->
       <div class="flex items-center gap-1 border-b border-line-default px-2 py-1.5">
-        <button
+        <NButton
           v-for="(t, i) in TABS"
           :key="t.key"
-          type="button"
           class="rounded-md px-2.5 py-1 text-xs transition-colors duration-fast"
           :class="
             i === active
@@ -234,18 +241,17 @@ function onKeydown(e: KeyboardEvent): void {
           @click="active = i"
         >
           {{ t.label }}
-        </button>
+        </NButton>
       </div>
       <!-- 列表 -->
       <div ref="listEl" class="max-h-80 min-h-24 overflow-y-auto py-1">
         <p v-if="entries.length === 0" class="px-3 py-6 text-center text-xs text-fg-muted">
           没有匹配的项目
         </p>
-        <button
+        <NButton
           v-for="(e, i) in entries"
           :key="`${active}-${e.key}`"
           :data-idx="i"
-          type="button"
           class="mx-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] transition-colors duration-fast"
           :class="i === cursor ? 'bg-surface-active text-fg-primary' : 'text-fg-secondary'"
           @mouseenter="cursor = i"
@@ -264,12 +270,12 @@ function onKeydown(e: KeyboardEvent): void {
             class="shrink-0 text-fg-muted"
           />
           <span class="flex-1 truncate">{{ e.title }}</span>
-          <span class="shrink-0 text-[11px] text-fg-tertiary">{{ e.hint }}</span>
-        </button>
+          <span class="shrink-0 text-3xs text-fg-tertiary">{{ e.hint }}</span>
+        </NButton>
       </div>
       <!-- 底部快捷键提示条（Eagle 同款） -->
       <div
-        class="flex items-center gap-3 border-t border-line-default px-3 py-1.5 text-[11px] text-fg-tertiary"
+        class="flex items-center gap-3 border-t border-line-default px-3 py-1.5 text-3xs text-fg-tertiary"
       >
         <span>切换 <b class="text-fg-secondary">Tab</b></span>
         <span>移动 <b class="text-fg-secondary">↑ ↓</b></span>
@@ -277,5 +283,5 @@ function onKeydown(e: KeyboardEvent): void {
         <span class="ml-auto">关闭 <b class="text-fg-secondary">ESC</b></span>
       </div>
     </div>
-  </UModal>
+  </NModal>
 </template>

@@ -7,11 +7,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_FILENAME_BASE_BYTES,
   RENAME_TOKENS,
   evaluateRenameTokens,
   isSafeRenamePattern,
   sanitizeFileNameBase,
-  stripExt
+  stripExt,
+  utf8ByteLength
 } from '../filename'
 
 // 本地 2026-09-16 09:05:03（导入）/ 2026-09-26（今天，注入固定 now 消除测试易变性）
@@ -47,6 +49,30 @@ describe('stripExt / sanitizeFileNameBase（既有约定不回归）', () => {
 
   it('非法字符替换为 -，控制字符同样处理', () => {
     expect(sanitizeFileNameBase('a<b>c:d')).toBe('a-b-c-d')
+  })
+
+  it('Windows 保留名加下划线前缀（含带扩展名/大小写）', () => {
+    expect(sanitizeFileNameBase('CON')).toBe('_CON')
+    expect(sanitizeFileNameBase('con.txt')).toBe('_con.txt')
+    expect(sanitizeFileNameBase('COM1')).toBe('_COM1')
+    expect(sanitizeFileNameBase('lpt9')).toBe('_lpt9')
+    expect(sanitizeFileNameBase('CONIN$')).toBe('_CONIN$')
+    // 不是保留名的前缀不误伤
+    expect(sanitizeFileNameBase('CONSOLE')).toBe('CONSOLE')
+  })
+
+  it('尾随点/空格清掉；全点/空串返回空串（由调用方回退）', () => {
+    expect(sanitizeFileNameBase('foo.')).toBe('foo')
+    expect(sanitizeFileNameBase('foo   ')).toBe('foo')
+    expect(sanitizeFileNameBase('foo. . ')).toBe('foo')
+    expect(sanitizeFileNameBase('...')).toBe('')
+    expect(sanitizeFileNameBase('')).toBe('')
+  })
+
+  it('UTF-8 字节上限：按 code point 截断，不产生半个汉字', () => {
+    const out = sanitizeFileNameBase('汉'.repeat(300))
+    expect(utf8ByteLength(out)).toBeLessThanOrEqual(MAX_FILENAME_BASE_BYTES)
+    expect(out).toMatch(/^汉+$/)
   })
 })
 

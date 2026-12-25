@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * DimensionPoolPopover · 筛选维度池弹层（D-012 / 三轮 G2；二十六轮对齐 Eagle 池实测）
  *
@@ -113,16 +114,15 @@ defineExpose({ close })
       v-if="open"
       class="absolute right-0 top-9 z-40 w-56 rounded-lg border border-line-default bg-surface-1 p-2 shadow-xl"
     >
-      <input
-        v-model="search"
-        type="text"
+      <NInput
+        v-model:value="search"
         placeholder="搜索..."
-        class="mb-2 h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
+        class="mb-2 h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-2xs text-fg-primary"
       />
       <div
         v-for="d in results"
         :key="d.id"
-        class="flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-[11px] text-fg-primary transition-colors duration-fast hover:bg-surface-hover"
+        class="flex cursor-pointer items-center gap-1.5 rounded-sm px-1 py-1 text-2xs text-fg-primary transition-colors duration-fast hover:bg-surface-hover"
         :class="[
           draggingId === d.id ? 'opacity-40' : '',
           dragOverId === d.id ? 'ring-1 ring-brand-400' : ''
@@ -144,8 +144,7 @@ defineExpose({ close })
           >AI</span
         >
         <!-- 图钉独立成钮（D-012 修复轮）：行点击是「用这个筛选」，图钉才是纯固定开关 -->
-        <button
-          type="button"
+        <NButton
           class="pin-btn shrink-0 rounded-sm p-0.5 transition-colors duration-fast hover:bg-surface-hover"
           :class="pinned.includes(d.id) ? 'text-fg-brand' : 'text-fg-muted'"
           :title="pinned.includes(d.id) ? '取消固定' : '固定到筛选行'"
@@ -157,9 +156,9 @@ defineExpose({ close })
             "
             :size="13"
           />
-        </button>
+        </NButton>
       </div>
-      <p v-if="results.length === 0" class="px-1 py-2 text-[11px] text-fg-muted">无匹配维度</p>
+      <p v-if="results.length === 0" class="px-1 py-2 text-2xs text-fg-muted">无匹配维度</p>
     </div>
     <slot :toggle="toggleOpen" :open="open" />
   </div>

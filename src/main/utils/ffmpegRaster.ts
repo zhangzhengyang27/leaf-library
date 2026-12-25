@@ -7,8 +7,8 @@
  * image format"。@ffmpeg-installer 里那个 ffmpeg 4.4 反而带齐了这些静态图像
  * 解码器，且已在依赖中——因此这一档不引入任何新依赖。
  *
- * 实测（docs/格式扩展调研-2026-09.md）：exr/tga/dpx/sgi/jp2 → PNG 全部成功；
- * .hdr(Radiance) 4.4 无解码器，不在本档覆盖面内。
+ * 实测（docs/格式扩展调研-2026-09.md）：exr/tga/dpx/sgi/jp2/dds → PNG 全部成功；
+ * .hdr(Radiance) 4.4 无解码器，改走 extraImageDecode 的 hdrify 通道。
  */
 
 import { existsSync, rmSync } from 'fs'

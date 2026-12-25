@@ -5,6 +5,8 @@
  * 与主进程 src/main/db/repos/PhotoRepository.ts 的 Photo 字段一致
  * （主进程存的是 SQLite row，前端展示层是对象）。
  */
+import type { SearchHit } from '@shared/searchTypes'
+import type { AnalysisStatusMap } from '@shared/analysis'
 
 export interface Photo {
   id: string
@@ -24,6 +26,8 @@ export interface Photo {
   description?: string
   source: string
   thumbStatus: number
+  /** B-20：缩略图/解码失败原因（仅 thumbStatus=2 时有值） */
+  thumbError?: string | null
   kind: 'image' | 'video' | 'audio' | 'font' | 'text' | 'file' | 'bookmark'
   durationMs?: number
   folderId?: string
@@ -55,12 +59,18 @@ export interface Photo {
   missingAt?: number
   /** F12：图片内文字（OCR；undefined=未识别，''=识别过但无文字） */
   ocrText?: string
+  /** D-12：OCR 置信度 0–100；旧行/无文字时为空 */
+  ocrConfidence?: number
   /** 文档正文抽取（018，代码/文本/office 类素材；与 ocrText 同属「可搜的正文」但来源不同） */
   docText?: string
   /** 视频实测帧率（022，逐帧步进按它挪时间） */
   fps?: number
   /** 音频 BPM（024；主进程只在测出正数时挂上，检查器据此决定显不显示） */
   bpm?: number
+  /** D-07：搜索页命中字段/片段（主进程内存态，不落库） */
+  searchHits?: SearchHit[]
+  /** E-10：分析流水线各阶段状态（缩略图/OCR/文档/向量/视觉） */
+  analysis?: AnalysisStatusMap
 }
 
 export interface PhotoSection {

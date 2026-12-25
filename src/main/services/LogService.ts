@@ -11,9 +11,20 @@
 
 import { app } from 'electron'
 import { writeFile, mkdir } from 'node:fs/promises'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { join } from 'node:path'
-import type { LogEntry, LogExportPayload, TelemetryMode } from '../../shared/types'
+import { release as osRelease, type as osType } from 'node:os'
+import type { LogEntry, LogExportPayload, LogPreview, TelemetryMode } from '../../shared/types'
 import { database } from '../db/database'
+import { redactLogText, type LogRedactionOptions } from './logRedaction'
 
 const MAX_INMEM = 500
 const FLUSH_THRESHOLD = 50
@@ -26,6 +37,8 @@ class LogService {
   private diskDir: string | null = null
   /** 当前上报模式；默认 'local'，从 pref_preferences 覆盖。 */
   private mode: TelemetryMode = 'local'
+  /** I-13：路径脱敏口径只解析一次（app.getPath 在启动早期可能未就绪）。 */
+  private redactionOptions: LogRedactionOptions | null = null
 
   /** 从 pref_preferences 读 telemetry_mode 并覆盖默认值。必须在 installDatabase() 之后调一次。 */
   loadTelemetryMode(): TelemetryMode {
@@ -33,7 +46,7 @@ class LogService {
       const v = database.handle
         .prepare('SELECT value FROM pref_preferences WHERE key = ?')
         .get(TELEMETRY_KEY) as { value: string } | undefined
-      if (v && (v.value === 'off' || v.value === 'local' || v.value === 'remote')) {
+      if (v && (v.value === 'off' || v.value === 'local')) {
         this.mode = v.value
       }
     } catch {
@@ -66,10 +79,10 @@ class LogService {
   /**
    * 是否需要把日志落库 / 落盘。
    * 'off' 时只留内存 ring buffer（最多 500 条），重启即清空；
-   * 'remote' 走 local 全部路径 + 未来调 sendToRemote()（1.0 不实现）。
+   * 'local' 落库 + 写盘（D-041 已明确不做远程上报）。
    */
   private shouldPersist(): boolean {
-    return this.mode === 'local' || this.mode === 'remote'
+    return this.mode === 'local'
   }
 
   private ensureDiskDir(): string {
@@ -79,13 +92,28 @@ class LogService {
     return dir
   }
 
+  private getRedactionOptions(): LogRedactionOptions {
+    if (this.redactionOptions) return this.redactionOptions
+    try {
+      this.redactionOptions = {
+        homeDir: app.getPath('home'),
+        userDataDir: app.getPath('userData')
+      }
+    } catch {
+      this.redactionOptions = {}
+    }
+    return this.redactionOptions
+  }
+
   log(level: LogEntry['level'], scope: string, msg: string, error?: unknown): void {
+    const redaction = this.getRedactionOptions()
     const entry: LogEntry = {
       ts: Date.now(),
       level,
       scope,
-      msg,
-      stack: error instanceof Error ? error.stack : undefined
+      msg: redactLogText(msg, redaction),
+      stack:
+        error instanceof Error && error.stack ? redactLogText(error.stack, redaction) : undefined
     }
     this.buffer.push(entry)
     if (this.buffer.length > MAX_INMEM) {
@@ -193,11 +221,26 @@ class LogService {
     if (this.unflushed.length > 0) void this.flushToDisk()
   }
 
+  /** I-13：导出前预览。buffer 里的条目在 log() 写入时已脱敏。 */
+  preview(sampleSize = 5): LogPreview {
+    const entries = this.buffer
+    return {
+      total: entries.length,
+      error: entries.filter((e) => e.level === 'error').length,
+      warn: entries.filter((e) => e.level === 'warn').length,
+      info: entries.filter((e) => e.level === 'info').length,
+      sample: entries.slice(-Math.max(1, sampleSize)).reverse()
+    }
+  }
+
   /** 用户触发：导出为 json。即便 telemetryMode='off' 也允许（用户主动行为不受模式限制） */
-  async export(): Promise<string> {
+  async export(options: { onlyErrors?: boolean } = {}): Promise<string> {
     await this.flushToDisk()
+    const entries = options.onlyErrors
+      ? this.buffer.filter((e) => e.level === 'error')
+      : this.buffer.slice()
     const payload: LogExportPayload = {
-      entries: this.buffer.slice(),
+      entries,
       meta: {
         platform: process.platform,
         arch: process.arch,
@@ -215,6 +258,153 @@ class LogService {
   recent(n = 100): LogEntry[] {
     return this.buffer.slice(-n)
   }
+
+  private crashFlagPath(): string {
+    return join(app.getPath('userData'), 'crash-reporting.json')
+  }
+
+  private crashDir(): string {
+    return join(app.getPath('userData'), 'crashes')
+  }
+
+  /** I-14：本地崩溃报告默认关，开关落 userData 文件（DB 损坏时也能读）。 */
+  getCrashReportingEnabled(): boolean {
+    try {
+      const raw = readFileSync(this.crashFlagPath(), 'utf8')
+      return (JSON.parse(raw) as { enabled?: boolean }).enabled === true
+    } catch {
+      return false
+    }
+  }
+
+  setCrashReportingEnabled(enabled: boolean): void {
+    try {
+      mkdirSync(app.getPath('userData'), { recursive: true })
+      writeFileSync(this.crashFlagPath(), JSON.stringify({ enabled }, null, 2), 'utf8')
+    } catch (e) {
+      console.warn('[LogService] persist crash reporting flag failed:', (e as Error).message)
+    }
+  }
+
+  /**
+   * I-14：崩溃包只写本地 JSON（错误栈 + 最近 100 条脱敏日志 + 版本），
+   * 保留最近 10 份；不自动上传、不包含素材路径/API Key。
+   */
+  captureCrash(kind: string, error: unknown): string | null {
+    if (!this.getCrashReportingEnabled()) return null
+    try {
+      const dir = this.crashDir()
+      mkdirSync(dir, { recursive: true })
+      const err = error instanceof Error ? error : new Error(String(error))
+      const payload = {
+        kind: 'leaf-crash',
+        crashKind: kind,
+        at: new Date().toISOString(),
+        app: { version: app.getVersion(), packaged: app.isPackaged },
+        runtime: {
+          electron: process.versions.electron,
+          chrome: process.versions.chrome,
+          node: process.versions.node
+        },
+        os: { platform: process.platform, arch: process.arch, release: osRelease() },
+        error: { name: err.name, message: err.message, stack: err.stack ?? '' },
+        logs: this.buffer.slice(-100)
+      }
+      const file = join(dir, `crash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.json`)
+      const redacted = redactLogText(JSON.stringify(payload, null, 2), this.getRedactionOptions())
+      writeFileSync(file, redacted, 'utf8')
+      const files = readdirSync(dir)
+        .filter((f) => f.startsWith('crash-') && f.endsWith('.json'))
+        .sort()
+        .reverse()
+      for (const stale of files.slice(10)) {
+        try {
+          unlinkSync(join(dir, stale))
+        } catch {
+          // 清理失败不影响本次写入
+        }
+      }
+      return file
+    } catch (e) {
+      console.warn('[LogService] capture crash failed:', (e as Error).message)
+      return null
+    }
+  }
+
+  listCrashes(): Array<{ file: string; bytes: number; mtime: number }> {
+    const dir = this.crashDir()
+    if (!existsSync(dir)) return []
+    try {
+      return readdirSync(dir)
+        .filter((f) => f.startsWith('crash-') && f.endsWith('.json'))
+        .sort()
+        .reverse()
+        .map((f) => {
+          const p = join(dir, f)
+          const st = statSync(p)
+          return { file: p, bytes: st.size, mtime: st.mtimeMs }
+        })
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * K-08：导出诊断包（单 JSON，可直接发给维护者）。
+   * 含运行环境、脱敏后的日志与数据库体量/完整性摘要；不含素材路径、API Key。
+   */
+  async exportDiagnostics(): Promise<string> {
+    await this.flushToDisk()
+    const db: Record<string, unknown> = { ok: false }
+    try {
+      const handle = database.handle
+      const dbPath = database.resolvePath()
+      const stat = statSync(dbPath)
+      const pragma = (name: string): unknown =>
+        (handle.pragma(name) as Array<Record<string, unknown>>)[0] ?? null
+      const count = (table: string): number => {
+        try {
+          return (handle.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n
+        } catch {
+          return -1
+        }
+      }
+      const version = handle.prepare('SELECT MAX(version) AS v FROM meta').get() as {
+        v: number | null
+      }
+      db.ok = true
+      db.path = dbPath
+      db.bytes = stat.size
+      db.schemaVersion = version.v ?? 0
+      db.photoCount = count('photo_photos')
+      db.tagCount = count('tag_tags')
+      db.folderCount = count('photo_folders')
+      db.pageCount = pragma('page_count')
+      db.freePages = pragma('freelist_count')
+      db.integrity = handle.pragma('quick_check', { simple: true })
+    } catch (e) {
+      db.error = (e as Error).message
+    }
+
+    const payload = {
+      kind: 'leaf-diagnostics',
+      generatedAt: new Date().toISOString(),
+      app: { version: app.getVersion(), packaged: app.isPackaged },
+      runtime: {
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        node: process.versions.node
+      },
+      os: { platform: process.platform, arch: process.arch, type: osType(), release: osRelease() },
+      db,
+      logs: this.buffer.slice()
+    }
+    const dir = this.ensureDiskDir()
+    const file = join(dir, `diagnostics-${Date.now()}.json`)
+    const redacted = redactLogText(JSON.stringify(payload, null, 2), this.getRedactionOptions())
+    await writeFile(file, redacted, { flag: 'w' })
+    return file
+  }
 }
 
 export const log = new LogService()
@@ -223,8 +413,58 @@ export const log = new LogService()
 export function installGlobalLogHandlers(): void {
   process.on('uncaughtException', (err) => {
     log.error('uncaughtException', err.message, err)
+    log.captureCrash('uncaughtException', err)
   })
   process.on('unhandledRejection', (reason) => {
     log.error('unhandledRejection', String(reason), reason)
+    log.captureCrash('unhandledRejection', reason)
   })
+}
+
+/**
+ * J-09：主进程 console.warn/error 统一进 LogService。
+ * 很多老代码只在 catch 里 console.warn，没有 scope/堆栈；包一层后至少能进
+ * 内存 ring buffer、落库、导出诊断包。带重入锁：LogService 自身落库失败会
+ * console.warn，若不拦住会递归。
+ */
+let consoleBridged = false
+let consoleBridging = false
+
+export function installConsoleBridge(): void {
+  if (consoleBridged) return
+  consoleBridged = true
+  const originalWarn = console.warn.bind(console)
+  const originalError = console.error.bind(console)
+
+  const formatArg = (v: unknown): string => {
+    if (v instanceof Error) return v.message
+    if (typeof v === 'string') return v
+    try {
+      return JSON.stringify(v)
+    } catch {
+      return String(v)
+    }
+  }
+  const write = (level: 'warn' | 'error', args: unknown[]): void => {
+    if (consoleBridging) return
+    consoleBridging = true
+    try {
+      const message = args.map(formatArg).join(' ').slice(0, 2000)
+      const err = args.find((a) => a instanceof Error) as Error | undefined
+      log.log(level, 'console', message, err)
+    } catch {
+      /* 日志桥自身失败绝不递归、不影响业务 */
+    } finally {
+      consoleBridging = false
+    }
+  }
+
+  console.warn = (...args: unknown[]): void => {
+    originalWarn(...args)
+    write('warn', args)
+  }
+  console.error = (...args: unknown[]): void => {
+    originalError(...args)
+    write('error', args)
+  }
 }

@@ -5,6 +5,13 @@
  * 一旦在这里登记，preload 自动暴露 `window.api.<key>(req)` 给渲染进程。
  * 删除登记 → TS 编译失败，避免悄悄丢失 API。
  */
+import type {
+  DisplayColorProfile,
+  DisplayColorProfileSetResult,
+  DisplayColorProfileState
+} from './colorManagement'
+import type { MiniBrowserState } from './miniBrowser'
+import type { ProxySettings, ProxySettingsSetResult } from './proxySettings'
 
 export interface IpcContract {
   // ─────────── 截图（窗口交互由 electron-screenshots 提供；Leaf 侧只有设置/入库/贴图） ───────────
@@ -56,6 +63,58 @@ export interface IpcContract {
     req: { theme: 'light' | 'dark' | 'system' }
     res: { saved: boolean }
   }
+  'preferences:getMetadataKeywordsAsTags': {
+    req: void
+    res: boolean
+  }
+  'preferences:setMetadataKeywordsAsTags': {
+    req: boolean
+    res: boolean
+  }
+
+  // ─────────── 色彩管理（未管理 / sRGB / Display P3；重启生效） ───────────
+  'display:getColorProfile': {
+    req: void
+    res: DisplayColorProfileState
+  }
+  'display:setColorProfile': {
+    req: DisplayColorProfile
+    res: DisplayColorProfileSetResult
+  }
+  'display:restart': {
+    req: void
+    res: void
+  }
+
+  // ─────────── 网络代理（应用级 proxy.json，保存后即时应用到默认会话与迷你浏览器） ───────────
+  'preferences:getProxySettings': {
+    req: void
+    res: ProxySettings
+  }
+  'preferences:setProxySettings': {
+    req: ProxySettings
+    res: ProxySettingsSetResult
+  }
+
+  // ─────────── 内置 mini 浏览器 ───────────
+  'miniBrowser:open': {
+    req: string | undefined
+    res: boolean
+  }
+  'miniBrowser:navigate': {
+    req: string
+    res: MiniBrowserState
+  }
+  'miniBrowser:back': { req: void; res: void }
+  'miniBrowser:forward': { req: void; res: void }
+  'miniBrowser:reload': { req: void; res: void }
+  'miniBrowser:stop': { req: void; res: void }
+  'miniBrowser:getState': { req: void; res: MiniBrowserState }
+  'miniBrowser:bookmarkCurrent': {
+    req: void
+    res: { ok: boolean; photoId?: string; error?: string }
+  }
+  'miniBrowser:openExternal': { req: string; res: void }
 
   // ─────────── 日志 / 反馈 ───────────
   'feedback.exportLog': {

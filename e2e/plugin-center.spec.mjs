@@ -37,7 +37,7 @@ const MANIFEST = {
   category: 'inspector',
   entry: 'index.html',
   description: 'e2e 测试插件',
-  permissions: ['photos:read']
+  permissions: ['read:selection']
 }
 
 test('插件中心：导入 → 启停持久 → 卸载', async () => {
@@ -77,8 +77,13 @@ test('插件中心：导入 → 启停持久 → 卸载', async () => {
   await win.waitForSelector('#app', { timeout: 15000 })
 
   // 导入（经桥，绕文件选择器；文件选择器链路由 Task 7 的 pickAndImport 承担）
-  const imported = await win.evaluate(async (p) => window.api.plugins.importPlugin(p), zip)
+  const imported = await win.evaluate(
+    async (p) => window.api.plugins.importPlugin(p, undefined, true),
+    zip
+  )
   expect(imported.ok).toBe(true)
+  // 新 userData 会弹首启向导；先标记完成再 reload，避免向导盖住标题栏
+  await win.evaluate(() => window.api.preferences.setOnboardingCompleted())
   await win.evaluate(() => window.location.reload())
   await win.waitForTimeout(1500)
 
@@ -114,14 +119,11 @@ test('插件中心：导入 → 启停持久 → 卸载', async () => {
   // 避免撞上中心面板自己的同名按钮——Teleport 次序会让 .last() 不可靠）
   await win2.getByRole('button', { name: '卸载', exact: true }).first().click()
   await win2.getByText('将删除「E2E Hello 插件」的安装副本').waitFor({ timeout: 5000 })
-  await win2.evaluate(() => {
-    const btn = [...document.querySelectorAll('button')].find(
-      (b) =>
-        b.textContent.trim() === '卸载' &&
-        b.closest('div')?.parentElement?.textContent.includes('将删除「E2E Hello 插件」的安装副本')
-    )
-    btn.click()
-  })
+  await win2
+    .getByRole('dialog')
+    .filter({ hasText: '将删除「E2E Hello 插件」的安装副本' })
+    .getByRole('button', { name: '卸载', exact: true })
+    .click()
   let after = true
   for (let i = 0; i < 10 && after; i++) {
     await win2.waitForTimeout(500)

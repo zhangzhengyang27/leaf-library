@@ -11,6 +11,7 @@
  */
 import { ref, type Ref } from 'vue'
 import { isPlayableVideoFile } from '@shared/assetTypes'
+import { isAudioAsset, isVideoAsset } from '@shared/assetVisuals'
 import type { Photo } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
 import { usePhotoClipboard } from './usePhotoClipboard'
@@ -164,7 +165,8 @@ function build() {
         if (
           e.shiftKey &&
           (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
-          shiftStepTarget?.kind === 'video' &&
+          shiftStepTarget &&
+          isVideoAsset(shiftStepTarget) &&
           isPlayableVideoFile(shiftStepTarget.fileName)
         ) {
           return
@@ -179,8 +181,8 @@ function build() {
           // QuickLook 习惯：预览中再按空格 = 关闭（焦点在输入控件/按钮上时让路）。
           // 可内联播放的视频与音频例外——空格归播放/暂停，由 PhotoPreview 处理。
           const cur = preview.previewPhoto.value
-          if (cur?.kind === 'audio') return
-          if (cur?.kind === 'video' && isPlayableVideoFile(cur.fileName)) return
+          if (cur && isAudioAsset(cur)) return
+          if (cur && isVideoAsset(cur) && isPlayableVideoFile(cur.fileName)) return
           e.preventDefault()
           preview.close()
         }
@@ -195,6 +197,28 @@ function build() {
     // 字母键一律用 e.code 判定：macOS 上 ⌥（Alt）会改写 e.key（⌥⌘C 是 'ç'），
     // 按 key 匹配会让 ⌥⌘C 这类组合永远匹配不上
     const meta = e.metaKey || e.ctrlKey
+
+    // B-06：0–5 批量评分 / F 批量收藏（仅无修饰键，避免和 ⌘F 搜索冲突）
+    const selected = ctx?.selectedIds.value ?? []
+    if (selected.length > 0 && !filters.isTrashView.value && !meta && !e.altKey && !e.shiftKey) {
+      const digit = /^Digit([0-5])$/.exec(e.code)
+      if (digit) {
+        e.preventDefault()
+        void actions.handleBatchUpdate([...selected], { rating: Number(digit[1]) })
+        return
+      }
+      if (e.code === 'KeyF') {
+        e.preventDefault()
+        const selectedPhotos = flat().filter((p) => selected.includes(p.id))
+        const makeFavorite = selectedPhotos.some((p) => !p.isFavorite)
+        void actions.handleBatchUpdate([...selected], { isFavorite: makeFavorite })
+        return
+      }
+    }
+
+    // 弹窗/表单之外的窗口级快捷键。
+    // 字母键一律用 e.code 判定：macOS 上 ⌥（Alt）会改写 e.key（⌥⌘C 是 'ç'），
+    // 按 key 匹配会让 ⌥⌘C 这类组合永远匹配不上
     if (meta && e.code === 'KeyA') {
       e.preventDefault()
       if (filters.isTrashView.value || filters.isMapView.value) return
@@ -344,15 +368,72 @@ function build() {
     }
   }
 
+  /** 可改快捷键分发（useShortcutDispatcher → leaf:photo-shortcut） */
+  function runAction(id: string): boolean {
+    if (!ctx) return false
+    switch (id) {
+      case 'photo-copy-files':
+        ctx.copyFiles?.()
+        return true
+      case 'photo-copy-path':
+        ctx.copyPath?.()
+        return true
+      case 'photo-duplicate':
+        ctx.duplicateSelected?.()
+        return true
+      case 'photo-rename':
+        ctx.beginRename?.()
+        return true
+      case 'photo-create-folder':
+        ctx.createFolder?.()
+        return true
+      case 'photo-tag-filter':
+        ctx.openTagFilter?.()
+        return true
+      case 'photo-search':
+        ctx.focusSearch()
+        return true
+      case 'photo-select-all':
+        if (!filters.isTrashView.value && !filters.isMapView.value) ctx.selectMaybeAll()
+        return true
+      case 'photo-brief-mode':
+        ctx.toggleBriefMode?.()
+        return true
+      case 'photo-advanced-mode':
+        ctx.toggleAdvancedMode?.()
+        return true
+      case 'photo-grayscale':
+        ctx.toggleGrayscale?.()
+        return true
+      case 'photo-clear-selection':
+        ctx.selectedIds.value = []
+        ctx.isSelectionMode.value = false
+        navActiveId.value = null
+        clipboard.clearCut()
+        return true
+      default:
+        return false
+    }
+  }
+
   function bindWindow(): () => void {
     window.addEventListener('keydown', handleGlobalKeydown)
-    return () => window.removeEventListener('keydown', handleGlobalKeydown)
+    const onPhotoShortcut = (e: Event): void => {
+      const id = (e as CustomEvent).detail
+      if (typeof id === 'string') runAction(id)
+    }
+    window.addEventListener('leaf:photo-shortcut', onPhotoShortcut)
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeydown)
+      window.removeEventListener('leaf:photo-shortcut', onPhotoShortcut)
+    }
   }
 
   return {
     navActiveId,
     bind,
     bindWindow,
+    runAction,
     handleClickSelect,
     clearNav: () => {
       navActiveId.value = null

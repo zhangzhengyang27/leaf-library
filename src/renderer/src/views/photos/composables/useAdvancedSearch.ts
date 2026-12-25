@@ -11,14 +11,23 @@
  * 无 OR/括号时走原快速路径（matchKeyword），保证性能。
  */
 import type { Photo } from '@renderer/types/photo'
+import type { SearchField } from '@shared/smartAlbumRules'
 
 // ── AST 节点类型 ──
 
 type AstNode =
-  | { type: 'term'; value: string; exclude: boolean }
-  | { type: 'phrase'; value: string; exclude: boolean }
+  | { type: 'term'; value: string; exclude: boolean; field?: SearchField }
+  | { type: 'phrase'; value: string; exclude: boolean; field?: SearchField }
   | { type: 'and'; children: AstNode[] }
   | { type: 'or'; children: AstNode[] }
+
+const FIELD_RE = /^(name|tag|kind|ext|note|ocr|doc):(.+)$/i
+
+function splitField(raw: string): { field?: SearchField; value: string } {
+  const m = FIELD_RE.exec(raw)
+  if (!m) return { value: raw }
+  return { field: m[1].toLowerCase() as SearchField, value: m[2] }
+}
 
 // ── 词法分析 ──
 
@@ -126,18 +135,19 @@ class Parser {
     const tok = this.peek()
     if (!tok) return { type: 'term', value: '', exclude: false }
 
-    // 排除词前缀
+    // 排除词前缀（-tag:foo 也支持）
     let exclude = false
     if (tok.type === 'word' && tok.value.startsWith('-') && tok.value.length > 1) {
       exclude = true
-      const value = tok.value.slice(1)
+      const { field, value } = splitField(tok.value.slice(1))
       this.pos++
-      return { type: 'term', value, exclude }
+      return { type: 'term', value, exclude, field }
     }
 
     if (tok.type === 'word') {
       this.pos++
-      return { type: 'term', value: tok.value, exclude: false }
+      const { field, value } = splitField(tok.value)
+      return { type: 'term', value, exclude: false, field }
     }
     if (tok.type === 'phrase') {
       this.pos++
@@ -232,7 +242,7 @@ function evalNode(node: AstNode, haystack: string): boolean {
  * 不含高级语法时调用方应走原快速路径。
  */
 export function hasAdvancedSyntax(query: string): boolean {
-  return /[()"]|\bOR\b|\|\||(?:^|\s)-\S/.test(query)
+  return /[()"]|\bOR\b|\|\||(?:^|\s)-\S|(?:^|\s)-?(name|tag|kind|ext|note|ocr|doc):\S/i.test(query)
 }
 
 /**

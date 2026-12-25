@@ -7,7 +7,7 @@ import type { PhotoFolder } from '../../../../types/photo'
 /**
  * 二十四轮：自动标签可视化编辑器（Eagle 设置自动标签对话框）组件测试。
  * 覆盖：规则回填 / 胶囊增删 / 搜索建议与新建 / 保存语义（改名 + 规则下发）。
- * UModal 以 stub 内联渲染插槽（Teleport 在 happy-dom 下不进 wrapper）。
+ * NModal 以 stub 内联渲染插槽（Teleport 在 happy-dom 下不进 wrapper）。
  */
 
 const mockFolder: PhotoFolder = {
@@ -41,9 +41,9 @@ beforeEach(() => {
 
 const globalStubs = {
   stubs: {
-    UModal: {
+    Modal: {
       template:
-        '<div class="u-modal-stub"><slot name="title" /><slot /><slot name="footer" /></div>'
+        '<div class="u-modal-stub"><slot name="header" /><slot name="title" /><slot /><slot name="footer" /></div>'
     }
   }
 }

@@ -1,24 +1,33 @@
-import { ipcMain } from 'electron'
-import { AutoUpdateService, type UpdateStatus } from '../services/AutoUpdateService'
+import {
+  AutoUpdateService,
+  getUpdateChannel,
+  setUpdateChannel,
+  type UpdateStatus
+} from '../services/AutoUpdateService'
 
+import { safeHandle } from '../ipc/utils'
 export function registerAutoUpdateIpcHandlers(): void {
-  ipcMain.handle('update:check', async (): Promise<UpdateStatus> => {
+  safeHandle('update:check', async (): Promise<UpdateStatus> => {
     return AutoUpdateService.checkForUpdates()
   })
 
-  ipcMain.handle('update:download', async (): Promise<void> => {
+  safeHandle('update:download', async (): Promise<void> => {
     await AutoUpdateService.downloadUpdate()
   })
 
-  ipcMain.handle('update:install', (): void => {
+  safeHandle('update:install', (): void => {
     AutoUpdateService.quitAndInstall()
   })
 
-  ipcMain.handle('update:getStatus', (): UpdateStatus => {
+  safeHandle('update:getStatus', (): UpdateStatus => {
     return AutoUpdateService.getStatus()
   })
 
-  ipcMain.handle('update:getCurrentVersion', (): string => {
+  safeHandle('update:getCurrentVersion', (): string => {
     return AutoUpdateService.getCurrentVersion()
   })
+
+  safeHandle('update:getChannel', (): string => getUpdateChannel())
+
+  safeHandle('update:setChannel', (_e, channel: unknown) => setUpdateChannel(channel))
 }

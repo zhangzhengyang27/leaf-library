@@ -7,10 +7,21 @@
  */
 import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
+import { toastError } from '@composables/useErrorToast'
+import { playNotificationSound } from '@composables/useNotificationSounds'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import type { Photo, SmartAlbum, SmartAlbumRules } from '@renderer/types/photo'
 import { useDialogs } from './useDialogs'
 import { usePhotoData } from './usePhotoData'
+import { usePhotoFilters } from './usePhotoFilters'
+import { useImportReport } from './useImportReport'
+import { useExportPreset } from './useExportPreset'
+import { usePhotoImport } from './usePhotoImport'
+import { useOperationLog } from './useOperationLog'
+import { loadImportPolicy } from './importPolicy'
+import { markFunnel } from '@renderer/utils/onboardingFunnel'
+import { createPhotoActionTools } from './usePhotoActionTools'
+import { createPhotoActionFolders } from './usePhotoActionFolders'
 
 const SIMILARITY_THRESHOLD = 10
 
@@ -31,7 +42,12 @@ const renamingFolderId = ref<string | null>(null)
 function build() {
   const tabs = useLibraryTabs()
   const data = usePhotoData()
+  const filters = usePhotoFilters()
   const { requestConfirm, requestPrompt } = useDialogs()
+  const importReport = useImportReport()
+  const photoImport = usePhotoImport()
+  const exportPreset = useExportPreset()
+  const operationLog = useOperationLog()
 
   // ── 导入 ──
 
@@ -45,21 +61,24 @@ function build() {
       // Eagle 口径：镜像磁盘层级建夹，当前在文件夹视图内则整棵树挂在它下面
       const activeView = tabs.activeView
       const parentId = activeView.startsWith('folder:') ? activeView.slice(7) : null
-      const {
-        photos: newPhotos,
-        folders,
-        truncated,
-        fileCount
-      } = await window.api.photos.importFolderTree(folderPath, parentId)
+      const policy = loadImportPolicy()
+      const result = await window.api.photos.importFolderTree(folderPath, parentId, policy)
+      const { photos: newPhotos, folders, truncated, fileCount, failures, failedPaths } = result
 
       if (fileCount === 0) {
         // 二十四轮（对齐 Eagle）：任意类型均入库；扫描为空通常是空目录/仅隐藏系统文件/未授权
         toast.warning('该文件夹里没有可导入的文件', {
           description: `${folderPath}（空目录、仅隐藏或系统文件、或系统未授权读取）`
         })
+        // 空目录但子目录读取失败（未授权）时仍要给失败清单，否则用户不知道为什么是 0
+        if (failedPaths.length > 0 || failures.length > 0) {
+          importReport.present(result, async (retryPaths) => {
+            await photoImport.importPaths(retryPaths, parentId)
+          })
+        }
         return
       }
-      if (newPhotos.length === 0) {
+      if (newPhotos.length === 0 && failures.length === 0 && failedPaths.length === 0) {
         toast.info(`目录里的 ${fileCount} 个文件都已在库中`)
         return
       }
@@ -70,16 +89,46 @@ function build() {
       }
 
       await data.loadFolders()
-      toast.success(
-        `成功导入 ${newPhotos.length} 个素材`,
-        folders.length > 0
-          ? { description: `按目录结构新建了 ${folders.length} 个文件夹` }
-          : undefined
-      )
+      if (newPhotos.length > 0) {
+        markFunnel('import')
+        toast.success(
+          `成功导入 ${newPhotos.length} 个素材`,
+          folders.length > 0
+            ? { description: `按目录结构新建了 ${folders.length} 个文件夹` }
+            : undefined
+        )
+      }
+      // C-07/C-08/C-15：截断、读取失败、逐文件失败都进结果面板
+      importReport.present(result, async (retryPaths) => {
+        await photoImport.importPaths(retryPaths, parentId)
+      })
       await data.loadPhotos()
     } catch (error) {
       console.error('导入文件夹失败:', error)
-      toast.error('导入失败', { description: (error as Error).message })
+      toastError('导入失败', error)
+    } finally {
+      data.loading.value = false
+    }
+  }
+
+  /** 已选文件走同一管线；paths 供结果面板「重试失败项」复用 */
+  const runImportFiles = async (filePaths: string[]): Promise<void> => {
+    if (filePaths.length === 0) return
+    data.loading.value = true
+    try {
+      const policy = loadImportPolicy()
+      const result = await window.api.photos.addMultiple(filePaths, undefined, policy)
+      if (result.photos.length > 0) {
+        markFunnel('import')
+        toast.success(`成功导入 ${result.photos.length} 个素材`)
+      }
+      importReport.present(result, async (retryPaths) => {
+        await runImportFiles(retryPaths)
+      })
+      await data.loadPhotos()
+    } catch (error) {
+      console.error('导入文件失败:', error)
+      toastError('导入失败', error)
     } finally {
       data.loading.value = false
     }
@@ -89,16 +138,10 @@ function build() {
     try {
       const filePaths = await window.api.photos.selectFiles()
       if (filePaths.length === 0) return
-
-      data.loading.value = true
-      const newPhotos = await window.api.photos.addMultiple(filePaths)
-      toast.success(`成功导入 ${newPhotos.length} 个素材`)
-      await data.loadPhotos()
+      await runImportFiles(filePaths)
     } catch (error) {
       console.error('导入文件失败:', error)
-      toast.error('导入失败', { description: (error as Error).message })
-    } finally {
-      data.loading.value = false
+      toastError('导入失败', error)
     }
   }
 
@@ -111,7 +154,7 @@ function build() {
     } catch (error) {
       // 代码审查 P1：失败需用户可见（旧实现只 console.error 静默）
       console.error('切换收藏状态失败:', error)
-      toast.error('操作失败', { description: (error as Error).message })
+      toastError('操作失败', error)
     }
   }
 
@@ -121,7 +164,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('评分失败:', error)
-      toast.error('评分失败', { description: (error as Error).message })
+      toastError('评分失败', error)
     }
   }
 
@@ -131,19 +174,48 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('保存描述失败:', error)
-      toast.error('保存失败', { description: (error as Error).message })
+      toastError('保存失败', error)
     }
   }
 
   /** 批量更新（评分/描述/收藏）：一次 IPC 完成，替代逐张请求 */
   async function handleBatchUpdate(ids: string[], updates: Partial<Photo>): Promise<void> {
     if (ids.length === 0) return
+    // A-08：只跟踪评分/收藏/描述三个可逆字段；撤销时逐条写回旧值
+    const tracked = (['rating', 'isFavorite', 'description'] as const).filter(
+      (key) => key in updates
+    )
+    const before =
+      tracked.length > 0
+        ? data.byIds(ids).map((p) => {
+            const patch: Partial<Photo> = {}
+            if (tracked.includes('rating')) patch.rating = p.rating
+            if (tracked.includes('isFavorite')) patch.isFavorite = p.isFavorite
+            if (tracked.includes('description')) patch.description = p.description ?? ''
+            return { id: p.id, patch }
+          })
+        : []
     try {
       const updated = await window.api.photos.updatePhotos(ids, updates)
       for (const p of updated) data.replacePhotoLocal(p)
+      if (tracked.length > 0 && updated.length > 0) {
+        const fieldLabel: Record<string, string> = {
+          rating: '评分',
+          isFavorite: '收藏',
+          description: '描述'
+        }
+        const fields = tracked.map((key) => fieldLabel[key]).join('/')
+        operationLog.logOperation({
+          action: 'batch-update',
+          label: `批量${fields}`,
+          detail: `更新 ${updated.length} 项（${fields}）`,
+          affected: updated.length,
+          undo: before.length > 0 ? { kind: 'restoreFields', items: before } : undefined
+        })
+      }
     } catch (error) {
       console.error('批量更新失败:', error)
-      toast.error('批量更新失败', { description: (error as Error).message })
+      toastError('批量更新失败', error)
     }
   }
 
@@ -153,7 +225,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('添加标签失败:', error)
-      toast.error('添加标签失败', { description: (error as Error).message })
+      toastError('添加标签失败', error)
     }
   }
 
@@ -163,7 +235,7 @@ function build() {
       if (updated) data.replacePhotoLocal(updated)
     } catch (error) {
       console.error('移除标签失败:', error)
-      toast.error('移除标签失败', { description: (error as Error).message })
+      toastError('移除标签失败', error)
     }
   }
 
@@ -175,9 +247,16 @@ function build() {
       await data.loadPhotos()
       // 主进程 linkTag 会为全新名称建标签，字典不刷新则筛选面板看不到它（审查 P3-37）
       void data.loadDictionaryTags()
+      operationLog.logOperation({
+        action: 'tag-add',
+        label: '批量添加标签',
+        detail: `为 ${ids.length} 项添加标签「${tag.trim()}」`,
+        affected: ids.length,
+        undo: { kind: 'removeTag', ids: [...ids], tag: tag.trim() }
+      })
       toast.success(`已为 ${ids.length} 项添加标签「${tag.trim()}」`)
     } catch (error) {
-      toast.error('添加标签失败', { description: (error as Error).message })
+      toastError('添加标签失败', error)
     }
   }
 
@@ -191,9 +270,17 @@ function build() {
       await window.api.photos.deleteMultiple(ids)
     } catch (error) {
       console.error('删除图片失败:', error)
-      toast.error('删除失败', { description: (error as Error).message })
+      toastError('删除失败', error)
       return
     }
+    playNotificationSound('delete-items')
+    operationLog.logOperation({
+      action: 'delete',
+      label: '移入回收站',
+      detail: `${ids.length} 项从素材库移除，可在回收站恢复`,
+      affected: ids.length,
+      undo: { kind: 'restorePhotos', ids: [...ids] }
+    })
     toast.success(`已移除 ${ids.length} 张图片`, {
       description: '已移入回收站',
       duration: 10000,
@@ -209,7 +296,7 @@ function build() {
             })
             .catch((error: unknown) => {
               console.error('撤销删除失败:', error)
-              toast.error('撤销失败', { description: (error as Error).message })
+              toastError('撤销失败', error)
             })
         }
       }
@@ -247,7 +334,7 @@ function build() {
         toast.success(`已恢复 ${ids.length} 项`)
       })
       .catch((error: Error) => {
-        toast.error('恢复失败', { description: error.message })
+        toastError('恢复失败', error)
       })
   }
 
@@ -260,9 +347,15 @@ function build() {
         try {
           const purged = await window.api.photos.clearRecycleBin()
           await data.loadRecycleBin()
+          operationLog.logOperation({
+            action: 'trash-clear',
+            label: '清空回收站',
+            detail: `彻底删除 ${purged.length} 条记录（不可撤销）`,
+            affected: purged.length
+          })
           toast.success(`已彻底清理 ${purged.length} 条记录`)
         } catch (error) {
-          toast.error('清空失败', { description: (error as Error).message })
+          toastError('清空失败', error)
         }
       }
     )
@@ -293,12 +386,18 @@ function build() {
           // 带确认计数（审查 P3-22）：主进程比对库内实际总数，防渲染层 bug 误触发全库清除
           await window.api.photos.clearAll(total)
           await data.loadPhotos()
+          operationLog.logOperation({
+            action: 'clear-all',
+            label: '移除所有图片',
+            detail: `${total} 项移入回收站（可逐条恢复）`,
+            affected: total
+          })
           toast.success('所有图片已从库中移除', {
             description: '本地文件未受影响，可在回收站恢复'
           })
         } catch (error) {
           console.error('移除所有图片失败:', error)
-          toast.error('移除失败', { description: (error as Error).message })
+          toastError('移除失败', error)
         } finally {
           data.loading.value = false
         }
@@ -306,188 +405,29 @@ function build() {
     )
   }
 
-  // ── 文件夹分组 ──
-
-  /** 三轮 G10：新建子文件夹时预选的父级（FolderModal initialParent） */
-  const folderModalParentId = ref<string | null>(null)
-
-  function openFolderModal(parentId?: string): void {
-    folderModalParentId.value = parentId ?? null
-    folderSettingsId.value = null
-    folderModalOpen.value = true
-  }
-
-  /** 十二轮：打开文件夹设置（Eagle 空白区右键「打开文件夹设置…」） */
-  const folderSettingsId = ref<string | null>(null)
-  function openFolderSettings(folderId: string | null): void {
-    if (!folderId) return
-    folderSettingsId.value = folderId
-    folderModalOpen.value = true
-  }
-
-  /** 二十四轮（Eagle 实测）：「+」/ 右键新建 / ⌘⇧N 均无弹窗——立即创建
-   *  「未命名文件夹」，侧栏该行进入行内重命名，视图自动跳入新文件夹。
-   *  parentId 缺省 = 根级（Eagle：「+」始终在根目录创建，嵌套走右键「新增子文件夹」） */
-  async function createFolderInline(parentId?: string | null): Promise<void> {
-    const target = parentId ?? null
-    try {
-      const folder = await window.api.photos.createPhotoFolder('未命名文件夹', target)
-      await data.loadFolders()
-      renamingFolderId.value = folder.id
-    } catch (error) {
-      toast.error('创建文件夹失败', { description: (error as Error).message })
-    }
-  }
-
-  /** 右键「重命名」→ 侧栏行内编辑（Eagle ⌘R 行为） */
-  function startFolderInlineRename(fid: string): void {
-    renamingFolderId.value = fid
-  }
-
-  /** 行内重命名提交（Eagle：Enter/失焦提交；空值或未变视为放弃） */
-  async function commitFolderInlineRename(fid: string, rawName: string): Promise<void> {
-    const folder = data.folders.value.find((f) => f.id === fid)
-    renamingFolderId.value = null
-    if (!folder) return
-    const trimmed = rawName.trim()
-    if (!trimmed || trimmed === folder.name) return
-    try {
-      await window.api.photos.renamePhotoFolder(fid, trimmed)
-      await data.loadFolders()
-      tabs.retitleByViewPrefix('folder:', fid, trimmed)
-      toast.success(`「${folder.name}」已重命名为「${trimmed}」`, {
-        action: { label: '撤销', onClick: () => void revertFolderRename(fid, folder.name) }
-      })
-    } catch (error) {
-      toast.error('重命名失败', { description: (error as Error).message })
-    }
-  }
-
-  /** 重命名 toast 的「撤销」：改回原名 */
-  async function revertFolderRename(fid: string, originalName: string): Promise<void> {
-    try {
-      await window.api.photos.renamePhotoFolder(fid, originalName)
-      await data.loadFolders()
-      tabs.retitleByViewPrefix('folder:', fid, originalName)
-    } catch (error) {
-      toast.error('撤销失败', { description: (error as Error).message })
-    }
-  }
-
-  /** 行内重命名取消（Eagle：ESC 退出编辑，保留当前名称） */
-  function cancelFolderInlineRename(): void {
-    renamingFolderId.value = null
-  }
-
-  function addToFolder(folderId: string, photoIds: string[]): void {
-    if (photoIds.length === 0) return
-    void window.api.photos
-      .assignPhotosToFolder(folderId, photoIds)
-      .then(() => {
-        data.loadFolders()
-        // 加入文件夹后变为「已分类」，刷新固定入口的未分类池
-        data.loadUnsorted()
-        void data.refreshFolderPhotos(folderId)
-      })
-      .catch((error: Error) => {
-        toast.error('加入文件夹失败', { description: error.message })
-      })
-  }
-
-  /**
-   * Eagle `dialog.removeFolder` 口径（本机 4.0.0 bundle 取证，旧注释「Eagle 无确认弹窗」取错了）：
-   * 文件夹有素材或有子文件夹才弹确认，勾选框「把文件夹内项目丢到回收站」默认勾选；
-   * 确认后整棵子树连带删除，素材走软删除进回收站（磁盘原文件不动）。
-   */
-  function deleteFolderById(folderId: string, name: string): void {
-    const doomed = folderSubtreeIds(folderId)
-    const folder = data.folders.value.find((f) => f.id === folderId)
-    const hasContent = doomed.length > 1 || (folder?.photoCount ?? 0) > 0
-    if (!hasContent) {
-      // Eagle：空文件夹不弹确认，直接删
-      void runFolderDelete(folderId, name, false, doomed)
-      return
-    }
-    requestConfirm(
-      '删除文件夹',
-      `这个操作无法进行复原，确认要删除“${name}”文件夹吗？`,
-      '确认删除',
-      async (toTrash) => {
-        await runFolderDelete(folderId, name, toTrash, doomed)
-      },
-      { label: '把文件夹内项目丢到回收站', checked: true }
-    )
-  }
-
-  /** 自身 + 全部后代（子文件夹随父级一起删，不再上提） */
-  function folderSubtreeIds(rootId: string): string[] {
-    const out = new Set<string>([rootId])
-    let grew = true
-    while (grew) {
-      grew = false
-      for (const f of data.folders.value) {
-        if (f.parentId && out.has(f.parentId) && !out.has(f.id)) {
-          out.add(f.id)
-          grew = true
-        }
-      }
-    }
-    return [...out]
-  }
-
-  async function runFolderDelete(
-    folderId: string,
-    name: string,
-    toTrash: boolean,
-    doomed: string[]
-  ): Promise<void> {
-    const folder = data.folders.value.find((f) => f.id === folderId)
-    // 前一个同级（删除后选中项的落点，对齐 Eagle）
-    const siblings = data.folders.value.filter(
-      (f) => (f.parentId ?? null) === (folder?.parentId ?? null)
-    )
-    const idx = siblings.findIndex((f) => f.id === folderId)
-    const prevSibling = idx > 0 ? siblings[idx - 1] : null
-    try {
-      const wasActive = tabs.activeView === `folder:${folderId}`
-      await window.api.photos.deletePhotoFolder(folderId, toTrash)
-      // 整棵子树的视图都要失效（含停在子文件夹里的标签页）
-      tabs.invalidateViews((v) => v.startsWith('folder:') && doomed.includes(v.slice(7)))
-      if (wasActive && prevSibling) {
-        // Eagle：删除后选中项落到前一个同级文件夹
-        tabs.setView(`folder:${prevSibling.id}`, prevSibling.name)
-      }
-      await data.loadFolders()
-      if (toTrash) {
-        await data.loadRecycleBin()
-        await data.loadPhotos()
-        toast.success(`「${name}」已删除`, { description: '文件夹内的素材已移入回收站' })
-      } else {
-        await data.loadUnsorted()
-        toast.success(`「${name}」已删除`, { description: '文件夹内的素材已归入未分类' })
-      }
-    } catch (error) {
-      toast.error('删除失败', { description: (error as Error).message })
-    }
-  }
-
-  function removeSelectedFromFolder(folderId: string, ids: string[]): void {
-    if (ids.length === 0) return
-    const folder = data.folders.value.find((f) => f.id === folderId)
-    requestConfirm(
-      '移出文件夹',
-      `把 ${ids.length} 项移出「${folder?.name ?? '文件夹'}」吗？\n\n素材保留在图库中，仅变为未分组。`,
-      '移出',
-      async () => {
-        await window.api.photos.assignPhotosToFolder(null, ids)
-        await data.loadFolders()
-        // 移出文件夹后变回「未分类」，刷新固定入口的未分类池
-        await data.loadUnsorted()
-        await data.refreshFolderPhotos(folderId)
-        toast.success('已移出文件夹')
-      }
-    )
-  }
+  // ── 文件夹分组（实现见 usePhotoActionFolders.ts） ──
+  const foldersApi = createPhotoActionFolders({
+    tabs,
+    data,
+    filters,
+    requestConfirm,
+    operationLog,
+    folderModalOpen,
+    renamingFolderId
+  })
+  const {
+    folderModalParentId,
+    folderSettingsId,
+    openFolderModal,
+    openFolderSettings,
+    createFolderInline,
+    startFolderInlineRename,
+    commitFolderInlineRename,
+    cancelFolderInlineRename,
+    addToFolder,
+    deleteFolderById,
+    removeSelectedFromFolder
+  } = foldersApi
 
   // ── 标签 ──
 
@@ -517,6 +457,12 @@ function build() {
         tabs.invalidateViews((v) => v === `tag:${tagId}`)
         await data.loadDictionaryTags()
         await data.loadPhotos()
+        operationLog.logOperation({
+          action: 'tag-delete',
+          label: '删除标签',
+          detail: `删除标签「${name}」，并从所有素材移除（不可撤销）`,
+          affected: 1
+        })
         toast.success('标签已删除')
       }
     )
@@ -567,147 +513,27 @@ function build() {
     )
   }
 
-  // ── 批量操作 ──
-
-  function handleConvertToWebP(ids: string[]): void {
-    const imageIds = data
-      .byIds(ids)
-      .filter((p) => p.kind === 'image' && !p.fileName.toLowerCase().endsWith('.webp'))
-      .map((p) => p.id)
-    if (imageIds.length === 0) {
-      toast.info('选中项中没有可转换的图片（已跳过视频/音频/已是 WebP）')
-      return
-    }
-    requestConfirm(
-      '转换为 WebP',
-      `将选中的 ${imageIds.length} 张图片转换为 WebP 并作为新素材入库（质量 82）。\n\n原文件保持不动。`,
-      '转换',
-      async () => {
-        data.loading.value = true
-        try {
-          const { count } = await window.api.photos.convertPhotosToWebP(imageIds)
-          toast.success(`已转换 ${count} 张并入库`)
-          await data.loadPhotos()
-        } catch (error) {
-          toast.error('转换失败', { description: (error as Error).message })
-        } finally {
-          data.loading.value = false
-        }
-      }
-    )
-  }
-
-  /** F3：按指定格式/参数直接转换（右键「转换为」子菜单；自定参数经 ConvertModal） */
-  async function convertTo(
-    ids: string[],
-    format: 'webp' | 'png' | 'jpg' | 'avif',
-    opts?: { quality?: number; maxWidth?: number }
-  ): Promise<void> {
-    const ext = `.${format}`
-    const imageIds = data
-      .byIds(ids)
-      .filter((p) => p.kind === 'image' && !p.fileName.toLowerCase().endsWith(ext))
-      .map((p) => p.id)
-    if (imageIds.length === 0) {
-      toast.info('选中项中没有可转换的图片（已跳过非图片与同格式）')
-      return
-    }
-    data.loading.value = true
-    try {
-      const { count } = await window.api.photos.convertPhotos(imageIds, { format, ...opts })
-      if (count > 0) {
-        toast.success(`已转换 ${count} 张（${ext.toUpperCase()}）并入库`)
-        await data.loadPhotos()
-      } else {
-        toast.info('没有可转换的图片')
-      }
-    } catch (error) {
-      toast.error('转换失败', { description: (error as Error).message })
-    } finally {
-      data.loading.value = false
-    }
-  }
-
-  /** §2.D 导出/打包：选目录后拷贝选中素材到外部 */
-  async function exportSelected(ids: string[]): Promise<void> {
-    if (ids.length === 0) {
-      toast.info('没有选中可导出的素材')
-      return
-    }
-    try {
-      const count = await window.api.photos.exportSelected(ids)
-      if (count > 0) toast.success(`已导出 ${count} 个素材`)
-      else toast.info('已取消导出或文件不可读')
-    } catch (error) {
-      toast.error('导出失败', { description: (error as Error).message })
-    }
-  }
-
-  /** round20：导出选中素材元数据为 CSV */
-  async function exportCsv(ids: string[]): Promise<void> {
-    if (ids.length === 0) {
-      toast.info('没有选中可导出的素材')
-      return
-    }
-    try {
-      const result = await window.api.photos.exportCsv(ids)
-      if (result.ok && result.count) {
-        toast.success(`已导出 ${result.count} 条元数据为 CSV`)
-      } else if (result.error !== '已取消') {
-        toast.error('CSV 导出失败', { description: result.error })
-      }
-    } catch (error) {
-      toast.error('CSV 导出失败', { description: (error as Error).message })
-    }
-  }
-
-  // ── 密码锁 ──
-
-  const lockEnabled = ref(false)
-  const locked = ref(false)
-  const unlockPassword = ref('')
-
-  async function refreshLockState(): Promise<void> {
-    try {
-      lockEnabled.value = await window.api.photos.lockIsEnabled()
-      if (lockEnabled.value) locked.value = true
-    } catch {
-      // 主进程未就绪等场景静默
-    }
-  }
-
-  /** 🔒 统一打开管理弹窗（设置/移除/立即锁定都在弹窗内） */
-  function handleLockAction(): void {
-    lockModalOpen.value = true
-  }
-
-  function handleQuickLock(): void {
-    lockModalOpen.value = false
-    locked.value = true
-    unlockPassword.value = ''
-  }
-
-  async function handleUnlock(): Promise<void> {
-    if (!unlockPassword.value) return
-    try {
-      const ok = await window.api.photos.lockVerify(unlockPassword.value)
-      if (ok) {
-        locked.value = false
-        unlockPassword.value = ''
-      } else {
-        toast.error('密码不正确')
-      }
-    } catch (error) {
-      toast.error('解锁失败', { description: (error as Error).message })
-    }
-  }
-
-  // ── 在系统文件管理器中显示 ──
-
-  function revealInFolder(photos: Photo[]): void {
-    const last = photos[photos.length - 1]
-    if (last) void window.api.photos.showInFolder(last.filePath)
-  }
+  // ── 批量操作 / 密码锁 / 文件管理器定位（实现见 usePhotoActionTools.ts） ──
+  const {
+    handleConvertToWebP,
+    convertTo,
+    exportSelected,
+    exportNow,
+    exportCsv,
+    lockEnabled,
+    locked,
+    unlockPassword,
+    refreshLockState,
+    refreshTouchIdStatus,
+    touchIdStatus,
+    touchIdBusy,
+    touchIdAvailable,
+    handleLockAction,
+    handleQuickLock,
+    handleUnlock,
+    handleTouchIdUnlock,
+    revealInFolder
+  } = createPhotoActionTools({ data, exportPreset, operationLog, requestConfirm, lockModalOpen })
 
   return {
     // 弹窗开关
@@ -762,15 +588,21 @@ function build() {
     handleConvertToWebP,
     convertTo,
     exportSelected,
+    exportNow,
     exportCsv,
     // 锁
     lockEnabled,
     locked,
     unlockPassword,
     refreshLockState,
+    refreshTouchIdStatus,
+    touchIdStatus,
+    touchIdBusy,
+    touchIdAvailable,
     handleLockAction,
     handleQuickLock,
-    handleUnlock
+    handleUnlock,
+    handleTouchIdUnlock
   }
 }
 

@@ -137,14 +137,14 @@ function onDragStart(e: DragEvent): void {
 }
 
 .chip-name b {
-  font-weight: var(--font-weight-bold, 700);
+  font-weight: 700;
   color: var(--brand-500);
 }
 
 .chip-count {
   flex: none;
   margin-left: 6px;
-  font-family: var(--font-family-mono, ui-monospace);
+  font-family: var(--font-mono, ui-monospace);
   font-size: 12px;
   opacity: 0.5;
 }

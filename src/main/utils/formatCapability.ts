@@ -33,7 +33,8 @@ export function sharpReadableExtensions(): string[] {
 
 /**
  * 不经 sharp 的既有通道：系统 sips（HEIC 三兄弟）、pdfjs（PDF/AI）、
- * PSD 内嵌预览资源、自带 ffmpeg 兜底光栅化（RASTER 组）。
+ * PSD 内嵌预览资源、自带 ffmpeg 兜底光栅化（RASTER 组）、
+ * @jsquash/jxl（jxl）与 hdrify（hdr）专用解码档。
  *
  * RASTER 在这里被"算作有通道"不是自我声明：它的有效性由
  * `__tests__/ffmpegRaster.test.ts` 逐个扩展名真跑 ffmpeg 往返来担保——
@@ -46,6 +47,8 @@ const DEDICATED_CHANNELS = new Set([
   'psd',
   'pdf',
   'ai',
+  'jxl', // @jsquash/jxl（libjxl wasm）
+  'hdr', // hdrify（Radiance RGBE + 色调映射）
   ...RASTER_EXTENSIONS
 ])
 

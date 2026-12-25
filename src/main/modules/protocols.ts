@@ -8,62 +8,11 @@ import { convertHeicToPng, isHeicPath } from '../utils/imageConvert'
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { getThumbnailService, type ThumbSize } from '../services/ThumbnailService'
 import { getPdfjsDistRoot, PDFJS_RESOURCE_KINDS } from '../utils/pdfjsResources'
+import { isLibraryLocked } from '../services/PhotosLockService'
+import { activeSubdir } from './libraryRegistry'
+import { pluginRegistryService } from '../frond/services/PluginRegistryService'
 
-/**
- * 素材路径归属校验（代码审查 P0-1）。
- *
- * 旧实现只做 existsSync，等于把整个本地文件系统对渲染层开放——任何一次 XSS
- * 都能 fetch('rawfile:///etc/passwd') 或 image:// 读取 ~/.ssh/id_rsa、
- * clip-server.json（ClipServer token）、其它资源库的 db。
- * 这里统一要求：路径必须是**已入库素材**的 file_path，且文件仍存在。
- * 含回收站软删行：空格 QuickLook 明确支持回收站视图预览，按活跃行过滤会让
- * 软删素材的图片/视频/文本预览全部 404（缩略图按 photoId 反而正常）。
- */
-function resolveAssetPath(rawPath: string): string | null {
-  if (!rawPath) return null
-  try {
-    for (const candidate of macOsAliasForms(rawPath)) {
-      const photo = photoRepository.getPhotoByPathIncludingDeleted(candidate)
-      // 命中后回库里那条路径：DB 写的是哪种别名，读文件就用哪种
-      if (photo && existsSync(photo.filePath)) return photo.filePath
-    }
-    return null
-  } catch {
-    return null
-  }
-}
-
-/**
- * macOS 上 `/var`、`/etc`、`/tmp` 是 `/private` 下的软链，而媒体元素取流时
- * Chromium 会把 `video:///var/...` 归一化成 `video:///private/var/...` 再发请求
- * （实测：`img.getAttribute('src')` 是 /var，`el.src` 读回来已经是 /private/var）。
- * 主进程按精确路径查库 → 查不到 → 404 → `<audio>` 报 MediaError 4「无可用源」，
- * 用户侧就是"音频打不开"，而素材明明在库里。两种写法都认，仍然只认已入库路径。
- */
-function macOsAliasForms(rawPath: string): string[] {
-  if (process.platform !== 'darwin') return [rawPath]
-  const stripped = rawPath.replace(/^\/private\/(?=(?:var|etc|tmp)\/)/, '/')
-  if (stripped !== rawPath) return [rawPath, stripped]
-  if (/^\/(?:var|etc|tmp)\//.test(rawPath)) return [rawPath, `/private${rawPath}`]
-  return [rawPath]
-}
-
-/**
- * 协议 URL → 磁盘路径（审查 P2-32）：
- * - 渲染端逐段 encodeURIComponent（utils/mediaPath），此处整体解码；
- * - Windows 上渲染端以 / 分隔、DB 存 \：归一后再做精确比对，
- *   否则 image:// 原图预览在 Windows 全量 404。
- */
-function decodeProtocolPath(raw: string): string {
-  let p = raw
-  try {
-    p = decodeURIComponent(raw)
-  } catch {
-    /* 保留原样（含非法 % 序列的旧 URL） */
-  }
-  if (process.platform === 'win32') p = p.replace(/\//g, '\\')
-  return p
-}
+import { decodeProtocolPath, resolveAssetPath } from '../utils/assetPath'
 
 // F20：插件沙箱（无 same-origin 的 iframe）需要以 fetch/crossorigin 读取缩略图
 // 画直方图等像素数据——必须在 app ready 前注册一次；不加 standard，保持现有 URL 解析
@@ -73,9 +22,15 @@ protocol.registerSchemesAsPrivileged([
   // video 此前只靠 <video src> 加载（不需要 scheme 特权）；与 connect-src 同口径注册后
   // 才可 fetch——AudioPlayer 的 blob 兜底正走这条，缺 CORS 时自定义协议 fetch 会失败
   { scheme: 'video', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
+  // 3D 模型预览（Model3DPreview）用 fetch 读入库模型原文件；仍由 rawfile handler 校验库内素材与锁态
+  { scheme: 'rawfile', privileges: { supportFetchAPI: true, corsEnabled: true, stream: true } },
+  // C-04：书签离线 HTML（bookmark://<photoId>），只读、无脚本
+  { scheme: 'bookmark', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   // pdfres 辅助资源（CJK cmap/标准字体/wasm 解码器）：渲染端 pdfjs 走 fetch 加载，
   // 本地路径会被拦，注册成 privileged 协议后 cMapUrl 直接用 pdfres://<kind>/
-  { scheme: 'pdfres', privileges: { supportFetchAPI: true } }
+  { scheme: 'pdfres', privileges: { supportFetchAPI: true } },
+  // D-035 启动器插件：plugin://<pluginId>/<file>，仅由主进程白名单解析 resources/frond-plugins
+  { scheme: 'plugin', privileges: { standard: true, secure: true, supportFetchAPI: false } }
 ])
 
 /** 响应透传 + CORS 头（插件沙箱跨源读取缩略图/原图用；协议本身仍校验入库素材） */
@@ -84,6 +39,11 @@ function withCors(resp: Response): Response {
   headers.set('Access-Control-Allow-Origin', '*')
   headers.set('Access-Control-Expose-Headers', 'content-range, accept-ranges, content-length')
   return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers })
+}
+
+/** I-01：锁启用且本会话未解锁时，素材协议一律拒绝（403，不泄露路径是否存在） */
+function lockedResponse(): Response {
+  return withCors(new Response('Library Locked', { status: 403 }))
 }
 
 /**
@@ -228,6 +188,7 @@ async function serveFileWithRange(filePath: string, request: Request): Promise<R
 export function registerProtocols(): void {
   // 注册 image:// 协议（使用现代 protocol.handle API，原生支持异步）
   protocol.handle('image', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       // 移除 'image://' 前缀
       const url = request.url.replace(/^image:\/\//, '')
@@ -280,6 +241,7 @@ export function registerProtocols(): void {
   // 注册 thumb:// 协议：thumb://<size>/<photoId>（256/1024）
   // 命中缩略图缓存直返；未命中现场生成（等待后台管线亦可，按需生成保证网格永不缺图）
   protocol.handle('thumb', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       const raw = request.url.replace(/^thumb:\/\//, '')
       const slashIdx = raw.indexOf('/')
@@ -306,8 +268,32 @@ export function registerProtocols(): void {
     }
   })
 
+  // 注册 bookmark://：C-04 离线阅读，bookmark://<photoId> 读 bookmarks/archive/<id>.html
+  protocol.handle('bookmark', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
+    try {
+      const id = decodeProtocolPath(new URL(request.url).hostname || '')
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return new Response('Bad Request', { status: 400 })
+      const file = join(activeSubdir('bookmarks'), 'archive', `${id}.html`)
+      if (!existsSync(file)) return new Response('Not Found', { status: 404 })
+      const html = await fsp.readFile(file, 'utf8')
+      return new Response(html, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          // 离线档只允许排版与远程图片，脚本/表单/外链导航全部禁掉
+          'Content-Security-Policy':
+            "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline' https:; font-src data: https:; base-uri 'none'; form-action 'none'"
+        }
+      })
+    } catch (err) {
+      console.error(`Error in bookmark protocol handler: ${request.url}`, err)
+      return new Response('Internal Error', { status: 500 })
+    }
+  })
+
   // 注册 rawfile:// 协议：加载入库素材原文件（字体 FontFace 预览等渲染层消费场景）
   protocol.handle('rawfile', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       const filePath = resolveAssetPath(
         decodeProtocolPath(request.url.replace(/^rawfile:\/\//, ''))
@@ -315,7 +301,7 @@ export function registerProtocols(): void {
       if (!filePath) {
         return new Response('Not Found', { status: 404 })
       }
-      return net.fetch(pathToFileURL(filePath).toString())
+      return withCors(await net.fetch(pathToFileURL(filePath).toString()))
     } catch (err) {
       console.error(`Error in rawfile protocol handler: ${request.url}`, err)
       return new Response('Internal Error', { status: 500 })
@@ -324,6 +310,7 @@ export function registerProtocols(): void {
 
   // 注册 video:// 协议（用于加载本地视频文件）
   protocol.handle('video', async (request) => {
+    if (isLibraryLocked()) return lockedResponse()
     try {
       const url = request.url.replace(/^video:\/\//, '')
       const filePath = resolveAssetPath(decodeProtocolPath(url))
@@ -337,6 +324,42 @@ export function registerProtocols(): void {
     } catch (err) {
       console.error('Error handling video protocol:', err)
       return new Response('Internal Error', { status: 500 })
+    }
+  })
+
+  // plugin:// 启动器插件资源（仅允许插件目录内文件，防路径穿越）
+  protocol.handle('plugin', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const id = url.hostname
+      const relative = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      const filePath = pluginRegistryService.resolveAsset(id, relative)
+      if (!filePath) return new Response('Not Found', { status: 404 })
+      const ext = (filePath.match(/\.[A-Za-z0-9]+$/)?.[0] ?? '').toLowerCase()
+      const mime: Record<string, string> = {
+        '.html': 'text/html; charset=utf-8',
+        '.js': 'text/javascript; charset=utf-8',
+        '.css': 'text/css; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+        '.svg': 'image/svg+xml',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.woff2': 'font/woff2'
+      }
+      const headers: Record<string, string> = {
+        'Content-Type': mime[ext] ?? 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff'
+      }
+      if (ext === '.html') {
+        headers['Content-Security-Policy'] =
+          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      }
+      const buf = await fsp.readFile(filePath)
+      return new Response(buf, { status: 200, headers })
+    } catch (err) {
+      console.error('Error in plugin protocol handler:', request.url, err)
+      return new Response('Not Found', { status: 404 })
     }
   })
 

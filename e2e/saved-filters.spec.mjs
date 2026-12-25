@@ -101,10 +101,17 @@ test('筛选预设：存下「仅未标签」→ 切走 → 应用后网格回�
 
   try {
     const page = await launch()
-    const rows = await page.evaluate(
+    // 探针库是新 userData，首启向导会盖住侧栏；先标记完成再 reload
+    await page.evaluate(() => window.api.preferences.setOnboardingCompleted())
+    await page.reload()
+    await page.waitForFunction(() => !!document.querySelector('#app .LeafAppShell'), undefined, {
+      timeout: 25_000
+    })
+    const result = await page.evaluate(
       async (pair) => await window.api.photos.importPaths(pair),
       [tagged, free]
     )
+    const rows = result.photos
     expect(rows).toHaveLength(2)
     await page.evaluate(async (arg) => await window.api.photos.addTag(arg.id, arg.tag), {
       id: rows.find((r) => r.fileName === '甲-有标签.txt').id,

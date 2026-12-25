@@ -4,7 +4,7 @@
  * 验证：bind 幂等（只挂一次监听）、update 事件入列、已读/清空操作。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { useNotifications } from '../useNotifications'
+import { useNotifications, notify } from '../useNotifications'
 
 const processingCbs: Array<(p: unknown) => void> = []
 const updateCbs: Array<(e: unknown) => void> = []
@@ -78,5 +78,13 @@ describe('useNotifications', () => {
 
     notif.clearAll()
     expect(notif.items.value).toHaveLength(0)
+  })
+
+  it('notify 可供备份等业务投递通知（G-13）', () => {
+    const notif = useNotifications()
+    notify({ kind: 'update', title: '数据库备份完成', description: 'leaf.db' })
+    expect(notif.items.value[0].title).toBe('数据库备份完成')
+    expect(notif.items.value[0].kind).toBe('update')
+    expect(notif.unreadCount.value).toBe(1)
   })
 })

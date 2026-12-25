@@ -1,0 +1,253 @@
+{
+  "generatedAt": "2026-12-05T09:45:23.990Z",
+  "seed": 20261205,
+  "dim": 512,
+  "clusters": 40,
+  "queries": {
+    "hits": 20,
+    "misses": 20
+  },
+  "note": "受控标注集：簇心+噪声，标签已知；用于阈值随库规模漂移，不代表真实图片语义质量（见 E-20）",
+  "scales": [
+    {
+      "size": 1000,
+      "buildMs": 19,
+      "evalMs": 288,
+      "recommended": 0.5,
+      "recommendedTop1": 1,
+      "recommendedFalsePositive": 0,
+      "rows": [
+        {
+          "threshold": 0.35,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.4,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.45,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.5,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.55,
+          "top1": 0.35,
+          "top3": 0.35,
+          "hitDropped": 0.65,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.6,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.65,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.7,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.75,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.8,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        }
+      ]
+    },
+    {
+      "size": 10000,
+      "buildMs": 205,
+      "evalMs": 3594,
+      "recommended": 0.5,
+      "recommendedTop1": 1,
+      "recommendedFalsePositive": 0,
+      "rows": [
+        {
+          "threshold": 0.35,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.4,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.45,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.5,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.55,
+          "top1": 0.8,
+          "top3": 0.8,
+          "hitDropped": 0.2,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.6,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.65,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.7,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.75,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.8,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        }
+      ]
+    },
+    {
+      "size": 50000,
+      "buildMs": 986,
+      "evalMs": 16207,
+      "recommended": 0.5,
+      "recommendedTop1": 1,
+      "recommendedFalsePositive": 0,
+      "rows": [
+        {
+          "threshold": 0.35,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.4,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.45,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.5,
+          "top1": 1,
+          "top3": 1,
+          "hitDropped": 0,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.55,
+          "top1": 0.95,
+          "top3": 0.95,
+          "hitDropped": 0.05,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.6,
+          "top1": 0.1,
+          "top3": 0.1,
+          "hitDropped": 0.9,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.65,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.7,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.75,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        },
+        {
+          "threshold": 0.8,
+          "top1": 0,
+          "top3": 0,
+          "hitDropped": 1,
+          "missFalsePositive": 0
+        }
+      ]
+    }
+  ]
+}

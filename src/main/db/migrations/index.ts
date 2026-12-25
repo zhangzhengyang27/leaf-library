@@ -38,6 +38,14 @@ import { m025_source_path_index } from './025_source_path_index'
 import { m026_smart_album_parent } from './026_smart_album_parent'
 import { m027_drop_manual_albums } from './027_drop_manual_albums'
 import { m028_tag_starred_sort } from './028_tag_starred_sort'
+import { m029_thumb_error } from './029_thumb_error'
+import { m030_analysis_status } from './030_analysis_status'
+import { m031_taken_sort_index } from './031_taken_sort_index'
+import { m032_search_bigram } from './032_search_bigram'
+import { m033_vector_encoding } from './033_vector_encoding'
+import { m034_ocr_confidence } from './034_ocr_confidence'
+import { m035_video_shots } from './035_video_shots'
+import { m036_log_entries } from './036_log_entries'
 
 export const migrations: Migration[] = [
   m001_library_init,
@@ -66,5 +74,13 @@ export const migrations: Migration[] = [
   m025_source_path_index,
   m026_smart_album_parent,
   m027_drop_manual_albums,
-  m028_tag_starred_sort
+  m028_tag_starred_sort,
+  m029_thumb_error,
+  m030_analysis_status,
+  m031_taken_sort_index,
+  m032_search_bigram,
+  m033_vector_encoding,
+  m034_ocr_confidence,
+  m035_video_shots,
+  m036_log_entries
 ]

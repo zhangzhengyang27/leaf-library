@@ -115,10 +115,9 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
     const page = await launch()
 
     // ── 1. 导入即复制：库内 images/<YYMM>/<uuid8>_原名，source_path 记下出处 ──
-    const [photo] = await page.evaluate(
-      async (p) => await window.api.photos.importPaths([p]),
-      original
-    )
+    const photo = (
+      await page.evaluate(async (p) => await window.api.photos.importPaths([p]), original)
+    ).photos[0]
     expect(photo.filePath, '副本落在库内').toContain(join(libraryDir, 'images'))
     expect(basename(photo.filePath), '副本保留原名（前缀乱码会直接出现在卡片标题上）').toBe(
       '原始素材.txt'
@@ -155,19 +154,30 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
 
     // ── 1c. 右键「复制… → 复制文件夹路径」给的必须是**出处**目录，不是库内公共桶。
     // 拷贝式入库后 file_path 全是 images/2609，把它复制到剪贴板等于给用户一把没用的钥匙。
-    const clipBefore = await app.evaluate(({ clipboard }) => clipboard.readText())
-    try {
-      await card.click({ button: 'right' })
-      await page.locator('[role="menuitem"]').filter({ hasText: '复制…' }).first().hover()
-      await page.locator('[role="menuitem"]').filter({ hasText: '复制文件夹路径' }).first().click()
-      const dir = await app.evaluate(({ clipboard }) => clipboard.readText())
-      expect(dir, '复制到的是库内桶路径，不是原件出处').toBe(dirname(original))
-      await expect(
-        page.locator('[role="status"], [class*="toast"]').last(),
-        'toast 要把实际复制的内容回显出来'
-      ).toContainText(dirname(original))
-    } finally {
-      await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), clipBefore || ' ')
+    const clipboardAvailable = await app.evaluate(({ clipboard }) => {
+      const probe = `leaf-clipboard-probe-${Date.now()}`
+      clipboard.writeText(probe)
+      return clipboard.readText() === probe
+    })
+    if (clipboardAvailable) {
+      const clipBefore = await app.evaluate(({ clipboard }) => clipboard.readText())
+      try {
+        await card.click({ button: 'right' })
+        await page.locator('[role="menuitem"]').filter({ hasText: '复制…' }).first().hover()
+        await page
+          .locator('[role="menuitem"]')
+          .filter({ hasText: '复制文件夹路径' })
+          .first()
+          .click()
+        const dir = await app.evaluate(({ clipboard }) => clipboard.readText())
+        expect(dir, '复制到的是库内桶路径，不是原件出处').toBe(dirname(original))
+        await expect(
+          page.locator('[role="status"], [class*="toast"]').last(),
+          'toast 要把实际复制的内容回显出来'
+        ).toContainText(dirname(original))
+      } finally {
+        await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), clipBefore || ' ')
+      }
     }
 
     // ── 2. 同一个原文件再导入一次：认旧行，不拷第二份、不建第二行 ──
@@ -176,7 +186,7 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
       original
     )
     // addPhotos 只回「本次新建的行」，重复导入应该是空返回（渲染层据此提示 0 个）
-    expect(again.length).toBe(0)
+    expect(again.photos.length).toBe(0)
     const stillOne = await page.evaluate(() => window.api.photos.getAll())
     expect(stillOne.length, '库里还是那一条').toBe(1)
     expect(stillOne[0].id).toBe(photo.id)
@@ -192,10 +202,11 @@ test('导入即复制入库：库内有副本、原件不动、重复导入不�
       async (p) => await window.api.photos.importPaths([p]),
       twin
     )
-    expect(twinImported.length).toBe(1)
-    expect(basename(twinImported[0].filePath), 'uniqueFilePath 的重名形状是「名 2.ext」').toBe(
-      '原始素材 2.txt'
-    )
+    expect(twinImported.photos.length).toBe(1)
+    expect(
+      basename(twinImported.photos[0].filePath),
+      'uniqueFilePath 的重名形状是「名 2.ext」'
+    ).toBe('原始素材 2.txt')
     expect(readFileSync(photo.filePath, 'utf8'), '第一份副本不能被覆盖').toBe(originalBody)
     expect(readFileSync(twin, 'utf8'), '两份原件都还在原处').toBe('同名但内容不同的另一份\n')
 

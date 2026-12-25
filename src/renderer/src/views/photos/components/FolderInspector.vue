@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NButton, NInput } from 'naive-ui'
 /**
  * FolderInspector · 文件夹检查器（D-012 二轮 R4，对齐 Eagle 实测）
  *
@@ -7,7 +8,6 @@
  */
 import { computed, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
 import type { PhotoFolder } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 
@@ -155,49 +155,47 @@ async function handleExport(): Promise<void> {
       <h3 class="text-xs font-semibold text-fg-secondary">文件夹</h3>
       <div class="flex items-center gap-0.5">
         <!-- 十二轮：打开文件夹设置（Eagle 空白区右键同款） -->
-        <button
-          type="button"
+        <NButton
           class="flex size-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
           aria-label="文件夹设置"
           title="文件夹设置"
           @click="emit('open-settings')"
         >
           <AppIcon icon="ic_cog" />
-        </button>
-        <button
-          type="button"
+        </NButton>
+        <NButton
           class="flex size-6 items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
           aria-label="关闭"
           @click="$emit('close')"
         >
           <AppIcon icon="ic-modal-close" />
-        </button>
+        </NButton>
       </div>
     </header>
 
     <div class="app-scroll min-h-0 flex-1 overflow-y-auto p-3">
       <!-- 名称 -->
       <label class="mb-1 block text-xs text-fg-muted">名称</label>
-      <input
-        v-model="name"
-        type="text"
-        class="mb-2 h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+      <NInput
+        v-model:value="name"
+        class="mb-2 h-8 w-full rounded-md border border-line-default bg-surface-1 px-2 text-sm text-fg-primary"
         @keyup.enter="saveName"
         @blur="saveName"
       />
 
       <!-- 描述 -->
       <label class="mb-1 block text-xs text-fg-muted">描述</label>
-      <textarea
-        v-model="description"
-        rows="2"
+      <NInput
+        v-model:value="description"
+        type="textarea"
+        :autosize="{ minRows: 2, maxRows: 8 }"
         placeholder="描述"
-        class="mb-2 w-full rounded-md border border-line-default bg-surface-1 px-2 py-1.5 text-sm text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
+        class="mb-2 w-full"
         @blur="saveDescription"
       />
 
       <!-- 基本信息（二十四轮对齐 Eagle：占用空间 + 密码保护并入本组，右侧「设置」链接） -->
-      <p class="mb-1 mt-3 text-[11px] font-medium text-fg-secondary">基本信息</p>
+      <p class="mb-1 mt-3 text-2xs font-medium text-fg-secondary">基本信息</p>
       <dl class="space-y-1.5 text-xs">
         <div class="flex justify-between gap-2">
           <dt class="text-fg-tertiary">文件数</dt>
@@ -214,9 +212,8 @@ async function handleExport(): Promise<void> {
         <div class="flex items-center justify-between gap-2">
           <dt class="text-fg-tertiary">密码保护</dt>
           <dd>
-            <button
-              type="button"
-              class="text-xs text-fg-primary underline underline-offset-2 transition-colors hover:text-fg-brand"
+            <NButton
+              class="text-xs text-fg-primary underline underline-offset-2 transition-colors hover:text-brand-400"
               @click="
                 hasPassword
                   ? (removePromptOpen = !removePromptOpen)
@@ -224,40 +221,40 @@ async function handleExport(): Promise<void> {
               "
             >
               {{ hasPassword ? '移除' : '设置' }}
-            </button>
+            </NButton>
           </dd>
         </div>
       </dl>
       <div v-if="passwordPromptOpen" class="mt-2 flex gap-1.5">
-        <input
-          v-model="passwordInput"
+        <NInput
+          v-model:value="passwordInput"
           type="password"
           placeholder="输入文件夹密码"
-          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
           @keyup.enter="setPassword"
         />
-        <UButton size="sm" variant="primary" @click="setPassword">保存</UButton>
+        <NButton size="small" type="primary" @click="setPassword">保存</NButton>
       </div>
       <div v-if="removePromptOpen" class="mt-2 flex gap-1.5">
-        <input
-          v-model="removeInput"
+        <NInput
+          v-model:value="removeInput"
           type="password"
           placeholder="输入原密码以移除"
-          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-7 min-w-0 flex-1 rounded-md border border-line-default bg-surface-1 px-2 text-xs text-fg-primary"
           @keyup.enter="removePassword"
         />
-        <UButton size="sm" variant="danger" @click="removePassword">移除</UButton>
+        <NButton size="small" type="error" ghost @click="removePassword">移除</NButton>
       </div>
     </div>
 
     <!-- 底部：导出文件夹（R4，对齐 Eagle 实测） -->
     <div class="shrink-0 border-t border-line-default p-3">
-      <UButton variant="secondary" class="w-full" @click="handleExport">
+      <NButton class="w-full" @click="handleExport">
         <span class="flex items-center justify-center gap-1.5">
           <AppIcon icon="ic-inspector-export" />
           导出文件夹
         </span>
-      </UButton>
+      </NButton>
     </div>
   </aside>
 </template>

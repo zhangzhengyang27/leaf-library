@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>时间戳转换</title>
+  </head>
+  <body>
+    <script src="lib.js"></script>
+    <script>
+      var api = window.launcherApi
+      var Lib = window.FrondTimestamplib
+      var currentCmd = 'convert'
+      var lastOutput = null
+      var lastResults = []
+      var lastInput = ''
+
+      api.onEnter(function () {
+        api.setSubInput('输入时间戳或日期（双向自动识别）…')
+        api
+          .readText()
+          .then(function (res) {
+            var text = (res || '').trim()
+            text ? process(text) : showEmpty()
+          })
+          .catch(function () { showEmpty() })
+      })
+
+      api.onSubInputChange(function (data) {
+        var text = data && typeof data.text === 'string' ? data.text.trim() : ''
+        text ? process(text) : showEmpty()
+      })
+
+      var nowTimer = null
+      function nowEntry() {
+        var sec = Math.floor(Date.now() / 1000)
+        return {
+          title: String(sec),
+          subtitle: '当前时间戳（秒级，30s 刷新）',
+          icon: 'time-line',
+          actions: [
+            { label: '复制秒级', type: 'callback', payload: 'copy:0', hint: '↵' },
+            { label: '复制毫秒级', type: 'callback', payload: 'copyms', hint: '⌘1' }
+          ]
+        }
+      }
+
+      function showEmpty() {
+        if (nowTimer) clearInterval(nowTimer)
+        var demo = {
+          title: '示例：1700000000', subtitle: '双向识别，秒/毫秒自动判定', icon: 'time-line',
+          detail: '**时间戳转换**\n\n- 时间戳 → 本地/UTC/相对时间\n- 日期 → 秒级/毫秒级时间戳\n- 空态显示当前时间戳（30s 刷新）\n- 最近 20 条记录进历史\n\n回车复制结果。',
+          detailFormat: 'markdown',
+          actions: [{ label: '填入示例', type: 'callback', payload: 'demo:1700000000', hint: '↵' }]
+        }
+        lastResults = [String(Math.floor(Date.now() / 1000))]
+        api.renderList([nowEntry(), demo], { id: 'root' })
+        nowTimer = setInterval(function () {
+          lastResults = [String(Math.floor(Date.now() / 1000))]
+          api.renderList([nowEntry(), demo], { id: 'root' })
+        }, 30000)
+      }
+
+      function process(text) {
+        if (nowTimer) clearInterval(nowTimer)
+        nowTimer = null
+        lastInput = text
+        var results = Lib.convert(text)
+        if (!results || !results.length) return showError(text)
+        lastResults = results.map(function (r) { return r.output })
+        var first = results[0]
+        if (first.output !== lastOutput) {
+          lastOutput = first.output
+          pushHistory(text, first.output)
+        }
+        loadHistory().then(function (hist) {
+          api.renderList(buildItems(results, hist), { id: 'root' })
+        })
+      }
+
+      function showError(text) {
+        if (nowTimer) clearInterval(nowTimer)
+        nowTimer = null
+        lastResults = [text]
+        api.renderList([{
+          title: '无法解析',
+          subtitle: '既不是时间戳也不是可解析日期',
+          icon: 'error-warning-line',
+          actions: [{ label: '复制原文', type: 'callback', payload: 'copy:0', hint: '↵' }]
+        }], { id: 'root' })
+      }
+
+      // ── 历史公约实现 ──
+      function loadHistory() {
+        return api.db.get('history').then(function (res) {
+          var d = res && res.data
+          return d && Array.isArray(d.list) ? d.list : []
+        }).catch(function () { return [] })
+      }
+      function pushHistory(input, output) {
+        return loadHistory().then(function (list) {
+          list = list.filter(function (h) { return !(h.input === input && h.output === output) })
+          // 前缀滚动：连续键入（本次 input 以最新一条开头）时替换最新一条，避免逐字符前缀灌满历史
+          if (list.length > 0 && input !== list[0].input && input.indexOf(list[0].input) === 0) {
+            list.shift()
+          }
+          list.unshift({ input: input, output: output, ts: Date.now() })
+          return api.db.put('history', { list: list.slice(0, 20) })
+        }).catch(function () {})
+      }
+      function buildItems(results, hist) {
+        var items = results.map(function (r, i) { return {
+          title: r.title, subtitle: r.subtitle || undefined,
+          icon: r.icon || 'checkbox-circle-line',
+          section: r.section, detail: r.detail || undefined, detailFormat: r.detail ? 'markdown' : undefined,
+          actions: [{ label: '复制结果', type: 'callback', payload: 'copy:' + i, hint: '↵' }]
+        } })
+        hist.forEach(function (h) { items.push({
+          title: String(h.output).slice(0, 60),
+          subtitle: '输入: ' + String(h.input).slice(0, 60),
+          icon: 'history-line', section: '历史',
+          actions: [
+            { label: '复制该结果', type: 'callback', payload: 'copyh:' + h.ts, hint: '↵' },
+            { label: '以该输入重算', type: 'callback', payload: 'recalc:' + h.input.slice(0, 500) },
+            { label: '删除该条', type: 'callback', payload: 'del:' + h.ts }
+          ]
+        }) })
+        if (hist.length) items.push({
+          title: '清空历史（' + hist.length + ' 条）', icon: 'delete-bin-line',
+          actions: [{ label: '清空', type: 'callback', payload: 'clear-history' }]
+        })
+        return items
+      }
+
+      api.onAction(function (data) {
+        var p = data && data.action && typeof data.action.payload === 'string' ? data.action.payload : ''
+        if (p === 'copyms') {
+          api.copyText(String(Date.now())).then(function () { api.showHud('已复制') }).catch(function () {})
+        } else if (p.indexOf('copy:') === 0) {
+          var idx = Number(p.slice(5))
+          var content = lastResults[idx]
+          if (typeof content !== 'string') return
+          api.copyText(content).then(function () { api.showHud('已复制') }).catch(function () {})
+        } else if (p.indexOf('copyh:') === 0) {
+          var ts = Number(p.slice(6))
+          loadHistory().then(function (list) {
+            var hit = list.filter(function (h) { return h.ts === ts })[0]
+            if (hit) return api.copyText(hit.output).then(function () { api.showHud('已复制') })
+          }).catch(function () {})
+        } else if (p === 'clear-history') {
+          api.alert({ title: '清空历史', message: '确定清空全部历史记录？',
+            actions: [{ id: 'ok', title: '清空', style: 'destructive' }, { id: 'cancel', title: '取消', style: 'cancel' }]
+          }).then(function (id) {
+            if (id !== 'ok') return
+            api.db.put('history', { list: [] }).then(function () { lastOutput = null; showEmpty() })
+          })
+        } else if (p.indexOf('del:') === 0) {
+          var delTs = Number(p.slice(4))
+          loadHistory().then(function (list) {
+            return api.db.put('history', { list: list.filter(function (h) { return h.ts !== delTs }) })
+          }).then(function () {
+            lastOutput = null
+            lastInput ? process(lastInput) : showEmpty()
+          })
+        } else if (p.indexOf('recalc:') === 0) {
+          process(p.slice(7))
+        } else if (p.indexOf('demo:') === 0) {
+          process(p.slice(5))
+        }
+      })
+    </script>
+  </body>
+</html>

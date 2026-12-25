@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="context-menu/ic-export" />
         转换为{{ FORMAT_LABEL[format] }}（{{ ids.length }} 项）
@@ -12,10 +22,9 @@
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">目标格式</p>
         <div class="flex gap-1.5">
-          <button
+          <NButton
             v-for="f in FORMATS"
             :key="f"
-            type="button"
             class="rounded-md border px-3 py-1 text-xs transition-colors"
             :class="
               format === f
@@ -25,7 +34,7 @@
             @click="format = f"
           >
             {{ FORMAT_LABEL[f] }}
-          </button>
+          </NButton>
         </div>
       </div>
 
@@ -35,12 +44,12 @@
           <p class="text-xs text-fg-muted">质量</p>
           <span class="text-xs text-fg-secondary">{{ quality }}</span>
         </div>
-        <input
-          v-model.number="quality"
-          type="range"
-          min="1"
-          max="100"
-          class="w-full accent-brand-500"
+        <NSlider
+          v-model:value="quality"
+          v-slider-aria="'转换质量'"
+          :min="1"
+          :max="100"
+          class="w-full"
         />
       </div>
 
@@ -49,12 +58,25 @@
         <label class="mb-1.5 block text-xs text-fg-muted"
           >限制最大宽度（px，留空 = 保持原尺寸）</label
         >
-        <input
-          v-model.number="maxWidth"
-          type="number"
-          min="0"
+        <NInputNumber
+          v-model:value="maxWidth"
+          :min="0"
           placeholder="不限制"
-          class="h-8 w-40 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
+          class="h-8 w-40 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary"
+        />
+      </div>
+
+      <!-- 文件名 -->
+      <div>
+        <p class="mb-1.5 text-xs text-fg-muted">文件名</p>
+        <NSelect
+          v-model:value="nameMode"
+          size="small"
+          :options="[
+            { label: '时间戳前缀（默认，绝不覆盖）', value: 'timestamp' },
+            { label: '原文件名-格式（冲突自动加序号）', value: 'suffix' }
+          ]"
+          class="w-full"
         />
       </div>
 
@@ -62,19 +84,19 @@
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton variant="primary" :loading="converting" @click="handleConvert">
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton type="primary" :loading="converting" @click="handleConvert">
         转换 {{ ids.length }} 项
-      </UButton>
+      </NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal, NSlider, NInputNumber, NSelect } from 'naive-ui'
+import { vSliderAria } from '@composables/naiveA11y'
 import { ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import { usePhotoActions } from '../composables/usePhotoActions'
 
 const props = defineProps<{
@@ -92,6 +114,7 @@ const actions = usePhotoActions()
 const format = ref<Fmt>('webp')
 const quality = ref(82)
 const maxWidth = ref<number | null>(null)
+const nameMode = ref<'timestamp' | 'suffix'>('timestamp')
 const converting = ref(false)
 
 async function handleConvert(): Promise<void> {
@@ -99,7 +122,8 @@ async function handleConvert(): Promise<void> {
   try {
     await actions.convertTo(props.ids, format.value, {
       quality: quality.value,
-      maxWidth: maxWidth.value && maxWidth.value > 0 ? maxWidth.value : undefined
+      maxWidth: maxWidth.value && maxWidth.value > 0 ? maxWidth.value : undefined,
+      nameMode: nameMode.value
     })
     emit('close')
   } finally {

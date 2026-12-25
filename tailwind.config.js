@@ -21,6 +21,10 @@
 export default {
   content: ['./src/renderer/index.html', './src/renderer/src/**/*.{vue,js,ts,jsx,tsx}'],
   darkMode: 'class',
+  // D-034：Naive UI 样式在运行时注入 <head> 末尾，与 Tailwind 同特异度时会盖掉工具类。
+  // 开启 important 让现有 Tailwind 类（尺寸/配色/圆角）继续生效，迁到 NButton/NInput 后视觉与布局不漂移；
+  // Naive 的弹层/默认外观不受影响。
+  important: true,
   theme: {
     extend: {
       colors: {
@@ -112,6 +116,9 @@ export default {
         mono: ['var(--font-mono)']
       },
       fontSize: {
+        // 密集界面字号（D-034 收敛任意值；排版下限 ≥11px，3xs 同步提到 11px）
+        '2xs': ['11px'],
+        '3xs': ['11px'],
         'headline-lg': [
           '32px',
           { lineHeight: '40px', letterSpacing: '-0.02em', fontWeight: '600' }

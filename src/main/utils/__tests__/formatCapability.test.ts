@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CAD_3D_EXTENSIONS,
+  FORMAT_FILTER_EXTENSIONS,
   IMAGE_EXTENSIONS,
   RASTER_EXTENSIONS,
   VIDEO_EXTENSIONS,
   isArchiveFile,
   isPlayableVideoFile,
   isRasterFile,
+  isSystemPreviewFile,
   kindOfExt
 } from '@shared/assetTypes'
 import { imageWhitelistGaps, sharpReadableExtensions } from '../formatCapability'
@@ -25,7 +28,7 @@ describe('sharp 真实解码面', () => {
   })
 
   it('不把 sharp 解不了的格式报成可用（.input 是对象不是布尔）', () => {
-    for (const e of ['heic', 'heif', 'jxl', 'pdf', 'ai', 'psd', 'exr', 'tga', 'hdr']) {
+    for (const e of ['heic', 'heif', 'jxl', 'hdr', 'dds', 'pdf', 'ai', 'psd', 'exr', 'tga']) {
       expect(readable).not.toContain(e)
     }
   })
@@ -37,8 +40,15 @@ describe('白名单与解码通道一致性', () => {
   })
 
   it('贴图组归类为图片并命中 ffmpeg 兜底档', () => {
-    for (const e of ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2']) {
+    for (const e of ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2', 'dds']) {
       expect(isRasterFile(`a.${e}`)).toBe(true)
+      expect(kindOfExt(`a.${e}`)).toBe('image')
+    }
+  })
+
+  it('jxl / hdr 归图片但走专用解码档，不混入 ffmpeg 名单', () => {
+    for (const e of ['jxl', 'hdr']) {
+      expect(isRasterFile(`a.${e}`)).toBe(false)
       expect(kindOfExt(`a.${e}`)).toBe('image')
     }
   })
@@ -52,6 +62,15 @@ describe('白名单与解码通道一致性', () => {
     expect(isArchiveFile('pack.zip')).toBe(true)
     expect(isArchiveFile('pack.rar')).toBe(false)
     expect(kindOfExt('pack.zip')).toBe('file')
+  })
+
+  it('F-04：CAD/3D 至少可入库、格式筛选与系统预览路由', () => {
+    for (const e of ['dwg', 'dxf', 'step', 'stp', 'stl', 'obj', 'glb']) {
+      expect(CAD_3D_EXTENSIONS).toContain(e)
+      expect(kindOfExt(`model.${e}`)).toBe('file')
+      expect(isSystemPreviewFile(`model.${e}`)).toBe(true)
+      expect(FORMAT_FILTER_EXTENSIONS).toContain(e)
+    }
   })
 })
 

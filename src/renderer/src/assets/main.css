@@ -1,4 +1,5 @@
 @import '../styles/tokens.css';
+@import '../styles/naive-ui-compat.css';
 /* 代码预览的 hljs token 色（全局：PhotoPreview 里那套是 scoped，只盖住 markdown 容器） */
 @import './code-preview.css';
 
@@ -284,40 +285,34 @@ html.theme-anim *::after {
   box-shadow: inset 0 0 0 2.5px var(--surface-1);
 }
 
-/* ── Eagle 式 CSS 画控制态（Eagle 空勾选框/单选圆即 CSS 绘制，图标集无空盒图形）── */
-
-/* 未勾选复选框 */
-.leaf-checkbox {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 3px;
-  background: transparent;
+/* G-05：跟随系统“减少动态效果”，只保留即时状态变化，不做位移/缩放动画 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-/* 未选中单选圆 */
-.leaf-radio {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 50%;
-  background: transparent;
-}
+/* G-05：Windows 高对比度模式下用系统色保证焦点与勾选控件可见 */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 
-/* 选中单选圆（外环 + 中心点） */
-.leaf-radio-checked {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  border: 1.5px solid var(--brand-500);
-  border-radius: 50%;
-  background: var(--brand-500);
-  box-shadow: inset 0 0 0 2.5px var(--surface-1);
+  .leaf-checkbox,
+  .leaf-radio {
+    border-color: CanvasText;
+  }
+
+  .leaf-radio-checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
 }
 
 /* === 动效降级：系统开启「减少动态效果」时，全局收敛动画与过渡 ===

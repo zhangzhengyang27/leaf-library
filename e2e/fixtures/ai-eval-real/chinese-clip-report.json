@@ -1,0 +1,788 @@
+{
+  "model": "Xenova/chinese-clip-vit-base-patch16 (ONNX, 512d)",
+  "generatedAt": "2026-12-05T17:58:49+08:00",
+  "images": 50,
+  "queries": {
+    "hits": 10,
+    "misses": 10
+  },
+  "metrics": {
+    "top1": 1.0,
+    "top5": 1.0
+  },
+  "recommendedThreshold": 0.41,
+  "thresholdSweep": [
+    {
+      "threshold": 0.2,
+      "missFalsePositiveRate": 1.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.25,
+      "missFalsePositiveRate": 1.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.3,
+      "missFalsePositiveRate": 1.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.35,
+      "missFalsePositiveRate": 0.9,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.38,
+      "missFalsePositiveRate": 0.5,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.4,
+      "missFalsePositiveRate": 0.2,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.41,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.42,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.43,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.44,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 1.0
+    },
+    {
+      "threshold": 0.45,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 0.8
+    },
+    {
+      "threshold": 0.5,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 0.0
+    },
+    {
+      "threshold": 0.55,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 0.0
+    },
+    {
+      "threshold": 0.6,
+      "missFalsePositiveRate": 0.0,
+      "hitTop1PassRate": 0.0
+    }
+  ],
+  "rows": [
+    {
+      "id": "hit-1",
+      "text": "红苹果",
+      "expect": "apple",
+      "top1": "apple-08",
+      "top1Category": "apple",
+      "top1Score": 0.4608,
+      "top5": [
+        {
+          "id": "apple-08",
+          "category": "apple",
+          "score": 0.4608
+        },
+        {
+          "id": "apple-05",
+          "category": "apple",
+          "score": 0.4561
+        },
+        {
+          "id": "apple-10",
+          "category": "apple",
+          "score": 0.4299
+        },
+        {
+          "id": "apple-06",
+          "category": "apple",
+          "score": 0.4252
+        },
+        {
+          "id": "apple-07",
+          "category": "apple",
+          "score": 0.4231
+        }
+      ]
+    },
+    {
+      "id": "hit-2",
+      "text": "蓝色的车",
+      "expect": "car",
+      "top1": "car-01",
+      "top1Category": "car",
+      "top1Score": 0.4518,
+      "top5": [
+        {
+          "id": "car-01",
+          "category": "car",
+          "score": 0.4518
+        },
+        {
+          "id": "car-10",
+          "category": "car",
+          "score": 0.4475
+        },
+        {
+          "id": "car-03",
+          "category": "car",
+          "score": 0.4456
+        },
+        {
+          "id": "car-04",
+          "category": "car",
+          "score": 0.4416
+        },
+        {
+          "id": "car-05",
+          "category": "car",
+          "score": 0.4076
+        }
+      ]
+    },
+    {
+      "id": "hit-3",
+      "text": "绿色树叶",
+      "expect": "leaf",
+      "top1": "leaf-01",
+      "top1Category": "leaf",
+      "top1Score": 0.4468,
+      "top5": [
+        {
+          "id": "leaf-01",
+          "category": "leaf",
+          "score": 0.4468
+        },
+        {
+          "id": "leaf-02",
+          "category": "leaf",
+          "score": 0.4403
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.4319
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.422
+        },
+        {
+          "id": "leaf-06",
+          "category": "leaf",
+          "score": 0.403
+        }
+      ]
+    },
+    {
+      "id": "hit-4",
+      "text": "黄色花朵",
+      "expect": "flower",
+      "top1": "flower-08",
+      "top1Category": "flower",
+      "top1Score": 0.4499,
+      "top5": [
+        {
+          "id": "flower-08",
+          "category": "flower",
+          "score": 0.4499
+        },
+        {
+          "id": "flower-05",
+          "category": "flower",
+          "score": 0.4454
+        },
+        {
+          "id": "flower-04",
+          "category": "flower",
+          "score": 0.435
+        },
+        {
+          "id": "flower-02",
+          "category": "flower",
+          "score": 0.4318
+        },
+        {
+          "id": "flower-01",
+          "category": "flower",
+          "score": 0.4256
+        }
+      ]
+    },
+    {
+      "id": "hit-5",
+      "text": "灰色猫咪",
+      "expect": "cat",
+      "top1": "cat-06",
+      "top1Category": "cat",
+      "top1Score": 0.4519,
+      "top5": [
+        {
+          "id": "cat-06",
+          "category": "cat",
+          "score": 0.4519
+        },
+        {
+          "id": "cat-05",
+          "category": "cat",
+          "score": 0.4417
+        },
+        {
+          "id": "cat-10",
+          "category": "cat",
+          "score": 0.4312
+        },
+        {
+          "id": "cat-01",
+          "category": "cat",
+          "score": 0.4158
+        },
+        {
+          "id": "cat-03",
+          "category": "cat",
+          "score": 0.4149
+        }
+      ]
+    },
+    {
+      "id": "hit2-1",
+      "text": "红苹果 图片",
+      "expect": "apple",
+      "top1": "apple-05",
+      "top1Category": "apple",
+      "top1Score": 0.4596,
+      "top5": [
+        {
+          "id": "apple-05",
+          "category": "apple",
+          "score": 0.4596
+        },
+        {
+          "id": "apple-07",
+          "category": "apple",
+          "score": 0.457
+        },
+        {
+          "id": "apple-08",
+          "category": "apple",
+          "score": 0.4545
+        },
+        {
+          "id": "apple-06",
+          "category": "apple",
+          "score": 0.4352
+        },
+        {
+          "id": "apple-10",
+          "category": "apple",
+          "score": 0.4286
+        }
+      ]
+    },
+    {
+      "id": "hit2-2",
+      "text": "蓝色汽车 图片",
+      "expect": "car",
+      "top1": "car-10",
+      "top1Category": "car",
+      "top1Score": 0.4568,
+      "top5": [
+        {
+          "id": "car-10",
+          "category": "car",
+          "score": 0.4568
+        },
+        {
+          "id": "car-03",
+          "category": "car",
+          "score": 0.4469
+        },
+        {
+          "id": "car-01",
+          "category": "car",
+          "score": 0.4161
+        },
+        {
+          "id": "car-04",
+          "category": "car",
+          "score": 0.399
+        },
+        {
+          "id": "car-05",
+          "category": "car",
+          "score": 0.3874
+        }
+      ]
+    },
+    {
+      "id": "hit2-3",
+      "text": "绿色树叶 图片",
+      "expect": "leaf",
+      "top1": "leaf-01",
+      "top1Category": "leaf",
+      "top1Score": 0.4693,
+      "top5": [
+        {
+          "id": "leaf-01",
+          "category": "leaf",
+          "score": 0.4693
+        },
+        {
+          "id": "leaf-02",
+          "category": "leaf",
+          "score": 0.4624
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.4416
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.412
+        },
+        {
+          "id": "leaf-06",
+          "category": "leaf",
+          "score": 0.4082
+        }
+      ]
+    },
+    {
+      "id": "hit2-4",
+      "text": "黄色花朵 图片",
+      "expect": "flower",
+      "top1": "flower-08",
+      "top1Category": "flower",
+      "top1Score": 0.4599,
+      "top5": [
+        {
+          "id": "flower-08",
+          "category": "flower",
+          "score": 0.4599
+        },
+        {
+          "id": "flower-05",
+          "category": "flower",
+          "score": 0.4433
+        },
+        {
+          "id": "flower-02",
+          "category": "flower",
+          "score": 0.4419
+        },
+        {
+          "id": "flower-04",
+          "category": "flower",
+          "score": 0.4375
+        },
+        {
+          "id": "flower-09",
+          "category": "flower",
+          "score": 0.4302
+        }
+      ]
+    },
+    {
+      "id": "hit2-5",
+      "text": "灰色猫咪 图片",
+      "expect": "cat",
+      "top1": "cat-06",
+      "top1Category": "cat",
+      "top1Score": 0.4551,
+      "top5": [
+        {
+          "id": "cat-06",
+          "category": "cat",
+          "score": 0.4551
+        },
+        {
+          "id": "cat-03",
+          "category": "cat",
+          "score": 0.4424
+        },
+        {
+          "id": "cat-05",
+          "category": "cat",
+          "score": 0.4417
+        },
+        {
+          "id": "cat-10",
+          "category": "cat",
+          "score": 0.4338
+        },
+        {
+          "id": "cat-09",
+          "category": "cat",
+          "score": 0.4316
+        }
+      ]
+    },
+    {
+      "id": "miss-1",
+      "text": "钢琴",
+      "expect": null,
+      "top1": "leaf-10",
+      "top1Category": "leaf",
+      "top1Score": 0.3823,
+      "top5": [
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3823
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3695
+        },
+        {
+          "id": "cat-05",
+          "category": "cat",
+          "score": 0.3659
+        },
+        {
+          "id": "cat-02",
+          "category": "cat",
+          "score": 0.3618
+        },
+        {
+          "id": "leaf-01",
+          "category": "leaf",
+          "score": 0.3565
+        }
+      ]
+    },
+    {
+      "id": "miss-2",
+      "text": "雪山",
+      "expect": null,
+      "top1": "car-04",
+      "top1Category": "car",
+      "top1Score": 0.379,
+      "top5": [
+        {
+          "id": "car-04",
+          "category": "car",
+          "score": 0.379
+        },
+        {
+          "id": "leaf-03",
+          "category": "leaf",
+          "score": 0.3553
+        },
+        {
+          "id": "apple-09",
+          "category": "apple",
+          "score": 0.3439
+        },
+        {
+          "id": "leaf-07",
+          "category": "leaf",
+          "score": 0.3327
+        },
+        {
+          "id": "flower-05",
+          "category": "flower",
+          "score": 0.3282
+        }
+      ]
+    },
+    {
+      "id": "miss-3",
+      "text": "紫色蝴蝶",
+      "expect": null,
+      "top1": "flower-10",
+      "top1Category": "flower",
+      "top1Score": 0.4023,
+      "top5": [
+        {
+          "id": "flower-10",
+          "category": "flower",
+          "score": 0.4023
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3865
+        },
+        {
+          "id": "leaf-08",
+          "category": "leaf",
+          "score": 0.3641
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3615
+        },
+        {
+          "id": "leaf-03",
+          "category": "leaf",
+          "score": 0.3562
+        }
+      ]
+    },
+    {
+      "id": "miss-4",
+      "text": "橙色篮球",
+      "expect": null,
+      "top1": "leaf-04",
+      "top1Category": "leaf",
+      "top1Score": 0.3622,
+      "top5": [
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3622
+        },
+        {
+          "id": "leaf-03",
+          "category": "leaf",
+          "score": 0.3619
+        },
+        {
+          "id": "leaf-07",
+          "category": "leaf",
+          "score": 0.3507
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3482
+        },
+        {
+          "id": "leaf-09",
+          "category": "leaf",
+          "score": 0.3479
+        }
+      ]
+    },
+    {
+      "id": "miss-5",
+      "text": "黑色键盘",
+      "expect": null,
+      "top1": "leaf-10",
+      "top1Category": "leaf",
+      "top1Score": 0.3524,
+      "top5": [
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3524
+        },
+        {
+          "id": "cat-05",
+          "category": "cat",
+          "score": 0.3367
+        },
+        {
+          "id": "flower-08",
+          "category": "flower",
+          "score": 0.3335
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3325
+        },
+        {
+          "id": "leaf-01",
+          "category": "leaf",
+          "score": 0.3306
+        }
+      ]
+    },
+    {
+      "id": "miss-6",
+      "text": "白色杯子",
+      "expect": null,
+      "top1": "apple-08",
+      "top1Category": "apple",
+      "top1Score": 0.3749,
+      "top5": [
+        {
+          "id": "apple-08",
+          "category": "apple",
+          "score": 0.3749
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3543
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3519
+        },
+        {
+          "id": "leaf-02",
+          "category": "leaf",
+          "score": 0.3489
+        },
+        {
+          "id": "car-04",
+          "category": "car",
+          "score": 0.3479
+        }
+      ]
+    },
+    {
+      "id": "miss-7",
+      "text": "红色跑车",
+      "expect": null,
+      "top1": "car-03",
+      "top1Category": "car",
+      "top1Score": 0.3834,
+      "top5": [
+        {
+          "id": "car-03",
+          "category": "car",
+          "score": 0.3834
+        },
+        {
+          "id": "car-04",
+          "category": "car",
+          "score": 0.37
+        },
+        {
+          "id": "car-10",
+          "category": "car",
+          "score": 0.3655
+        },
+        {
+          "id": "car-05",
+          "category": "car",
+          "score": 0.3597
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3456
+        }
+      ]
+    },
+    {
+      "id": "miss-8",
+      "text": "绿色青蛙",
+      "expect": null,
+      "top1": "leaf-04",
+      "top1Category": "leaf",
+      "top1Score": 0.4071,
+      "top5": [
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.4071
+        },
+        {
+          "id": "leaf-09",
+          "category": "leaf",
+          "score": 0.3828
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3615
+        },
+        {
+          "id": "leaf-08",
+          "category": "leaf",
+          "score": 0.3474
+        },
+        {
+          "id": "flower-09",
+          "category": "flower",
+          "score": 0.3459
+        }
+      ]
+    },
+    {
+      "id": "miss-9",
+      "text": "黄色香蕉",
+      "expect": null,
+      "top1": "flower-09",
+      "top1Category": "flower",
+      "top1Score": 0.3854,
+      "top5": [
+        {
+          "id": "flower-09",
+          "category": "flower",
+          "score": 0.3854
+        },
+        {
+          "id": "flower-06",
+          "category": "flower",
+          "score": 0.3761
+        },
+        {
+          "id": "apple-08",
+          "category": "apple",
+          "score": 0.3655
+        },
+        {
+          "id": "leaf-03",
+          "category": "leaf",
+          "score": 0.3637
+        },
+        {
+          "id": "leaf-10",
+          "category": "leaf",
+          "score": 0.3631
+        }
+      ]
+    },
+    {
+      "id": "miss-10",
+      "text": "灰色大楼",
+      "expect": null,
+      "top1": "cat-05",
+      "top1Category": "cat",
+      "top1Score": 0.3488,
+      "top5": [
+        {
+          "id": "cat-05",
+          "category": "cat",
+          "score": 0.3488
+        },
+        {
+          "id": "cat-06",
+          "category": "cat",
+          "score": 0.3486
+        },
+        {
+          "id": "car-08",
+          "category": "car",
+          "score": 0.3422
+        },
+        {
+          "id": "car-06",
+          "category": "car",
+          "score": 0.3369
+        },
+        {
+          "id": "leaf-04",
+          "category": "leaf",
+          "score": 0.3334
+        }
+      ]
+    }
+  ]
+}

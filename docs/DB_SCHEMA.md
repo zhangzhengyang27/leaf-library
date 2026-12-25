@@ -1,6 +1,6 @@
 # Leaf · 数据库 Schema 设计文档
 
-> 版本：v17（migration 累计到 `027_drop_manual_albums`；2026-09-27 与代码对齐）
+> 版本：v21（2026-12-20：新增应用域数据库 `leaf-app.db` 与 19 张 `frond_*` 表，见 §11；资源库域 migration 累计到 `036_log_entries`）
 > 引擎：SQLite via `better-sqlite3`
 > 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL`
 > 路径：`<userData>/leaf.db`（多资源库后为 `<库路径>/library.db`）
@@ -87,7 +87,7 @@ PRAGMA temp_store = MEMORY;      -- 临时表/索引放内存
 
 ---
 
-## 4. 表清单（30 张业务表 + 1 张 FTS；027 起 `photo_albums`/`photo_album_items` 两张已 DROP）
+## 4. 表清单（30 张业务表 + 3 张 FTS；027 起 `photo_albums`/`photo_album_items` 两张已 DROP）
 
 | #   | 表名                       | 行数预期               | 模块       | 引入版本                               |
 | --- | -------------------------- | ---------------------- | ---------- | -------------------------------------- |
@@ -97,6 +97,8 @@ PRAGMA temp_store = MEMORY;      -- 临时表/索引放内存
 | 4   | ~~`photo_album_items`~~    | —（027 出库）          | Photos     | 001 → 027 DROP（D-027）                |
 | 5   | `photo_tags`               | 数千                   | Photos     | 001 → 014 绑定字典                     |
 | 30  | `photo_smart_albums`       | 数十                   | Photos     | 014 → 026 父级嵌套                     |
+| 31  | `photo_bigram_content`     | 1:1 素材               | Photos     | 032（2 字检索 bigram 文本）            |
+| 32  | `photo_bigram_fts`         | 同上（FTS5）           | Photos     | 032（unicode61，2 字查询）             |
 | 6   | `rec_recordings`           | 数百                   | Recording  | 001                                    |
 | 7   | `rec_markers`              | 数千                   | Recording  | 001                                    |
 | 8   | `rec_clips`                | 数百                   | Recording  | 001                                    |
@@ -115,7 +117,7 @@ PRAGMA temp_store = MEMORY;      -- 临时表/索引放内存
 | 21  | `music_tracks`             | 数千                   | Music      | 001                                    |
 | 22  | ~~`music_playlists`~~      | —                      | Music      | 001 引入，013 删除                     |
 | 23  | ~~`music_playlist_items`~~ | —                      | Music      | 001 引入，013 删除                     |
-| 24  | `log_entries`              | 自动截断               | Log        | 001                                    |
+| 24  | `log_entries`              | 自动截断               | Log        | 036（历史文档误记为 001）              |
 | 25  | `snip_snippet_contents`    | 1:1 with snip_snippets | Snippet    | 004（拆分 body / meta）                |
 | 26  | `lib_files`                | 数千                   | Library    | 003                                    |
 | 27  | `usage_modules`            | 数十                   | Usage      | 007                                    |
@@ -139,6 +141,8 @@ EXIF 列（`camera_model` / `lens_model` / `iso` / `aperture` / `shutter` / `foc
 `latitude` / `longitude`）由 AssetProcessingService 用 exifr 解析后回填；
 `phash` 为 64 位感知哈希（对 1024 预览计算，二期以图搜图/查重用）；
 `color_dominant` 为主色 `#rrggbb`；`thumb_status` 状态机（0 待处理 / 1 完成 / 2 失败，支持断点续跑）；
+`thumb_error`（029）记录失败原因（源文件不存在 / 系统预览无法渲染 / 解码异常消息，截断 500 字符），
+仅在 `thumb_status=2` 时有值；
 `rating`（0-5）/ `description` / `source`（manual | screenshot | ...）。
 
 索引：
@@ -181,6 +185,13 @@ Eagle 式智能收藏夹：`rules_json` 存条件集（标签 id / 收藏 / 最�
 **子级命中 = 子级规则 AND 全部祖先规则**（Eagle 口径；空规则父级不约束）。不加外键，
 删除父夹不级联——子夹留存、按孤儿挂根级展示；环（父级=自己/自己的后代）在
 SmartAlbumRepository 写路径上拒绝。
+
+#### `photo_video_shots`（035）
+
+视频镜头表（D-15）。一行一个镜头：`photo_id + idx` 主键、`start_ms/end_ms`、`thumb_path`
+（`thumbs/video-shots/<photoId>/NNN.jpg`）。由 ffmpeg `select='gt(scene,0.3)',showinfo`
+切分，最多 24 个镜头、切点间隔 ≥800ms；重跑先删后写。无外键，删除素材时在
+`PhotoRepository.deleteByIds` 同事务清掉。
 
 #### `photo_vectors`（021）
 
@@ -337,7 +348,7 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 
 `database.ts` 把每个 migration 包在 `db.transaction()` 里，单条失败整个回滚。
 
-### 8.4 迁移历史（独立版 001 → 026）
+### 8.4 迁移历史（独立版 001 → 036）
 
 > 独立版从工具箱拆出时，schema 取自母项目共享链 001→017 演进后的**最终累计状态**，
 > 由 `001_library_init` 一次性建齐——所以下表 001 是"结果快照"，002 起才是本仓自己的演进。
@@ -371,6 +382,15 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 025  | `025_source_path_index.ts`        | `source_path` 索引（D-020 重复导入判定）                                                             |
 | 026  | `026_smart_album_parent.ts`       | 智能夹树形嵌套：`photo_smart_albums.parent_id` + 索引（D-022 M4）                                     |
 | 027  | `027_drop_manual_albums.ts`       | 撤销手动相册：DROP `photo_album_items`/`photo_albums`（D-027，维度对齐 Eagle）                        |
+| 028  | `028_tag_starred_sort.ts`         | 标签 `starred` / `sort_order` / `is_group`（标签管理整页）                                            |
+| 029  | `029_thumb_error.ts`              | 缩略图失败原因 `thumb_error`                                                                          |
+| 030  | `030_analysis_status.ts`          | 五阶段分析状态 `analysis_status` JSON                                                                 |
+| 031  | `031_taken_sort_index.ts`         | 拍摄日期排序表达式索引                                                                                |
+| 032  | `032_search_bigram.ts`            | 2 字检索：`photo_bigram_content` + `photo_bigram_fts`，触发器随素材写入同步                            |
+| 033  | `033_vector_encoding.ts`          | 向量编码标记 `photo_vectors.encoding`（f32/f16，H-05）                                               |
+| 034  | `034_ocr_confidence.ts`          | OCR 置信度 `ocr_confidence`（0–100，D-12；旧行 NULL）                                                 |
+| 035  | `035_video_shots.ts`             | 视频镜头/关键帧 `photo_video_shots`（D-15）                                                           |
+| 036  | `036_log_entries.ts`             | 日志落库表 `log_entries` + ts 索引（I-13 补齐）                                                       |
 
 > 字段细节以每个 migration 文件为准；本文档 §5 模块说明反映**最新累计**状态。
 > 2026-09-25 对齐前本文档停在 v11/017，且 014–017 三行还是母项目时代的旧条目——已按实际文件重写。
@@ -397,3 +417,18 @@ migration 版本表。`version` 主键，`applied_at` 是落地时间。
 | 单条 INSERT          | < 1ms   | 待测                 |
 | 全文搜索（10k 片段） | < 50ms  | 待测                 |
 | Hub 最近/收藏查询    | < 5ms   | 待测（007 加索引后） |
+| 旧 Frond 导入幂等重跑 | < 50ms  | 单测 2 条（dryRun/完整导入/重跑） |
+
+---
+
+## 11. 应用域数据库 `leaf-app.db`（D-035）
+
+> 路径：`<userData>/leaf-app.db`；代码：`src/main/db/appDatabase.ts`、`src/main/db/app-migrations/`。  
+> 与资源库域 `library.db` 双域单连接：禁止跨域 JOIN，跨域聚合在 service 层完成。
+
+- 模式：WAL + `foreign_keys = ON` + `synchronous = NORMAL` + `busy_timeout = 5000`。
+- 迁移表：`app_meta(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)`；迁移前强制快照、失败自动回滚；版本高于代码时拒绝启动。
+- 基线：`001_frond_baseline.ts`（version 1）。
+- 表清单：`app_pref_preferences`（全局偏好，`app.*` / `frond.*` 键）、`frond_tag_tags`、`frond_folder_folders`、`frond_snip_snippets`、`frond_snip_snippet_contents`、`frond_snip_tags`、`frond_pom_projects`、`frond_pom_tasks`、`frond_pom_pomodoros`、`frond_note_folders`、`frond_notes`、`frond_reminders`、`frond_usage_records`、`frond_usage_favorites`、`frond_launcher_docs`、`frond_launcher_link_previews`、`frond_shot_index`、`frond_sync_state`、`frond_metrics_events`、`frond_log_entries`；另有 FTS 影子表 `frond_notes_fts` / `frond_reminders_fts`（由触发器同步，导入器不搬运）。
+- 不建表：Frond 已废弃的 `rec_*`、`ss_screenshots`、`photo_*`、`wall_*`、`lib_files`、`music_*`、`om_*`、旧 `snip_snippets_fts`。
+- 旧库导入：`FrondImportService` 只读源库 → 强制应用域快照 → 单事务按列交集 `INSERT OR IGNORE`；目标表非空整表跳过，偏好只补缺，支持 dryRun。

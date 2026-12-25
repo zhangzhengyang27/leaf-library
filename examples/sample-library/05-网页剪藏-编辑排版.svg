@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <rect width="1200" height="800" fill="#ffffff"/>
+  <rect x="0" y="0" width="1200" height="64" fill="#111827"/>
+  <g fill="#e5e7eb" font-family="Inter, Arial, sans-serif" font-size="17">
+    <circle cx="34" cy="32" r="7" fill="#ef4444"/>
+    <circle cx="58" cy="32" r="7" fill="#f59e0b"/>
+    <circle cx="82" cy="32" r="7" fill="#22c55e"/>
+    <text x="130" y="39">leaf.app / inspiration / editorial-layout</text>
+  </g>
+  <g font-family="Georgia, serif" fill="#111827">
+    <text x="90" y="168" font-size="22" fill="#b45309" letter-spacing="4">FIELD NOTES · 012</text>
+    <text x="90" y="268" font-size="72" font-weight="700">A quieter way to keep references.</text>
+    <text x="90" y="330" font-size="26" fill="#4b5563">收集不是囤积，能在需要时找回来才算数。</text>
+  </g>
+  <g font-family="Inter, Arial, sans-serif" fill="#374151" font-size="19">
+    <text x="90" y="420">把散落在下载文件夹、聊天记录和浏览器书签里的参考，</text>
+    <text x="90" y="452">统一收进一个本地库；用标签描述“为什么留”，用智能夹</text>
+    <text x="90" y="484">保存“下次怎么找”。</text>
+  </g>
+  <g>
+    <rect x="90" y="540" width="300" height="170" rx="14" fill="#fef3c7"/>
+    <rect x="420" y="540" width="300" height="170" rx="14" fill="#dbeafe"/>
+    <rect x="750" y="540" width="300" height="170" rx="14" fill="#dcfce7"/>
+    <g font-family="Inter, Arial, sans-serif" font-size="18" fill="#374151">
+      <text x="114" y="592">01 收集</text>
+      <text x="444" y="592">02 描述</text>
+      <text x="774" y="592">03 找回</text>
+    </g>
+  </g>
+</svg>

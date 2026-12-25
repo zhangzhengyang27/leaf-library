@@ -387,16 +387,21 @@ export function useTagManager() {
     }
   }
 
-  async function deleteTags(ids: string[]): Promise<void> {
+  async function deleteTags(
+    ids: string[],
+    opts: { cascadeChildren?: boolean } = {}
+  ): Promise<void> {
     if (ids.length === 0) return
     const { requestConfirm } = useDialogs()
     requestConfirm(
-      '删除标签',
-      `确定删除选中的 ${ids.length} 个标签吗？\n\n会从所有素材上移除这些标签，素材本身不受影响。此操作不可撤销。`,
-      '全部删除',
+      opts.cascadeChildren ? '删除标签及其子标签' : '删除标签',
+      opts.cascadeChildren
+        ? `确定删除选中的 ${ids.length} 个标签及其全部子标签吗？\n\n会从所有素材上移除这些标签及其子标签，素材本身不受影响。此操作不可撤销。`
+        : `确定删除选中的 ${ids.length} 个标签吗？\n\n会从所有素材上移除这些标签，素材本身不受影响。子标签会提升为顶层标签。此操作不可撤销。`,
+      opts.cascadeChildren ? '全部删除' : '删除',
       async () => {
         try {
-          for (const id of ids) await window.api.tag.deleteTag(id)
+          for (const id of ids) await window.api.tag.deleteTag(id, opts)
           toast.success(`已删除 ${ids.length} 个标签`)
           selection.value = new Set()
           await load()

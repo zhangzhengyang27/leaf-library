@@ -17,7 +17,15 @@ import {
   type WebContents
 } from 'electron'
 import { getActiveLibrary, listLibraries, setActiveLibrary } from './libraryRegistry'
+import { shortcutAccelerator } from './shortcutConfig'
+import { getDisplayColorProfile, setDisplayColorProfile } from './displayConfig'
+import {
+  DISPLAY_COLOR_PROFILE_OPTIONS,
+  displayColorProfileLabel,
+  type DisplayColorProfile
+} from '../../shared/colorManagement'
 import { screenshotService } from '../services/ScreenshotService'
+import { miniBrowserService } from '../services/MiniBrowserService'
 import { AutoUpdateService } from '../services/AutoUpdateService'
 
 const REPO_URL = 'https://github.com/zhangzhengyang27/leaf-library'
@@ -32,6 +40,47 @@ function sendToAll(channel: string, payload?: unknown): void {
 function sendMenuAction(action: string): void {
   sendToAll('app:menu-action', { action })
 }
+
+function applyColorProfileFromMenu(profile: DisplayColorProfile): void {
+  const result = setDisplayColorProfile(profile)
+  if (!result.ok) return
+  installAppMenu()
+  sendToAll('display:colorProfileChanged', {
+    profile: result.profile,
+    appliedProfile: result.appliedProfile,
+    restartRequired: result.restartRequired
+  })
+  if (!result.restartRequired) return
+  void dialog
+    .showMessageBox({
+      type: 'info',
+      title: '色彩管理',
+      message: `已切换到「${displayColorProfileLabel(result.profile)}」`,
+      detail: '色彩配置需要重启 Leaf 后生效。',
+      buttons: ['立即重启', '稍后'],
+      defaultId: 0,
+      cancelId: 1
+    })
+    .then(({ response }) => {
+      if (response === 0) {
+        app.relaunch()
+        app.quit()
+      }
+    })
+}
+
+function colorManagementSubmenu(): MenuItemConstructorOptions[] {
+  const current = getDisplayColorProfile()
+  return DISPLAY_COLOR_PROFILE_OPTIONS.map((option) => ({
+    label: option.label,
+    type: 'radio' as const,
+    checked: current === option.id,
+    click: () => applyColorProfileFromMenu(option.id)
+  }))
+}
+
+/** G-02：菜单加速键统一从 shortcuts.json 取；空值传 undefined 交给 Electron */
+const accel = (id: string): string | undefined => shortcutAccelerator(id)
 
 /** 检查期间把菜单项置灰并改成进行时，避免「点了没反应」 */
 async function withCheckingLabel<T>(fn: () => Promise<T>): Promise<T> {
@@ -213,9 +262,10 @@ export function installAppMenu(): void {
               { type: 'separator' },
               {
                 label: '设置…',
-                accelerator: 'CmdOrCtrl+,',
+                accelerator: accel('open-settings'),
                 click: () => sendToAll('app:openSettings')
               },
+              { label: '色彩管理', submenu: colorManagementSubmenu() },
               { type: 'separator' },
               { role: 'services', label: '服务' },
               { type: 'separator' },
@@ -247,12 +297,12 @@ export function installAppMenu(): void {
       submenu: [
         {
           label: '导入文件夹…',
-          accelerator: 'CmdOrCtrl+O',
+          accelerator: accel('import-folder'),
           click: () => sendMenuAction('import-folder')
         },
         {
           label: '导入文件…',
-          accelerator: 'CmdOrCtrl+Shift+O',
+          accelerator: accel('import-files'),
           click: () => sendMenuAction('import-files')
         },
         {
@@ -264,40 +314,52 @@ export function installAppMenu(): void {
         },
         {
           label: '收藏网址…',
-          accelerator: 'CmdOrCtrl+L',
+          accelerator: accel('bookmark'),
           click: () => sendMenuAction('bookmark')
+        },
+        {
+          label: '迷你浏览器…',
+          click: () => {
+            void miniBrowserService.open()
+          }
         },
         { type: 'separator' },
         {
           label: '新增智能文件夹…',
-          accelerator: 'Alt+CmdOrCtrl+N',
+          accelerator: accel('new-smart'),
           click: () => sendMenuAction('new-smart')
         },
         { type: 'separator' },
         // 十五轮 C14：⋯更多菜单迁移入原生菜单（Eagle 工具栏无 ⋯ 按钮）
         {
           label: '批量重命名…',
+          accelerator: accel('batch-rename'),
           click: () => sendMenuAction('batch-rename')
         },
         {
           label: '转换为 WebP…',
+          accelerator: accel('convert-webp'),
           click: () => sendMenuAction('convert-webp')
         },
         {
           label: '导出选中…',
+          accelerator: accel('export-selected'),
           click: () => sendMenuAction('export-selected')
         },
         {
           label: '移除选中',
+          accelerator: accel('remove-selected'),
           click: () => sendMenuAction('remove-selected')
         },
         {
           label: '移除全部素材…',
+          accelerator: accel('remove-all'),
           click: () => sendMenuAction('remove-all')
         },
         { type: 'separator' },
         {
           label: '设置密码锁…',
+          accelerator: accel('lock'),
           click: () => sendMenuAction('lock')
         }
       ]
@@ -309,21 +371,23 @@ export function installAppMenu(): void {
       submenu: [
         {
           label: '搜索素材',
-          accelerator: 'CmdOrCtrl+F',
+          accelerator: accel('focus-search'),
           click: () => sendMenuAction('focus-search')
         },
         {
           label: '命令面板',
-          accelerator: 'CmdOrCtrl+K',
+          accelerator: accel('command-palette'),
           click: () => sendToAll('app:openCommandPalette')
         },
         { type: 'separator' },
         {
           label: '相似查重…',
+          accelerator: accel('duplicates'),
           click: () => sendMenuAction('duplicates')
         },
         {
           label: '选择模式',
+          accelerator: accel('selection-mode'),
           click: () => sendMenuAction('selection-mode')
         }
       ]
@@ -337,31 +401,41 @@ export function installAppMenu(): void {
           submenu: [
             ...[1, 2, 3, 4, 5].map((n) => ({
               label: `${'★'.repeat(n)}`,
+              accelerator: accel(`organize-rating-${n}`),
               click: () => sendMenuAction(`organize-rating-${n}`)
             })),
             { type: 'separator' as const },
-            { label: '取消评分', click: () => sendMenuAction('organize-rating-0') }
+            {
+              label: '取消评分',
+              accelerator: accel('organize-rating-0'),
+              click: () => sendMenuAction('organize-rating-0')
+            }
           ]
         },
         {
           label: '添加标签…',
+          accelerator: accel('organize-tag-add'),
           click: () => sendMenuAction('organize-tag-add')
         },
         {
           label: '复制标签',
+          accelerator: accel('organize-tag-copy'),
           click: () => sendMenuAction('organize-tag-copy')
         },
         {
           label: '粘贴标签',
+          accelerator: accel('organize-tag-paste'),
           click: () => sendMenuAction('organize-tag-paste')
         },
         {
           label: '清除标签',
+          accelerator: accel('organize-tag-clear'),
           click: () => sendMenuAction('organize-tag-clear')
         },
         { type: 'separator' },
         {
           label: '添加至文件夹…',
+          accelerator: accel('organize-folder-add'),
           click: () => sendMenuAction('organize-folder-add')
         }
       ]
@@ -371,6 +445,7 @@ export function installAppMenu(): void {
       submenu: [
         {
           label: '标签管理…',
+          accelerator: accel('open-tags'),
           click: () => sendMenuAction('open-tags')
         }
       ]
@@ -380,18 +455,21 @@ export function installAppMenu(): void {
       submenu: [
         {
           label: '切换布局',
-          accelerator: 'CmdOrCtrl+\\',
+          accelerator: accel('layout-next'),
           click: () => sendMenuAction('layout-next')
         },
         { type: 'separator' },
         {
           label: '地图视图',
+          accelerator: accel('map'),
           click: () => sendMenuAction('map')
         },
         {
           label: '切换深色/浅色主题',
+          accelerator: accel('toggle-theme'),
           click: () => sendMenuAction('toggle-theme')
         },
+        ...(isMac ? [] : [{ label: '色彩管理', submenu: colorManagementSubmenu() }]),
         { type: 'separator' },
         { role: 'zoomIn', label: '放大' },
         { role: 'zoomOut', label: '缩小' },
@@ -430,6 +508,11 @@ export function installAppMenu(): void {
       // 不用 role:'help'——mac 上它会混入系统搜索框，与自建项叠加行为含混
       label: '帮助',
       submenu: [
+        {
+          label: '使用帮助 / 快捷键',
+          click: () => sendToAll('app:openHelp')
+        },
+        { type: 'separator' },
         {
           label: '前往 GitHub 仓库',
           click: () => {

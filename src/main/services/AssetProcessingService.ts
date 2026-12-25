@@ -12,21 +12,22 @@
  * 进度通过 notify 回调推给渲染层（photos:processing）。
  */
 
-import { existsSync, createReadStream, rmSync } from 'fs'
-import { createHash } from 'crypto'
+import { existsSync, rmSync } from 'fs'
+import { hashFileStreaming } from '../utils/fileHash'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { join } from 'path'
 import { tmpdir } from 'os'
+import { powerMonitor } from 'electron'
 import exifr from 'exifr'
 import PQueue from 'p-queue'
-import pHash from 'sharp-phash'
 import sharp from 'sharp'
 import type { PhotoRepository } from '../db/repos/PhotoRepository'
 import type { ThumbnailService } from './ThumbnailService'
 import { ocrService } from './OcrService'
 import { docTextService } from './DocTextService'
 import {
+  CAMERA_RAW_EXTENSIONS,
   isDocTextFile,
   isFontFile,
   isSystemPreviewFile,
@@ -34,12 +35,18 @@ import {
   type AssetKind
 } from '@shared/assetTypes'
 import { renderSystemPreview } from '../utils/systemPreview'
+import { extractRawPreview } from '../utils/rawPreview'
 import { clipEmbeddings } from './ClipEmbeddingService'
+import { canonicalPhashOf } from '../utils/canonicalPhash'
 import { getFfmpegPath } from '../utils/ffmpeg'
 import { probeMedia } from '../utils/ffmpegProbe'
 import { MAX_ANALYZE_DURATION_MS, probeAudioFacts } from '../utils/ffmpegAudio'
 import { isPdfLikeFile, renderPdfFirstPage } from './PdfRasterizer'
 import { extractPsdThumbnail, isPsdFile } from './PsdThumbnail'
+import { probeExtraImageDimensions } from '../utils/extraImageDecode'
+import { extractMetadataKeywords, mergeKeywordTags } from '../utils/iptcKeywords'
+import { prefRepository } from '../db/repos/PrefRepository'
+import { autoTagPhotoOnImport } from './DeepSeekService'
 
 const execFileAsync = promisify(execFile)
 
@@ -65,6 +72,20 @@ interface ExifLike {
   DateTimeOriginal?: Date
   CreateDate?: Date
   ModifyDate?: Date
+  /** IPTC / XMP 关键字（exifr 合并输出；见 iptcKeywords.ts） */
+  Keywords?: unknown
+  SupplementalCategories?: unknown
+  subject?: unknown
+  XPKeywords?: unknown
+}
+
+/** 设置 › 自动导入：是否把 IPTC/XMP 元数据关键字自动映射为素材标签（默认开启） */
+export function metadataKeywordsAsTagsEnabled(): boolean {
+  try {
+    return prefRepository.get('import:metadataKeywordsAsTags') !== 'false'
+  } catch {
+    return true
+  }
 }
 
 function toHexColor(c: { r: number; g: number; b: number }): string {
@@ -151,22 +172,22 @@ export async function extractVideoFrame(videoPath: string, outPath: string): Pro
 }
 
 /** 流式计算文件 md5（仅用于去重，非安全用途），内存占用常数级 */
-async function hashFileStreaming(filePath: string): Promise<string> {
-  const hasher = createHash('md5')
-  await new Promise<void>((resolve, reject) => {
-    const stream = createReadStream(filePath)
-    stream.on('data', (chunk) => hasher.update(chunk))
-    stream.on('end', () => resolve())
-    stream.on('error', reject)
-  })
-  return hasher.digest('hex')
-}
 
 export class AssetProcessingService {
   private queue = new PQueue({ concurrency: 2 })
+  /** E-09：入库自动视觉打标单独排队，单并发且绝不阻塞缩略图/EXIF 主流水线 */
+  private visionQueue = new PQueue({ concurrency: 1 })
   private queued = new Set<string>()
+  private runningIds = new Set<string>()
+  /** E-09：同一素材只排一次自动视觉打标，重跑缩略图不重复计费 */
+  private autoVisionQueued = new Set<string>()
   private doneCount = 0
   private totalCount = 0
+  /** H-12：用户暂停后不再从队列取新任务；已在跑的单张会完成 */
+  private paused = false
+  /** H-12：电池供电时降到单并发，避免一边掉电一边跑满 CPU */
+  private powerConstrained = false
+  private powerBound = false
 
   constructor(
     private readonly deps: {
@@ -192,13 +213,88 @@ export class AssetProcessingService {
   /** 022：帧率探测失败/文件不可达的视频 id（同上，防回填空转） */
   private readonly fpsBackfillSkipped = new Set<string>()
 
+  /** H-12：暂停主处理队列与自动视觉队列；当前在跑的任务会自然完成 */
+  pause(): void {
+    if (this.paused) return
+    this.paused = true
+    this.queue.pause()
+    this.visionQueue.pause()
+  }
+
+  resume(): void {
+    if (!this.paused) return
+    this.paused = false
+    this.queue.start()
+    this.visionQueue.start()
+  }
+
+  isPaused(): boolean {
+    return this.paused
+  }
+
+  getQueueStats(): { paused: boolean; pending: number; running: number } {
+    return {
+      paused: this.paused,
+      pending: this.queue.size + this.visionQueue.size,
+      running: this.queue.pending + this.visionQueue.pending
+    }
+  }
+
+  /** G-08：任务中心“取消排队”——清掉还没开始的项，正在跑的让它跑完再入库 */
+  cancelPending(): number {
+    const before = this.queue.size + this.visionQueue.size
+    this.queue.clear()
+    this.visionQueue.clear()
+    // p-queue 的 clear 不会结算被移除任务的 Promise，.finally 也就不会跑；
+    // 这里主动释放排队 id，正在跑的留着，避免同一张图并行处理。
+    for (const id of [...this.queued]) {
+      if (!this.runningIds.has(id)) this.queued.delete(id)
+    }
+    return before
+  }
+
+  /**
+   * H-12：绑定电源状态。电池供电时主队列降到 1 并发；接回电源恢复 2。
+   * 只在主进程 ready 后调用一次；重复调用幂等。
+   */
+  bindPowerSource(): void {
+    if (this.powerBound) return
+    this.powerBound = true
+    const apply = (onBattery: boolean): void => {
+      this.powerConstrained = onBattery
+      this.queue.concurrency = onBattery ? 1 : 2
+    }
+    try {
+      apply(powerMonitor.isOnBatteryPower())
+      powerMonitor.on('on-battery', () => apply(true))
+      powerMonitor.on('on-ac', () => apply(false))
+    } catch {
+      // 无电源信息（部分 Linux/CI）：保持默认并发
+      this.powerBound = false
+    }
+  }
+
+  isPowerConstrained(): boolean {
+    return this.powerConstrained
+  }
+
   /** 入队一张图（幂等） */
-  enqueue(photoId: string): void {
+  enqueue(photoId: string, priority = 0): void {
     if (this.queued.has(photoId)) return
     this.queued.add(photoId)
     this.totalCount += 1
     void this.queue
-      .add(() => this.processOne(photoId))
+      .add(
+        async () => {
+          this.runningIds.add(photoId)
+          try {
+            await this.processOne(photoId)
+          } finally {
+            this.runningIds.delete(photoId)
+          }
+        },
+        { priority }
+      )
       .finally(() => {
         this.queued.delete(photoId)
       })
@@ -211,7 +307,8 @@ export class AssetProcessingService {
    */
   async recoverPending(): Promise<number> {
     const pending = this.deps.photos.getProcessingPending()
-    for (const p of pending) this.enqueue(p.id)
+    // 启动补漏低于新导入：用户刚拖进来的素材优先出缩略图
+    for (const p of pending) this.enqueue(p.id, -10)
     return pending.length
   }
 
@@ -222,7 +319,7 @@ export class AssetProcessingService {
       .filter((p) => p.thumbStatus === 2)
     for (const p of failed) {
       this.deps.photos.setThumbStatus(p.id, 0)
-      this.enqueue(p.id)
+      this.enqueue(p.id, -5)
     }
     return failed.length
   }
@@ -239,7 +336,8 @@ export class AssetProcessingService {
     for (const row of rows) {
       if (this.dimBackfillSkipped.has(row.id)) continue
       try {
-        const meta = await sharp(row.file_path).metadata()
+        const extra = probeExtraImageDimensions(row.file_path)
+        const meta = extra ?? (await sharp(row.file_path).metadata())
         if (meta.width && meta.height) {
           this.deps.photos.updateBackfilledDimensions(row.id, meta.width, meta.height)
           filled += 1
@@ -313,6 +411,24 @@ export class AssetProcessingService {
     })
   }
 
+  /** E-09：入库自动视觉打标，独立队列、失败只记日志（不改变 thumb_status） */
+  private enqueueAutoVision(photoId: string): void {
+    if (this.autoVisionQueued.has(photoId)) return
+    this.autoVisionQueued.add(photoId)
+    void this.visionQueue
+      .add(async () => {
+        try {
+          const r = await autoTagPhotoOnImport(photoId)
+          if (!r.ok && !r.skipped) {
+            console.warn(`[AssetProcessing] auto vision skipped: ${photoId} ${r.error ?? ''}`)
+          }
+        } catch (err) {
+          console.warn(`[AssetProcessing] auto vision failed: ${photoId}`, err)
+        }
+      })
+      .finally(() => this.autoVisionQueued.delete(photoId))
+  }
+
   private async processOne(photoId: string): Promise<void> {
     const { photos, thumbs } = this.deps
     try {
@@ -321,9 +437,15 @@ export class AssetProcessingService {
         this.notify(photoId, 'failed')
         return
       }
+      // 已处理完成（thumb_status=1）：重复入队直接短路，避免再次完整解码/EXIF/pHash/md5；
+      // 需要重算的入口（如替换文件）会先把状态重置为 0。
+      if (photo.thumbStatus === 1) {
+        this.notify(photoId, 'done')
+        return
+      }
       if (!existsSync(photo.filePath)) {
         console.warn(`[AssetProcessing] file missing, skip: ${photo.filePath}`)
-        photos.setThumbStatus(photoId, 2)
+        photos.setThumbStatus(photoId, 2, '源文件不存在')
         this.notify(photoId, 'failed')
         return
       }
@@ -444,7 +566,16 @@ export class AssetProcessingService {
         const tmpPng = join(tmpdir(), `leaf-sys_${photoId}_${Date.now()}.png`)
         let ok = false
         try {
-          ok = await renderSystemPreview(photo.filePath, tmpPng, 1024)
+          // F-02：RAW 先抽相机内嵌 JPEG（跨平台、不依赖 libraw）；抽不到再走系统预览
+          const ext = photo.fileName.split('.').pop()?.toLowerCase() ?? ''
+          if (CAMERA_RAW_EXTENSIONS.includes(ext)) {
+            const raw = await extractRawPreview(photo.filePath, tmpPng, 1024)
+            ok = raw.ok
+            if (!ok && raw.error) {
+              console.info(`[raw] ${photo.fileName} 内嵌预览不可用，回退系统：${raw.error}`)
+            }
+          }
+          if (!ok) ok = await renderSystemPreview(photo.filePath, tmpPng, 1024)
           if (ok) {
             await thumbs.rasterize(tmpPng, thumbs.pathFor(photoId, 256), 256)
             await thumbs.rasterize(tmpPng, thumbs.pathFor(photoId, 1024), 1024)
@@ -454,7 +585,7 @@ export class AssetProcessingService {
         }
         if (!ok) {
           // 系统也 render 不出来：保持今天的扩展名字母卡形态，不标成"坏图"之外的状态
-          photos.setThumbStatus(photoId, 2)
+          photos.setThumbStatus(photoId, 2, '系统预览无法渲染该格式')
           this.notify(photoId, 'failed')
           return
         }
@@ -472,7 +603,8 @@ export class AssetProcessingService {
       }
 
       // 3) pHash + 主色：对 1024 预览计算，跨格式确定性一致
-      const phash = await pHash(preview)
+      //    D-16：同时算水平/垂直翻转与 180° 旋转，取规范最小哈希，镜像图可召回。
+      const phash = await canonicalPhashOf(preview)
       const dominant = (await sharp(preview).stats()).dominant
       // 十五轮 B4：多色板（Eagle 检查器色点行）；失败不阻断管线
       let palette: string[] | undefined
@@ -491,11 +623,13 @@ export class AssetProcessingService {
       let height = pdfSize?.height ?? photo.height ?? exif?.ExifImageHeight ?? undefined
       if ((!width || !height) && existsSync(photo.filePath)) {
         try {
-          const meta = await sharp(photo.filePath).metadata()
+          // dds 走 ffmpeg 的原始尺寸从文件头读；jxl/hdr 同理，避免 sharp 解不了
+          const extra = probeExtraImageDimensions(photo.filePath)
+          const meta = extra ?? (await sharp(photo.filePath).metadata())
           width = width ?? meta.width ?? undefined
           height = height ?? meta.height ?? undefined
         } catch {
-          /* sharp 解不了的格式维持现状（HEIC 已在 EXIF 拿到） */
+          /* 解析不了的格式维持现状 */
         }
       }
 
@@ -516,7 +650,29 @@ export class AssetProcessingService {
         latitude: exif?.latitude,
         longitude: exif?.longitude
       })
+      // IPTC / XMP 关键字自动转标签（设置 › 自动导入可关闭；失败不阻断主流水线）
+      try {
+        if (exif && metadataKeywordsAsTagsEnabled()) {
+          const keywords = extractMetadataKeywords(exif)
+          if (keywords.length > 0) {
+            const current = photos.getPhotoById(photoId)
+            const existing = current?.tags ?? []
+            const merged = mergeKeywordTags(existing, keywords)
+            if (merged.length > existing.length) photos.setTags(photoId, merged)
+          }
+        }
+      } catch (err) {
+        console.warn(`[AssetProcessing] metadata keywords skipped: ${photoId}`, err)
+      }
       this.notify(photoId, 'done')
+      // E-09：入库自动视觉打标（显式开启才跑；独立队列，不阻塞 OCR/向量）
+      try {
+        if (this.deps.photos.getPhotoById(photoId)?.kind === 'image') {
+          this.enqueueAutoVision(photoId)
+        }
+      } catch {
+        /* 视觉打标不可用：静默跳过 */
+      }
       // F12：OCR 开启时，处理完成的图片低优先级入队识别（不阻塞管线；
       // 钩子自兜底——单测/无全局库环境下 pref 读取会抛错，不能影响管线成败）
       try {
@@ -531,14 +687,28 @@ export class AssetProcessingService {
       // 只在模型已就绪时做（没下载就静默跳过，不催用户下载）。
       try {
         if (clipEmbeddings.isReady()) {
-          await clipEmbeddings.indexOne(photoId, photo.filePath)
+          photos.setAnalysisStage(photoId, 'vector', 'running')
+          const indexed = await clipEmbeddings.indexOne(photoId, photo.filePath)
+          photos.setAnalysisStage(
+            photoId,
+            'vector',
+            indexed ? 'done' : 'failed',
+            indexed ? undefined : '向量模型未产出有效结果'
+          )
         }
       } catch (err) {
         console.warn(`[AssetProcessing] vector index skipped: ${photoId}`, err)
+        photos.setAnalysisStage(
+          photoId,
+          'vector',
+          'failed',
+          err instanceof Error ? err.message : String(err)
+        )
       }
     } catch (err) {
       console.error(`[AssetProcessing] process failed: ${photoId}`, err)
-      this.deps.photos.setThumbStatus(photoId, 2)
+      const reason = (err instanceof Error ? err.message : String(err)).slice(0, 500)
+      this.deps.photos.setThumbStatus(photoId, 2, reason)
       this.notify(photoId, 'failed')
     }
   }

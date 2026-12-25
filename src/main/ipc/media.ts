@@ -5,11 +5,18 @@
  * 这条链一旦收路径，就等于把任意目录的 readdir + 读文本开放给渲染层
  * （本模块第三次栽在同一类问题上，见 memory 里的 IPC 信任边界）。
  */
-import { ipcMain } from 'electron'
+
 import { photoRepository } from '../db/repos/PhotoRepository'
 import { isAnnotationIdLike } from '@shared/annotations'
 import { findSubtitleTracksAny } from '../services/SubtitleService'
+import {
+  detectTranscriber,
+  readTranscript,
+  transcribePhoto,
+  type TranscriptResult
+} from '../services/AudioTranscribeService'
 
+import { safeHandle } from '../ipc/utils'
 export interface SubtitleTrackDto {
   label: string
   srclang?: string
@@ -62,6 +69,15 @@ export function audioFactsForPhoto(photoId: unknown): AudioFactsDto | null {
 }
 
 export function registerMediaIpcHandlers(): void {
-  ipcMain.handle('video:subtitles', (_e, photoId: unknown) => subtitlesForPhoto(photoId))
-  ipcMain.handle('audio:waveform', (_e, photoId: unknown) => audioFactsForPhoto(photoId))
+  safeHandle('video:subtitles', (_e, photoId: unknown) => subtitlesForPhoto(photoId))
+  safeHandle('audio:waveform', (_e, photoId: unknown) => audioFactsForPhoto(photoId))
+  // D-14：可选本地 Whisper；只收 photoId，路径由主进程从库里取
+  safeHandle('audio:transcriber', () => detectTranscriber())
+  safeHandle('audio:transcript', (_e, photoId: unknown): TranscriptResult | null =>
+    typeof photoId === 'string' ? readTranscript(photoId) : null
+  )
+  safeHandle('audio:transcribe', async (_e, photoId: unknown): Promise<TranscriptResult> => {
+    if (!isAnnotationIdLike(photoId)) throw new Error('无效的素材 id')
+    return transcribePhoto(photoId)
+  })
 }

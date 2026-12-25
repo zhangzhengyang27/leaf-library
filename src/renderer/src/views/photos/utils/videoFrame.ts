@@ -21,7 +21,7 @@ export function frameSeconds(fps?: number): number {
 export function stepTime(
   current: number,
   duration: number,
-  direction: 1 | -1,
+  direction: number,
   fps?: number
 ): number {
   const next = current + direction * frameSeconds(fps)

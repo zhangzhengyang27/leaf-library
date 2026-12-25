@@ -68,8 +68,8 @@ export class TagDataStore {
     return row ? this.toLegacy(row) : undefined
   }
 
-  deleteTag(id: string): boolean {
-    return tagRepository.softDelete(id)
+  deleteTag(id: string, opts: { cascadeChildren?: boolean } = {}): boolean {
+    return tagRepository.softDelete(id, opts)
   }
 
   /** F19：多标签合并为一个（Eagle 4.0 批量重命名语义） */

@@ -94,6 +94,29 @@ describe('backupDatabase', () => {
     ])
   })
 
+  it('force+label 忽略阈值与当天去重，生成迁移前快照', () => {
+    const db = makeDb('lib-pre', 5)
+    const base = { dbPath: db, userDataDir: root, thresholdBytes: 10 }
+    expect(backupDatabase({ ...base, deps: { now: at(13) } }).reason).toBe('below-threshold')
+    const first = backupDatabase({
+      ...base,
+      force: true,
+      label: 'pre-migration-v30',
+      deps: { now: at(13) }
+    })
+    expect(first.created).toBe(true)
+    expect(first.path).toBe(
+      join(backupDirFor(root, db), 'library.db.pre-migration-v30.20261213-100000.bak')
+    )
+    const second = backupDatabase({
+      ...base,
+      force: true,
+      label: 'pre-migration-v31',
+      deps: { now: at(13, 11) }
+    })
+    expect(second.created).toBe(true)
+  })
+
   it('两个库各用各的目录与保留额度，互不清理', () => {
     const a = makeDb('lib-x')
     const b = makeDb('lib-y')

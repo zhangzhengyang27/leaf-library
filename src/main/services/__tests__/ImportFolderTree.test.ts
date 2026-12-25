@@ -182,6 +182,17 @@ describe('importDirectoryTree', () => {
     expect(folders).toEqual([])
     expect(assignments).toEqual([])
   })
+
+  it('扫描阶段被取消：不建夹、不入库，并把 cancelled 传回调用方', async () => {
+    makeFixture()
+    const { deps, folders, assignments } = fakeDeps()
+    deps.shouldStop = () => true
+    const r = await importDirectoryTree(root, null, deps)
+    expect(r.cancelled).toBe(true)
+    expect(r.photos).toEqual([])
+    expect(folders).toEqual([])
+    expect(assignments).toEqual([])
+  })
 })
 
 describe('PhotoFolderRepository.findByName', () => {

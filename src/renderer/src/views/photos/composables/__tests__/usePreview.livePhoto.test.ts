@@ -92,4 +92,17 @@ describe('usePreview · 素材活绑定', () => {
     preview.close()
     expect(preview.previewPhoto.value).toBeNull()
   })
+
+  it('自动播放标记只随「播放音频」入口置位，关闭/普通打开后复位', () => {
+    const preview = usePreview()
+    const audio = makePhoto({ id: 'song', kind: 'audio' })
+    preview.openPhoto(audio, { autoplayAudio: true })
+    expect(preview.autoPlayAudio.value).toBe(true)
+    preview.close()
+    expect(preview.autoPlayAudio.value).toBe(false)
+
+    preview.openPhoto(audio, { autoplayAudio: true })
+    preview.openPhoto(audio)
+    expect(preview.autoPlayAudio.value).toBe(false)
+  })
 })

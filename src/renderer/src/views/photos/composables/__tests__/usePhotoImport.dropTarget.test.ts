@@ -9,7 +9,17 @@ import { createPinia, setActivePinia } from 'pinia'
  */
 
 const importPaths = vi.hoisted(() =>
-  vi.fn(async (..._args: [string[], string | null]) => [] as unknown[])
+  vi.fn(async (..._args: [string[], string | null, string?]) => ({
+    photos: [],
+    failures: [],
+    skipped: 0,
+    replaced: 0,
+    metadataOnly: 0,
+    truncated: false,
+    failedPaths: [],
+    failedDirs: 0,
+    fileCount: 0
+  }))
 )
 const getPathForFile = vi.hoisted(() => vi.fn((_f: { name: string }) => ''))
 const toast = vi.hoisted(() => ({

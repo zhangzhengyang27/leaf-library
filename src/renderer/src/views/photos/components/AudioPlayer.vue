@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '@components/AppIcon.vue'
+import { NButton } from 'naive-ui'
 /**
  * 音频预览：波形条 + 播放/暂停 + 进度
  *
@@ -12,6 +12,7 @@ import AppIcon from '@components/AppIcon.vue'
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { columnPeaks, seekRatioFromPointer } from '@renderer/utils/audioWaveform'
+import AppIcon from '@components/AppIcon.vue'
 
 const props = defineProps<{
   /** 只传 id：路径与波形都由主进程自己查，渲染层不经手文件路径 */
@@ -27,6 +28,13 @@ const props = defineProps<{
 
 const audioRef = ref<HTMLAudioElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+const spectrumRef = ref<HTMLCanvasElement | null>(null)
+const spectrumOn = ref(false)
+const spectrumError = ref(false)
+let audioCtx: AudioContext | null = null
+let analyser: AnalyserNode | null = null
+let mediaSource: MediaElementAudioSourceNode | null = null
+let spectrumRaf = 0
 const peaks = ref<number[] | null>(null)
 const playing = ref(false)
 const failed = ref(false)
@@ -240,6 +248,55 @@ async function toggle(): Promise<void> {
   failed.value = true
 }
 
+// ── D-14：本地 Whisper 转写（未装则只提示，不联网） ──
+type Transcript = {
+  cues: Array<{ startMs: number; endMs: number; text: string }>
+  text: string
+  createdAt: number
+}
+const transcript = ref<Transcript | null>(null)
+const transcriptOpen = ref(false)
+const transcribing = ref(false)
+const transcriptError = ref('')
+
+async function loadTranscript(): Promise<void> {
+  transcript.value = await window.api.audio.transcript(props.photoId)
+  transcriptError.value = ''
+}
+
+async function toggleTranscript(): Promise<void> {
+  transcriptOpen.value = !transcriptOpen.value
+  if (transcriptOpen.value && !transcript.value) await loadTranscript()
+}
+
+async function runTranscribe(): Promise<void> {
+  if (transcribing.value) return
+  transcribing.value = true
+  transcriptError.value = ''
+  try {
+    const info = await window.api.audio.transcriber()
+    if (!info.available) {
+      transcriptError.value = info.hint
+      return
+    }
+    transcript.value = await window.api.audio.transcribe(props.photoId)
+    transcriptOpen.value = true
+  } catch (err) {
+    transcriptError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    transcribing.value = false
+  }
+}
+
+function seekCue(startMs: number): void {
+  const audio = audioRef.value
+  const dur = totalSec.value
+  if (!audio || !(dur > 0)) return
+  currentSec.value = Math.min(startMs / 1000, dur)
+  audio.currentTime = currentSec.value
+  void audio.play().catch(() => {})
+}
+
 function seekRatio(clientX: number): number {
   const canvas = canvasRef.value
   if (!canvas) return 0
@@ -280,6 +337,64 @@ function openExternally(): void {
   void window.api.system.openPath(path)
 }
 
+/** F-09：播放时叠一层实时频谱；WebAudio 不可用（自定义协议 CORS 等）就禁用按钮 */
+function drawSpectrum(): void {
+  const canvas = spectrumRef.value
+  const node = analyser
+  if (!canvas || !node) return
+  const dpr = window.devicePixelRatio || 1
+  const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
+  const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w
+    canvas.height = h
+  }
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const bins = new Uint8Array(node.frequencyBinCount)
+  node.getByteFrequencyData(bins)
+  ctx.clearRect(0, 0, w, h)
+  // 只画到 12kHz 左右，低频别挤成一条
+  const usable = Math.max(16, Math.floor((12_000 / (audioCtx?.sampleRate ?? 48_000)) * bins.length))
+  const barW = w / usable
+  for (let i = 0; i < usable; i++) {
+    const v = bins[i] / 255
+    const bh = Math.max(1, v * h)
+    ctx.fillStyle = `hsla(${200 + v * 40}, 90%, ${55 + v * 15}%, 0.85)`
+    ctx.fillRect(i * barW, h - bh, Math.max(1, barW - 0.5), bh)
+  }
+  spectrumRaf = requestAnimationFrame(drawSpectrum)
+}
+
+async function toggleSpectrum(): Promise<void> {
+  if (spectrumOn.value) {
+    spectrumOn.value = false
+    cancelAnimationFrame(spectrumRaf)
+    return
+  }
+  if (spectrumError.value) return
+  const el = audioRef.value
+  if (!el) return
+  try {
+    if (!audioCtx) {
+      audioCtx = new AudioContext()
+      analyser = audioCtx.createAnalyser()
+      analyser.fftSize = 2048
+      analyser.smoothingTimeConstant = 0.8
+      mediaSource = audioCtx.createMediaElementSource(el)
+      mediaSource.connect(analyser)
+      analyser.connect(audioCtx.destination)
+    }
+    if (audioCtx.state === 'suspended') await audioCtx.resume()
+    spectrumOn.value = true
+    cancelAnimationFrame(spectrumRaf)
+    drawSpectrum()
+  } catch {
+    spectrumError.value = true
+    spectrumOn.value = false
+  }
+}
+
 onMounted(() => {
   draw()
   if (typeof ResizeObserver !== 'undefined' && canvasRef.value) {
@@ -291,13 +406,23 @@ onMounted(() => {
 onBeforeUnmount(() => {
   releaseBlob()
   stopTick()
+  cancelAnimationFrame(spectrumRaf)
+  mediaSource?.disconnect()
+  analyser?.disconnect()
+  if (audioCtx) void audioCtx.close().catch(() => {})
   observer?.disconnect()
   observer = null
 })
 
 watch(
   () => props.photoId,
-  () => void loadFacts().then(draw),
+  () => {
+    transcript.value = null
+    transcriptOpen.value = false
+    transcriptError.value = ''
+    void loadFacts().then(draw)
+    void loadTranscript()
+  },
   { immediate: true }
 )
 // 换素材就回到流式那条路：上一条留下的 blob 要放掉，重试状态也要清
@@ -326,7 +451,9 @@ defineExpose({
 
 <template>
   <div class="flex w-full flex-col items-center gap-3 text-white">
-    <AppIcon icon="ic-toolbar-play" :size="44" class="opacity-70" />
+    <div class="flex items-center justify-center opacity-70">
+      <AppIcon icon="ic-file-audio" :size="56" />
+    </div>
     <canvas
       ref="canvasRef"
       data-waveform
@@ -336,38 +463,86 @@ defineExpose({
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
     />
+    <canvas
+      v-if="spectrumOn"
+      ref="spectrumRef"
+      class="h-16 w-full rounded-lg bg-black/30"
+      data-spectrum
+    />
     <div class="flex w-full items-center gap-3">
-      <button
-        type="button"
+      <NButton
         class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm hover:bg-white/20"
         :aria-label="playing ? '暂停' : '播放'"
         :title="playing ? '暂停（空格）' : '播放（空格）'"
         @click="toggle"
       >
         {{ playing ? '⏸' : '▶' }}
-      </button>
+      </NButton>
       <span class="shrink-0 text-xs tabular-nums text-gray-300">
         {{ fmt(currentSec) }} / {{ fmt(totalSec) }}
       </span>
       <span
         v-if="bpm"
-        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-gray-300"
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-2xs text-gray-300"
         :title="`节拍估计 ${bpm} BPM（${peaks ? '按前 120 秒起拍算' : '未做波形分析，按全长算'}）`"
       >
         ≈ {{ bpm }} BPM
       </span>
-      <span v-if="!peaks" class="shrink-0 text-[11px] text-gray-500">无波形数据</span>
-      <span v-if="failed" class="flex min-w-0 items-center gap-2 text-[11px] text-amber-300">
+      <span v-if="!peaks" class="shrink-0 text-2xs text-gray-500">无波形数据</span>
+      <NButton
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-2xs text-gray-300 hover:bg-white/20 disabled:opacity-40"
+        :disabled="spectrumError"
+        :title="spectrumError ? '当前音频无法接入 WebAudio 频谱' : '实时频谱（F-09）'"
+        @click="toggleSpectrum"
+      >
+        {{ spectrumOn ? '关频谱' : '频谱' }}
+      </NButton>
+      <NButton
+        class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-2xs text-gray-300 hover:bg-white/20"
+        :title="transcriptOpen ? '收起转写' : '本地 Whisper 转写（D-14）'"
+        @click="toggleTranscript"
+      >
+        {{ transcriptOpen ? '收转写' : '转写' }}
+      </NButton>
+      <span v-if="failed" class="flex min-w-0 items-center gap-2 text-2xs text-amber-300">
         应用内播放失败
-        <button
+        <NButton
           v-if="filePath"
-          type="button"
-          class="rounded bg-white/10 px-2 py-0.5 text-[11px] hover:bg-white/20"
+          class="rounded bg-white/10 px-2 py-0.5 text-2xs hover:bg-white/20"
           @click="openExternally"
         >
           用系统播放器打开
-        </button>
+        </NButton>
       </span>
+    </div>
+    <div
+      v-if="transcriptOpen"
+      class="max-h-56 w-full overflow-auto rounded-lg bg-black/30 p-2 text-left text-xs"
+      data-transcript-panel
+    >
+      <div v-if="transcript" class="flex flex-col gap-1">
+        <NButton
+          v-for="(cue, i) in transcript.cues"
+          :key="i"
+          class="flex gap-2 rounded px-1 py-0.5 text-left hover:bg-white/10"
+          @click="seekCue(cue.startMs)"
+        >
+          <span class="shrink-0 tabular-nums text-gray-400">{{ fmt(cue.startMs / 1000) }}</span>
+          <span class="min-w-0 text-gray-200">{{ cue.text }}</span>
+        </NButton>
+        <p v-if="transcript.cues.length === 0" class="text-gray-400">没有识别到语音</p>
+      </div>
+      <div v-else class="flex flex-col gap-2">
+        <p class="text-gray-400">本机未生成转写。安装本地 Whisper 后点下面按钮，音频不会上传。</p>
+        <NButton
+          class="self-start rounded bg-white/10 px-2 py-1 text-2xs hover:bg-white/20 disabled:opacity-40"
+          :disabled="transcribing"
+          @click="runTranscribe"
+        >
+          {{ transcribing ? '转写中…' : '开始转写' }}
+        </NButton>
+      </div>
+      <p v-if="transcriptError" class="mt-1 text-amber-300">{{ transcriptError }}</p>
     </div>
     <!-- 隐藏原生控件这件事比想象中刁钻：**必须留着 controls**，元素才会真的被加载。
          Chromium 对 `audio:not([controls])` 给的是 display:none，而且连行内 display:block

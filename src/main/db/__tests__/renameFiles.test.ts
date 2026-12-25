@@ -145,6 +145,19 @@ describe('PhotoRepository · renameFiles pattern 求值链（P2 token 扩容）'
     expect(fileNameOf(b)).toBe('2.jpg')
   })
 
+  it('同批次目标重名：先到先得，后一条记冲突且不覆盖', () => {
+    const a = seed('g/first.jpg')
+    const b = seed('g/second.jpg')
+    const r = photos.renameFiles([
+      { id: a, name: 'same' },
+      { id: b, name: 'same' }
+    ])
+    expect(r.renamed.map((x) => x.fileName)).toEqual(['same.jpg'])
+    expect(r.conflicts.map((c) => c.fileName)).toEqual(['same.jpg'])
+    expect(fileNameOf(a)).toBe('same.jpg')
+    expect(fileNameOf(b)).toBe('second.jpg')
+  })
+
   it('空 pattern / 空结果回退：base 为空时用扩展名主干兜底（既有语义）', () => {
     const id = seed('f/only.png')
     const r = photos.renameFiles([{ id, pattern: '' }])

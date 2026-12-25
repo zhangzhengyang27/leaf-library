@@ -1,5 +1,57 @@
 appId: com.leaf.library
 productName: Leaf 素材库
+# 未配置证书时允许产出未签名包；CI 会同时上传 UNSIGNED-BUILD-*.txt 说明，
+# 有证书时 electron-builder 仍会正常签名（不要在这里设 identity: null）。
+forceCodeSigning: false
+# K-04：安装器注册 leaf:// scheme（macOS Info.plist / Windows 注册表）。
+# 运行时入口在 src/main/modules/deepLink.ts；dev 态不注册 scheme。
+protocols:
+  - name: Leaf
+    schemes:
+      - leaf
+# K-05：文件关联。安装器只把 Leaf 注册为「打开方式」候选，不修改系统默认程序；
+# 用户在资源管理器/Finder 里选择 Leaf（或自行设为默认）后，冷/热启动路径由
+# src/main/modules/fileOpen.ts 接管并交给导入管线。
+fileAssociations:
+  - ext:
+      - png
+      - jpg
+      - jpeg
+      - webp
+      - gif
+      - svg
+    name: Leaf Image
+    description: 图片素材
+    role: Viewer
+  - ext:
+      - psd
+      - ai
+      - sketch
+      - fig
+    name: Leaf Design
+    description: 设计素材
+    role: Viewer
+  - ext:
+      - ttf
+      - otf
+      - woff
+      - woff2
+    name: Leaf Font
+    description: 字体文件
+    role: Viewer
+  - ext:
+      - mp4
+      - mov
+      - webm
+    name: Leaf Video
+    description: 视频素材
+    role: Viewer
+  - ext:
+      - pdf
+      - zip
+    name: Leaf Document
+    description: 文档与压缩包
+    role: Viewer
 directories:
   buildResources: build
 files:
@@ -41,10 +93,25 @@ asarUnpack:
   - resources/**
   - node_modules/@ffmpeg-installer/**
   - node_modules/leaf-macos-share/**
+  # D-035 文件索引：file-index-worker 经 utilityProcess.fork 拉起，fork 不支持 asar 内路径；
+  # 入口与其共享 chunk、better-sqlite3（含 prebuilds 原生模块）必须落在 app.asar.unpacked 内
+  - out/main/file-index-worker.js
+  - out/main/chunks/**
+  - node_modules/better-sqlite3/**
+  # D-035 文本扩展 / Hyper Key：uiohook-napi 为 N-API 原生模块，prebuilds 的 .node 需可 dlopen
+  - node_modules/uiohook-napi/**
+  # sharp 0.35 的 Linux 后端把 libvips-cpp.so 放在 @img/sharp-libvips-linux-x64；
+  # smartUnpack 会自动解包 .node 但不会解包 .so，dlopen 无法读取 asar 内共享库，显式解包 @img
+  - node_modules/@img/**
 extraResources:
   # 阶段 5.1：内置插件随包分发（PluginService.listBuiltin 扫描 resources/plugins）
   - from: plugins
     to: plugins
+    filter:
+      - '**/*'
+  # D-035：Frond 启动器 22 个内置插件（plugin:// 协议读取，独立于素材插件目录）
+  - from: resources/frond-plugins
+    to: frond-plugins
     filter:
       - '**/*'
   # 剪藏扩展：Chrome 无法从 asar 内加载未打包扩展，必须落 extraResources（审查 P2-30）
@@ -54,11 +121,22 @@ extraResources:
       - '**/*'
 win:
   executableName: Leaf
+  target:
+    - nsis
+    - portable
+portable:
+  artifactName: ${name}-${version}-portable.${ext}
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
+  # K-04：electron-builder 的 protocols 段不写 Windows 注册表，NSIS 侧由这个
+  # 自定义宏补 leaf://（per-user / per-machine 跟随 SHELL_CONTEXT）。
+  include: build/installer.nsh
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  # K-08：卸载默认保留 %APPDATA%/Leaf 素材库（库/缩略图/插件/设置），重装即续用；
+  # 不静默删用户数据。需要彻底清理时由用户手动删目录，或用便携版（数据在 exe 同目录）。
+  deleteAppDataOnUninstall: false
 mac:
   # 产物名必须带 ${arch}：arm64/x64 两个矩阵任务各自上传，无架构号会互相
   # 覆盖（后收尾者留下）；ASCII 同因（GitHubPublisher 拼 API 路径不转义）
@@ -96,8 +174,10 @@ linux:
     - AppImage
     - snap
     - deb
-  maintainer: electronjs.org
+  maintainer: Leaf Maintainers <zhangzhengyang27@users.noreply.github.com>
   category: Utility
+  synopsis: 本地创作与工程素材记忆层
+  description: Leaf 素材库：图片/视频/音频/字体/文档/书签统一收存、整理与语义检索，数据默认留在本机。
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false

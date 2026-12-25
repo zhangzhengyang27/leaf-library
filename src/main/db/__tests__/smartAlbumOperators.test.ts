@@ -108,7 +108,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(run({ nameRegex: '100%_' })).toEqual(hitSet('pct'))
   })
 
-  it('非法正则在编译期抛明确错误，绝不带病进 SQL（( * \\ 未闭合序列）', () => {
+  it('非法/危险正则在编译期抛明确错误，绝不带病进 SQL', () => {
     for (const bad of ['(', '*', 'a\\', '[a-', '(?P<x>1)']) {
       try {
         buildSmartAlbumWhere({ nameRegex: bad })
@@ -117,6 +117,17 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
         expect((e as Error).message).toContain('文件名正则未通过校验')
         expect((e as Error).message).toContain('非法正则')
       }
+    }
+    // ReDoS 闸：嵌套量词/重复可选组必须在编译期拒绝
+    for (const dangerous of ['(a+)+$', '(a|a?)+$', '(a*)*$']) {
+      try {
+        buildSmartAlbumWhere({ nameRegex: dangerous })
+        expect.unreachable(`危险正则必须抛错：${dangerous}`)
+      } catch (e) {
+        expect((e as Error).message).toContain('文件名正则未通过校验')
+        expect((e as Error).message).toContain('灾难性回溯')
+      }
+      expect(checkRegexPattern(dangerous)).toContain('灾难性回溯')
     }
     // 长度闸
     try {
@@ -128,6 +139,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     // 共享校验器与引擎同口径（编辑器行内报错用同一份）
     expect(checkRegexPattern('(')).toContain('非法正则')
     expect(checkRegexPattern('^ok$')).toBeNull()
+    expect(checkRegexPattern('^IMG_\\d{3}\\.png$')).toBeNull()
   })
 
   it('正则注入面：引号/分号/DROP 等都是绑定参数的数据，查询照常执行且表无损', () => {
@@ -143,6 +155,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(q.get('^a', 'abc') as { m: number }).toEqual({ m: 1 })
     expect(q.get('a(', 'abc') as { m: number }).toEqual({ m: 0 }) // 非法模式 → 0
     expect(q.get('\\', 'abc') as { m: number }).toEqual({ m: 0 })
+    expect(q.get('(a+)+$', 'aaaa!') as { m: number }).toEqual({ m: 0 }) // ReDoS 模式 → 0
     expect(q.get(null, 'abc') as { m: number }).toEqual({ m: 0 }) // 非字符串模式
     expect(q.get('^a', null) as { m: number }).toEqual({ m: 0 }) // 非字符串值
   })
@@ -257,6 +270,37 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
     expect(run(rules)).toEqual(hitSet('img1', 'img2', 'leaf', 'pct', 'leafDecoy', 'banner'))
   })
 
+  // ── B-20：缩略图失败可筛 ──
+
+  it('thumbFailed 只命中 thumb_status=2，含失败原因的素材仍按原样保留', () => {
+    db.prepare(`UPDATE photo_photos SET thumb_status = 2, thumb_error = ? WHERE id = ?`).run(
+      '无法解码',
+      ids.img1
+    )
+    expect(run({ thumbFailed: true })).toEqual(hitSet('img1'))
+    expect(run({ thumbFailed: true, keyword: 'IMG_001' })).toEqual(hitSet('img1'))
+    expect(run({ thumbFailed: true, keyword: 'IMG_002' })).toEqual([])
+  })
+
+  // ── A-05：库体检问题项下推成临时智能夹 ──
+
+  it('missing / vectorMissing / analysisFailed 各自命中对应素材', () => {
+    db.prepare(`UPDATE photo_photos SET missing_at = ? WHERE id = ?`).run(Date.now(), ids.img2)
+    db.prepare(
+      `INSERT INTO photo_vectors (photo_id, model, dim, vec, created_at) VALUES (?, 'test', 2, ?, ?)`
+    ).run(ids.img1, Buffer.from(new Float32Array([1, 2]).buffer), Date.now())
+    db.prepare(`UPDATE photo_photos SET analysis_status = ? WHERE id = ?`).run(
+      JSON.stringify({ ocr: { state: 'failed', error: '识别失败' } }),
+      ids.shot
+    )
+
+    expect(run({ missing: true })).toEqual(hitSet('img2'))
+    expect(run({ vectorMissing: true })).toEqual(
+      hitSet('img2', 'shot', 'leaf', 'pct', 'leafDecoy', 'banner')
+    )
+    expect(run({ analysisFailed: true })).toEqual(hitSet('shot'))
+  })
+
   // ── 占位符 / 绑定参数不变量 ──
 
   it('新键全组合下占位符数恒等于绑定参数数', () => {
@@ -271,6 +315,7 @@ describe('buildSmartAlbumWhere · D-023 算子补齐', () => {
         durationMsBetween: [7, 8]
       },
       { importedWithinDays: 7, takenWithinDays: 3, modifiedWithinDays: 1 },
+      { missing: true, vectorMissing: true, analysisFailed: true, thumbFailed: true },
       {
         match: 'any',
         groups: [

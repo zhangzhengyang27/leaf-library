@@ -5,6 +5,7 @@
  * - app:openCommandPalette
  * - app:openSettings
  * - app:openAbout
+ * - app:openHelp
  *
  * 调用方（App.vue）在挂载时 install() 一次；卸载时 uninstall() 释放 listener。
  */
@@ -34,6 +35,9 @@ export function useAppMenu(): {
     }
     if (window.api?.onAppOpenAbout) {
       unsubs.push(window.api.onAppOpenAbout(() => router.push('/about')))
+    }
+    if (window.api?.onAppOpenHelp) {
+      unsubs.push(window.api.onAppOpenHelp(() => router.push('/help')))
     }
 
     return () => {

@@ -9,19 +9,20 @@
  * 平台差异由 src/main/utils/platform.ts 统一处理，渲染端不用关心。
  */
 
-import { ipcMain, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { setDockBadge, setProgressBar, requestUserAttention } from '../utils/platform'
 
+import { safeHandle } from '../ipc/utils'
 export function registerPlatformIpcHandlers(getMainWindow: () => BrowserWindow | null): void {
-  ipcMain.handle('platform:setDockBadge', (_e, text: string | number | null): void => {
+  safeHandle('platform:setDockBadge', (_e, text: string | number | null): void => {
     setDockBadge(text)
   })
 
-  ipcMain.handle('platform:setProgressBar', (_e, fraction: number): void => {
+  safeHandle('platform:setProgressBar', (_e, fraction: number): void => {
     setProgressBar(getMainWindow(), fraction)
   })
 
-  ipcMain.handle(
+  safeHandle(
     'platform:requestUserAttention',
     (_e, level: 'critical' | 'informational' = 'informational'): void => {
       requestUserAttention(getMainWindow(), level)

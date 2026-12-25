@@ -1,0 +1,238 @@
+.photo-preview {
+  backdrop-filter: blur(10px);
+}
+/* 顶栏是 48px 高的 -webkit-app-region: drag 条，而本外框 p-5 让工具栏落在 y=20..52：
+   ✕ 的命中点正落在拖拽带里——那段区域不向页面派发 mousemove/点击，鼠标停在上面
+   既唤不醒淡出的外框、点击也被当成拖窗，表现就是「只有左上角那个键点了没反应」。
+   app-region 不继承，必须连子元素一起声明 no-drag */
+.photo-preview,
+.photo-preview * {
+  -webkit-app-region: no-drag;
+}
+
+/* 预览条的图标键：Eagle 的预览顶栏是 32px 纯图标，不放带文字的按钮 */
+.pv-icon {
+  @apply flex size-8 shrink-0 items-center justify-center rounded-md text-white/70 transition-colors duration-fast hover:bg-white/15 hover:text-white;
+}
+.pv-icon:disabled {
+  @apply cursor-not-allowed opacity-30 hover:bg-transparent;
+}
+/* 状态类只能写成 .pv-icon.x 并排在后面：scoped 会把 .pv-icon 编译成
+   .pv-icon[data-v-*]（0-2-0），同元素上直接挂 Tailwind 工具类（0-1-0）永远压不过它
+   ——收藏点亮不变琥珀色、小键 size 不生效都是这个原因 */
+.pv-icon.is-fav {
+  @apply text-amber-400;
+}
+.pv-icon.is-on {
+  @apply bg-white/20 text-white;
+}
+.pv-icon--sm {
+  @apply size-6;
+}
+.pv-hud {
+  @apply flex size-6 items-center justify-center rounded text-white/85 transition-colors hover:bg-white/15;
+}
+/* 边缘翻页键：平时透明，指针进入侧边带即浮现（要命中键必然先经过带，浮现与点击同时发生） */
+.pv-edge {
+  @apply pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/45 text-white/75 opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 hover:bg-black/70 hover:text-white;
+}
+/* 注释框随内容自增高（Chromium ≥123 的 field-sizing），rows=1 是初始高度 */
+.pv-note {
+  @apply border border-transparent;
+  field-sizing: content;
+  max-height: 5.5rem;
+  resize: none;
+}
+.pv-note:focus {
+  @apply border-white/20;
+}
+/* 快捷键提示只在建框时浮一次，不常驻占掉工具栏一整列 */
+.pv-hint {
+  animation: pv-hint-fade 5s ease-out forwards;
+}
+@keyframes pv-hint-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* F4：Markdown 预览排版（v-html 内容需 :deep 穿透 scoped）。
+   颜色一律走语义 token：这里曾写 bg-white + text-gray-800，而 --gray-800 在暗色端
+   被 tokens.css 反转成浅灰前景（#d5dae1），于是白底配近白字、整篇像蒙了层灰 */
+.leaf-md :deep(h1),
+.leaf-md :deep(h2),
+.leaf-md :deep(h3),
+.leaf-md :deep(h4),
+.leaf-md :deep(h5),
+.leaf-md :deep(h6) {
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.leaf-md :deep(h1) {
+  font-size: 1.6em;
+  margin: 0.8em 0 0.5em;
+}
+.leaf-md :deep(h2) {
+  font-size: 1.35em;
+  margin: 0.9em 0 0.45em;
+}
+.leaf-md :deep(h3) {
+  font-size: 1.15em;
+  font-weight: 600;
+  margin: 0.8em 0 0.4em;
+}
+/* h4~h6 此前没有规则，被 Tailwind preflight 拍平成正文大小，读起来像丢了层级 */
+.leaf-md :deep(h4) {
+  font-size: 1.05em;
+  font-weight: 600;
+  margin: 0.7em 0 0.35em;
+}
+.leaf-md :deep(h5),
+.leaf-md :deep(h6) {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 0.6em 0 0.3em;
+  color: var(--text-secondary);
+}
+.leaf-md :deep(p) {
+  margin: 0.5em 0;
+}
+.leaf-md :deep(ul),
+.leaf-md :deep(ol) {
+  padding-left: 1.4em;
+  margin: 0.5em 0;
+}
+.leaf-md :deep(ul) {
+  list-style: disc;
+}
+.leaf-md :deep(ol) {
+  list-style: decimal;
+}
+.leaf-md :deep(li) {
+  margin: 0.2em 0;
+}
+.leaf-md :deep(li)::marker {
+  color: var(--text-muted);
+}
+.leaf-md :deep(strong) {
+  font-weight: 650;
+  color: var(--text-primary);
+}
+.leaf-md :deep(hr) {
+  margin: 1.1em 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.leaf-md :deep(blockquote) {
+  border-left: 3px solid var(--border-default);
+  padding-left: 0.8em;
+  margin: 0.6em 0;
+  color: var(--text-secondary);
+}
+.leaf-md :deep(code) {
+  background: var(--surface-hover);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+  font-family: var(--font-mono);
+}
+.leaf-md :deep(pre) {
+  background: var(--surface-0);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.9em 1.1em;
+  overflow-x: auto;
+  margin: 0.6em 0;
+  line-height: 1.55;
+}
+.leaf-md :deep(pre code) {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.leaf-md :deep(a) {
+  color: var(--text-brand);
+  text-decoration: underline;
+}
+.leaf-md :deep(img) {
+  max-width: 100%;
+  border-radius: 6px;
+}
+/* 宽表格横向滚，不把卡片撑破 */
+.leaf-md :deep(table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 0.6em 0;
+}
+.leaf-md :deep(th),
+.leaf-md :deep(td) {
+  border: 1px solid var(--border-subtle);
+  padding: 0.35em 0.7em;
+  text-align: left;
+}
+.leaf-md :deep(th) {
+  background: var(--surface-hover);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+/* GFM 任务列表：markdown-it 输出的是 disabled checkbox */
+.leaf-md :deep(li input[type='checkbox']) {
+  margin-right: 0.4em;
+  accent-color: var(--brand-500);
+}
+/* highlight.js token 配色：只用既有语义色，不新增 hex */
+.leaf-md :deep(.hljs-comment),
+.leaf-md :deep(.hljs-quote) {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.leaf-md :deep(.hljs-keyword),
+.leaf-md :deep(.hljs-selector-tag),
+.leaf-md :deep(.hljs-doctag) {
+  color: var(--brand-500);
+}
+.leaf-md :deep(.hljs-string),
+.leaf-md :deep(.hljs-regexp),
+.leaf-md :deep(.hljs-addition) {
+  color: var(--color-success);
+}
+.leaf-md :deep(.hljs-number),
+.leaf-md :deep(.hljs-literal),
+.leaf-md :deep(.hljs-symbol),
+.leaf-md :deep(.hljs-bullet) {
+  color: var(--color-warning);
+}
+.leaf-md :deep(.hljs-title),
+.leaf-md :deep(.hljs-section),
+.leaf-md :deep(.hljs-name) {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.leaf-md :deep(.hljs-type),
+.leaf-md :deep(.hljs-class .hljs-title),
+.leaf-md :deep(.hljs-built_in) {
+  color: var(--color-info);
+}
+.leaf-md :deep(.hljs-attr),
+.leaf-md :deep(.hljs-attribute),
+.leaf-md :deep(.hljs-variable),
+.leaf-md :deep(.hljs-property) {
+  color: var(--accent-500);
+}
+.leaf-md :deep(.hljs-meta),
+.leaf-md :deep(.hljs-deletion) {
+  color: var(--text-tertiary);
+}
+.leaf-md :deep(.hljs-emphasis) {
+  font-style: italic;
+}
+.leaf-md :deep(.hljs-strong) {
+  font-weight: 650;
+}

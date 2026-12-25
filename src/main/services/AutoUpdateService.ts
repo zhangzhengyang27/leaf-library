@@ -19,9 +19,62 @@ import { join } from 'node:path'
 import { BrowserWindow, app, dialog } from 'electron'
 import { autoUpdater, ProgressInfo, UpdateInfo } from 'electron-updater'
 import { log } from './LogService'
+import { prefRepository } from '../db/repos/PrefRepository'
 import type { UpdateEvent, UpdateStatus } from '../../renderer/src/types/update'
 
 export type { UpdateEvent, UpdateStatus }
+
+/** K-06：稳定版 / 测试版通道（beta 会拉 GitHub prerelease） */
+export type UpdateChannel = 'stable' | 'beta'
+const UPDATE_CHANNEL_KEY = 'update:channel'
+const UPDATE_MIRROR_ENV = 'LEAF_UPDATE_MIRROR'
+
+/**
+ * K-10：国内镜像。必须是 https（localhost/127.0.0.1 允许 http 便于调试）。
+ * 返回去掉末尾斜杠的 base URL；未设置或非法时返回 null，走原有 GitHub 源。
+ */
+function updateMirror(): string | null {
+  const raw = process.env[UPDATE_MIRROR_ENV]?.trim()
+  if (!raw) return null
+  try {
+    const url = new URL(raw)
+    const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1'
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null
+    return raw.replace(/\/+$/, '')
+  } catch {
+    return null
+  }
+}
+
+export function getUpdateChannel(): UpdateChannel {
+  return prefRepository.get(UPDATE_CHANNEL_KEY) === 'beta' ? 'beta' : 'stable'
+}
+
+export function setUpdateChannel(channel: unknown): { ok: boolean; error?: string } {
+  if (channel !== 'stable' && channel !== 'beta') {
+    return { ok: false, error: '无效的更新通道' }
+  }
+  prefRepository.set(UPDATE_CHANNEL_KEY, channel)
+  applyUpdateChannel()
+  return { ok: true }
+}
+
+/** 切通道后下一次检查立即生效；已下载的旧通道包不自动安装 */
+function applyUpdateChannel(): void {
+  const beta = getUpdateChannel() === 'beta'
+  const mirror = updateMirror()
+  if (mirror) {
+    autoUpdater.setFeedURL({
+      provider: 'generic',
+      url: mirror,
+      channel: beta ? 'beta' : 'latest'
+    })
+    autoUpdater.allowPrerelease = beta
+    return
+  }
+  autoUpdater.channel = beta ? 'beta' : 'latest'
+  autoUpdater.allowPrerelease = beta
+}
 
 type Listener = (e: UpdateEvent) => void
 
@@ -50,6 +103,7 @@ function wireAutoUpdater(): void {
   // 不自动下载 — 用户手动触发更友好
   autoUpdater.autoDownload = false
   autoUpdater.autoInstallOnAppQuit = false
+  applyUpdateChannel()
 
   autoUpdater.on('checking-for-update', () => broadcast({ status: 'checking' }))
   autoUpdater.on('update-available', (info: UpdateInfo) => {
@@ -86,6 +140,8 @@ const PLACEHOLDER_FEED = /https:\/\/(example\.com|your-domain\.com)/i
  */
 function updateSourceProblem(): string | null {
   if (!app.isPackaged) return '开发模式不检查更新（electron-updater 仅在安装包内生效）'
+  // K-10：设置国内镜像时不再依赖 app-update.yml 的 GitHub 源
+  if (updateMirror()) return null
   const configPath = join(process.resourcesPath, 'app-update.yml')
   if (!existsSync(configPath)) {
     return '当前构建未配置更新源（缺少 app-update.yml），请用 electron-builder 重新打包'
@@ -124,7 +180,30 @@ export async function promptInstall(): Promise<void> {
   const { response } = win
     ? await dialog.showMessageBox(win, options)
     : await dialog.showMessageBox(options)
-  if (response === 0) autoUpdater.quitAndInstall()
+  if (response !== 0) return
+
+  // K-06：安装前先落一份库备份，坏版本/迁移失败时能回退数据。
+  // 备份失败不静默跳过：让用户明确选择“仍安装”还是“先处理备份”。
+  // 动态 import：更新通道单测不需要拉起数据库/备份模块。
+  const { backupSchedulerService } = await import('./BackupSchedulerService')
+  const backup = await backupSchedulerService.runNow().catch((e: Error) => ({
+    ok: false,
+    error: e.message
+  }))
+  if (!backup.ok) {
+    const warn = {
+      type: 'warning' as const,
+      title: '安装前备份失败',
+      message: '没有完成安装前的数据库备份',
+      detail: `${backup.error ?? '未知错误'}\n\n仍要退出并安装吗？安装后旧版本数据可能无法直接回退。`,
+      buttons: ['仍安装', '取消'],
+      defaultId: 1,
+      cancelId: 1
+    }
+    const r = win ? await dialog.showMessageBox(win, warn) : await dialog.showMessageBox(warn)
+    if (r.response !== 0) return
+  }
+  autoUpdater.quitAndInstall()
 }
 
 let installPromptArmed = false
@@ -155,6 +234,7 @@ export const AutoUpdateService = {
       return currentStatus
     }
     try {
+      applyUpdateChannel()
       await autoUpdater.checkForUpdates()
     } catch (e) {
       // 错误已被 error 事件处理；这里不再 throw

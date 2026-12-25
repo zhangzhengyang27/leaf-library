@@ -5,7 +5,15 @@
  * 偏好设置、贴图窗、快捷键与托盘/菜单接线。
  */
 import Screenshots from 'electron-screenshots'
-import { app, BrowserWindow, clipboard, ClipboardItem, shell, systemPreferences } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  ClipboardItem,
+  screen,
+  shell,
+  systemPreferences
+} from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { preferencesStore, photoStore } from '../stores'
@@ -13,7 +21,9 @@ import { getAssetProcessingRef } from './assetProcessingRef'
 import { NotificationService } from './NotificationService'
 import { closePinWindow, getPinPayload } from '../modules/screenshotWindows'
 import { getActiveLibrary } from '../modules/libraryRegistry'
+import { shotIndexService } from '../frond/services/ShotIndexService'
 import { screenshotFileName, uniqueFilePath } from '../utils/screenshotFile'
+import { summarizeDisplays } from '../utils/displayLayout'
 import type {
   ScreenshotSaveRequest,
   ScreenshotSaveResult,
@@ -122,6 +132,16 @@ class ScreenshotService {
         this.guidePermission()
         return { ok: false, error: 'permission' }
       }
+      // C-11：多屏/负坐标/混合 DPI/旋转出问题时，先看这条日志再判是 es 还是系统
+      try {
+        const s = summarizeDisplays(screen.getAllDisplays())
+        console.info(
+          `[Screenshot] displays=${s.count} union=${s.union.x},${s.union.y} ${s.union.width}x${s.union.height}` +
+            ` scales=${s.scales.join('/')} mixedScale=${s.mixedScale} negative=${s.hasNegativeOrigin} rotation=${s.rotations.join('/')}`
+        )
+      } catch {
+        /* 诊断失败不影响截图 */
+      }
       // toggle：再按一次快捷键 = 结束当前截图
       if (
         this.$screenshots?.$win &&
@@ -158,6 +178,7 @@ class ScreenshotService {
       mkdirSync(dir, { recursive: true })
       const filePath = uniqueFilePath(dir, screenshotFileName(), '.png')
       writeFileSync(filePath, buffer)
+      shotIndexService.indexFile(filePath, buffer.length)
 
       await clipboard.write([
         new ClipboardItem({
@@ -223,6 +244,7 @@ class ScreenshotService {
       mkdirSync(dir, { recursive: true })
       filePath = uniqueFilePath(dir, screenshotFileName(), '.png')
       writeFileSync(filePath, decoded.buffer)
+      shotIndexService.indexFile(filePath, decoded.buffer.length)
     }
     if (req.actions.clipboard) {
       await clipboard.write([

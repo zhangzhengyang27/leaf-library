@@ -5,6 +5,7 @@ import { assetPath } from '../utils/assetPath'
 import icon from '../../../resources/icon.png?asset'
 import { is } from '@electron-toolkit/utils'
 import { preferencesStore } from '../stores'
+import { lockLock } from '../services/PhotosLockService'
 
 /**
  * 窗口启动底色：跟随**应用主题偏好**而非系统外观。
@@ -99,6 +100,9 @@ export function createWindow(route?: string): BrowserWindow {
     if (!allowed) event.preventDefault()
   })
 
+  // I-01：页面加载/刷新即回到锁定态，避免 UI 刷新后主进程仍保留上次解锁态
+  window.webContents.on('did-start-loading', () => lockLock())
+
   // 页面加载完成后发送路由导航消息
   if (route) {
     window.webContents.once('did-finish-load', () => {
@@ -134,8 +138,6 @@ export function createWindow(route?: string): BrowserWindow {
       ? `${process.env['ELECTRON_RENDERER_URL']}#${route}`
       : process.env['ELECTRON_RENDERER_URL']
     window.loadURL(url)
-    // 开发模式默认打开开发者工具（electron-vite 官方模板惯例）
-    window.webContents.openDevTools()
   } else {
     const filePath = join(__dirname, '../renderer/index.html')
     // 十五轮 D18：带 route 的窗口把路由写进 hash（#/photos?boot-view=…），生产模式同样生效

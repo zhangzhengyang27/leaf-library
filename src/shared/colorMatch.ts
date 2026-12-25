@@ -133,6 +133,50 @@ export function parseColorList(raw: string | null | undefined): string[] {
 }
 
 /**
+ * 颜色相似度筛选条件（D-11）。
+ * - hex/accuracy 是主色条件，兼容旧的单色持久化结构；
+ * - colors 是追加的辅色；mode='all' 表示主色与所有辅色都要命中，默认任一命中；
+ * - exclude 是排除色，命中任一排除色的素材会被剔除（无色素材不受影响）。
+ */
+export interface ColorCloseSpec {
+  hex: string
+  accuracy: number
+  colors?: string[]
+  exclude?: string[]
+  mode?: 'any' | 'all'
+}
+
+/** 归一化十六进制色列表：去重、只保留 #rrggbb、最多 max 个 */
+export function normalizeColorHexes(raw: unknown, max = 8): string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  for (const item of raw) {
+    if (typeof item !== 'string') continue
+    const t = item.trim()
+    if (!/^#?[0-9a-f]{6}$/i.test(t)) continue
+    const hex = (t.startsWith('#') ? t : `#${t}`).toUpperCase()
+    if (!out.includes(hex)) out.push(hex)
+    if (out.length >= max) break
+  }
+  return out
+}
+
+/** 与 SQL color_close() 同口径的 JS 判定（D-11 多色/排除色） */
+export function colorCloseMatches(colors: string[], spec: ColorCloseSpec): boolean {
+  const target = normalizeColorHexes([spec.hex, ...(spec.colors ?? [])], 8)
+  if (target.length === 0) return false
+  const maxDelta = accuracyToMaxDelta(spec.accuracy)
+  const hits = target.map((hex) => colorListCloseTo(colors, hex, maxDelta))
+  const included = spec.mode === 'all' ? hits.every(Boolean) : hits.some(Boolean)
+  if (!included) return false
+  const excludes = normalizeColorHexes(spec.exclude ?? [], 8)
+  if (excludes.length > 0 && colors.length > 0) {
+    if (excludes.some((hex) => colorListCloseTo(colors, hex, maxDelta))) return false
+  }
+  return true
+}
+
+/**
  * 候选色集里是否存在与 target 感知色差 ≤ maxDelta 的色。
  * target 解析失败时返回 false（不放宽成「全都算命中」）。
  */

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NInput, NButton } from 'naive-ui'
 /**
  * LibraryPanelRow · 侧栏树行（LibraryPanel 内部组件）
  * 圆角填充 pill 活动态（Edge 风）；可选徽标计数与色点；拖拽落点高亮；
@@ -11,7 +12,8 @@
  * 二十四轮：editing 态（Eagle 新建/重命名文件夹的行内输入框——自动聚焦全选，
  * Enter/失焦提交、ESC 取消；编辑中不渲染按钮，避免 input 嵌进 button）。
  */
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
+import type { InputHTMLAttributes } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
 
 interface RowItem {
@@ -23,7 +25,7 @@ interface RowItem {
   color?: string | null
   /** 为 true 时用 color 给图标染色（如文件夹）；为 false/缺省则 color 仅渲染为色点（如标签） */
   tintIcon?: boolean
-  /** 兼容字段：文件夹 emoji 已统一为线性图标，不再参与渲染（见 LibraryPanel flatFolders） */
+  /** 二十四轮：emoji 图标（Eagle 文件夹图标，存在时替代图形图标） */
   emoji?: string
 }
 
@@ -34,6 +36,8 @@ const props = defineProps<{
   count?: number
   dropTarget?: boolean
   dragOver?: boolean
+  /** G-10：拖拽落点语义，move=库内移动，copy=外部文件导入，forbidden=不接受的数据 */
+  dragOverKind?: 'move' | 'copy' | 'forbidden' | null
   /** R5 文件夹封面缩略图（存在时替代图标） */
   coverUrl?: string
   /** G7：该行有子级（渲染折叠箭头） */
@@ -66,12 +70,21 @@ const emit = defineEmits<{
 // blur 不得再次提交（否则 Enter 提交 + 失焦提交双重触发）──
 const draft = ref('')
 const editDone = ref(false)
+const editorInputRef = ref<{ focus: () => void; select: () => void } | null>(null)
+const renameInputProps = {
+  'aria-label': '文件夹名称',
+  'data-rename-input': ''
+} as unknown as InputHTMLAttributes
 watch(
   () => props.editing,
   (on) => {
     if (on) {
       editDone.value = false
       draft.value = props.item.title
+      void nextTick(() => {
+        editorInputRef.value?.focus()
+        editorInputRef.value?.select()
+      })
     }
   },
   { immediate: true }
@@ -95,13 +108,7 @@ function onRowDragLeave(e: DragEvent): void {
   emit('drag-leave', e)
 }
 
-/** Eagle：进入编辑即聚焦并全选 */
-const vEditFocus = {
-  mounted: (el: HTMLInputElement): void => {
-    el.focus()
-    el.select()
-  }
-}
+/** Eagle：进入编辑即聚焦并全选（由 watch + NInput 实例方法完成，见上） */
 </script>
 
 <template>
@@ -114,7 +121,7 @@ const vEditFocus = {
       aria-hidden="true"
     />
     <!-- G7：折叠箭头（Eagle：行左缘 gutter 内 ▸/▾）。必须是主按钮的兄弟节点，
-         嵌在 <button> 里用 <span role="button"> 键盘不可达且属非法嵌套交互。 -->
+         嵌在按钮里用 span[role=button] 键盘不可达且属非法嵌套交互。 -->
     <button
       v-if="expandable && !editing"
       type="button"
@@ -123,12 +130,17 @@ const vEditFocus = {
       class="absolute -left-[17px] top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       @click.stop.prevent="emit('toggle-expand', $event)"
     >
-      <AppIcon icon="ic-chevron-right" :size="14" :class="expanded ? 'rotate-90' : ''" />
+      <AppIcon
+        icon="ic-chevron-right"
+        :size="14"
+        :class="expanded ? 'rotate-90' : ''"
+        class="transition-transform duration-fast"
+      />
     </button>
     <!-- 二十四轮：行内重命名（Eagle 新建/重命名文件夹——输入框替换整行，Enter/失焦提交、ESC 取消） -->
     <div
       v-if="editing"
-      class="flex h-7 w-full items-center gap-2 rounded-[6px] bg-surface-active pl-1 pr-1.5"
+      class="flex h-[26px] w-full items-center gap-2 rounded-[6px] bg-surface-active pl-1 pr-1.5"
     >
       <img v-if="coverUrl" :src="coverUrl" class="size-5 shrink-0 rounded-sm object-cover" alt="" />
       <AppIcon
@@ -137,13 +149,11 @@ const vEditFocus = {
         :color="item.color && item.tintIcon ? item.color : undefined"
         class="shrink-0"
       />
-      <input
-        v-model="draft"
-        v-edit-focus
-        type="text"
-        class="h-6 min-w-0 flex-1 rounded-[3px] border border-brand-500 bg-surface-1 px-1.5 text-[13px] leading-none text-fg-primary caret-brand-500 focus:outline-none"
-        data-rename-input
-        aria-label="文件夹名称"
+      <NInput
+        ref="editorInputRef"
+        v-model:value="draft"
+        class="h-5 min-w-0 flex-1 rounded-[3px] border border-brand-500 bg-surface-1 px-1.5 text-[13px] leading-none text-fg-primary caret-brand-500"
+        :input-props="renameInputProps"
         @click.stop
         @contextmenu.stop
         @keyup.enter="finish('commit')"
@@ -153,10 +163,10 @@ const vEditFocus = {
         @drop.stop
       />
     </div>
-    <button
+    <NButton
       v-else
-      type="button"
-      class="group/row relative flex h-7 w-full items-center gap-2 rounded-[6px] pl-1 pr-1.5 text-left transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
+      quaternary
+      class="group/row relative flex h-[26px] w-full items-center gap-2 rounded-[6px] pl-1 pr-1.5 text-left transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
       :class="[
         active
           ? 'bg-surface-active text-fg-primary font-medium'
@@ -178,7 +188,7 @@ const vEditFocus = {
         :style="{ backgroundColor: item.color }"
       />
       <img v-if="coverUrl" :src="coverUrl" class="size-5 shrink-0 rounded-sm object-cover" alt="" />
-      <!-- 图标统一走线性图形（emoji 与侧栏/画布风格冲突，不再渲染） -->
+      <!-- 图标统一走线性图形（emoji 与侧栏/画布风格冲突，D-029） -->
       <AppIcon
         v-else-if="item.icon && !(item.color && !item.tintIcon)"
         :icon="item.icon"
@@ -187,12 +197,27 @@ const vEditFocus = {
       />
       <span class="min-w-0 flex-1 truncate text-[13px] leading-none">{{ item.title }}</span>
       <span
+        v-if="dragOver && dragOverKind"
+        class="shrink-0 rounded-full px-1.5 py-0.5 text-3xs leading-none"
+        :class="
+          dragOverKind === 'copy'
+            ? 'bg-emerald-500/15 text-emerald-500'
+            : dragOverKind === 'forbidden'
+              ? 'bg-red-500/15 text-red-500'
+              : 'bg-brand-500/15 text-brand-500'
+        "
+      >
+        {{
+          dragOverKind === 'copy' ? '复制到' : dragOverKind === 'forbidden' ? '不可放置' : '移动到'
+        }}
+      </span>
+      <span
         v-if="(count ?? item.count) !== undefined && (count ?? item.count)! > 0"
         class="shrink-0 text-[12px] tabular-nums"
         :class="active ? 'text-fg-primary' : 'text-fg-muted'"
       >
         {{ count ?? item.count }}
       </span>
-    </button>
+    </NButton>
   </div>
 </template>

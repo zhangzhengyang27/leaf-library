@@ -41,7 +41,8 @@ const PREF_KEYS = {
   editor: 'editor',
   onboardingCompleted: 'onboarding:completed',
   favoriteModules: 'onboarding:favoriteModules',
-  screenshot: 'screenshot'
+  screenshot: 'screenshot',
+  metadataKeywordsAsTags: 'import:metadataKeywordsAsTags'
 } as const
 
 const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
@@ -152,6 +153,16 @@ export class PreferencesDataStore {
   /** 写入 onboarding 阶段收藏的模块 id 列表 */
   setFavoriteModules(ids: string[]): void {
     prefRepository.set(PREF_KEYS.favoriteModules, JSON.stringify(ids))
+  }
+
+  /** 导入时是否把 IPTC/XMP 元数据关键字自动映射为素材标签（默认开启） */
+  isMetadataKeywordsAsTagsEnabled(): boolean {
+    return prefRepository.get(PREF_KEYS.metadataKeywordsAsTags) !== 'false'
+  }
+
+  setMetadataKeywordsAsTags(enabled: boolean): boolean {
+    prefRepository.set(PREF_KEYS.metadataKeywordsAsTags, enabled ? 'true' : 'false')
+    return enabled
   }
 
   getPreferences(): Preferences {

@@ -76,6 +76,10 @@ export interface BackupOptions {
   userDataDir: string
   thresholdBytes?: number
   keep?: number
+  /** 忽略阈值与“今天已备份”检查（迁移前强制快照） */
+  force?: boolean
+  /** 文件名中的场景标签，如 pre-migration-v30；只保留字母数字与 - */
+  label?: string
   deps?: Partial<BackupDeps>
 }
 
@@ -89,7 +93,8 @@ export function backupDatabase(opts: BackupOptions): BackupResult {
   const { dbPath, userDataDir } = opts
 
   if (!deps.exists(dbPath)) return { created: false, reason: 'missing' }
-  if (deps.statSize(dbPath) < threshold) return { created: false, reason: 'below-threshold' }
+  if (!opts.force && deps.statSize(dbPath) < threshold)
+    return { created: false, reason: 'below-threshold' }
 
   const dir = backupDirFor(userDataDir, dbPath)
   deps.mkdir(dir)
@@ -104,11 +109,13 @@ export function backupDatabase(opts: BackupOptions): BackupResult {
 
   const now = deps.now()
   const today = dayStamp(now)
-  if (existing.some((f) => f.startsWith(`${prefix}${today}-`))) {
+  if (!opts.force && existing.some((f) => f.startsWith(`${prefix}${today}-`))) {
     return { created: false, reason: 'already-backed-up-today' }
   }
 
-  const bak = join(dir, `${base}.${backupStamp(now)}.bak`)
+  const label = opts.label?.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40)
+  const stem = label ? `${base}.${label}` : base
+  const bak = join(dir, `${stem}.${backupStamp(now)}.bak`)
   // 先写 .tmp 再改名：中途崩溃留下的半截文件不会被当成「今天已备份」
   deps.copy(dbPath, `${bak}.tmp`)
   // 主文件之外还有 -wal 未 checkpoint 的最近提交；一并拷贝才能完整恢复

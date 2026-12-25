@@ -1,6 +1,16 @@
 <template>
-  <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
-    <template #title>
+  <NModal
+    :show="true"
+    preset="card"
+    :bordered="false"
+    :style="{ width: '400px' }"
+    @update:show="
+      (v: boolean) => {
+        if (!v) $emit('close')
+      }
+    "
+  >
+    <template #header>
       <span class="flex items-center gap-2">
         <AppIcon icon="ic_search" />
         相似查重设置
@@ -12,10 +22,9 @@
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">扫描模式</p>
         <div class="flex gap-1.5">
-          <button
+          <NButton
             v-for="m in MODES"
             :key="m.value"
-            type="button"
             class="flex-1 rounded-md border px-3 py-1.5 text-xs transition-colors"
             :class="
               mode === m.value
@@ -25,19 +34,18 @@
             @click="mode = m.value"
           >
             {{ m.label }}
-          </button>
+          </NButton>
         </div>
-        <p class="mt-1 text-[11px] text-fg-muted">{{ modeHint }}</p>
+        <p class="mt-1 text-2xs text-fg-muted">{{ modeHint }}</p>
       </div>
 
       <!-- 范围（Eagle 4：全部 / 当前列表 / 已选） -->
       <div>
         <p class="mb-1.5 text-xs text-fg-muted">扫描范围</p>
         <div class="flex gap-1.5">
-          <button
+          <NButton
             v-for="s in scopes"
             :key="s.value"
-            type="button"
             :disabled="s.disabled"
             class="flex-1 rounded-md border px-3 py-1.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
             :class="
@@ -48,23 +56,22 @@
             @click="scope = s.value"
           >
             {{ s.label }}
-          </button>
+          </NButton>
         </div>
       </div>
     </div>
 
     <template #footer>
-      <UButton variant="ghost" @click="$emit('close')">取消</UButton>
-      <UButton variant="primary" @click="start">开始扫描</UButton>
+      <NButton quaternary @click="$emit('close')">取消</NButton>
+      <NButton type="primary" @click="start">开始扫描</NButton>
     </template>
-  </UModal>
+  </NModal>
 </template>
 
 <script setup lang="ts">
+import { NButton, NModal } from 'naive-ui'
 import { computed, ref } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
-import UButton from '@components/ui/UButton.vue'
-import UModal from '@components/ui/UModal.vue'
 import {
   useDuplicateScan,
   type DuplicateMode,

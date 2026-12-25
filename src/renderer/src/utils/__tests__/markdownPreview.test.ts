@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /** Markdown 预览渲染层：结构、高亮、清洗三件事各守一条底线 */
 import { describe, it, expect } from 'vitest'
 import { renderMarkdown } from '../markdownPreview'

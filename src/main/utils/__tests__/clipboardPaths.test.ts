@@ -62,4 +62,10 @@ describe('extractPathsFromText', () => {
   it('全部不存在时返回空数组', () => {
     expect(extractPathsFromText(`${join(dir, 'a')}\n${join(dir, 'b')}`, NONE_EXIST)).toEqual([])
   })
+
+  it('C-10：一次复制 10 个 file:// 路径全部解析（macOS Finder 多选形态）', () => {
+    const files = Array.from({ length: 10 }, (_, i) => join(dir, `多选 ${i}.png`))
+    const text = files.map((f) => pathToFileURL(f).href).join('\r\n')
+    expect(extractPathsFromText(text, ALL_EXIST)).toEqual(files)
+  })
 })
