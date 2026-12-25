@@ -42,7 +42,8 @@ const PREF_KEYS = {
   onboardingCompleted: 'onboarding:completed',
   favoriteModules: 'onboarding:favoriteModules',
   screenshot: 'screenshot',
-  metadataKeywordsAsTags: 'import:metadataKeywordsAsTags'
+  metadataKeywordsAsTags: 'import:metadataKeywordsAsTags',
+  exiftoolPath: 'mediaTools:exiftoolPath'
 } as const
 
 const DEFAULT_SCREENSHOT_SETTINGS: ScreenshotSettings = {
@@ -120,6 +121,18 @@ export class PreferencesDataStore {
     const next = { ...this.getScreenshotSettings(), ...patch }
     prefRepository.set(PREF_KEYS.screenshot, JSON.stringify(next))
     return next
+  }
+
+  /** ── 媒体工具：可选 ExifTool 可执行文件路径（空字符串表示自动探测） ── */
+  getExiftoolPath(): string {
+    return prefRepository.get(PREF_KEYS.exiftoolPath)?.trim() ?? ''
+  }
+
+  setExiftoolPath(path: string): string {
+    const clean = path.trim()
+    if (clean) prefRepository.set(PREF_KEYS.exiftoolPath, clean)
+    else prefRepository.delete(PREF_KEYS.exiftoolPath)
+    return clean
   }
 
   /** onboarding 是否已完成 */

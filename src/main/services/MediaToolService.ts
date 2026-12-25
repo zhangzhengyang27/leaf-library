@@ -20,6 +20,7 @@ import { getFfmpegPath } from '../utils/ffmpeg'
 import { withImageDecode } from '../utils/decodeSemaphore'
 import type {
   AudioTranscodeOptions,
+  ExifToolSource,
   FrameExtractOptions,
   ImageCompressOptions,
   ImageResizeOptions,
@@ -120,13 +121,27 @@ async function writeImage(
   return { width: info.width, height: info.height }
 }
 
-// ── ExifTool 可选探测（无损剥离元数据；不随应用打包，需系统安装或通过环境变量指定） ──
+// ── ExifTool 可选探测（无损剥离元数据；不随应用打包，需系统安装或通过设置/环境变量指定） ──
 
-let exiftoolCache: string | null | undefined
-let exiftoolDetectPromise: Promise<string | null> | null = null
+export interface ExifToolDetection {
+  path: string | null
+  source: ExifToolSource
+}
+
+let preferredExifToolPath: string | null = null
+let exiftoolCache: ExifToolDetection | undefined
+let exiftoolDetectPromise: Promise<ExifToolDetection> | null = null
 
 function exiftoolExecutableName(): string {
   return process.platform === 'win32' ? 'exiftool.exe' : 'exiftool'
+}
+
+function stripWrappingQuotes(value: string): string {
+  const trimmed = value.trim()
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    return trimmed.slice(1, -1).trim()
+  }
+  return trimmed
 }
 
 export function resetExifToolCacheForTests(): void {
@@ -134,34 +149,56 @@ export function resetExifToolCacheForTests(): void {
   exiftoolDetectPromise = null
 }
 
+/** 设置用户在偏好设置中指定的 ExifTool 路径（空值/null 清除，回到自动探测） */
+export function setPreferredExifToolPath(path: string | null): void {
+  const next = path ? stripWrappingQuotes(path) || null : null
+  if (next !== preferredExifToolPath) {
+    preferredExifToolPath = next
+    resetExifToolCacheForTests()
+  }
+}
+
+export function getPreferredExifToolPathForTests(): string | null {
+  return preferredExifToolPath
+}
+
 /**
- * 探测可用的 ExifTool：
- * 1. `LEAF_EXIFTOOL_PATH` 指向的文件；2. 打包资源 `resources/exiftool/`（如未来随包附带）；
- * 3. 系统 PATH 中的 `exiftool`（执行 `-ver` 验证）。结果进程级缓存，避免每张图都探测。
+ * 探测可用的 ExifTool（按优先级）：
+ * 1. 设置中指定的路径（支持带引号的 Windows 路径）；
+ * 2. `LEAF_EXIFTOOL_PATH` 环境变量；
+ * 3. 打包资源 `resources/exiftool/`（如未来随包附带）；
+ * 4. 系统 PATH 中的 `exiftool`（执行 `-ver` 验证）。
+ * 结果进程级缓存；设置路径变更或强制探测时会失效重算。
  */
-export async function detectExifTool(force = false): Promise<string | null> {
+export async function detectExifToolInfo(force = false): Promise<ExifToolDetection> {
   if (!force && exiftoolCache !== undefined) return exiftoolCache
   if (!force && exiftoolDetectPromise) return exiftoolDetectPromise
 
-  exiftoolDetectPromise = (async (): Promise<string | null> => {
-    const candidates: string[] = []
-    const override = process.env.LEAF_EXIFTOOL_PATH?.trim()
-    if (override) candidates.push(override)
+  exiftoolDetectPromise = (async (): Promise<ExifToolDetection> => {
+    const candidates: Array<{ path: string; source: ExifToolSource }> = []
+    if (preferredExifToolPath) candidates.push({ path: preferredExifToolPath, source: 'settings' })
+    const override = stripWrappingQuotes(process.env.LEAF_EXIFTOOL_PATH ?? '')
+    if (override) candidates.push({ path: override, source: 'env' })
     const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
-    if (resourcesPath) candidates.push(join(resourcesPath, 'exiftool', exiftoolExecutableName()))
+    if (resourcesPath) {
+      candidates.push({
+        path: join(resourcesPath, 'exiftool', exiftoolExecutableName()),
+        source: 'resources'
+      })
+    }
     for (const candidate of candidates) {
-      if (existsSync(candidate)) return candidate
+      if (existsSync(candidate.path)) return { path: candidate.path, source: candidate.source }
     }
     try {
       const { stdout } = await execFileAsync('exiftool', ['-ver'], {
         timeout: 4000,
         windowsHide: true
       })
-      if (/\d/.test(stdout)) return 'exiftool'
+      if (/\d/.test(stdout)) return { path: 'exiftool', source: 'path' }
     } catch {
       /* 未安装 ExifTool 时静默回退 Sharp */
     }
-    return null
+    return { path: null, source: null }
   })()
 
   try {
@@ -170,6 +207,10 @@ export async function detectExifTool(force = false): Promise<string | null> {
     exiftoolDetectPromise = null
   }
   return exiftoolCache
+}
+
+export async function detectExifTool(force = false): Promise<string | null> {
+  return (await detectExifToolInfo(force)).path
 }
 
 /**

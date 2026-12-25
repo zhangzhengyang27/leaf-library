@@ -19,11 +19,13 @@ import {
   compressVideo,
   convertVideoToGif,
   detectExifTool,
+  detectExifToolInfo,
   extractAudioFromVideo,
   extractVideoFrame,
   isMediaToolCancelled,
   resetExifToolCacheForTests,
   resizeImage,
+  setPreferredExifToolPath,
   shouldUseExifToolLossless,
   stripMediaMetadata,
   transcodeAudio
@@ -229,6 +231,7 @@ describe('Sharp 图片处理（真实文件）', () => {
 describe('ExifTool 探测与无损判定', () => {
   afterEach(() => {
     delete process.env.LEAF_EXIFTOOL_PATH
+    setPreferredExifToolPath(null)
     resetExifToolCacheForTests()
   })
 
@@ -253,6 +256,37 @@ describe('ExifTool 探测与无损判定', () => {
     // 进程级缓存：移除环境变量后不带 force 仍返回上次探测结果
     await expect(detectExifTool()).resolves.toBe(fake)
     resetExifToolCacheForTests()
+  })
+
+  it('设置指定的 ExifTool 路径优先于环境变量，并标记来源', async () => {
+    const dir = makeDir()
+    const name = process.platform === 'win32' ? 'exiftool.exe' : 'exiftool'
+    const fromSettings = join(dir, `settings-${name}`)
+    const fromEnv = join(dir, `env-${name}`)
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toFile(fromSettings)
+    await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toFile(fromEnv)
+    process.env.LEAF_EXIFTOOL_PATH = fromEnv
+    setPreferredExifToolPath(fromSettings)
+    await expect(detectExifToolInfo()).resolves.toEqual({
+      path: fromSettings,
+      source: 'settings'
+    })
+    // 带引号的 Windows 路径也能识别；同一路径不重复失效
+    setPreferredExifToolPath(`"${fromSettings}"`)
+    await expect(detectExifToolInfo()).resolves.toEqual({
+      path: fromSettings,
+      source: 'settings'
+    })
+    // 不存在的指定路径不生效，自动回退到环境变量来源
+    setPreferredExifToolPath(join(dir, 'missing-exiftool'))
+    await expect(detectExifToolInfo()).resolves.toEqual({ path: fromEnv, source: 'env' })
+    // 清空设置路径后继续自动探测环境变量
+    setPreferredExifToolPath(null)
+    await expect(detectExifToolInfo()).resolves.toEqual({ path: fromEnv, source: 'env' })
   })
 })
 

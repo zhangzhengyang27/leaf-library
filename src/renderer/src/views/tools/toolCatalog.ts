@@ -15,6 +15,7 @@ export type ToolId =
   | 'tags'
   | 'health'
   | 'history'
+  | 'task-center'
   | 'batch-rename'
   | 'convert'
   | 'export'
@@ -307,6 +308,14 @@ export const TOOLS: ToolDefinition[] = [
     category: 'system',
     icon: 'ic-library-panel-merge',
     keywords: ['迁移', '移动硬盘', 'u 盘', 'migration']
+  },
+  {
+    id: 'task-center',
+    name: '任务中心',
+    description: '统一查看媒体工具后台任务的排队、运行与历史，支持取消与失败重试',
+    category: 'system',
+    icon: 'ic_clock',
+    keywords: ['任务', '队列', '后台', '进度', '历史', '重试', 'task', 'queue', 'job', 'retry']
   },
   {
     id: 'history',

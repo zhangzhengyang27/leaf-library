@@ -87,6 +87,12 @@ export interface MediaAPI {
     list: () => Promise<MediaJobProgress[]>
     /** 探测可选外部能力（例如 ExifTool 是否可用于无损元数据清理） */
     capabilities: () => Promise<MediaToolsCapabilities>
+    /** 强制重新探测 ExifTool（使用已保存的路径配置与自动探测候选） */
+    probeExiftool: () => Promise<MediaToolsCapabilities>
+    /** 保存 ExifTool 路径（空字符串表示自动探测）并立即探测，返回最新能力 */
+    setExiftoolPath: (path: string) => Promise<MediaToolsCapabilities>
+    /** 打开文件选择框挑选 ExifTool 可执行文件，取消返回空字符串 */
+    pickExiftool: () => Promise<string>
     /** 订阅任务进度事件，返回取消订阅函数 */
     onProgress: (callback: (progress: MediaJobProgress) => void) => () => void
   }
