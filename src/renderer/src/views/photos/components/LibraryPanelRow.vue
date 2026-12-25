@@ -23,7 +23,7 @@ interface RowItem {
   color?: string | null
   /** 为 true 时用 color 给图标染色（如文件夹）；为 false/缺省则 color 仅渲染为色点（如标签） */
   tintIcon?: boolean
-  /** 二十四轮：emoji 图标（Eagle 文件夹图标，存在时替代图形图标） */
+  /** 兼容字段：文件夹 emoji 已统一为线性图标，不再参与渲染（见 LibraryPanel flatFolders） */
   emoji?: string
 }
 
@@ -123,7 +123,7 @@ const vEditFocus = {
       class="absolute -left-[17px] top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       @click.stop.prevent="emit('toggle-expand', $event)"
     >
-      <AppIcon icon="ic-arrow-right" :size="13" :class="expanded ? 'rotate-90' : ''" />
+      <AppIcon icon="ic-chevron-right" :size="14" :class="expanded ? 'rotate-90' : ''" />
     </button>
     <!-- 二十四轮：行内重命名（Eagle 新建/重命名文件夹——输入框替换整行，Enter/失焦提交、ESC 取消） -->
     <div
@@ -131,7 +131,6 @@ const vEditFocus = {
       class="flex h-7 w-full items-center gap-2 rounded-[6px] bg-surface-active pl-1 pr-1.5"
     >
       <img v-if="coverUrl" :src="coverUrl" class="size-5 shrink-0 rounded-sm object-cover" alt="" />
-      <span v-else-if="item.emoji" class="shrink-0 text-[13px] leading-none">{{ item.emoji }}</span>
       <AppIcon
         v-else-if="item.icon"
         :icon="item.icon"
@@ -179,8 +178,7 @@ const vEditFocus = {
         :style="{ backgroundColor: item.color }"
       />
       <img v-if="coverUrl" :src="coverUrl" class="size-5 shrink-0 rounded-sm object-cover" alt="" />
-      <!-- 二十四轮：emoji 文件夹图标优先于图形图标 -->
-      <span v-else-if="item.emoji" class="shrink-0 text-[13px] leading-none">{{ item.emoji }}</span>
+      <!-- 图标统一走线性图形（emoji 与侧栏/画布风格冲突，不再渲染） -->
       <AppIcon
         v-else-if="item.icon && !(item.color && !item.tintIcon)"
         :icon="item.icon"

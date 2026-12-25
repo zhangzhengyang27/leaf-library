@@ -45,7 +45,7 @@ interface TreeItem {
   tintIcon?: boolean
   /** R5 文件夹封面缩略图（存在时替代图标） */
   coverUrl?: string
-  /** 二十四轮：emoji 图标（Eagle 文件夹图标，存在时替代图形图标） */
+  /** 兼容字段：文件夹图标统一为线性，不再渲染 emoji */
   emoji?: string
 }
 
@@ -297,8 +297,7 @@ const flatFolders = computed<FlatFolder[]>(() => {
           count: f.photoCount,
           color: f.color ?? EAGLE_FOLDER_COLOR,
           tintIcon: true,
-          coverUrl: f.coverPhotoId ? `thumb://256/${f.coverPhotoId}` : undefined,
-          emoji: f.icon
+          coverUrl: f.coverPhotoId ? `thumb://256/${f.coverPhotoId}` : undefined
         },
         depth,
         hasChildren: children.length > 0,
@@ -483,26 +482,6 @@ function toggleShowSubContent(fid: string): void {
     .then(() => data.loadFolders())
     .catch((err: Error) => useToast().error('设置失败', { description: err.message }))
 }
-
-/** 二十四轮：folder-icon 子菜单的 emoji 候选（Eagle 文件夹图标▸） */
-const FOLDER_ICON_EMOJIS = [
-  '📁',
-  '📂',
-  '🗂️',
-  '📅',
-  '📷',
-  '🎨',
-  '🎬',
-  '🎵',
-  '💼',
-  '🏠',
-  '⭐',
-  '❤️',
-  '🔥',
-  '📚',
-  '💡',
-  '🛠️'
-]
 
 /** 二十四轮：fid 是否为 targetId 的祖先（move 子菜单排除自身后代，防环） */
 function isDescendantFolder(targetId: string, fid: string): boolean {
@@ -723,25 +702,6 @@ function openFolderMenu(item: TreeItem, e: MouseEvent): void {
         icon: 'context-menu/ic-folder-show-sub-folder-content',
         checked: folderIncludesSubfolders(fid)
       },
-      {
-        key: 'folder-icon',
-        label: '文件夹图标',
-        icon: 'context-menu/ic-emoji',
-        grid: true,
-        children: [
-          {
-            key: '__none',
-            label: '无图标',
-            icon: 'context-menu/ic-folder-remove',
-            checked: !folder?.icon
-          },
-          ...FOLDER_ICON_EMOJIS.map((em) => ({
-            key: em,
-            label: em,
-            checked: folder?.icon === em
-          }))
-        ]
-      },
       { key: 'colors', colors: FOLDER_COLORS },
       { key: 'd6', divider: true },
       {
@@ -885,14 +845,6 @@ function openFolderMenu(item: TreeItem, e: MouseEvent): void {
             })
           })
           .catch((err: Error) => useToast().error('添加失败', { description: err.message }))
-        return
-      }
-      if (key.startsWith('sub:folder-icon:')) {
-        const emoji = key.slice('sub:folder-icon:'.length)
-        void window.api.photos
-          .setFolderIcon(fid, emoji === '__none' ? null : emoji)
-          .then(() => data.loadFolders())
-          .catch((err: Error) => useToast().error('设置失败', { description: err.message }))
         return
       }
       if (key === 'new') {

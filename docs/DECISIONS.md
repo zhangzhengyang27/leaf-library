@@ -662,3 +662,20 @@ eagle / build-snapshot / _compiled / _错位 / tsbuildinfo 路径零命中。
 MCP 工具/ClipServer 注入）、渲染层（AlbumModal/右键菜单项/侧栏相册组/FilterBar 相册
 操作/TitleBar 面包屑/设置侧栏可见性行/命令面板/视图路由 `album:` 前缀/Album 类型）、
 相关单测。MCP 客户端引用 `leaf_create_album` 的编排需改用标签或文件夹维度。
+
+## Decision-029 · 图标风格统一：线性工具栏与文件夹图标
+
+**日期**：2026-12-25
+
+**决策**：全应用图标收敛为单色线性风格。工具栏 23/24px 声明的 Lucide 兜底图标统一按
+16px 视觉盒渲染（与 Eagle 24 画布主体 16px 一致）；缩略图缩放按钮用纯 −/+ 而非放大镜；
+侧栏树与文件夹卡片的文件夹图标统一为灰蓝线性图形，不再显示自定义 emoji，并移除右键
+「文件夹图标」emoji 子菜单（数据库 `photo_folders.icon` 与 `setFolderIcon` IPC 保留以兼容
+历史数据，UI 不再消费）。树节点折叠箭头改用 chevron 而非带杆箭头。
+
+**理由**：截图审查发现工具栏缩放滑块与右侧按钮组以 `absolute left-1/2` 定位相撞，且
+Lucide 兜底图标沿用 Eagle 24 画布声明值后墨迹铺满、线重明显偏粗；侧栏 emoji 文件夹与
+灰蓝线性图标混排破坏视觉一致性，保留 emoji 菜单会形成「点了没变化」的死入口。
+
+**影响面**：AppIcon 视觉盒收口、TitleBar 缩放区改为正常 flex 流居中、zoom in/out 资产、
+新增 ic-chevron-right、LibraryPanelRow / LibraryPanel / FolderCard 渲染与菜单清理。

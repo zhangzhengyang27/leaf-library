@@ -84,7 +84,7 @@ function onDrop(e: DragEvent): void {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <!-- 封面：有封面显封面缩略图（侧栏树行同款 thumb:// 通路）；无则 emoji / 文件夹图形 -->
+    <!-- 封面：有封面显封面缩略图（侧栏树行同款 thumb:// 通路）；无则线性文件夹图形 -->
     <div class="relative aspect-square w-full overflow-hidden rounded-[3px] bg-surface-hover">
       <img
         v-if="folder.coverPhotoId"
@@ -93,11 +93,6 @@ function onDrop(e: DragEvent): void {
         :alt="folder.name"
         draggable="false"
       />
-      <span
-        v-else-if="folder.icon"
-        class="absolute inset-0 flex items-center justify-center text-4xl"
-        >{{ folder.icon }}</span
-      >
       <!-- 无自定义色时照侧栏树行用 Eagle 文件夹灰蓝（LibraryPanel EAGLE_FOLDER_COLOR 同值） -->
       <AppIcon
         v-else
@@ -144,7 +139,6 @@ function onDrop(e: DragEvent): void {
         :alt="folder.name"
         draggable="false"
       />
-      <span v-else-if="folder.icon" class="text-[15px] leading-none">{{ folder.icon }}</span>
       <AppIcon v-else icon="ic_folder-close" :size="18" :color="folder.color ?? '#64748b'" />
     </span>
     <span class="min-w-0 flex-1 truncate text-xs text-fg-primary">{{ folder.name }}</span>

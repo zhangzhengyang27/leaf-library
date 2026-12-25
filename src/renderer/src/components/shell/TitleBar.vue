@@ -412,7 +412,7 @@ const iconBtn =
         type="button"
         :class="[
           iconBtn,
-          'LeafTitleBar-nodrag',
+          'LeafTitleBar-nodrag shrink-0',
           tabs.canBack ? '' : 'opacity-35 hover:bg-transparent'
         ]"
         :disabled="!tabs.canBack"
@@ -425,7 +425,7 @@ const iconBtn =
         type="button"
         :class="[
           iconBtn,
-          'LeafTitleBar-nodrag',
+          'LeafTitleBar-nodrag shrink-0',
           tabs.canForward ? '' : 'opacity-35 hover:bg-transparent'
         ]"
         :disabled="!tabs.canForward"
@@ -455,12 +455,11 @@ const iconBtn =
         >Leaf</span
       >
 
-      <!-- 居中缩放滑块（Eagle：主区域中央 − ● +）；窄窗口隐藏，避免压住右侧工具栏 -->
-      <div
-        v-if="inLibrary"
-        class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-[1240px]:hidden"
-      >
-        <div class="LeafTitleBar-nodrag pointer-events-auto mr-1 flex items-center gap-0.5">
+      <!-- 居中缩放滑块（Eagle：主区域中央 − ● +）；走正常 flex 剩余空间居中，
+           不再用 absolute left-1/2——那会以整个右段容器为基准，与 ml-auto 工具组相撞
+           造成齿轮/拼图/放大镜互相压叠。窄窗口隐藏，避免挤压工具组。 -->
+      <div v-if="inLibrary" class="flex min-w-0 flex-1 justify-center max-[1240px]:hidden">
+        <div class="LeafTitleBar-nodrag flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             :class="[iconBtn, thumbStep <= 0 ? 'opacity-35' : '']"
@@ -528,7 +527,7 @@ const iconBtn =
 
       <!-- 工具按钮组：🧩插件 ⚡动作 ▦布局 ▽筛选（Eagle 顺序与图形） -->
       <div
-        class="LeafTitleBar-nodrag ml-auto flex shrink-0 items-center gap-0.5"
+        class="LeafTitleBar-nodrag flex shrink-0 items-center gap-0.5"
         :class="inLibrary ? '' : 'hidden'"
       >
         <template v-if="inLibrary">
