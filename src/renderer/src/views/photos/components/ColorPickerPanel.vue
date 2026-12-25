@@ -10,6 +10,7 @@ import { computed, reactive, ref } from 'vue'
 import { hueBucketOf, type HueBucket } from '@utils/photoColor'
 import { accuracyToMaxDelta } from '@shared/colorMatch'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
+import { SWATCHES } from '../constants/colorSwatches'
 
 const tabs = useLibraryTabs()
 
@@ -164,25 +165,6 @@ function onPointerUp(): void {
 
 // —— 预设色板（Eagle 2×8：首格无色=清除） ——
 
-const SWATCHES: Array<{ key: string; css: string; label: string }> = [
-  { key: 'none', css: '', label: '无色（清除筛选）' },
-  { key: '#000000', css: '#000000', label: '黑' },
-  { key: '#FFFFFF', css: '#FFFFFF', label: '白' },
-  { key: '#C8C8C8', css: '#C8C8C8', label: '浅灰' },
-  { key: '#7F7F7F', css: '#7F7F7F', label: '灰' },
-  { key: '#8B5A2B', css: '#8B5A2B', label: '棕' },
-  { key: '#F2A7C3', css: '#F2A7C3', label: '粉' },
-  { key: '#E53935', css: '#E53935', label: '红' },
-  { key: '#F57C00', css: '#F57C00', label: '橙' },
-  { key: '#FDD835', css: '#FDD835', label: '黄' },
-  { key: '#43A047', css: '#43A047', label: '绿' },
-  { key: '#26A69A', css: '#26A69A', label: '青' },
-  { key: '#1E88E5', css: '#1E88E5', label: '蓝' },
-  { key: '#3949AB', css: '#3949AB', label: '靛' },
-  { key: '#8E24AA', css: '#8E24AA', label: '紫' },
-  { key: '#EC407A', css: '#EC407A', label: '洋红' }
-]
-
 function pickSwatch(sw: (typeof SWATCHES)[number]): void {
   if (sw.key === 'none') {
     applyBucket(null)
@@ -314,7 +296,7 @@ function onNativePick(e: Event): void {
         class="rounded px-2 py-0.5 text-[11px] transition-colors"
         :class="
           matchMode === m.key
-            ? 'bg-brand-500 text-white'
+            ? 'bg-primary text-primary-fg'
             : 'bg-surface-1 text-fg-muted hover:bg-surface-2'
         "
         @click="matchMode = m.key"
@@ -323,7 +305,7 @@ function onNativePick(e: Event): void {
       </button>
     </div>
     <label v-if="matchMode === 'close'" class="mt-1.5 block">
-      <span class="flex items-center justify-between text-[10px] text-fg-muted">
+      <span class="flex items-center justify-between text-[11px] text-fg-muted">
         <span>准确度</span>
         <span>色差 ≤ {{ accuracyToMaxDelta(accuracy) }}</span>
       </span>
@@ -339,7 +321,7 @@ function onNativePick(e: Event): void {
     </label>
 
     <!-- 当前生效条件 -->
-    <p class="mt-1.5 px-0.5 text-[10px] text-fg-muted">
+    <p class="mt-1.5 px-0.5 text-[11px] text-fg-muted">
       {{
         tabs.active.colorClose
           ? `按近似色筛选：与 ${tabs.active.colorClose.hex} 的色差 ≤ ${accuracyToMaxDelta(tabs.active.colorClose.accuracy)}`

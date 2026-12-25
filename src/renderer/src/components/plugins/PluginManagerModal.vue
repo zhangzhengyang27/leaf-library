@@ -153,7 +153,7 @@ onMounted(load)
           v-if="plugins.length === 0"
           class="rounded-md border border-dashed border-line-subtle px-4 py-8 text-center"
         >
-          <div class="text-2xl mb-2">🧩</div>
+          <AppIcon icon="ic-toolbar-plugin" :size="24" class="mb-2 text-fg-muted" />
           <p class="text-xs text-fg-secondary">还没有插件</p>
           <p class="mt-1 text-[11px] text-fg-muted">
             将插件目录放入
@@ -169,10 +169,10 @@ onMounted(load)
           >
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-medium text-fg-primary">{{ p.name }}</span>
-              <span class="mt-0.5 block truncate text-[10px] text-fg-muted"
+              <span class="mt-0.5 block truncate text-[11px] text-fg-muted"
                 >{{ p.id }} · v{{ p.version }}</span
               >
-              <span v-if="p.formats.length > 0" class="mt-0.5 block text-[10px] text-fg-tertiary">
+              <span v-if="p.formats.length > 0" class="mt-0.5 block text-[11px] text-fg-tertiary">
                 支持格式：{{ p.formats.map((f) => `.${f}`).join(' ') }}
               </span>
             </span>
@@ -194,7 +194,7 @@ onMounted(load)
               >恢复默认</UButton
             >
           </div>
-          <p class="mt-2 flex items-center gap-1 text-[10px] text-fg-muted">
+          <p class="mt-2 flex items-center gap-1 text-[11px] text-fg-muted">
             <AppIcon icon="context-menu/ic-privacy" :size="12" />
             插件运行在隔离沙箱中，仅可读取注入的素材数据，无法访问系统
           </p>
@@ -213,7 +213,7 @@ onMounted(load)
           v-if="builtin.length === 0"
           class="rounded-md border border-dashed border-line-subtle px-4 py-8 text-center"
         >
-          <div class="text-2xl mb-2">🧩</div>
+          <AppIcon icon="ic-toolbar-plugin" :size="24" class="mb-2 text-fg-muted" />
           <p class="text-xs text-fg-secondary">暂无内置插件</p>
         </div>
         <div v-else class="flex max-h-72 flex-col gap-2 overflow-y-auto">
@@ -224,8 +224,8 @@ onMounted(load)
           >
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-medium text-fg-primary">{{ p.name }}</span>
-              <span class="mt-0.5 block text-[10px] text-fg-muted">v{{ p.version }}</span>
-              <span v-if="p.formats.length > 0" class="mt-0.5 block text-[10px] text-fg-tertiary">
+              <span class="mt-0.5 block text-[11px] text-fg-muted">v{{ p.version }}</span>
+              <span v-if="p.formats.length > 0" class="mt-0.5 block text-[11px] text-fg-tertiary">
                 支持格式：{{ p.formats.map((f) => `.${f}`).join(' ') }}
               </span>
             </span>

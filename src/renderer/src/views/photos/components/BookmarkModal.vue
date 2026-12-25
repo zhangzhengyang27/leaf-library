@@ -2,7 +2,7 @@
   <UModal :model-value="true" size="sm" @update:model-value="$emit('close')">
     <template #title>
       <span class="flex items-center gap-2">
-        <span>🔗</span>
+        <AppIcon icon="preferences/ic-link" :size="16" class="text-fg-muted" />
         收藏网址
       </span>
     </template>
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import AppIcon from '@components/AppIcon.vue'
 import { computed, ref, onMounted } from 'vue'
 import UButton from '@components/ui/UButton.vue'
 import UModal from '@components/ui/UModal.vue'

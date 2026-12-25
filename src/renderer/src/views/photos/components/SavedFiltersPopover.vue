@@ -108,14 +108,14 @@ onBeforeUnmount(close)
         />
         <button
           type="button"
-          class="shrink-0 rounded bg-brand-500 px-2 py-1 text-xs text-white disabled:opacity-40"
+          class="shrink-0 rounded bg-primary px-2 py-1 text-xs text-primary-fg disabled:opacity-40"
           :disabled="!nameInput.trim()"
           @click="saveCurrent"
         >
           保存
         </button>
       </div>
-      <p v-if="error" class="mt-1 text-[10px] text-danger-500">{{ error }}</p>
+      <p v-if="error" class="mt-1 text-[11px] text-fg-danger">{{ error }}</p>
 
       <p v-if="list.length === 0" class="mt-2 px-0.5 text-[11px] text-fg-muted">
         还没有预设。设好筛选后在上面起个名字保存。
@@ -133,13 +133,13 @@ onBeforeUnmount(close)
             @click="applyFilter(f)"
           >
             <span class="block truncate text-xs text-fg-primary">{{ f.name }}</span>
-            <span class="block truncate text-[10px] text-fg-muted">
+            <span class="block truncate text-[11px] text-fg-muted">
               {{ summarizeFilter(f.rules) }}
             </span>
           </button>
           <button
             type="button"
-            class="mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:text-danger-500 group-hover:flex"
+            class="mt-0.5 hidden size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:text-fg-danger group-hover:flex"
             title="删除预设"
             @click="drop(f.id)"
           >

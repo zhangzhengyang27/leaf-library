@@ -54,7 +54,7 @@ const WIDTHS = [2, 4, 7]
       :key="t.id"
       type="button"
       class="flex size-8 items-center justify-center rounded-md transition-colors"
-      :class="tool === t.id ? 'bg-brand-500 text-white' : 'text-white/85 hover:bg-white/10'"
+      :class="tool === t.id ? 'bg-primary text-primary-fg' : 'text-primary-fg/85 hover:bg-white/10'"
       :title="t.label"
       @click="emit('updateTool', t.id)"
     >
@@ -198,7 +198,7 @@ const WIDTHS = [2, 4, 7]
     </button>
     <button
       type="button"
-      class="ml-0.5 rounded-md bg-brand-500 px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+      class="ml-0.5 rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-fg hover:opacity-90"
       title="入库（Enter）"
       @click="emit('save', 'library')"
     >

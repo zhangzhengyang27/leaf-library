@@ -90,6 +90,7 @@ function setMatchAll(v: boolean): void {
       <input
         v-model="search"
         type="text"
+        aria-label="搜索文件夹"
         placeholder="搜索..."
         class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
       />
@@ -136,13 +137,13 @@ function setMatchAll(v: boolean): void {
           v-if="rowState('none') === 'include'"
           icon="context-menu/ic-context-menu-checkbox"
           :size="14"
-          class="text-brand-500"
+          class="text-fg-brand"
         />
         <AppIcon
           v-else-if="rowState('none') === 'exclude'"
           icon="ic-condition-remove"
           :size="14"
-          class="text-danger"
+          class="text-fg-danger"
         />
         <span v-else class="leaf-checkbox" />
         <span class="min-w-0 flex-1 truncate text-fg-primary">未分类</span>
@@ -163,13 +164,13 @@ function setMatchAll(v: boolean): void {
           v-if="rowState(f.id) === 'include'"
           icon="context-menu/ic-context-menu-checkbox"
           :size="14"
-          class="text-brand-500"
+          class="text-fg-brand"
         />
         <AppIcon
           v-else-if="rowState(f.id) === 'exclude'"
           icon="ic-condition-remove"
           :size="14"
-          class="text-danger"
+          class="text-fg-danger"
         />
         <span v-else class="leaf-checkbox" />
         <span

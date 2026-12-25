@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@components/AppIcon.vue'
 /**
  * 音频预览：波形条 + 播放/暂停 + 进度
  *
@@ -325,7 +326,7 @@ defineExpose({
 
 <template>
   <div class="flex w-full flex-col items-center gap-3 text-white">
-    <div class="text-6xl opacity-70">🎵</div>
+    <AppIcon icon="ic-toolbar-play" :size="44" class="opacity-70" />
     <canvas
       ref="canvasRef"
       data-waveform

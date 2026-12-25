@@ -7,6 +7,8 @@
  */
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import AppIcon from '@components/AppIcon.vue'
+import UEmpty from '@components/ui/UEmpty.vue'
+import USkeleton from '@components/ui/USkeleton.vue'
 import { KIND_LABELS } from '@shared/assetTypes'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'
@@ -66,6 +68,16 @@ const emit = defineEmits<{
 }>()
 
 const isSelected = (photoId: string): boolean => props.selectedSet.has(photoId)
+
+/** 无障碍 roving tabindex：未进入键盘导航时，第一条素材作为 Tab 入口 */
+const firstPhotoId = computed<string | null>(() => {
+  for (const sec of props.sections) {
+    if (sec.photos.length > 0) return sec.photos[0]!.id
+  }
+  return null
+})
+const rowTabindex = (photo: Photo): number =>
+  (props.navActiveId ?? firstPhotoId.value) === photo.id ? 0 : -1
 
 // —— D-012 框选橡皮筋（与 PhotoGrid 同一 composable）——
 const listEl = ref<HTMLElement | null>(null)
@@ -279,18 +291,25 @@ onUnmounted(() => io?.disconnect())
       }"
       aria-hidden="true"
     />
-    <!-- 加载状态 -->
-    <div v-if="loading" class="flex items-center justify-center py-20 text-fg-muted">加载中...</div>
-
-    <!-- 空状态（有子文件夹卡片时不算空——卡片本身就是内容） -->
-    <div
-      v-else-if="flatCount === 0 && folders.length === 0"
-      class="flex flex-col items-center justify-center py-20 text-fg-muted"
-    >
-      <div class="mb-4 text-6xl">📷</div>
-      <div class="mb-2 text-xl">{{ mode === 'trash' ? '回收站是空的' : '还没有素材' }}</div>
-      <div class="text-sm">{{ mode === 'trash' ? '' : '点击工具栏导入，或从浏览器剪藏收集' }}</div>
+    <!-- 加载状态：骨架行 -->
+    <div v-if="loading" class="flex flex-col gap-1.5" aria-busy="true" aria-label="正在加载素材">
+      <USkeleton v-for="i in 10" :key="`sk-${i}`" variant="rect" h="h-11" />
     </div>
+
+    <!-- 空状态（与网格/回收站共用 UEmpty 形态） -->
+    <UEmpty
+      v-else-if="flatCount === 0 && folders.length === 0"
+      :title="mode === 'trash' ? '回收站是空的' : '还没有素材'"
+      :description="
+        mode === 'trash'
+          ? '移入回收站的素材会出现在这里，可随时还原。'
+          : '点击工具栏导入，或从浏览器剪藏收集'
+      "
+    >
+      <template #icon>
+        <AppIcon :icon="mode === 'trash' ? 'ic_trashbin' : 'ic_photo'" :size="22" />
+      </template>
+    </UEmpty>
 
     <div v-else class="space-y-6">
       <!-- 特性：子文件夹卡片行（Eagle 标志性交互，「显示子文件夹内容」关闭时显示；
@@ -315,11 +334,20 @@ onUnmounted(() => io?.disconnect())
           <span class="text-xs text-fg-muted">{{ section.photos.length }} 项</span>
         </div>
 
-        <div class="overflow-hidden rounded-md border border-line-subtle">
+        <div
+          class="overflow-hidden rounded-md border border-line-subtle"
+          role="listbox"
+          aria-multiselectable="true"
+          :aria-label="`${sectionTitle(section.dateSection)} 素材列表`"
+        >
           <div
             v-for="photo in section.photos"
             :key="photo.id"
-            class="list-row group flex h-11 items-center gap-3 border-b border-line-subtle px-3 transition-colors duration-instant last:border-b-0"
+            role="option"
+            :aria-selected="isSelected(photo.id)"
+            :aria-label="photo.fileName"
+            :tabindex="rowTabindex(photo)"
+            class="list-row group flex h-11 items-center gap-3 border-b border-line-subtle px-3 transition-colors duration-instant last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
             :class="[
               isSelected(photo.id) ? 'bg-brand-500/10' : 'hover:bg-surface-hover',
               navActiveId === photo.id ? 'ring-1 ring-inset ring-brand-500' : '',
@@ -338,7 +366,7 @@ onUnmounted(() => io?.disconnect())
               class="flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors"
               :class="
                 isSelected(photo.id)
-                  ? 'border-brand-500 bg-brand-500 text-white'
+                  ? 'border-brand-500 bg-primary text-primary-fg'
                   : 'border-line-strong text-transparent group-hover:border-brand-400'
               "
               @click.stop="emit('select-photo', photo.id, !isSelected(photo.id))"
@@ -353,6 +381,7 @@ onUnmounted(() => io?.disconnect())
             <input
               v-if="renamingPhotoId === photo.id"
               data-rename-input
+              aria-label="重命名"
               class="min-w-0 flex-1 truncate rounded-xs border border-brand-500 bg-surface-1 px-1 text-xs text-fg-primary outline-none"
               :value="renameValue"
               draggable="false"

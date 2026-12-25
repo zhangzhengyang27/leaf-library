@@ -116,6 +116,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
       <input
         v-model="search"
         type="text"
+        aria-label="搜索标签"
         placeholder="搜索标签"
         class="h-6 min-w-0 flex-1 bg-transparent text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
       />
@@ -170,7 +171,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
         <button
           v-if="tabs.active.untaggedOnly"
           type="button"
-          class="mx-1.5 flex w-[calc(100%-12px)] items-center gap-1 rounded-sm bg-brand-500 px-2 py-1 text-xs text-white"
+          class="mx-1.5 flex w-[calc(100%-12px)] items-center gap-1 rounded-sm bg-primary px-2 py-1 text-xs text-primary-fg"
           title="点击移除"
           @click="removeUntagged"
         >
@@ -181,7 +182,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
           v-for="t in tabs.active.tagFilter"
           :key="t"
           type="button"
-          class="mx-1.5 flex w-[calc(100%-12px)] items-center gap-1 rounded-sm bg-brand-500 px-2 py-1 text-xs text-white"
+          class="mx-1.5 flex w-[calc(100%-12px)] items-center gap-1 rounded-sm bg-primary px-2 py-1 text-xs text-primary-fg"
           :title="`点击移除「${t}」`"
           @click="removeIncluded(t)"
         >
@@ -202,7 +203,7 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
             v-if="tabs.active.untaggedOnly"
             icon="context-menu/ic-context-menu-checkbox"
             :size="14"
-            class="text-brand-500"
+            class="text-fg-brand"
           />
           <span v-else class="leaf-checkbox" />
           <AppIcon icon="context-menu/ic-tag-undefined" :size="13" class="text-fg-secondary" />
@@ -222,13 +223,13 @@ const hasSelection = computed(() => tabs.active.tagFilter.length > 0 || tabs.act
             v-if="rowState(t.name) === 'include'"
             icon="context-menu/ic-context-menu-checkbox"
             :size="14"
-            class="text-brand-500"
+            class="text-fg-brand"
           />
           <AppIcon
             v-else-if="rowState(t.name) === 'exclude'"
             icon="ic-condition-remove"
             :size="14"
-            class="text-danger"
+            class="text-fg-danger"
           />
           <span v-else class="leaf-checkbox" />
           <AppIcon icon="context-menu/ic-tag-normal" :size="13" class="text-fg-secondary" />

@@ -193,10 +193,11 @@ onBeforeUnmount(() => {
           <input
             ref="inputRef"
             v-model="query"
+            aria-label="搜索命令、跳转视图"
             placeholder="搜索命令、跳转视图…"
             class="flex-1 bg-transparent text-sm text-fg-primary outline-none placeholder:text-fg-muted"
           />
-          <kbd class="rounded bg-surface-hover px-1.5 py-0.5 text-[10px] text-fg-muted">ESC</kbd>
+          <kbd class="rounded bg-surface-hover px-1.5 py-0.5 text-[11px] text-fg-muted">ESC</kbd>
         </div>
         <ul class="max-h-[50vh] overflow-y-auto py-1">
           <li v-if="filtered.length === 0" class="px-4 py-6 text-center text-xs text-fg-muted">
@@ -215,7 +216,7 @@ onBeforeUnmount(() => {
               @click="exec(cmd)"
             >
               <span class="min-w-0 flex-1 truncate">{{ cmd.title }}</span>
-              <span v-if="cmd.hint" class="shrink-0 text-[10px] text-fg-muted">{{ cmd.hint }}</span>
+              <span v-if="cmd.hint" class="shrink-0 text-[11px] text-fg-muted">{{ cmd.hint }}</span>
             </button>
           </li>
         </ul>

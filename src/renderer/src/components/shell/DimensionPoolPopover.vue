@@ -140,14 +140,14 @@ defineExpose({ close })
         <span class="min-w-0 flex-1 truncate">{{ d.label }}</span>
         <span
           v-if="d.ai"
-          class="shrink-0 rounded-sm bg-brand-500/15 px-0.5 text-[9px] leading-3 text-brand-600 dark:text-brand-400"
+          class="shrink-0 rounded-sm bg-brand-500/15 px-0.5 text-[11px] leading-3 text-brand-600 dark:text-brand-400"
           >AI</span
         >
         <!-- 图钉独立成钮（D-012 修复轮）：行点击是「用这个筛选」，图钉才是纯固定开关 -->
         <button
           type="button"
           class="pin-btn shrink-0 rounded-sm p-0.5 transition-colors duration-fast hover:bg-surface-hover"
-          :class="pinned.includes(d.id) ? 'text-brand-500' : 'text-fg-muted'"
+          :class="pinned.includes(d.id) ? 'text-fg-brand' : 'text-fg-muted'"
           :title="pinned.includes(d.id) ? '取消固定' : '固定到筛选行'"
           @click.stop="emit('toggle', d.id)"
         >

@@ -66,14 +66,14 @@
             </div>
             <div
               v-if="photo.id === group.keepId"
-              class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-green-500 text-white text-[10px] font-medium"
+              class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-green-500 text-white text-[11px] font-medium"
             >
               保留
             </div>
             <p class="mt-1 text-xs text-gray-600 truncate" :title="photo.fileName">
               {{ photo.fileName }}
             </p>
-            <p class="text-[10px] text-gray-400">{{ formatSize(photo.fileSize) }}</p>
+            <p class="text-[11px] text-gray-400">{{ formatSize(photo.fileSize) }}</p>
           </div>
         </div>
       </div>

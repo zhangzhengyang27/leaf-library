@@ -6,7 +6,7 @@
       v-if="!loading && gpsCount === 0"
       class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-surface-0 text-fg-muted"
     >
-      <div class="text-5xl mb-3">🗺️</div>
+      <AppIcon icon="ic_earth" :size="44" class="mb-3" />
       <div class="text-lg mb-1">没有带 GPS 信息的图片</div>
       <div class="text-sm">手机拍摄的照片通常带定位；截图和网络图片一般没有</div>
     </div>
@@ -20,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import AppIcon from '@components/AppIcon.vue'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { Map as MLMap, Marker, NavigationControl, LngLatBounds } from 'maplibre-gl'
 import Supercluster from 'supercluster'
@@ -219,7 +220,7 @@ onUnmounted(() => {
   height: 44px;
   border-radius: 8px;
   overflow: hidden;
-  border: 2px solid #fff;
+  border: 2px solid var(--color-on-accent);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   transition: transform 0.15s;
@@ -240,11 +241,11 @@ onUnmounted(() => {
   height: 36px;
   padding: 0 8px;
   border-radius: 18px;
-  background: #10b981;
-  color: #fff;
+  background: var(--primary-bg);
+  color: var(--primary-fg);
   font-size: 13px;
   font-weight: 600;
-  border: 2px solid #fff;
+  border: 2px solid var(--color-on-accent);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   cursor: pointer;
   transition: transform 0.15s;

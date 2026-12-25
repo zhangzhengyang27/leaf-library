@@ -8,7 +8,7 @@ withDefaults(defineProps<{ esc?: boolean }>(), { esc: true })
 
 <template>
   <div
-    class="flex items-center gap-3 border-t border-line-subtle px-3 py-1.5 text-[10px] text-fg-muted"
+    class="flex items-center gap-3 border-t border-line-subtle px-3 py-1.5 text-[11px] text-fg-muted"
   >
     <span>选择 <b class="font-medium text-fg-secondary">左键</b></span>
     <span>排除 <b class="font-medium text-fg-secondary">右键</b></span>

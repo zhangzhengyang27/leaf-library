@@ -41,11 +41,11 @@ const variantCls = computed(() => {
   }
   switch (props.variant) {
     case 'primary':
-      return 'bg-brand-500 text-white shadow-xs hover:bg-brand-400 active:bg-brand-600 focus-visible:shadow-ring-focus'
+      return 'bg-primary text-primary-fg shadow-xs hover:bg-primary-hover active:bg-primary-active focus-visible:shadow-ring-focus'
     case 'ghost':
       return 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary active:bg-surface-active focus-visible:shadow-ring-focus'
     case 'danger':
-      return 'bg-transparent text-danger border border-line-default hover:border-danger/40 hover:bg-danger/5 focus-visible:shadow-ring-danger'
+      return 'bg-transparent text-fg-danger border border-line-default hover:border-danger/40 hover:bg-danger/5 focus-visible:shadow-ring-danger'
     default:
       return 'bg-surface-1 text-fg-primary border border-line-default hover:border-line-strong hover:bg-surface-2 active:bg-surface-hover focus-visible:shadow-ring-focus'
   }

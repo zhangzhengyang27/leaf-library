@@ -107,10 +107,10 @@ watch(
     <div
       class="flex items-center justify-between border-b border-line-subtle bg-surface-1 px-2 py-1"
     >
-      <span class="truncate text-[10px] text-fg-secondary">{{ plugin.name }}</span>
-      <span class="shrink-0 text-[9px] text-fg-muted">v{{ plugin.version }}</span>
+      <span class="truncate text-[11px] text-fg-secondary">{{ plugin.name }}</span>
+      <span class="shrink-0 text-[11px] text-fg-muted">v{{ plugin.version }}</span>
     </div>
-    <p v-if="loadError" class="px-2 py-3 text-[10px] text-danger">{{ loadError }}</p>
+    <p v-if="loadError" class="px-2 py-3 text-[11px] text-fg-danger">{{ loadError }}</p>
     <iframe
       v-show="srcDoc && !loadError"
       ref="iframeRef"

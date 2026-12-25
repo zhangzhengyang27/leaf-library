@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ScreenshotSettings } from '@shared/ipc-contract'
 import type { VectorStatus } from '@shared/vectorTypes'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@components/AppIcon.vue'
 import UBadge from '@components/ui/UBadge.vue'
@@ -9,6 +9,7 @@ import UButton from '@components/ui/UButton.vue'
 import UProgress from '@components/ui/UProgress.vue'
 import USwitch from '@components/ui/USwitch.vue'
 import { useToast } from '@composables/useToast'
+import { useDialogs } from './photos/composables/useDialogs'
 import { useTheme, type Theme } from '../composables/useTheme'
 import { usePhotoActions } from './photos/composables/usePhotoActions'
 import { isEscTop, popEscScope, pushEscScope } from '@renderer/utils/escStack'
@@ -31,6 +32,7 @@ initTheme()
 
 const router = useRouter()
 const actions = usePhotoActions()
+const dialogs = useDialogs()
 
 /** 返回素材库主界面 */
 const goBack = (): void => {
@@ -331,30 +333,30 @@ async function onScanMissing(): Promise<void> {
 }
 
 /** 断链素材批量移入回收站：软删可还原，找回文件后仍可从回收站还原 + 重新定位 */
-async function onMoveMissingToTrash(): Promise<void> {
+function onMoveMissingToTrash(): void {
   const n = missingTotal.value
   if (n === 0) return
-  const ok = window.confirm(
+  dialogs.requestConfirm(
+    '移入回收站',
     `将把 ${n} 个「文件已丢失」的素材移入回收站（软删，可还原）。\n\n` +
       '素材记录与标签、评分等元数据都保留在回收站里；日后从备份找回文件，' +
-      '还原后再「重新定位」即可。不删除磁盘上的任何文件。'
+      '还原后再「重新定位」即可。不删除磁盘上的任何文件。',
+    '移入回收站',
+    async () => {
+      migrating.value = true
+      try {
+        const r = await window.api.storage.moveMissingToTrash()
+        storageMsg.value = r.ok
+          ? `已把 ${r.removed} 个丢失素材移入回收站。`
+          : `操作失败：${r.error ?? '未知错误'}`
+        missingTotal.value = 0
+      } catch (error) {
+        storageMsg.value = `操作失败：${(error as Error).message}`
+      } finally {
+        migrating.value = false
+      }
+    }
   )
-  if (!ok) {
-    storageMsg.value = '已取消。'
-    return
-  }
-  migrating.value = true
-  try {
-    const r = await window.api.storage.moveMissingToTrash()
-    storageMsg.value = r.ok
-      ? `已把 ${r.removed} 个丢失素材移入回收站。`
-      : `操作失败：${r.error ?? '未知错误'}`
-    missingTotal.value = 0
-  } catch (error) {
-    storageMsg.value = `操作失败：${(error as Error).message}`
-  } finally {
-    migrating.value = false
-  }
 }
 
 async function onMigrate(dryRun: boolean): Promise<void> {
@@ -389,17 +391,24 @@ async function onRepairMovedLibrary(): Promise<void> {
       storageMsg.value = `未找到可修复项（丢失 ${dry.missing ?? 0} 个素材，但都未在所选目录下找到对应文件）。请确认选择的是移动前的原库目录。`
       return
     }
-    const ok = window.confirm(
-      `在所选目录下找到 ${dry.repairable} 个丢失素材的对应文件（共丢失 ${dry.missing} 个）。\n将把引用路径批量改到当前资源库内的对应位置（元数据保留）。\n\n执行修复？`
+    dialogs.requestConfirm(
+      '修复丢失素材的路径',
+      `在所选目录下找到 ${dry.repairable} 个丢失素材的对应文件（共丢失 ${dry.missing} 个）。\n将把引用路径批量改到当前资源库内的对应位置（元数据保留）。\n\n执行修复？`,
+      '执行修复',
+      async () => {
+        migrating.value = true
+        try {
+          const r = await window.api.storage.repairMovedLibrary(oldRoot, false)
+          storageMsg.value = r.ok
+            ? `修复完成：已重新定位 ${r.repaired ?? 0} 个素材。`
+            : `修复失败：${r.error}`
+        } catch (error) {
+          storageMsg.value = `修复失败：${(error as Error).message}`
+        } finally {
+          migrating.value = false
+        }
+      }
     )
-    if (!ok) {
-      storageMsg.value = '已取消修复。'
-      return
-    }
-    const r = await window.api.storage.repairMovedLibrary(oldRoot, false)
-    storageMsg.value = r.ok
-      ? `修复完成：已重新定位 ${r.repaired ?? 0} 个素材。`
-      : `修复失败：${r.error}`
   } catch (error) {
     storageMsg.value = `修复失败：${(error as Error).message}`
   }
@@ -427,14 +436,14 @@ async function onMigrateConfirm(): Promise<void> {
     return
   }
   const mb = ((first.totalSize ?? 0) / 1048576).toFixed(1)
-  const ok = window.confirm(
-    `将把 ${first.candidates} 个库外文件（约 ${mb} MB）拷贝入资源库 images/ 目录。\n原文件不会被删除，迁移后素材改用库内副本。\n\n继续迁移？`
+  dialogs.requestConfirm(
+    '迁移库外文件',
+    `将把 ${first.candidates} 个库外文件（约 ${mb} MB）拷贝入资源库 images/ 目录。\n原文件不会被删除，迁移后素材改用库内副本。\n\n继续迁移？`,
+    '继续迁移',
+    async () => {
+      await onMigrate(false)
+    }
   )
-  if (!ok) {
-    storageMsg.value = '已取消迁移。'
-    return
-  }
-  await onMigrate(false)
 }
 
 // ── F12：OCR 文字识别（图片内文字可搜索/可复制） ──
@@ -932,8 +941,29 @@ let unsubscribe: (() => void) | null = null
 /** Eagle 偏好窗口同款：Esc 关闭（层级裁决，审查 P2-34）：
  *  命令面板/模态叠加时 Esc 先关它们，不穿透到设置页 */
 let escScope: symbol | null = null
+const panelRef = ref<HTMLElement | null>(null)
 const onKeydown = (e: KeyboardEvent): void => {
-  if (e.key === 'Escape' && escScope && isEscTop(escScope)) goBack()
+  if (e.key === 'Escape' && escScope && isEscTop(escScope)) {
+    goBack()
+    return
+  }
+  // 焦点陷阱：设置页是整窗模态（路由级），Tab 不得逃到背后仍挂载的素材库页面
+  if (e.key === 'Tab' && panelRef.value && escScope && isEscTop(escScope)) {
+    const focusables = panelRef.value.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+    if (focusables.length === 0) return
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    const active = document.activeElement
+    if (e.shiftKey && (active === first || !panelRef.value.contains(active))) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
 }
 
 const onCheckUpdate = async (): Promise<void> => {
@@ -976,11 +1006,7 @@ const canCheck = (): boolean =>
 const canDownload = (): boolean => updateStatus.value === 'available'
 const canInstall = (): boolean => updateStatus.value === 'downloaded'
 
-// ── 底部操作条（Eagle「保存设置 / 应用」；Leaf 即改即存）──
-
-function onSaveSettings(): void {
-  useToast().success('设置已保存', { description: 'Leaf 的设置为即改即存' })
-}
+// ── 底部操作条：设置即改即存，不再提供语义重复的「保存/应用」双键 ──
 
 onMounted(() => {
   void loadVectorStatus()
@@ -1001,6 +1027,8 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   // 设置页入 Esc 栈（审查 P2-34）：叠加的模态/命令面板在其上层，Esc 先关它们
   escScope = pushEscScope()
+  // 打开即把焦点收进面板，键盘/读屏用户不会从背后页面起步
+  void nextTick(() => panelRef.value?.focus())
 
   void loadInitialData()
 })
@@ -1048,13 +1076,23 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Eagle 偏好设置窗口复刻：居中 840×650 卡片 + 半透明遮罩 -->
-  <div class="fixed inset-0 z-40 grid place-items-center bg-black/50 p-6" @click.self="goBack">
+  <div
+    class="fixed inset-0 z-40 grid place-items-center bg-black/50 p-6"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-title"
+    @click.self="goBack"
+  >
     <div
-      class="flex h-[min(650px,100%)] w-[840px] max-w-full overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl"
+      ref="panelRef"
+      tabindex="-1"
+      class="flex h-[min(650px,100%)] w-[840px] max-w-full overflow-hidden rounded-xl border border-line-default bg-surface-1 shadow-2xl focus:outline-none"
     >
       <!-- ── 左侧导航 ── -->
       <aside class="flex w-[180px] shrink-0 flex-col bg-surface-0">
-        <h1 class="px-4 pt-4 text-sm font-semibold text-fg-primary">偏好设置</h1>
+        <h1 id="settings-title" class="px-4 pt-4 text-base font-semibold text-fg-primary">
+          偏好设置
+        </h1>
         <div class="px-3 pb-2 pt-3">
           <div class="relative">
             <AppIcon
@@ -1066,6 +1104,7 @@ onBeforeUnmount(() => {
               v-model="navQuery"
               type="text"
               placeholder="搜索…"
+              aria-label="搜索设置项"
               class="h-7 w-full rounded-md border border-line-subtle bg-surface-1 pl-7 pr-2 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none"
             />
           </div>
@@ -1108,7 +1147,7 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            class="flex size-6 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary"
+            class="flex size-7 items-center justify-center rounded-md text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:shadow-ring-focus"
             title="关闭偏好设置"
             aria-label="关闭偏好设置"
             @click="goBack"
@@ -1121,7 +1160,7 @@ onBeforeUnmount(() => {
           <!-- ════════ 常用 ════════ -->
           <template v-if="activeTab === 'general'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">外观</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">外观</h3>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
                 <span class="text-xs text-fg-secondary">主题</span>
                 <div class="flex items-center gap-2.5">
@@ -1129,7 +1168,7 @@ onBeforeUnmount(() => {
                     v-for="t in themeSwatches"
                     :key="t.id"
                     type="button"
-                    class="size-[22px] rounded-md border transition-shadow duration-fast"
+                    class="size-6 rounded-md border transition-shadow duration-fast"
                     :class="
                       theme === t.id
                         ? 'border-brand-500 ring-1 ring-brand-500 ring-offset-2 ring-offset-surface-2'
@@ -1155,7 +1194,7 @@ onBeforeUnmount(() => {
             </section>
 
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">更新</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">更新</h3>
               <div class="flex items-center justify-between gap-4 py-1.5">
                 <div class="min-w-0">
                   <p class="text-xs text-fg-primary">自动更新 · Leaf v{{ appVersion }}</p>
@@ -1188,7 +1227,7 @@ onBeforeUnmount(() => {
 
             <!-- D-020：资源库存储（入库即拷贝，对齐 Eagle「拷贝进资源库」模型） -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="text-xs font-medium text-fg-primary">资源库存储</h3>
+              <h3 class="text-sm font-medium text-fg-primary">资源库存储</h3>
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
                 导入即复制一份进资源库 images/ 目录，原文件不动；此后编辑、重命名、
                 清空回收站都只作用于库内副本。更早以「引用」方式入库的素材可用下方
@@ -1233,7 +1272,7 @@ onBeforeUnmount(() => {
             <!-- F16：库定时备份 -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">自动备份</h3>
+                <h3 class="text-sm font-medium text-fg-primary">自动备份</h3>
                 <USwitch
                   size="sm"
                   :model-value="backupCfg?.enabled ?? false"
@@ -1297,7 +1336,7 @@ onBeforeUnmount(() => {
           <!-- ════════ 左栏 ════════ -->
           <template v-else-if="activeTab === 'sidebar'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">在侧栏显示的文件：</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">在侧栏显示的文件：</h3>
               <div class="grid grid-cols-3 gap-x-6 gap-y-2.5">
                 <!-- 全部固定显示（Eagle 同款灰置项） -->
                 <span
@@ -1373,7 +1412,7 @@ onBeforeUnmount(() => {
           <!-- ════════ 操控 ════════ -->
           <template v-else-if="activeTab === 'control'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">鼠标</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">鼠标</h3>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
                 <span class="text-xs text-fg-secondary">双击文件</span>
                 <div class="flex items-center gap-10">
@@ -1423,7 +1462,7 @@ onBeforeUnmount(() => {
             </section>
 
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">键盘</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">键盘</h3>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
                 <span class="text-xs text-fg-secondary">空格键</span>
                 <div class="flex items-center gap-10">
@@ -1474,7 +1513,7 @@ onBeforeUnmount(() => {
               :key="g.name"
               class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4"
             >
-              <h3 class="mb-2 text-xs font-medium text-fg-primary">
+              <h3 class="mb-2 text-sm font-medium text-fg-primary">
                 {{ g.name }}
                 <span class="text-fg-muted">({{ g.rows.length }})</span>
               </h3>
@@ -1494,7 +1533,7 @@ onBeforeUnmount(() => {
           <!-- ════════ 截图 ════════ -->
           <template v-else-if="activeTab === 'screenshot'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">截图选项</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">截图选项</h3>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
                 <span class="text-xs text-fg-secondary">截图快捷键</span>
                 <div class="flex items-center gap-2">
@@ -1564,7 +1603,7 @@ onBeforeUnmount(() => {
           <template v-else-if="activeTab === 'notification'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">弹出通知</h3>
+                <h3 class="text-sm font-medium text-fg-primary">弹出通知</h3>
                 <USwitch
                   size="sm"
                   :model-value="notifyMaster"
@@ -1617,7 +1656,7 @@ onBeforeUnmount(() => {
           <template v-else-if="activeTab === 'privacy'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">启用密码锁</h3>
+                <h3 class="text-sm font-medium text-fg-primary">启用密码锁</h3>
                 <USwitch
                   size="sm"
                   :model-value="actions.lockEnabled.value"
@@ -1638,7 +1677,7 @@ onBeforeUnmount(() => {
           <template v-else-if="activeTab === 'autoimport'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">启用自动导入</h3>
+                <h3 class="text-sm font-medium text-fg-primary">启用自动导入</h3>
                 <USwitch
                   size="sm"
                   :model-value="watchedEnabled"
@@ -1698,7 +1737,7 @@ onBeforeUnmount(() => {
             <!-- F8：剪贴板常驻监听（Eagle「监听剪贴板」） -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">监听剪贴板</h3>
+                <h3 class="text-sm font-medium text-fg-primary">监听剪贴板</h3>
                 <USwitch
                   size="sm"
                   :model-value="clipboardWatchEnabled"
@@ -1717,7 +1756,7 @@ onBeforeUnmount(() => {
             <!-- F12：文字识别（OCR） -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">文字识别（OCR）</h3>
+                <h3 class="text-sm font-medium text-fg-primary">文字识别（OCR）</h3>
                 <USwitch
                   size="sm"
                   :model-value="ocrStatus?.enabled ?? false"
@@ -1742,7 +1781,7 @@ onBeforeUnmount(() => {
             <!-- 文档正文抽取：与 OCR 同一套队列语义（后台低优先级、缺失可批量补） -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center justify-between">
-                <h3 class="text-xs font-medium text-fg-primary">文档正文抽取</h3>
+                <h3 class="text-sm font-medium text-fg-primary">文档正文抽取</h3>
                 <USwitch
                   size="sm"
                   :model-value="docTextStatus?.enabled ?? false"
@@ -1774,7 +1813,7 @@ onBeforeUnmount(() => {
             <!-- G1：图文向量档（中文文搜图 + 找相似第二档） -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-medium text-fg-primary">
+                <h3 class="text-sm font-medium text-fg-primary">
                   图文向量检索（中文文搜图 + 视觉相似）
                 </h3>
                 <UBadge v-if="vecStatus?.ready" variant="success">
@@ -1813,7 +1852,7 @@ onBeforeUnmount(() => {
                   <button
                     v-if="!vecStatus.ready"
                     type="button"
-                    class="rounded bg-brand-500 px-2 py-1 text-[11px] text-white disabled:opacity-50"
+                    class="rounded bg-primary px-2 py-1 text-[11px] text-primary-fg disabled:opacity-50"
                     :disabled="vecBusy === 'download'"
                     @click="downloadVectorModel"
                   >
@@ -1868,7 +1907,7 @@ onBeforeUnmount(() => {
           <template v-else-if="activeTab === 'assistant'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-medium text-fg-primary">DeepSeek 文本模型</h3>
+                <h3 class="text-sm font-medium text-fg-primary">DeepSeek 文本模型</h3>
                 <UBadge v-if="aiCfg?.configured" variant="success">已配置 {{ aiCfg.hint }}</UBadge>
                 <UBadge v-else variant="neutral">未配置</UBadge>
               </div>
@@ -1913,7 +1952,7 @@ onBeforeUnmount(() => {
             <!-- 视觉打标（M3 看图工作流）：OpenAI 兼容端点 + DeepSeek 预设 -->
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-medium text-fg-primary">视觉打标</h3>
+                <h3 class="text-sm font-medium text-fg-primary">视觉打标</h3>
                 <UBadge v-if="aiCfg?.vision.configured" variant="success">已配置</UBadge>
                 <UBadge v-else variant="neutral">未配置</UBadge>
               </div>
@@ -1980,7 +2019,7 @@ onBeforeUnmount(() => {
           <template v-else-if="activeTab === 'plugins'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-medium text-fg-primary">已安装插件</h3>
+                <h3 class="text-sm font-medium text-fg-primary">已安装插件</h3>
                 <UBadge variant="brand">{{ plugins.length }}</UBadge>
               </div>
               <p class="mt-2 text-[11px] leading-5 text-fg-tertiary">
@@ -1995,8 +2034,8 @@ onBeforeUnmount(() => {
                   <span class="min-w-0 flex-1 truncate text-fg-primary" :title="p.id">
                     {{ p.name }}
                   </span>
-                  <span class="shrink-0 text-[10px] text-fg-muted">v{{ p.version }}</span>
-                  <span class="shrink-0 text-[10px] text-fg-tertiary">
+                  <span class="shrink-0 text-[11px] text-fg-muted">v{{ p.version }}</span>
+                  <span class="shrink-0 text-[11px] text-fg-tertiary">
                     {{ PLUGIN_CATEGORY_LABELS[p.category] ?? p.category }}
                   </span>
                 </div>
@@ -2011,7 +2050,7 @@ onBeforeUnmount(() => {
           <template v-else-if="activeTab === 'clip'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
               <div class="flex items-center gap-2">
-                <h3 class="text-xs font-medium text-fg-primary">剪藏服务</h3>
+                <h3 class="text-sm font-medium text-fg-primary">剪藏服务</h3>
                 <UBadge v-if="clipRunning" variant="success">运行中</UBadge>
                 <UBadge v-else variant="neutral">未运行</UBadge>
               </div>
@@ -2083,7 +2122,7 @@ onBeforeUnmount(() => {
           <!-- ════════ 开发者选项 ════════ -->
           <template v-else-if="activeTab === 'developer'">
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">日志</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">日志</h3>
               <div class="grid grid-cols-[96px_1fr] items-center gap-x-4 py-1.5">
                 <span class="text-xs text-fg-secondary">日志模式</span>
                 <div class="flex items-center gap-10">
@@ -2117,7 +2156,7 @@ onBeforeUnmount(() => {
             </section>
 
             <section class="mb-4 rounded-lg border border-line-subtle bg-surface-2 p-4">
-              <h3 class="mb-3 text-xs font-medium text-fg-primary">数据目录</h3>
+              <h3 class="mb-3 text-sm font-medium text-fg-primary">数据目录</h3>
               <div class="flex items-center justify-between gap-4 py-1.5">
                 <div class="min-w-0">
                   <p class="text-xs text-fg-primary">库文件</p>
@@ -2138,10 +2177,12 @@ onBeforeUnmount(() => {
           </template>
         </div>
 
-        <!-- 底部操作条（Eagle 同位同序） -->
-        <footer class="flex items-center justify-end gap-2 border-t border-line-default px-4 py-3">
-          <UButton size="sm" variant="primary" @click="onSaveSettings">保存设置</UButton>
-          <UButton size="sm" variant="secondary" @click="goBack">应用</UButton>
+        <!-- 底部操作条：设置即改即存，仅保留「完成」 -->
+        <footer
+          class="flex items-center justify-between gap-2 border-t border-line-default px-4 py-3"
+        >
+          <span class="text-[11px] text-fg-muted">更改即时生效</span>
+          <UButton size="sm" variant="primary" @click="goBack">完成</UButton>
         </footer>
       </section>
     </div>

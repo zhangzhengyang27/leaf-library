@@ -45,8 +45,12 @@ export function createWindow(route?: string): BrowserWindow {
   const window = new BrowserWindow({
     width: 1450,
     height: 950,
+    // 最小窗口尺寸：低于此值时 TitleBar（300 侧栏 + 居中缩放滑块 + 工具栏 + 180 搜索）会互相挤压
+    minWidth: 1120,
+    minHeight: 720,
     show: false,
-    autoHideMenuBar: true,
+    // 原生菜单承载设置/关于/导入等入口，Win/Linux 不再自动隐藏（否则入口不可见）
+    autoHideMenuBar: false,
     /**
      * 启动背景色：避免 ready-to-show 之前的「白屏 / 黑闪」（BUGS.md B4）。
      * 跟随应用主题偏好（默认跟随系统），并与 tokens.css 的 --surface-* 对齐。

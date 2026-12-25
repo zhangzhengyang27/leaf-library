@@ -71,7 +71,7 @@
             <button
               v-if="canCreate"
               type="button"
-              class="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-brand-500 transition-colors hover:bg-surface-hover"
+              class="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs text-fg-brand transition-colors hover:bg-surface-hover"
               @click.stop="addTag(query.trim())"
             >
               + 新建 "{{ query.trim() }}"

@@ -216,7 +216,7 @@ async function handleExport(): Promise<void> {
           <dd>
             <button
               type="button"
-              class="text-xs text-fg-primary underline underline-offset-2 transition-colors hover:text-brand-400"
+              class="text-xs text-fg-primary underline underline-offset-2 transition-colors hover:text-fg-brand"
               @click="
                 hasPassword
                   ? (removePromptOpen = !removePromptOpen)

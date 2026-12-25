@@ -56,7 +56,7 @@
             class="h-8 min-w-0 flex-1 px-3 text-sm rounded-md border border-line-default bg-surface-1 text-fg-primary focus:outline-none focus:border-brand-500"
           />
         </div>
-        <p v-if="findError" class="mt-1 text-[11px] text-danger">正则不合法：{{ findError }}</p>
+        <p v-if="findError" class="mt-1 text-[11px] text-fg-danger">正则不合法：{{ findError }}</p>
       </div>
 
       <div class="mt-2">
@@ -99,7 +99,7 @@
           >✨ 生成</UButton
         >
       </div>
-      <p v-if="aiError" class="mt-1 text-xs text-danger">{{ aiError }}</p>
+      <p v-if="aiError" class="mt-1 text-xs text-fg-danger">{{ aiError }}</p>
 
       <div class="mt-3 flex items-center gap-4">
         <div class="flex items-center gap-2">

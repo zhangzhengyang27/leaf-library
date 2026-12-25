@@ -314,7 +314,7 @@
                   shapesInclude.includes(s.key)
                     ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'
                     : shapesExclude.includes(s.key)
-                      ? 'border-danger text-danger-500 line-through'
+                      ? 'border-danger text-fg-danger line-through'
                       : 'border-line-default bg-surface-1 text-fg-muted'
                 "
                 :title="`左键包含，右键排除：${s.label}`"
@@ -340,7 +340,7 @@
                   ratingsInclude.includes(r)
                     ? 'border-brand-500 bg-brand-500/10 text-brand-600 dark:text-brand-400'
                     : ratingsExclude.includes(r)
-                      ? 'border-danger text-danger-500 line-through'
+                      ? 'border-danger text-fg-danger line-through'
                       : 'border-line-default bg-surface-1 text-fg-muted'
                 "
                 :title="`左键包含，右键排除：${ratingOptionLabel(r)}`"
@@ -547,7 +547,7 @@
                 topLevelRegexError ? 'border-danger' : 'border-line-default'
               ]"
             />
-            <p v-if="topLevelRegexError" class="mt-1 text-[11px] text-danger-500">
+            <p v-if="topLevelRegexError" class="mt-1 text-[11px] text-fg-danger">
               {{ topLevelRegexError }}
             </p>
           </div>
@@ -615,7 +615,7 @@
             </label>
             <button
               type="button"
-              class="ml-auto rounded border border-line-default px-2 py-0.5 text-xs text-fg-muted hover:border-danger hover:text-danger-500"
+              class="ml-auto rounded border border-line-default px-2 py-0.5 text-xs text-fg-muted hover:border-danger hover:text-fg-danger"
               @click="removeGroup(gi)"
             >
               删除组
@@ -689,14 +689,14 @@
               />
               <button
                 type="button"
-                class="shrink-0 rounded px-1 text-xs text-fg-muted hover:text-danger-500"
+                class="shrink-0 rounded px-1 text-xs text-fg-muted hover:text-fg-danger"
                 title="删除这条条件"
                 @click="g.rows.splice(ri, 1)"
               >
                 删除
               </button>
               <!-- D-023：正则行即时校验，行内报错（禁保存在 handleSave / 保存按钮双兜底） -->
-              <p v-if="rowRegexError(row)" class="w-full text-[11px] text-danger-500">
+              <p v-if="rowRegexError(row)" class="w-full text-[11px] text-fg-danger">
                 {{ rowRegexError(row) }}
               </p>
             </div>
@@ -704,7 +704,7 @@
 
           <button
             type="button"
-            class="mt-1.5 text-xs text-fg-muted hover:text-brand-500 disabled:opacity-50"
+            class="mt-1.5 text-xs text-fg-muted hover:text-fg-brand disabled:opacity-50"
             :disabled="g.rows.length >= MAX_GROUP_ROWS"
             @click="addRow(g)"
           >

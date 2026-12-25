@@ -382,7 +382,7 @@ const loadingDelay = computed(() => {
     @update:model-value="pendingConfirm = null"
   >
     <template #title>
-      <span class="flex items-center gap-2 text-danger">
+      <span class="flex items-center gap-2 text-fg-danger">
         <AppIcon icon="ic-modal-status-warning" />
         {{ pendingConfirm?.title }}
       </span>

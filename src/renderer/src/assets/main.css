@@ -165,7 +165,6 @@ html.theme-anim *::after {
     box-shadow 240ms ease !important;
 }
 
-
 /* 统一滚动条样式（颜色走 tokens.css --scrollbar-*，亮/暗自适应） */
 * {
   scrollbar-width: thin;
@@ -319,4 +318,18 @@ html.theme-anim *::after {
   border-radius: 50%;
   background: var(--brand-500);
   box-shadow: inset 0 0 0 2.5px var(--surface-1);
+}
+
+/* === 动效降级：系统开启「减少动态效果」时，全局收敛动画与过渡 ===
+   仅 useTheme 的主题过渡此前做了降级；启动闪屏、路由骨架、模态入场、
+   列表动画等仍会播放，这里统一兜底（不改布局，只把时长压到近零）。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

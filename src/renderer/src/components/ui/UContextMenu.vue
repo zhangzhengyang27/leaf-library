@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
           :data-menu-index="pair.index"
           class="menu-item mx-1 flex w-[calc(100%-8px)] items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-xs transition-colors duration-instant disabled:cursor-not-allowed disabled:opacity-40"
           :class="[
-            pair.item.danger ? 'text-danger' : 'text-fg-primary',
+            pair.item.danger ? 'text-fg-danger' : 'text-fg-primary',
             activeIndex === pair.index ? 'is-active' : ''
           ]"
           @click="onRowClick(pair.item, $event)"
@@ -324,14 +324,14 @@ onBeforeUnmount(() => {
           <AppIcon
             v-if="pair.item.icon"
             :icon="pair.item.icon"
-            :class="pair.item.danger ? 'text-danger' : 'text-fg-secondary'"
+            :class="pair.item.danger ? 'text-fg-danger' : 'text-fg-secondary'"
           />
           <span class="min-w-0 flex-1 truncate">{{ pair.item.label }}</span>
           <!-- 右对齐快捷键提示（Eagle ⌘⇧N 形态） -->
           <span v-if="pair.item.shortcut" class="shrink-0 text-[11px] tabular-nums text-fg-muted">{{
             pair.item.shortcut
           }}</span>
-          <AppIcon v-if="pair.item.checked" icon="ic-check" class="text-brand-500" />
+          <AppIcon v-if="pair.item.checked" icon="ic-check" class="text-fg-brand" />
           <!-- 二级子菜单箭头 -->
           <AppIcon
             v-if="pair.item.children"
@@ -391,16 +391,16 @@ onBeforeUnmount(() => {
             role="menuitem"
             :disabled="child.disabled"
             class="menu-item mx-1 flex w-[calc(100%-8px)] items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-xs transition-colors duration-instant disabled:cursor-not-allowed disabled:opacity-40"
-            :class="child.danger ? 'text-danger' : 'text-fg-primary'"
+            :class="child.danger ? 'text-fg-danger' : 'text-fg-primary'"
             @click="pickSub(submenu.parent, child)"
           >
             <AppIcon
               v-if="child.icon"
               :icon="child.icon"
-              :class="child.danger ? 'text-danger' : 'text-fg-secondary'"
+              :class="child.danger ? 'text-fg-danger' : 'text-fg-secondary'"
             />
             <span class="min-w-0 flex-1 truncate">{{ child.label }}</span>
-            <AppIcon v-if="child.checked" icon="ic-check" class="text-brand-500" />
+            <AppIcon v-if="child.checked" icon="ic-check" class="text-fg-brand" />
           </button>
         </template>
       </template>

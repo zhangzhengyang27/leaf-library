@@ -41,7 +41,7 @@ function iconOf(item: NotificationItem): string {
 
 function colorOf(item: NotificationItem): string {
   if (item.kind === 'update') return 'text-sky-500'
-  return item.title.includes('失败') ? 'text-danger' : 'text-emerald-500'
+  return item.title.includes('失败') ? 'text-fg-danger' : 'text-emerald-500'
 }
 
 onMounted(() => {
@@ -69,7 +69,7 @@ const iconBtn =
         <AppIcon icon="ic_notification" />
         <span
           v-if="notif.hasUnread.value"
-          class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-danger text-[8px] font-semibold leading-none text-white"
+          class="absolute -right-1.5 -top-1.5 flex size-4 items-center justify-center rounded-full bg-danger text-[11px] font-semibold leading-none text-white"
         >
           {{ notif.unreadCount.value > 9 ? '9+' : notif.unreadCount.value }}
         </span>
@@ -86,7 +86,7 @@ const iconBtn =
         <div class="flex items-center gap-2">
           <button
             type="button"
-            class="text-[10px] text-fg-muted transition-colors hover:text-fg-primary"
+            class="text-[11px] text-fg-muted transition-colors hover:text-fg-primary"
             :disabled="notif.items.value.length === 0"
             @click="notif.clearAll"
           >
@@ -125,7 +125,7 @@ const iconBtn =
                   {{ item.description }}
                 </span>
               </span>
-              <span class="shrink-0 text-[10px] text-fg-muted">{{ fmtTime(item.ts) }}</span>
+              <span class="shrink-0 text-[11px] text-fg-muted">{{ fmtTime(item.ts) }}</span>
             </button>
           </li>
         </ul>

@@ -901,8 +901,8 @@ async function pickAndImport(): Promise<void> {
 .plugin-category .badge {
   font-size: 12px;
   margin-left: auto;
-  background: var(--brand-500);
-  color: #fff;
+  background: var(--primary-bg);
+  color: var(--primary-fg);
   display: inline-block;
   height: 20px;
   line-height: 20px;
@@ -1180,7 +1180,7 @@ async function pickAndImport(): Promise<void> {
 }
 .pc-btn.danger:hover {
   background-color: var(--color-danger);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 .pc-btn.block {
   width: 100%;
@@ -1360,8 +1360,8 @@ async function pickAndImport(): Promise<void> {
     transform 200ms cubic-bezier(0.4, 0, 0.22, 1),
     width 200ms cubic-bezier(0.4, 0, 0.22, 1);
   z-index: 0;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid #fff;
+  background: var(--surface-1);
+  border: 1px solid var(--surface-1);
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.1);
 }
 /* Eagle dark：lightgray-10 底 + 深投影（无边框） */

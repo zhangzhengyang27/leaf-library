@@ -840,15 +840,15 @@ watch(
         filters.activeSmartAlbum.value?.name
       }}</span>
       <button class="bar-action" @click="editActiveSmart">编辑规则</button>
-      <button class="bar-action text-danger" @click="deleteActiveSmart">删除收藏夹</button>
+      <button class="bar-action text-fg-danger" @click="deleteActiveSmart">删除收藏夹</button>
     </template>
     <template v-else-if="showFolderActions">
       <!-- 二十四轮（用户反馈）：移除目录名与重命名入口（名称在面包屑/检查器，重命名走右键菜单） -->
-      <button class="bar-action text-danger" @click="deleteActiveFolder">删除文件夹</button>
+      <button class="bar-action text-fg-danger" @click="deleteActiveFolder">删除文件夹</button>
     </template>
     <template v-else-if="filters.isTrashView.value">
       <span class="text-sm font-medium text-fg-primary">回收站</span>
-      <button class="bar-action text-danger" @click="actions.handleClearRecycleBin()">
+      <button class="bar-action text-fg-danger" @click="actions.handleClearRecycleBin()">
         清空回收站
       </button>
     </template>
@@ -945,7 +945,7 @@ watch(
                   type="number"
                   min="1"
                   placeholder="宽"
-                  class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
                 <span class="text-fg-muted">:</span>
                 <input
@@ -953,11 +953,11 @@ watch(
                   type="number"
                   min="1"
                   placeholder="高"
-                  class="h-5 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-12 rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                 />
                 <button
                   type="button"
-                  class="h-5 rounded-sm border border-line-default px-1.5 text-[10px] text-fg-secondary transition-colors duration-fast hover:border-brand-400 hover:text-fg-primary"
+                  class="h-6 rounded-sm border border-line-default px-1.5 text-[11px] text-fg-secondary transition-colors duration-fast hover:border-brand-400 hover:text-fg-primary"
                   :title="customW && customH ? '应用自定义比例' : '清除比例筛选'"
                   @click="applyCustomRatio"
                 >
@@ -1012,7 +1012,7 @@ watch(
                   v-model="formatSearch"
                   type="text"
                   placeholder="搜索..."
-                  class="h-5 min-w-0 flex-1 bg-transparent text-[11px] text-fg-primary placeholder:text-fg-muted focus:outline-none"
+                  class="h-6 min-w-0 flex-1 bg-transparent text-[11px] text-fg-primary placeholder:text-fg-muted focus:outline-none"
                 />
               </div>
               <div class="max-h-64 overflow-y-auto py-1 app-scroll">
@@ -1087,21 +1087,21 @@ watch(
                 <input
                   type="date"
                   :value="toDateInput(tab.customTime?.[0] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                   @change="onFromDate"
                 />
                 <span class="text-fg-muted">~</span>
                 <input
                   type="date"
                   :value="toDateInput(tab.customTime?.[1] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                   @change="onToDate"
                 />
               </div>
               <button
                 v-if="tab.customTime"
                 type="button"
-                class="mx-2 mt-0.5 text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
+                class="mx-2 mt-0.5 text-left text-[11px] text-fg-muted transition-colors duration-fast hover:text-fg-danger"
                 @click="clearCustomTime"
               >
                 清除自定义区间
@@ -1136,7 +1136,7 @@ watch(
                   min="0"
                   :value="minKb"
                   placeholder="最小 KB"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                   @input="onMinKb"
                 />
                 <span class="text-fg-muted">~</span>
@@ -1145,7 +1145,7 @@ watch(
                   min="0"
                   :value="maxKb"
                   placeholder="最大 KB"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                   @input="onMaxKb"
                 />
               </div>
@@ -1206,7 +1206,7 @@ watch(
               <button
                 v-if="tab.noteKeyword"
                 type="button"
-                class="text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
+                class="text-left text-[11px] text-fg-muted transition-colors duration-fast hover:text-fg-danger"
                 @click="clearNoteKeyword"
               >
                 清除
@@ -1272,7 +1272,7 @@ watch(
               <button
                 v-if="tab.urlKeyword"
                 type="button"
-                class="text-left text-[10px] text-fg-muted transition-colors duration-fast hover:text-danger"
+                class="text-left text-[11px] text-fg-muted transition-colors duration-fast hover:text-fg-danger"
                 @click="clearUrlKeyword"
               >
                 清除
@@ -1309,14 +1309,14 @@ watch(
                 <input
                   type="date"
                   :value="toDateInput(tab.modifiedTimeRange?.[0] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                   @change="onModFrom"
                 />
                 <span class="text-fg-muted">~</span>
                 <input
                   type="date"
                   :value="toDateInput(tab.modifiedTimeRange?.[1] ?? null)"
-                  class="h-5 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[10px] text-fg-primary focus:border-brand-500 focus:outline-none"
+                  class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1 text-[11px] text-fg-primary focus:border-brand-500 focus:outline-none"
                   @change="onModTo"
                 />
               </div>
@@ -1341,7 +1341,7 @@ watch(
           <AppIcon icon="context-menu/ic-filter-item-semantic" :size="14" />
           语义搜索
           <span
-            class="rounded-sm bg-brand-500/15 px-0.5 text-[9px] leading-3 text-brand-600 dark:text-brand-400"
+            class="rounded-sm bg-brand-500/15 px-0.5 text-[11px] leading-3 text-brand-600 dark:text-brand-400"
             >AI</span
           >
         </button>
@@ -1355,7 +1355,7 @@ watch(
           <AppIcon icon="context-menu/ic-filter-item-image" :size="14" />
           以图找图
           <span
-            class="rounded-sm bg-brand-500/15 px-0.5 text-[9px] leading-3 text-brand-600 dark:text-brand-400"
+            class="rounded-sm bg-brand-500/15 px-0.5 text-[11px] leading-3 text-brand-600 dark:text-brand-400"
             >AI</span
           >
         </button>
@@ -1425,7 +1425,7 @@ watch(
       <button
         v-if="hasFilters"
         type="button"
-        class="flex h-6 items-center rounded-sm px-1.5 text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-danger"
+        class="flex h-6 items-center rounded-sm px-1.5 text-fg-secondary transition-colors duration-fast hover:bg-surface-hover hover:text-fg-danger"
         title="清除全部筛选"
         @click="tabs.clearDimensionFilters()"
       >

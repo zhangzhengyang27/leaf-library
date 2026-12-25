@@ -92,7 +92,7 @@ function onDragStart(e: DragEvent): void {
   padding: 0 4px;
   border-radius: 6px;
   font-size: 13px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
   cursor: default;
   user-select: none;
 }
@@ -111,7 +111,7 @@ function onDragStart(e: DragEvent): void {
   height: 5px;
   margin-right: 4px;
   border-radius: 50%;
-  background-color: var(--fg-secondary);
+  background-color: var(--text-secondary);
   opacity: 0.5;
 }
 

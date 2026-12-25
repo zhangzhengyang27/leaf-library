@@ -5,10 +5,10 @@
     <!-- 位图/SVG/PDF：缩略图；生成失败（thumbStatus=2，如 PSD）→ 扩展名徽章兜底 -->
     <div
       v-if="photo.kind === 'image' && photo.thumbStatus === 2"
-      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-rose-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
+      class="flex h-full w-full flex-col items-center justify-center bg-surface-1"
     >
-      <span class="text-4xl">🖼️</span>
-      <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
+      <AppIcon icon="ic_photo" :size="28" class="text-fg-muted" />
+      <span class="mt-1 max-w-[90%] truncate px-1 text-[11px] text-fg-tertiary">
         {{ fileExtension.toUpperCase() }}
       </span>
     </div>
@@ -59,10 +59,10 @@
     <!-- 音频卡片 -->
     <div
       v-else-if="photo.kind === 'audio'"
-      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-emerald-50 to-teal-100 dark:from-gray-800 dark:to-teal-900/60"
+      class="flex h-full w-full flex-col items-center justify-center bg-surface-1"
     >
-      <span class="text-4xl">🎵</span>
-      <span v-if="durationLabel" class="mt-1 text-[10px] text-gray-500 dark:text-gray-300">
+      <AppIcon icon="ic-toolbar-play" :size="28" class="text-fg-muted" />
+      <span v-if="durationLabel" class="mt-1 text-[11px] text-fg-tertiary">
         {{ durationLabel }}
       </span>
     </div>
@@ -70,10 +70,10 @@
     <!-- 字体卡片 -->
     <div
       v-else-if="photo.kind === 'font'"
-      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-gray-50 to-gray-200 dark:from-gray-800 dark:to-gray-900"
+      class="flex h-full w-full flex-col items-center justify-center bg-surface-1"
     >
-      <span class="text-4xl font-serif text-gray-700 dark:text-gray-200">Aa</span>
-      <span class="mt-1 max-w-[90%] truncate px-1 text-[10px] text-gray-500">
+      <span class="font-serif text-4xl text-fg-primary">Aa</span>
+      <span class="mt-1 max-w-[90%] truncate px-1 text-[11px] text-fg-tertiary">
         {{ fontDisplayName }}
       </span>
     </div>
@@ -81,38 +81,35 @@
     <!-- 书签卡片（六期）：🌐 + 标题 + 域名 -->
     <div
       v-else-if="photo.kind === 'bookmark'"
-      class="flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br from-sky-50 to-indigo-100 dark:from-gray-800 dark:to-indigo-900/60"
+      class="flex h-full w-full flex-col items-center justify-center gap-1 bg-surface-1 px-1"
     >
-      <span class="text-4xl">🌐</span>
-      <span
-        class="max-w-[90%] truncate px-1 text-[11px] font-medium text-gray-600 dark:text-gray-200"
-      >
+      <AppIcon icon="preferences/ic-link" :size="26" class="text-fg-muted" />
+      <span class="max-w-[90%] truncate px-1 text-[11px] font-medium text-fg-primary">
         {{ bookmarkTitle }}
       </span>
-      <span class="max-w-[90%] truncate px-1 text-[10px] text-gray-400">{{ bookmarkDomain }}</span>
+      <span class="max-w-[90%] truncate px-1 text-[11px] text-fg-tertiary">{{
+        bookmarkDomain
+      }}</span>
     </div>
 
     <!-- 十五轮 D16 + 二十一轮：文本内容预览卡（Eagle：暗色面板底 + 加粗标题 + 正文预览） -->
     <div
       v-else-if="isTextFile && textContent"
-      class="h-full w-full overflow-hidden bg-white p-2.5 dark:bg-surface-2"
+      class="h-full w-full overflow-hidden bg-surface-1 p-2.5"
     >
-      <p class="mb-1 truncate text-[13px] font-bold leading-tight text-gray-800 dark:text-gray-100">
+      <p class="mb-1 truncate text-[13px] font-bold leading-tight text-fg-primary">
         {{ textTitle }}
       </p>
       <pre
-        class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-[11px] leading-snug text-gray-600 dark:text-gray-300"
+        class="line-clamp-6 whitespace-pre-wrap break-all font-sans text-[11px] leading-snug text-fg-secondary"
         >{{ textContent }}</pre>
     </div>
 
     <!-- 兜底文件卡片 -->
-    <div
-      v-else
-      class="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 dark:from-gray-800 dark:to-slate-900"
-    >
-      <span class="text-3xl">📄</span>
+    <div v-else class="flex h-full w-full flex-col items-center justify-center bg-surface-1">
+      <AppIcon icon="context-menu/ic-filter-item-ext" :size="26" class="text-fg-muted" />
       <span
-        class="mt-1 rounded bg-black/10 px-1.5 py-0.5 text-[10px] font-medium uppercase text-gray-600 dark:text-gray-300"
+        class="mt-1 rounded bg-surface-hover px-1.5 py-0.5 text-[11px] font-medium uppercase text-fg-secondary"
       >
         {{ fileExtension }}
       </span>
@@ -124,7 +121,7 @@
     <span
       v-if="showAnnotationBadge"
       data-test="annotation-count-badge"
-      class="absolute bottom-1.5 left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 font-mono text-[10px] leading-none text-white"
+      class="absolute bottom-1.5 left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-black/55 px-1 font-mono text-[11px] leading-none text-white"
       :title="`${annotationCount} 条标注`"
     >
       {{ annotationCount }}
@@ -139,6 +136,7 @@ import { mediaUrl } from '@renderer/utils/mediaPath'
 import type { Photo } from '../../../types/photo'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { usePhotoData } from '../composables/usePhotoData'
+import AppIcon from '@components/AppIcon.vue'
 
 const props = withDefaults(
   defineProps<{

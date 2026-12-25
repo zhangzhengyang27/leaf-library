@@ -81,12 +81,12 @@ describe('AssetThumb · 六类卡片渲染', () => {
     expect(wrapper.text()).toContain('1:05')
   })
 
-  it('音频：🎵 卡片 + 时长', () => {
+  it('音频：图标卡片 + 时长', () => {
     const wrapper = mount(AssetThumb, {
       props: { photo: makePhoto('audio', { durationMs: 3_500 }) },
       global: globalStubs
     })
-    expect(wrapper.text()).toContain('🎵')
+    expect(wrapper.find('.eagle-icon').exists()).toBe(true)
     expect(wrapper.text()).toContain('0:04') // 3.5s 四舍五入
     expect(wrapper.find('video').exists()).toBe(false)
   })
@@ -102,7 +102,7 @@ describe('AssetThumb · 六类卡片渲染', () => {
     expect(wrapper.text()).toContain('SourceHan Bold')
   })
 
-  it('书签：🌐 + 标题（去时间戳前缀/扩展名）+ 域名', () => {
+  it('书签：图标 + 标题（去时间戳前缀/扩展名）+ 域名', () => {
     const wrapper = mount(AssetThumb, {
       props: {
         photo: makePhoto('bookmark', {
@@ -112,17 +112,17 @@ describe('AssetThumb · 六类卡片渲染', () => {
       },
       global: globalStubs
     })
-    expect(wrapper.text()).toContain('🌐')
+    expect(wrapper.find('.eagle-icon').exists()).toBe(true)
     expect(wrapper.text()).toContain('深度学习论文精读')
     expect(wrapper.text()).toContain('example.com')
   })
 
-  it('兜底文件：📄 + 扩展名', () => {
+  it('兜底文件：图标 + 扩展名', () => {
     const wrapper = mount(AssetThumb, {
       props: { photo: makePhoto('file', { fileName: 'archive.zip' }) },
       global: globalStubs
     })
-    expect(wrapper.text()).toContain('📄')
+    expect(wrapper.find('.eagle-icon').exists()).toBe(true)
     expect(wrapper.text()).toContain('zip') // 大写由 CSS uppercase 处理
   })
 

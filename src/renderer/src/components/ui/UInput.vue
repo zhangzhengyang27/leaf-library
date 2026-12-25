@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
 /**
  * UInput · 统一输入框
@@ -46,11 +46,18 @@ const clear = (): void => {
 }
 
 const showClear = computed(() => props.clearable && !props.disabled && props.modelValue.length > 0)
+
+/** 标签/错误提示与输入框的稳定关联 id（多实例安全） */
+const uid = useId()
+const inputId = `uinput-${uid}`
+const errorId = `uinput-${uid}-error`
 </script>
 
 <template>
   <div class="flex w-full flex-col gap-1.5">
-    <label v-if="label" class="text-xs font-medium text-fg-secondary">{{ label }}</label>
+    <label v-if="label" :for="inputId" class="text-xs font-medium text-fg-secondary">{{
+      label
+    }}</label>
     <div
       class="group relative flex h-8 items-center gap-2 rounded-md border bg-surface-1 px-3 transition-all duration-fast"
       :class="error ? 'border-danger/50' : 'border-line-default focus-within:border-brand-500'"
@@ -59,8 +66,11 @@ const showClear = computed(() => props.clearable && !props.disabled && props.mod
         <slot name="prefix" />
       </div>
       <input
+        :id="inputId"
         :type="type"
         :value="modelValue"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="error ? errorId : undefined"
         :placeholder="placeholder"
         :disabled="disabled"
         :readonly="readonly"
@@ -92,6 +102,6 @@ const showClear = computed(() => props.clearable && !props.disabled && props.mod
         <slot name="suffix" />
       </div>
     </div>
-    <p v-if="error" class="text-xs text-danger">{{ error }}</p>
+    <p v-if="error" :id="errorId" class="text-xs text-fg-danger" role="alert">{{ error }}</p>
   </div>
 </template>

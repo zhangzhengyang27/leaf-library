@@ -1,7 +1,12 @@
 <template>
   <div
     v-if="photo"
-    class="photo-preview fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-5"
+    ref="previewRoot"
+    role="dialog"
+    aria-modal="true"
+    aria-label="素材预览"
+    tabindex="-1"
+    class="photo-preview fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-5 focus:outline-none"
     @click.self="$emit('close')"
     @mousemove="onPreviewMouseMove"
   >
@@ -16,31 +21,46 @@
         @mouseenter="pinChrome(true)"
         @mouseleave="pinChrome(false)"
       >
-        <button class="pv-icon" title="关闭（Esc）" @click="$emit('close')">
+        <button
+          type="button"
+          class="pv-icon"
+          title="关闭（Esc）"
+          aria-label="关闭预览"
+          @click="$emit('close')"
+        >
           <AppIcon icon="ic-toolbar-close" :size="15" />
         </button>
         <button
+          type="button"
           class="pv-icon"
           title="上一张（←）"
+          aria-label="上一张"
           :disabled="!hasPrevious"
           @click="handlePrevious"
         >
           <AppIcon icon="ic-toolbar-prev" :size="15" />
         </button>
-        <button class="pv-icon" title="下一张（→）" :disabled="!hasNext" @click="handleNext">
+        <button
+          type="button"
+          class="pv-icon"
+          title="下一张（→）"
+          aria-label="下一张"
+          :disabled="!hasNext"
+          @click="handleNext"
+        >
           <AppIcon icon="ic-toolbar-next" :size="15" />
         </button>
         <div class="ml-1.5 flex min-w-0 items-baseline gap-2">
           <span class="truncate text-sm text-white/90" :title="photo.fileName">
             {{ photo.fileName }}
           </span>
-          <span v-if="currentIndex >= 0" class="shrink-0 text-xs tabular-nums text-white/40">
+          <span v-if="currentIndex >= 0" class="shrink-0 text-xs tabular-nums text-white/65">
             {{ currentIndex + 1 }}/{{ props.photos.length }}
           </span>
         </div>
         <!-- 快捷键只在开框时浮一次，不常驻占位 -->
         <span
-          class="pv-hint pointer-events-none ml-3 hidden shrink-0 text-xs text-white/35 md:inline"
+          class="pv-hint pointer-events-none ml-3 hidden shrink-0 text-xs text-white/65 md:inline"
           >{{ shortcutHint }}</span
         >
 
@@ -50,7 +70,7 @@
               v-for="star in 5"
               :key="star"
               class="px-0.5 text-[15px] leading-none transition-colors"
-              :class="star <= (hoverRating ?? photo.rating) ? 'text-amber-400' : 'text-white/25'"
+              :class="star <= (hoverRating ?? photo.rating) ? 'text-amber-400' : 'text-white/70'"
               :aria-label="`评 ${star} 星`"
               @click="$emit('set-rating', photo.id, star === photo.rating ? 0 : star)"
               @mouseenter="hoverRating = star"
@@ -60,9 +80,12 @@
             </button>
           </div>
           <button
+            type="button"
             class="pv-icon"
             :class="photo.isFavorite ? 'is-fav' : ''"
             :title="photo.isFavorite ? '取消收藏' : '收藏'"
+            :aria-label="photo.isFavorite ? '取消收藏' : '收藏'"
+            :aria-pressed="photo.isFavorite"
             @click="$emit('toggle-favorite', photo.id)"
           >
             <AppIcon
@@ -71,17 +94,22 @@
             />
           </button>
           <button
+            type="button"
             class="pv-icon"
             :class="slideshow ? 'is-on' : ''"
             :disabled="props.photos.length <= 1"
             :title="slideshow ? '停止幻灯片（空格）' : '幻灯片播放（每 3 秒切换）'"
+            :aria-label="slideshow ? '停止幻灯片' : '幻灯片播放'"
+            :aria-pressed="slideshow"
             @click="toggleSlideshow"
           >
-            <AppIcon :icon="slideshow ? 'ic-status-pause' : 'ic-toolbar-play'" :size="15" />
+            <AppIcon :icon="slideshow ? 'ic-toolbar-close' : 'ic-toolbar-play'" :size="15" />
           </button>
           <button
+            type="button"
             class="pv-icon"
             title="找相似 / 设为壁纸 / 重命名 / 导出 / 移除"
+            aria-label="更多操作"
             @click="openMoreMenu"
           >
             <AppIcon icon="ic-more-actions" :size="15" />
@@ -135,14 +163,16 @@
             :title="`后退一帧（${frameStepLabel}）`"
             @click="stepFrame(-1)"
           >
-            ⏮ 帧−
+            <AppIcon icon="ic-toolbar-prev" :size="12" class="mr-1 inline-block align-[-2px]" />
+            帧−
           </button>
           <button
             class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
             :title="`前进一帧（${frameStepLabel}）`"
             @click="stepFrame(1)"
           >
-            帧+ ⏭
+            帧+
+            <AppIcon icon="ic-toolbar-next" :size="12" class="ml-1 inline-block align-[-2px]" />
           </button>
           <button
             class="rounded bg-white/10 px-2.5 py-1 text-xs hover:bg-white/20"
@@ -167,7 +197,8 @@
             v-model="videoNoteDraft"
             type="text"
             data-video-note-editor
-            class="h-7 w-56 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
+            class="h-7 w-56 rounded bg-white/10 px-2 text-xs text-white placeholder-white/60 outline-none focus:bg-white/15"
+            aria-label="视频时间点笔记"
             placeholder="这条时间点记什么？"
             @keydown.enter.prevent="commitVideoNote"
             @keydown.esc.stop.prevent="videoNoteOpen = false"
@@ -221,7 +252,8 @@
               v-model="audioNoteDraft"
               type="text"
               data-audio-note-editor
-              class="h-7 min-w-0 flex-1 rounded bg-white/10 px-2 text-xs text-white placeholder-white/30 outline-none focus:bg-white/15"
+              class="h-7 min-w-0 flex-1 rounded bg-white/10 px-2 text-xs text-white placeholder-white/60 outline-none focus:bg-white/15"
+              aria-label="音频时间点笔记"
               placeholder="这条时间点记什么？"
               @keydown.enter.prevent="commitAudioNote"
               @keydown.esc.stop.prevent="audioNoteOpen = false"
@@ -298,7 +330,8 @@
             :title="photo.sourceUrl ?? ''"
             @click="openBookmarkUrl"
           >
-            🔗 {{ photo.sourceUrl }}
+            <AppIcon icon="preferences/ic-link" :size="12" class="mr-1 inline-block align-[-1px]" />
+            {{ photo.sourceUrl }}
           </button>
           <p v-if="photo.description" class="max-w-2xl text-sm text-gray-300">
             {{ photo.description }}
@@ -328,9 +361,13 @@
                 "
                 @click="onZipEntry(e)"
               >
-                <span class="shrink-0">{{ e.isDir ? '📁' : '📄' }}</span>
+                <AppIcon
+                  :icon="e.isDir ? 'ic_folder-close' : 'context-menu/ic-filter-item-ext'"
+                  :size="14"
+                  class="shrink-0"
+                />
                 <span class="min-w-0 flex-1 truncate">{{ e.name }}</span>
-                <span class="shrink-0 text-[10px] text-gray-500">{{ fmtZipSize(e.size) }}</span>
+                <span class="shrink-0 text-[11px] text-gray-500">{{ fmtZipSize(e.size) }}</span>
               </button>
             </div>
             <div class="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-black/40 p-3">
@@ -380,7 +417,7 @@
             class="cursor-default text-center text-white"
             @dblclick="openWithSystemApp"
           >
-            <div class="text-6xl">📃</div>
+            <AppIcon icon="ic_texture" :size="44" class="mx-auto text-gray-400" />
             <p class="mt-3 text-sm text-gray-400">文件过大（超过 1MB），不支持预览</p>
             <p class="mt-1 text-xs text-gray-500">可双击用系统程序打开</p>
           </div>
@@ -409,7 +446,11 @@
           class="cursor-default text-center text-white"
           @dblclick="openWithSystemApp"
         >
-          <div class="text-8xl mb-4">📄</div>
+          <AppIcon
+            icon="context-menu/ic-filter-item-ext"
+            :size="56"
+            class="mx-auto mb-4 text-gray-400"
+          />
           <p class="text-lg">{{ photo.fileName }}</p>
           <p class="mt-2 text-sm text-gray-400">该类型暂不支持预览，可双击用系统程序打开</p>
         </div>
@@ -432,7 +473,8 @@
               :disabled="pdfPage <= 1"
               @click="gotoPdfPage(-1)"
             >
-              ‹ 上一页
+              <AppIcon icon="ic-toolbar-prev" :size="12" class="mr-1 inline-block align-[-1px]" />
+              上一页
             </button>
             <span class="text-sm tabular-nums"> {{ pdfPage }} / {{ pdfPageCount }} </span>
             <button
@@ -440,7 +482,8 @@
               :disabled="pdfPage >= pdfPageCount"
               @click="gotoPdfPage(1)"
             >
-              下一页 ›
+              下一页
+              <AppIcon icon="ic-toolbar-next" :size="12" class="ml-1 inline-block align-[-1px]" />
             </button>
           </div>
         </div>
@@ -552,19 +595,19 @@
         >
           <div class="grid grid-cols-2 gap-x-6 gap-y-2 text-xs">
             <div class="flex gap-2">
-              <span class="shrink-0 text-white/40">文件名</span>
+              <span class="shrink-0 text-white/65">文件名</span>
               <span class="truncate" :title="photo.fileName">{{ photo.fileName }}</span>
             </div>
             <div class="flex gap-2">
-              <span class="shrink-0 text-white/40">文件大小</span>
+              <span class="shrink-0 text-white/65">文件大小</span>
               <span>{{ formatFileSize(photo.fileSize) }}</span>
             </div>
             <div v-if="photo.width && photo.height" class="flex gap-2">
-              <span class="shrink-0 text-white/40">尺寸</span>
+              <span class="shrink-0 text-white/65">尺寸</span>
               <span>{{ photo.width }} × {{ photo.height }}</span>
             </div>
             <div class="flex gap-2">
-              <span class="shrink-0 text-white/40">
+              <span class="shrink-0 text-white/65">
                 {{ photo.takenAt ? '拍摄时间' : '文件时间' }}
               </span>
               <span>{{ formatDate(photo.takenAt ?? photo.createdAt) }}</span>
@@ -572,34 +615,34 @@
           </div>
 
           <div class="mt-2.5 border-t border-white/10 pt-2">
-            <p class="mb-1.5 text-[11px] text-white/40">EXIF</p>
+            <p class="mb-1.5 text-[11px] text-white/65">EXIF</p>
             <div v-if="hasExif" class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
               <div v-if="photo.cameraModel">
-                <span class="text-white/40">相机 </span>{{ photo.cameraModel }}
+                <span class="text-white/65">相机 </span>{{ photo.cameraModel }}
               </div>
               <div v-if="photo.lensModel">
-                <span class="text-white/40">镜头 </span>{{ photo.lensModel }}
+                <span class="text-white/65">镜头 </span>{{ photo.lensModel }}
               </div>
-              <div v-if="photo.iso"><span class="text-white/40">ISO </span>{{ photo.iso }}</div>
+              <div v-if="photo.iso"><span class="text-white/65">ISO </span>{{ photo.iso }}</div>
               <div v-if="photo.aperture">
-                <span class="text-white/40">光圈 </span>f/{{ photo.aperture }}
+                <span class="text-white/65">光圈 </span>f/{{ photo.aperture }}
               </div>
               <div v-if="photo.shutter">
-                <span class="text-white/40">快门 </span>{{ photo.shutter }}
+                <span class="text-white/65">快门 </span>{{ photo.shutter }}
               </div>
               <div v-if="photo.focalLength">
-                <span class="text-white/40">焦距 </span>{{ photo.focalLength }}mm
+                <span class="text-white/65">焦距 </span>{{ photo.focalLength }}mm
               </div>
               <div v-if="photo.latitude != null && photo.longitude != null">
-                <span class="text-white/40">GPS </span>{{ photo.latitude.toFixed(4) }},
+                <span class="text-white/65">GPS </span>{{ photo.latitude.toFixed(4) }},
                 {{ photo.longitude.toFixed(4) }}
               </div>
               <div v-if="cityLabel">
-                <span class="text-white/40">位置 </span>{{ cityLabel }}
-                <span class="text-[10px] text-white/30">© OpenStreetMap</span>
+                <span class="text-white/65">位置 </span>{{ cityLabel }}
+                <span class="text-[11px] text-white/60">© OpenStreetMap</span>
               </div>
             </div>
-            <p v-else class="text-[11px] text-white/35">
+            <p v-else class="text-[11px] text-white/65">
               {{
                 photo.thumbStatus === 0
                   ? '元数据处理中，EXIF 稍后自动出现在这里。'
@@ -614,7 +657,8 @@
           <textarea
             v-model="descriptionDraft"
             rows="1"
-            class="pv-note min-w-0 flex-1 rounded-md bg-transparent px-2 py-1.5 text-sm text-white/90 placeholder-white/30 outline-none transition-colors hover:bg-white/[0.06] focus:bg-white/10"
+            class="pv-note min-w-0 flex-1 rounded-md bg-transparent px-2 py-1.5 text-sm text-white/90 placeholder-white/60 outline-none transition-colors hover:bg-white/[0.06] focus:bg-white/10"
+            aria-label="注释"
             placeholder="添加注释（搜索时可用）"
             @blur="commitDescription"
           ></textarea>
@@ -623,7 +667,7 @@
           <button
             v-if="hasTextSignal"
             type="button"
-            class="shrink-0 rounded-md px-2 py-1.5 text-xs text-white/50 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+            class="shrink-0 rounded-md px-2 py-1.5 text-xs text-white/70 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="aiMetaBusy"
             title="依据素材已有文字生成摘要与标签建议"
             @click="handleAiMeta"
@@ -643,7 +687,7 @@
             >
               {{ tag }}
               <button
-                class="text-white/40 transition-colors hover:text-white"
+                class="text-white/65 transition-colors hover:text-white"
                 :aria-label="`移除标签 ${tag}`"
                 @click="$emit('remove-tag', photo.id, tag)"
               >
@@ -654,8 +698,9 @@
               v-model="newTag"
               type="text"
               list="photo-tag-suggestions"
+              aria-label="添加标签"
               placeholder="添加标签"
-              class="h-6 w-28 shrink-0 rounded-md bg-white/10 px-2 text-[11px] text-white placeholder-white/30 outline-none focus:bg-white/15"
+              class="h-6 w-28 shrink-0 rounded-md bg-white/10 px-2 text-[11px] text-white placeholder-white/60 outline-none focus:bg-white/15"
               @keyup.enter="handleAddTag"
             />
             <datalist id="photo-tag-suggestions">
@@ -672,13 +717,13 @@
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5">
-            <span class="text-[11px] tabular-nums text-white/35">{{ metaLine }}</span>
+            <span class="text-[11px] tabular-nums text-white/65">{{ metaLine }}</span>
             <button
               class="h-6 shrink-0 rounded px-1.5 text-[11px] transition-colors"
               :class="
                 metaOpen
                   ? 'bg-white/15 text-white'
-                  : 'text-white/40 hover:bg-white/10 hover:text-white/80'
+                  : 'text-white/65 hover:bg-white/10 hover:text-white/80'
               "
               :title="metaOpen ? '收起完整信息与 EXIF' : '展开完整信息与 EXIF'"
               @click="metaOpen = !metaOpen"
@@ -696,7 +741,13 @@
         class="group absolute top-1/2 left-0 flex h-2/5 w-14 -translate-y-1/2 items-center justify-center sm:w-20"
         @click.self="$emit('close')"
       >
-        <button class="pv-edge" title="上一张（←）" @click="handlePrevious">
+        <button
+          type="button"
+          class="pv-edge"
+          title="上一张（←）"
+          aria-label="上一张"
+          @click="handlePrevious"
+        >
           <AppIcon icon="ic-toolbar-prev" :size="18" />
         </button>
       </div>
@@ -705,7 +756,13 @@
         class="group absolute top-1/2 right-0 flex h-2/5 w-14 -translate-y-1/2 items-center justify-center sm:w-20"
         @click.self="$emit('close')"
       >
-        <button class="pv-edge" title="下一张（→）" @click="handleNext">
+        <button
+          type="button"
+          class="pv-edge"
+          title="下一张（→）"
+          aria-label="下一张"
+          @click="handleNext"
+        >
           <AppIcon icon="ic-toolbar-next" :size="18" />
         </button>
       </div>
@@ -719,32 +776,39 @@
         @mouseleave="pinChrome(false)"
       >
         <button
-          class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 text-lg transition-colors hover:bg-white/30"
+          type="button"
+          class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/30 disabled:opacity-40"
           :disabled="!hasPrevious"
           title="上一张（←）"
+          aria-label="上一张"
           @click="handlePrevious"
         >
-          ‹
+          <AppIcon icon="ic-toolbar-prev" :size="16" />
         </button>
         <button
-          class="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-white/20 text-xl transition-colors hover:bg-white/35"
+          type="button"
+          class="pointer-events-auto flex size-11 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/35"
           :title="slideshow ? '暂停（空格）' : '播放（空格）'"
+          :aria-label="slideshow ? '暂停幻灯片' : '播放幻灯片'"
           @click="toggleSlideshow"
         >
-          {{ slideshow ? '⏸' : '▶' }}
+          <AppIcon v-if="!slideshow" icon="ic-toolbar-play" :size="18" />
+          <span v-else class="text-xs font-medium">暂停</span>
         </button>
         <button
-          class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 text-lg transition-colors hover:bg-white/30"
+          type="button"
+          class="pointer-events-auto flex size-9 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/30 disabled:opacity-40"
           :disabled="!hasNext"
           title="下一张（→）"
+          aria-label="下一张"
           @click="handleNext"
         >
-          ›
+          <AppIcon icon="ic-toolbar-next" :size="16" />
         </button>
         <span class="pointer-events-auto ml-2 text-sm text-white/80">
           {{ currentIndex + 1 }} / {{ props.photos.length }}
         </span>
-        <span class="pointer-events-auto ml-4 text-xs text-white/50">ESC 退出 · F5 切换简报</span>
+        <span class="pointer-events-auto ml-4 text-xs text-white/70">ESC 退出 · F5 切换简报</span>
       </div>
     </div>
   </div>
@@ -804,6 +868,7 @@ const emit = defineEmits<{
 }>()
 
 const newTag = ref('')
+const previewRoot = ref<HTMLElement | null>(null)
 const hoverRating = ref<number | null>(null)
 /** 底部完整元数据/EXIF 面板默认折叠，只留一行摘要 */
 const metaOpen = ref(false)
@@ -991,6 +1056,24 @@ watch(
 
 /** 自带 ESC 关闭 + 简报导航 + 缩放 / 视频播放空格（全局键盘层在 usePhotoKeyboard 侧配套让路） */
 function onKeydown(e: KeyboardEvent): void {
+  // 焦点陷阱：预览是 z-50 模态，Tab 不应逃到背后的素材库页面
+  if (e.key === 'Tab' && previewRoot.value) {
+    const focusables = previewRoot.value.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )
+    if (focusables.length > 0) {
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || !previewRoot.value.contains(active))) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+  }
   const field = (e.target as HTMLElement | null)?.closest?.('input, textarea, select')
   if (e.key === 'Escape' && !actions.locked.value) {
     // 标注消费端的 Esc 优先级：输入框开着 → 先关输入框；标注模式开着 → 退标注模式；

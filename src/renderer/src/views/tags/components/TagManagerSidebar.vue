@@ -272,7 +272,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
         @dragleave="onDragLeave(g.id)"
         @drop="onDropIntoGroup($event, g.id)"
       >
-        <span class="group-dot" :style="{ backgroundColor: g.color || 'var(--fg-secondary)' }" />
+        <span class="group-dot" :style="{ backgroundColor: g.color || 'var(--text-secondary)' }" />
         <input
           v-if="renamingId === g.id"
           :ref="setRenameRef"
@@ -307,7 +307,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
   margin: 0 12px 1px;
   padding: 0 6px 0 4px;
   border-radius: 6px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
   text-align: left;
 }
 
@@ -351,7 +351,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
   margin: 12px 12px 2px;
   padding-left: 4px;
   font-size: 12px;
-  color: var(--fg-tertiary);
+  color: var(--text-tertiary);
 }
 
 .add-group-btn {
@@ -362,7 +362,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
   height: 20px;
   margin-left: auto;
   border-radius: 4px;
-  color: var(--fg-secondary);
+  color: var(--text-secondary);
   opacity: 0.5;
 }
 
@@ -389,7 +389,7 @@ function onGroupDragOver(e: DragEvent, g: TagSummary): void {
   border-radius: 4px;
   background: var(--surface-1);
   font-size: 13px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
   outline: none;
 }
 

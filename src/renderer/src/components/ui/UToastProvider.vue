@@ -5,7 +5,7 @@ import { useToast, type ToastItem } from '../../composables/useToast'
  * UToastProvider · Toast 渲染容器（挂在 AppShell 一次即可）
  * 右上角堆叠，glass 材质，成功/失败带语义色描边
  */
-const { items, dismiss } = useToast()
+const { items, dismiss, pause, resume } = useToast()
 
 /** 触发 toast 动作（如「撤销」）并关闭该条 */
 const handleAction = (t: ToastItem): void => {
@@ -33,11 +33,11 @@ const accentFor = (kind: ToastItem['kind']): string => {
     case 'success':
       return 'text-success'
     case 'error':
-      return 'text-danger'
+      return 'text-fg-danger'
     case 'warning':
       return 'text-warning'
     default:
-      return 'text-brand-500'
+      return 'text-fg-brand'
   }
 }
 </script>
@@ -52,11 +52,13 @@ const accentFor = (kind: ToastItem['kind']): string => {
         <div
           v-for="t in items"
           :key="t.id"
-          role="status"
+          :role="t.kind === 'error' ? 'alert' : 'status'"
           class="pointer-events-auto flex items-center gap-2 rounded-lg border border-line-default bg-glass-bg-strong py-2 pl-3 pr-2 shadow-lg backdrop-blur-[var(--glass-blur)]"
+          @mouseenter="pause(t.id)"
+          @mouseleave="resume(t.id)"
         >
           <span v-if="t.kind === 'loading'" class="shrink-0">
-            <svg class="size-4 animate-spin text-brand-500" viewBox="0 0 24 24" fill="none">
+            <svg class="size-4 animate-spin text-fg-brand" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25" />
               <path
                 d="M21 12a9 9 0 0 0-9-9"
@@ -82,13 +84,13 @@ const accentFor = (kind: ToastItem['kind']): string => {
           <span class="whitespace-nowrap text-sm text-fg-primary">{{ t.title }}</span>
           <span
             v-if="t.description"
-            class="max-w-72 truncate whitespace-nowrap text-xs text-fg-secondary"
+            class="max-w-80 whitespace-normal break-words text-left text-xs leading-snug text-fg-secondary"
             >{{ t.description }}</span
           >
           <button
             v-if="t.action"
             type="button"
-            class="shrink-0 text-sm font-medium text-brand-500 transition-colors hover:text-brand-400"
+            class="shrink-0 text-sm font-medium text-fg-brand transition-colors hover:text-fg-brand"
             @click="handleAction(t)"
           >
             {{ t.action.label }}

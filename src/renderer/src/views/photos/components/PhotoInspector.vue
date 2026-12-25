@@ -785,9 +785,11 @@ function pickWallpaper(event: MouseEvent): void {
       <button
         v-if="single"
         type="button"
-        class="flex size-6 items-center justify-center rounded-sm transition-colors hover:bg-surface-hover"
-        :class="single.pinnedAt ? 'text-brand-500' : 'text-fg-muted hover:text-fg-primary'"
+        class="flex size-7 items-center justify-center rounded-sm transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:shadow-ring-focus"
+        :class="single.pinnedAt ? 'text-fg-brand' : 'text-fg-muted hover:text-fg-primary'"
         :title="single.pinnedAt ? '取消置顶' : '置顶'"
+        :aria-label="single.pinnedAt ? '取消置顶' : '置顶'"
+        :aria-pressed="!!single.pinnedAt"
         @click="togglePinned"
       >
         <AppIcon icon="ic-toolbar-pin" />
@@ -803,7 +805,7 @@ function pickWallpaper(event: MouseEvent): void {
         >
           <span
             v-if="kindBadge"
-            class="absolute left-0 top-0 z-10 rounded-br-md rounded-tl-lg bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white"
+            class="absolute left-0 top-0 z-10 rounded-br-md rounded-tl-lg bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-white"
           >
             {{ kindBadge }}
           </span>
@@ -820,7 +822,9 @@ function pickWallpaper(event: MouseEvent): void {
             muted
             controls
           />
-          <div v-else class="flex size-full items-center justify-center text-3xl">🎵</div>
+          <div v-else class="flex size-full items-center justify-center text-fg-muted">
+            <AppIcon :icon="single.kind === 'audio' ? 'ic-toolbar-play' : 'ic_photo'" :size="30" />
+          </div>
         </div>
 
         <!-- 十五轮 B4：主色板色点行（Eagle：描边胶囊容器内多色点） -->
@@ -849,6 +853,7 @@ function pickWallpaper(event: MouseEvent): void {
         <textarea
           v-model="descDraft"
           rows="1"
+          aria-label="注释"
           placeholder="添加注释"
           class="mt-2 h-8 w-full resize-none rounded-[10px] border border-transparent bg-surface-hover px-3 py-[6px] text-xs leading-[18px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
           @blur="saveDescription"
@@ -858,6 +863,7 @@ function pickWallpaper(event: MouseEvent): void {
         <input
           v-model="urlDraft"
           type="text"
+          aria-label="来源链接"
           placeholder="http://"
           spellcheck="false"
           class="mt-2 h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
@@ -881,28 +887,32 @@ function pickWallpaper(event: MouseEvent): void {
             >
               <span
                 v-if="annotationStamp(a)"
-                class="shrink-0 rounded bg-surface-hover px-1 font-mono text-[10px]"
+                class="shrink-0 rounded bg-surface-hover px-1 font-mono text-[11px]"
                 >{{ annotationStamp(a) }}</span
               >
               <span class="min-w-0 flex-1 break-words">{{ a.body }}</span>
               <button
                 type="button"
-                class="shrink-0 text-fg-muted hover:text-danger"
+                class="shrink-0 rounded-sm p-0.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-danger focus-visible:outline-none focus-visible:shadow-ring-focus"
                 title="删除这条标注"
+                aria-label="删除这条标注"
                 @click="removeAnnotation(a.id)"
               >
-                ×
+                <AppIcon icon="ic-modal-close" :size="11" />
               </button>
             </li>
           </ul>
           <input
             v-model="annotationDraft"
             type="text"
+            aria-label="新增标注"
             placeholder="写一条标注，回车保存"
             class="h-8 w-full rounded-[10px] border border-transparent bg-surface-hover px-3 text-xs text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500 dark:bg-surface-0"
             @keyup.enter="addAnnotation"
           />
-          <p v-if="annotationError" class="mt-1 text-[11px] text-danger">{{ annotationError }}</p>
+          <p v-if="annotationError" class="mt-1 text-[11px] text-fg-danger">
+            {{ annotationError }}
+          </p>
         </div>
 
         <!-- leaf:// 深链：贴进笔记/终端，点了就回到这条素材 -->
@@ -931,7 +941,12 @@ function pickWallpaper(event: MouseEvent): void {
               class="group flex items-center gap-1 rounded-full bg-brand-500/15 px-2 py-0.5 text-[11px] text-brand-600 dark:text-brand-400"
             >
               {{ t }}
-              <button class="hover:text-danger" @click="removeSingleTag(t)">
+              <button
+                type="button"
+                class="rounded-sm p-0.5 hover:bg-surface-hover hover:text-fg-danger focus-visible:outline-none focus-visible:shadow-ring-focus"
+                :aria-label="`移除标签 ${t}`"
+                @click="removeSingleTag(t)"
+              >
                 <AppIcon icon="ic-modal-close" :size="11" />
               </button>
             </span>
@@ -941,6 +956,7 @@ function pickWallpaper(event: MouseEvent): void {
             ref="tagInputEl"
             v-model="newSingleTag"
             type="text"
+            aria-label="添加标签"
             placeholder="输入标签，回车添加"
             class="h-8 w-full rounded-[10px] border border-line-default bg-surface-hover px-3 text-xs text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="addSingleTag"
@@ -969,8 +985,9 @@ function pickWallpaper(event: MouseEvent): void {
               {{ folderChain[folderChain.length - 1].name }}
               <button
                 type="button"
-                class="text-fg-muted transition-colors hover:text-danger"
+                class="rounded-sm p-0.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-danger focus-visible:outline-none focus-visible:shadow-ring-focus"
                 title="移出文件夹"
+                aria-label="移出文件夹"
                 @click="removeFromFolder"
               >
                 <AppIcon icon="ic-modal-close" :size="11" />
@@ -979,8 +996,9 @@ function pickWallpaper(event: MouseEvent): void {
             <button
               v-if="single.folderId"
               type="button"
-              class="flex items-center gap-0.5 rounded-sm px-1 py-0.5 text-[11px] text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+              class="flex size-6 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:shadow-ring-focus"
               title="前往所属文件夹"
+              aria-label="前往所属文件夹"
               @click="$emit('open-folder', single.folderId)"
             >
               <AppIcon icon="ic-arrow-right" :size="12" />
@@ -989,8 +1007,9 @@ function pickWallpaper(event: MouseEvent): void {
             <button
               v-if="!single.folderId"
               type="button"
-              class="flex items-center justify-center rounded-sm px-1.5 py-0.5 text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
+              class="flex size-6 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:shadow-ring-focus"
               title="添加至文件夹"
+              aria-label="添加至文件夹"
               @click="emit('add-to-folder')"
             >
               <AppIcon icon="ic-inspector-add-label" />
@@ -1003,10 +1022,11 @@ function pickWallpaper(event: MouseEvent): void {
           <button
             type="button"
             class="mb-2 flex w-full items-center justify-between text-xs text-fg-tertiary hover:text-fg-secondary"
+            :aria-expanded="!inspectorCollapsed.info"
             @click="toggleInspectorSection('info')"
           >
             <span>基本信息</span>
-            <span class="text-[10px]">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
+            <span class="text-[11px]">{{ inspectorCollapsed.info ? '▸' : '▾' }}</span>
           </button>
           <!-- F11 收尾：原文件丢失警示 + 就地重新定位 -->
           <div
@@ -1120,7 +1140,7 @@ function pickWallpaper(event: MouseEvent): void {
             @click="toggleInspectorSection('exif')"
           >
             <span>EXIF</span>
-            <span class="text-[10px]">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
+            <span class="text-[11px]">{{ inspectorCollapsed.exif ? '▸' : '▾' }}</span>
           </button>
           <dl
             v-show="!inspectorCollapsed.exif"
@@ -1144,14 +1164,14 @@ function pickWallpaper(event: MouseEvent): void {
               <div ref="miniMapEl" class="absolute inset-0" />
               <button
                 type="button"
-                class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-[10px] text-white"
+                class="absolute inset-0 flex items-end bg-gradient-to-t from-black/50 to-transparent p-1.5 text-left text-[11px] text-white"
                 title="在地图视图中查看"
                 @click="openInMapView"
               >
                 <span class="truncate">{{ cityLabel || '在地图中查看' }}</span>
               </button>
             </div>
-            <p class="mt-1 text-[10px] text-fg-tertiary">© OpenStreetMap © CARTO</p>
+            <p class="mt-1 text-[11px] text-fg-tertiary">© OpenStreetMap © CARTO</p>
           </div>
         </div>
 
@@ -1163,7 +1183,7 @@ function pickWallpaper(event: MouseEvent): void {
               class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
               @click="toggleInspectorSection('ocr')"
             >
-              <span class="text-[10px]">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
+              <span class="text-[11px]">{{ inspectorCollapsed.ocr ? '▸' : '▾' }}</span>
               <span>图片文字</span>
             </button>
             <button
@@ -1191,7 +1211,7 @@ function pickWallpaper(event: MouseEvent): void {
               class="flex items-center gap-1.5 text-xs font-medium text-fg-secondary hover:text-fg-primary"
               @click="toggleInspectorSection('docText')"
             >
-              <span class="text-[10px]">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
+              <span class="text-[11px]">{{ inspectorCollapsed.docText ? '▸' : '▾' }}</span>
               <span>文档正文</span>
             </button>
             <button
@@ -1249,7 +1269,7 @@ function pickWallpaper(event: MouseEvent): void {
             <button
               v-if="batchRating > 0"
               type="button"
-              class="ml-1 text-[11px] text-fg-muted hover:text-danger"
+              class="ml-1 text-[11px] text-fg-muted hover:text-fg-danger"
               @click="applyBatchRating(0)"
             >
               清除
@@ -1262,6 +1282,7 @@ function pickWallpaper(event: MouseEvent): void {
           <input
             v-model="newBatchTag"
             type="text"
+            aria-label="批量添加标签"
             placeholder="回车应用到全部"
             class="h-6 w-full rounded-sm border border-line-default bg-surface-0 px-1.5 text-[11px] text-fg-primary focus:outline-none focus:border-brand-500"
             @keyup.enter="applyBatchTag"
@@ -1273,12 +1294,13 @@ function pickWallpaper(event: MouseEvent): void {
           <textarea
             v-model="batchDesc"
             rows="3"
+            aria-label="统一备注（覆盖）"
             placeholder="应用到全部（覆盖）"
             class="w-full resize-none rounded-md border border-line-default bg-surface-0 px-2 py-1.5 text-[11px] text-fg-primary focus:outline-none focus:border-brand-500"
           />
           <button
             type="button"
-            class="mt-1 w-full rounded-md bg-brand-500 py-1 text-[11px] text-white transition-colors hover:bg-brand-600"
+            class="mt-1 w-full rounded-md bg-primary py-1 text-[11px] text-primary-fg transition-colors hover:bg-primary-hover"
             @click="applyBatchDescription"
           >
             应用备注
@@ -1299,6 +1321,7 @@ function pickWallpaper(event: MouseEvent): void {
         type="button"
         class="inspector-action"
         title="设为桌面壁纸（可选适配方式）"
+        aria-label="设为桌面壁纸（可选适配方式）"
         @click="pickWallpaper"
       >
         <AppIcon icon="ic_texture" />
@@ -1308,6 +1331,7 @@ function pickWallpaper(event: MouseEvent): void {
         type="button"
         class="inspector-action"
         :title="editing ? '正在编辑…' : '旋转 / 翻转（就地改库内文件）'"
+        :aria-label="editing ? '正在编辑' : '旋转 / 翻转'"
         :disabled="editing"
         @click="pickImageEdit"
       >
@@ -1330,17 +1354,30 @@ function pickWallpaper(event: MouseEvent): void {
         type="button"
         class="inspector-action"
         title="在文件管理器中显示"
+        aria-label="在文件管理器中显示"
         @click="revealInFolder"
       >
         <AppIcon icon="context-menu/ic-open-finder" />
       </button>
-      <button type="button" class="inspector-action" title="复制文件" @click="copyFiles">
+      <button
+        type="button"
+        class="inspector-action"
+        title="复制文件"
+        aria-label="复制文件"
+        @click="copyFiles"
+      >
         <AppIcon icon="context-menu/ic-file-copy" />
       </button>
-      <button type="button" class="inspector-action" title="批量重命名" @click="renameBatch()">
+      <button
+        type="button"
+        class="inspector-action"
+        title="批量重命名"
+        aria-label="批量重命名"
+        @click="renameBatch()"
+      >
         <AppIcon icon="context-menu/ic-rename" />
       </button>
-      <span class="ml-auto truncate text-[10px] text-fg-tertiary"> {{ photos.length }} 项 </span>
+      <span class="ml-auto truncate text-[11px] text-fg-tertiary"> {{ photos.length }} 项 </span>
     </footer>
 
     <!-- 十五轮 B9：右下角帮助圆钮（Eagle 检查器形态） -->
@@ -1348,6 +1385,7 @@ function pickWallpaper(event: MouseEvent): void {
       type="button"
       class="absolute bottom-3 right-3 z-20 flex size-7 items-center justify-center rounded-full border border-line-default bg-surface-1 text-xs font-medium text-fg-muted shadow-sm transition-colors hover:bg-surface-hover hover:text-fg-primary"
       title="帮助与快捷键（⌘K）"
+      aria-label="帮助与快捷键"
       @click="openHelp"
     >
       ?

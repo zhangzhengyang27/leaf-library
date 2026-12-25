@@ -1304,7 +1304,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
 
 <template>
   <aside
-    class="flex h-full w-[var(--shell-library-panel-w)] shrink-0 flex-col overflow-hidden border-r border-line-subtle bg-[rgba(44,47,50,0.03)] dark:bg-[rgba(248,249,251,0.03)]"
+    class="flex h-full w-[var(--shell-library-panel-w)] shrink-0 flex-col overflow-hidden border-r border-line-subtle bg-[var(--sidebar-tint)]"
   >
     <div class="flex-1 overflow-y-auto px-2 pb-3 pt-2">
       <!-- 库名行（Eagle：整行点击弹出资源库菜单；回「全部」走「全部」项） -->
@@ -1318,7 +1318,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           @click="openLibraryMenu($event)"
         >
           <span
-            class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-white shadow-sm"
+            class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-fg shadow-sm"
           >
             <AppIcon icon="ic_folder-close" />
           </span>
@@ -1347,7 +1347,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           <span class="mr-0.5 select-none text-xs font-medium text-fg-muted">智能文件夹</span>
           <button
             type="button"
-            class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
+            class="flex size-6 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('smart')"
             :aria-label="collapsedGroups.has('smart') ? '展开智能文件夹' : '折叠智能文件夹'"
             @click="toggleGroup('smart')"
@@ -1362,7 +1362,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           <UTooltip content="新增智能文件夹" position="right">
             <button
               type="button"
-              class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
+              class="flex size-6 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-surface-hover hover:text-fg-primary"
               aria-label="新增智能文件夹"
               @click="actions.openSmartAlbumModal(null)"
             >
@@ -1395,7 +1395,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           <span class="select-none text-xs font-medium text-fg-muted">快速访问</span>
           <button
             type="button"
-            class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
+            class="flex size-6 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('quick')"
             :aria-label="collapsedGroups.has('quick') ? '展开快速访问' : '折叠快速访问'"
             @click="toggleGroup('quick')"
@@ -1427,7 +1427,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           >
           <button
             type="button"
-            class="flex size-4 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:text-fg-primary"
+            class="flex size-6 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 hover:text-fg-primary"
             :aria-expanded="!collapsedGroups.has('folder')"
             :aria-label="collapsedGroups.has('folder') ? '展开文件夹' : '折叠文件夹'"
             @click="toggleGroup('folder')"
@@ -1442,7 +1442,7 @@ function onDrop(item: TreeItem, e: DragEvent): void {
           <UTooltip content="新建文件夹" position="right">
             <button
               type="button"
-              class="flex size-5 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 hover:bg-surface-hover hover:text-fg-primary"
+              class="flex size-6 items-center justify-center rounded-sm text-fg-muted opacity-0 transition-all duration-fast group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 hover:bg-surface-hover hover:text-fg-primary"
               aria-label="新建文件夹"
               @click="actions.createFolderInline()"
             >

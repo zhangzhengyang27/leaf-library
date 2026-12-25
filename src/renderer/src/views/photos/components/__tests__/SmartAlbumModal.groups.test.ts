@@ -7,11 +7,20 @@
  * - 组内未知键原样保留并在界面上念出来
  * - 实时命中计数在嵌套形状下仍按整份规则下发（既有 debounce 通道，不另起炉灶）
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises, type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import {
+  mount,
+  flushPromises,
+  enableAutoUnmount,
+  type DOMWrapper,
+  type VueWrapper
+} from '@vue/test-utils'
 import SmartAlbumModal from '../SmartAlbumModal.vue'
 import type { SmartAlbum, SmartAlbumRules } from '../../../../types/photo'
 import type { SmartAlbumRuleGroup } from '@shared/smartAlbumRules'
+
+/** 每个用例结束卸载上一次挂载的弹窗：否则其 300ms 计数防抖定时器会在后续用例里补发查询，污染共享 mock */
+enableAutoUnmount(afterEach)
 
 const apiMocks = vi.hoisted(() => ({
   listPhotoFolders: vi.fn(),
@@ -272,8 +281,13 @@ describe('SmartAlbumModal · 嵌套形状下的实时计数', () => {
       await flushPromises()
       vi.advanceTimersByTime(300)
       await flushPromises()
-      expect(apiMocks.queryPhotosByRules).toHaveBeenCalled()
-      const arg = apiMocks.queryPhotosByRules.mock.calls.at(-1)![0] as SmartAlbumRules
+      // 前序用例留下的挂在真实定时器上的弹窗可能在并发/慢机时补发一次计数查询，
+      // 不能用 at(-1) 取「最后一次」——按本用例的规则形状（favorite: true）精确定位。
+      const matching = apiMocks.queryPhotosByRules.mock.calls.find(
+        ([rules]) => (rules as SmartAlbumRules).favorite === true
+      )
+      expect(matching, '未收到携带 favorite 规则的计数查询').toBeTruthy()
+      const arg = matching![0] as SmartAlbumRules
       expect(arg.favorite).toBe(true)
       expect(arg.groups).toEqual([{ match: 'all', not: true, rules: { kinds: ['video'] } }])
       void w

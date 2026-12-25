@@ -118,7 +118,7 @@ function toggleHelp(): void {
       v-if="helpOpen"
       class="absolute bottom-10 right-2 z-50 w-56 rounded-md border border-line-default bg-surface-1 py-1 shadow-lg"
     >
-      <p class="px-3 py-1.5 text-[10px] font-medium tracking-wider text-fg-tertiary uppercase">
+      <p class="px-3 py-1.5 text-[11px] font-medium tracking-wider text-fg-tertiary uppercase">
         快捷键速查
       </p>
       <div class="max-h-64 overflow-y-auto">
@@ -128,7 +128,7 @@ function toggleHelp(): void {
           class="flex items-center justify-between px-3 py-1 text-xs"
         >
           <span class="text-fg-secondary">{{ sc.label }}</span>
-          <kbd class="rounded bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-primary">{{
+          <kbd class="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-primary">{{
             sc.keys
           }}</kbd>
         </div>

@@ -35,6 +35,13 @@ export default {
           700: 'var(--brand-700)',
           900: 'var(--brand-900)'
         },
+        // 主操作实心色（文字/底色对比度由 tokens.css 保证 AA）
+        primary: {
+          DEFAULT: 'var(--primary-bg)',
+          hover: 'var(--primary-bg-hover)',
+          active: 'var(--primary-bg-active)',
+          fg: 'var(--primary-fg)'
+        },
         accent: {
           500: 'var(--accent-500)',
           600: 'var(--accent-600)'
@@ -90,38 +97,7 @@ export default {
         success: 'var(--color-success)',
         warning: 'var(--color-warning)',
         danger: 'var(--color-danger)',
-        info: 'var(--color-info)',
-        // Pomodoro module — Stitch ZenFocus Design System
-        pomo: {
-          work: 'var(--pomo-work)',
-          'work-soft': 'var(--pomo-work-soft)',
-          'work-glow': 'var(--pomo-work-glow)',
-          short: 'var(--pomo-short)',
-          'short-soft': 'var(--pomo-short-soft)',
-          long: 'var(--pomo-long)',
-          'long-soft': 'var(--pomo-long-soft)',
-          paused: 'var(--pomo-paused)',
-          'paused-soft': 'var(--pomo-paused-soft)',
-          idle: 'var(--pomo-idle)',
-          'idle-soft': 'var(--pomo-idle-soft)',
-          surface: 'var(--pomo-surface)',
-          'surface-alt': 'var(--pomo-surface-alt)',
-          'surface-container': 'var(--pomo-surface-container)',
-          'surface-container-low': 'var(--pomo-surface-container-low)',
-          'surface-variant': 'var(--pomo-surface-variant)',
-          'glass-bg': 'var(--pomo-glass-bg)',
-          'glass-bg-elevated': 'var(--pomo-glass-bg-elevated)',
-          'glass-border': 'var(--pomo-glass-border)',
-          'glass-border-elevated': 'var(--pomo-glass-border-elevated)',
-          outline: 'var(--pomo-outline)',
-          'outline-variant': 'var(--pomo-outline-variant)',
-          'text-strong': 'var(--pomo-text-strong)',
-          'text-soft': 'var(--pomo-text-soft)',
-          'text-muted': 'var(--pomo-text-muted)',
-          'priority-high': 'var(--pomo-priority-high)',
-          'priority-med': 'var(--pomo-priority-med)',
-          'priority-low': 'var(--pomo-priority-low)'
-        }
+        info: 'var(--color-info)'
       },
       borderRadius: {
         sm: 'var(--radius-sm)',
@@ -135,17 +111,7 @@ export default {
         sans: ['var(--font-sans)'],
         mono: ['var(--font-mono)']
       },
-      // bg-gradient-primary：录屏模块沿用已久的类名（此前从未定义 → 幽灵类），
-      // 在此接入 token，保证亮/暗主题都可用
-      backgroundImage: {
-        'gradient-primary': 'var(--gradient-primary)'
-      },
       fontSize: {
-        'timer-display': [
-          '120px',
-          { lineHeight: '120px', letterSpacing: '-0.05em', fontWeight: '300' }
-        ],
-        'timer-mobile': ['80px', { lineHeight: '80px', fontWeight: '300' }],
         'headline-lg': [
           '32px',
           { lineHeight: '40px', letterSpacing: '-0.02em', fontWeight: '600' }
@@ -155,40 +121,6 @@ export default {
         'body-md': ['16px', { lineHeight: '24px', fontWeight: '400' }],
         'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.02em', fontWeight: '500' }],
         'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.05em', fontWeight: '500' }]
-      },
-      animation: {
-        'zf-breathe': 'zf-breathe 8s ease-in-out infinite',
-        'zf-breathe-fast': 'zf-breathe 4s ease-in-out infinite',
-        'zf-glow-shift': 'zf-glow-shift 10s ease-in-out infinite',
-        'zf-fade-in-up': 'zf-fade-in-up 0.8s cubic-bezier(0.16,1,0.3,1) forwards',
-        'zf-fade-in-up-1': 'zf-fade-in-up 0.8s cubic-bezier(0.16,1,0.3,1) 0.1s forwards',
-        'zf-fade-in-up-2': 'zf-fade-in-up 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s forwards',
-        'zf-blink': 'zf-blink 1.4s infinite both',
-        'zf-pulse-slow': 'zf-pulse-slow 3s cubic-bezier(0.4,0,0.6,1) infinite'
-      },
-      keyframes: {
-        'zf-breathe': {
-          '0%,100%': { transform: 'scale(1)', opacity: '1' },
-          '50%': { transform: 'scale(1.02)', opacity: '0.95' }
-        },
-        'zf-glow-shift': {
-          '0%,100%': { transform: 'translate(0,0) scale(1)', opacity: '0.6' },
-          '33%': { transform: 'translate(2%,-2%) scale(1.05)', opacity: '0.8' },
-          '66%': { transform: 'translate(-2%,2%) scale(0.95)', opacity: '0.5' }
-        },
-        'zf-fade-in-up': {
-          '0%': { opacity: '0', transform: 'translateY(20px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' }
-        },
-        'zf-blink': {
-          '0%': { opacity: '0.2' },
-          '20%': { opacity: '1' },
-          '100%': { opacity: '0.2' }
-        },
-        'zf-pulse-slow': {
-          '0%,100%': { opacity: '1' },
-          '50%': { opacity: '0.4' }
-        }
       },
       boxShadow: {
         xs: 'var(--shadow-xs)',

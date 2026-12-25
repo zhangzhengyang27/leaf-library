@@ -44,7 +44,7 @@ defineEmits<{
         <!-- 二十一轮对齐 Eagle：整名（含扩展名）单色；选中=蓝底白字条 -->
         <span
           class="rounded-[4px]"
-          :class="selected ? 'bg-brand-500 px-1 py-px text-white' : 'text-fg-primary'"
+          :class="selected ? 'bg-primary px-1 py-px text-primary-fg' : 'text-fg-primary'"
           >{{ name }}</span
         >
       </template>

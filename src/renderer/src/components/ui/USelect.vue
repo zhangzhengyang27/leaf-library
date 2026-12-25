@@ -41,7 +41,7 @@ const onChange = (e: Event): void => {
       <select
         :value="String(modelValue)"
         :disabled="disabled"
-        class="h-full w-full appearance-none rounded-md border border-line-default bg-surface-1 px-3 pr-8 text-sm text-fg-primary transition-all duration-fast focus:outline-none focus-visible:border-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+        class="h-full w-full appearance-none rounded-md border border-line-default bg-surface-1 px-3 pr-8 text-sm text-fg-primary transition-all duration-fast focus:outline-none focus-visible:border-brand-500 focus-visible:shadow-ring-focus disabled:cursor-not-allowed disabled:opacity-50"
         @change="onChange"
       >
         <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>

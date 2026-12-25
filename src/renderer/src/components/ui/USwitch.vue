@@ -50,7 +50,7 @@ const knobCls = computed(() => {
     role="switch"
     :aria-checked="modelValue"
     :disabled="disabled"
-    class="inline-flex select-none items-center gap-2.5 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+    class="inline-flex select-none items-center gap-2.5 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1 disabled:cursor-not-allowed disabled:opacity-50"
     @click="toggle"
   >
     <span

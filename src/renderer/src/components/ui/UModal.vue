@@ -133,6 +133,7 @@ const sizeCls: Record<string, string> = {
           ref="panelRef"
           role="dialog"
           aria-modal="true"
+          :aria-label="props.title || undefined"
           tabindex="-1"
           class="relative w-full overflow-hidden rounded-lg border border-line-default bg-surface-3 shadow-lg focus:outline-none"
           :class="sizeCls[size]"

@@ -17,8 +17,15 @@
       }"
       aria-hidden="true"
     />
-    <!-- 加载状态 -->
-    <div v-if="loading" class="flex items-center justify-center py-20 text-fg-muted">加载中...</div>
+    <!-- 加载状态：骨架屏（样式与卡片网格同列宽，避免加载完成时的跳动） -->
+    <div
+      v-if="loading"
+      class="grid grid-cols-3 gap-3 p-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
+      aria-busy="true"
+      aria-label="正在加载素材"
+    >
+      <USkeleton v-for="i in 12" :key="`sk-${i}`" variant="rect" h="h-32" />
+    </div>
 
     <!-- 空状态（二十四轮对齐 Eagle：插画 + 拖放引导 + 双按钮；回收站保留原样；
          文件夹视图有子文件夹卡片时不算空——卡片本身就是内容） -->
@@ -26,10 +33,13 @@
       v-else-if="sections.length === 0 && folders.length === 0"
       class="flex flex-col items-center justify-center py-20 text-fg-muted"
     >
-      <template v-if="mode === 'trash'">
-        <div class="mb-4 text-6xl">📷</div>
-        <div class="text-xl">回收站是空的</div>
-      </template>
+      <UEmpty
+        v-if="mode === 'trash'"
+        title="回收站是空的"
+        description="移入回收站的素材会出现在这里，可随时还原。"
+      >
+        <template #icon><AppIcon icon="ic_trashbin" :size="22" /></template>
+      </UEmpty>
       <template v-else>
         <!-- Eagle 空文件夹插画（文件夹 + 浮动文件卡片 + 加号） -->
         <svg
@@ -128,12 +138,22 @@
       </div>
       <div v-for="section in cappedSections" :key="section.dateSection" class="photo-section">
         <!-- ── 网格：正方形裁切（Eagle 网格）── -->
-        <div v-if="layout === 'grid'" :class="gridColsClass">
+        <div
+          v-if="layout === 'grid'"
+          :class="gridColsClass"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label="素材网格"
+        >
           <div
             v-for="photo in section.photos"
             :key="photo.id"
             :data-photo-id="photo.id"
-            class="photo-item group relative flex cursor-pointer flex-col"
+            role="option"
+            :aria-selected="isSelected(photo.id)"
+            :aria-label="photo.fileName"
+            :tabindex="cardTabindex(photo)"
+            class="photo-item group relative flex cursor-pointer flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-0"
             :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
             draggable="true"
             @click="handleClick(photo, $event)"
@@ -179,17 +199,28 @@
         </div>
 
         <!-- ── 瀑布流（Eagle：等宽列 masonry，图片原始比例不裁切）── -->
-        <div v-else-if="layout === 'waterfall'" class="flex items-start gap-1.5">
+        <div
+          v-else-if="layout === 'waterfall'"
+          class="flex items-start gap-1.5"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label="素材瀑布流"
+        >
           <div
             v-for="(col, ci) in cachedMasonryColumns(section.photos)"
             :key="`col-${ci}`"
             class="flex min-w-0 flex-1 flex-col gap-1.5"
+            role="presentation"
           >
             <div
               v-for="photo in col"
               :key="photo.id"
               :data-photo-id="photo.id"
-              class="photo-item group relative flex cursor-pointer flex-col"
+              role="option"
+              :aria-selected="isSelected(photo.id)"
+              :aria-label="photo.fileName"
+              :tabindex="cardTabindex(photo)"
+              class="photo-item group relative flex cursor-pointer flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-0"
               :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
               draggable="true"
               @click="handleClick(photo, $event)"
@@ -237,17 +268,28 @@
         </div>
 
         <!-- ── 自适应（Eagle justified：行高≈基准微调，行内宽度按比例，整行填满）── -->
-        <div v-else class="flex flex-col gap-1.5">
+        <div
+          v-else
+          class="flex flex-col gap-1.5"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label="素材网格"
+        >
           <div
             v-for="(row, ri) in cachedJustifiedRows(section.photos)"
             :key="`row-${ri}`"
             class="flex items-start justify-start gap-1.5"
+            role="presentation"
           >
             <div
               v-for="photo in row.photos"
               :key="photo.id"
               :data-photo-id="photo.id"
-              class="photo-item group relative flex cursor-pointer flex-col"
+              role="option"
+              :aria-selected="isSelected(photo.id)"
+              :aria-label="photo.fileName"
+              :tabindex="cardTabindex(photo)"
+              class="photo-item group relative flex cursor-pointer flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:ring-offset-surface-0"
               :class="cutIdsSet.has(photo.id) ? 'opacity-40' : ''"
               :style="{ width: Math.round(row.height * aspectOf(photo)) + 'px' }"
               draggable="true"
@@ -308,6 +350,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, nextTick, onUnmounted, ref, watch } from 'vue'
+import UEmpty from '@components/ui/UEmpty.vue'
+import USkeleton from '@components/ui/USkeleton.vue'
 import type { Photo, PhotoFolder, PhotoSection } from '../../../types/photo'
 import { loadDoubleClickAction } from '../constants/appPreferences'
 import {
@@ -740,6 +784,16 @@ const marquee = useMarquee({
 const isSelected = (photoId: string): boolean => {
   return props.selectedSet.has(photoId)
 }
+
+/** 无障碍 roving tabindex：未进入键盘导航时，第一张卡作为 Tab 入口 */
+const firstPhotoId = computed<string | null>(() => {
+  for (const sec of props.sections) {
+    if (sec.photos.length > 0) return sec.photos[0]!.id
+  }
+  return null
+})
+const cardTabindex = (photo: Photo): number =>
+  (props.navActiveId ?? firstPhotoId.value) === photo.id ? 0 : -1
 
 const handleClick = (photo: Photo, e: MouseEvent): void => {
   if (props.mode === 'trash') return

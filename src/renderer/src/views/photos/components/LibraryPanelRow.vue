@@ -113,10 +113,22 @@ const vEditFocus = {
       :style="{ left: `${Math.max((depth ?? 0) * 16 - 4, 0)}px` }"
       aria-hidden="true"
     />
+    <!-- G7：折叠箭头（Eagle：行左缘 gutter 内 ▸/▾）。必须是主按钮的兄弟节点，
+         嵌在 <button> 里用 <span role="button"> 键盘不可达且属非法嵌套交互。 -->
+    <button
+      v-if="expandable && !editing"
+      type="button"
+      :aria-label="expanded ? '折叠' : '展开'"
+      :aria-expanded="expanded"
+      class="absolute -left-[17px] top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      @click.stop.prevent="emit('toggle-expand', $event)"
+    >
+      <AppIcon icon="ic-arrow-right" :size="13" :class="expanded ? 'rotate-90' : ''" />
+    </button>
     <!-- 二十四轮：行内重命名（Eagle 新建/重命名文件夹——输入框替换整行，Enter/失焦提交、ESC 取消） -->
     <div
       v-if="editing"
-      class="flex h-[26px] w-full items-center gap-2 rounded-[6px] bg-surface-active pl-1 pr-1.5"
+      class="flex h-7 w-full items-center gap-2 rounded-[6px] bg-surface-active pl-1 pr-1.5"
     >
       <img v-if="coverUrl" :src="coverUrl" class="size-5 shrink-0 rounded-sm object-cover" alt="" />
       <span v-else-if="item.emoji" class="shrink-0 text-[13px] leading-none">{{ item.emoji }}</span>
@@ -130,7 +142,7 @@ const vEditFocus = {
         v-model="draft"
         v-edit-focus
         type="text"
-        class="h-5 min-w-0 flex-1 rounded-[3px] border border-[#3478f6] bg-white px-1.5 text-[13px] leading-none text-[#111] caret-[#3478f6] focus:outline-none"
+        class="h-6 min-w-0 flex-1 rounded-[3px] border border-brand-500 bg-surface-1 px-1.5 text-[13px] leading-none text-fg-primary caret-brand-500 focus:outline-none"
         data-rename-input
         aria-label="文件夹名称"
         @click.stop
@@ -145,13 +157,14 @@ const vEditFocus = {
     <button
       v-else
       type="button"
-      class="group/row relative flex h-[26px] w-full items-center gap-2 rounded-[6px] pl-1 pr-1.5 text-left transition-all duration-fast outline-none"
+      class="group/row relative flex h-7 w-full items-center gap-2 rounded-[6px] pl-1 pr-1.5 text-left transition-all duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
       :class="[
         active
           ? 'bg-surface-active text-fg-primary font-medium'
           : 'text-fg-secondary hover:bg-surface-hover hover:text-fg-primary',
         dragOver ? 'ring-2 ring-brand-500' : ''
       ]"
+      :aria-current="active ? 'page' : undefined"
       :data-drop-target="dropTarget"
       @click="emit('open', $event)"
       @auxclick="emit('open-aux', $event)"
@@ -160,16 +173,6 @@ const vEditFocus = {
       @dragleave="onRowDragLeave"
       @drop="dropTarget && emit('drop', $event)"
     >
-      <!-- G7：折叠箭头（Eagle：行左缘 gutter 内 ▸/▾，绝对定位不挤占图标列） -->
-      <span
-        v-if="expandable"
-        role="button"
-        :aria-label="expanded ? '折叠' : '展开'"
-        class="absolute -left-[15px] flex size-4 items-center justify-center rounded-sm text-fg-muted transition-colors hover:bg-surface-hover hover:text-fg-primary"
-        @click.stop.prevent="emit('toggle-expand', $event)"
-      >
-        <AppIcon icon="ic-arrow-right" :size="12" :class="expanded ? 'rotate-90' : ''" />
-      </span>
       <span
         v-if="item.color && !item.tintIcon"
         class="size-2.5 shrink-0 rounded-full border border-black/10"

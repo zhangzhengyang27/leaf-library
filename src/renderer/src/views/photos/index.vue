@@ -1,246 +1,236 @@
 <template>
-  <div class="photos-page relative flex h-screen flex-row bg-surface-0">
-    <!-- 六期：素材库锁屏（启用密码锁后每次进入需解锁） -->
-    <div
-      v-if="locked"
-      class="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface-0"
-    >
-      <span class="text-6xl">🔒</span>
-      <p class="text-lg text-fg-primary">素材库已锁定</p>
-      <div class="flex items-center gap-2">
-        <input
-          v-model="unlockPassword"
-          type="password"
-          placeholder="输入密码解锁"
-          class="w-56 rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
-          @keyup.enter="actions.handleUnlock"
+  <LibraryShell class="photos-page">
+    <!-- 主内容列：筛选行 + 网格/列表（左列 TitleBar + 侧栏由 LibraryShell 统一提供） -->
+    <div class="flex min-w-0 flex-1 flex-col">
+      <FilterBar v-show="filterBarVisible" ref="filterBarRef" />
+
+      <!-- 主内容区：查重视图 / 地图 / 网格或列表（G9：空白区右键菜单） -->
+      <div
+        ref="contentScrollRef"
+        class="app-scroll flex min-h-0 flex-1 flex-col overflow-auto"
+        @contextmenu.prevent="openBlankContextMenu"
+      >
+        <DuplicateGroupsView
+          v-if="filters.isDuplicateView.value"
+          :groups="scan.duplicateGroups.value"
+          :loading="scan.duplicateLoading.value"
+          :threshold="scan.SIMILARITY_THRESHOLD"
+          :scan-label="scan.scanLabel.value"
+          @remove-others="scan.handleRemoveOthers"
+          @preview-photo="preview.openPhoto"
+          @open-scan-settings="scan.openDuplicateScan"
         />
-        <UButton variant="primary" @click="actions.handleUnlock">解锁</UButton>
+        <div v-else-if="filters.isMapView.value" class="min-h-0 flex-1">
+          <!-- 地图视图不渲染子文件夹卡片（地理视角无文件夹语义） -->
+          <PhotoMapView :photos="allPhotos" :loading="loading" @select-photo="onPreviewById" />
+        </div>
+        <!-- FreeformCanvas 不渲染子文件夹卡片：自由网格只摆放素材（folderCards 对该布局恒为空） -->
+        <FreeformCanvas
+          v-else-if="effectiveLayout === 'freeform'"
+          :photos="filters.flatDisplayPhotos.value"
+          :selected-set="selectedSet"
+          @click-select="keyboard.handleClickSelect"
+          @preview-photo="onPreviewPhoto"
+          @context-menu="openPhotoContextMenu"
+        />
+        <PhotoListView
+          v-else-if="effectiveLayout === 'list'"
+          :sections="filters.displaySections.value"
+          :selected-set="selectedSet"
+          :is-selection-mode="isSelectionMode"
+          :loading="loading"
+          :mode="filters.isTrashView.value ? 'trash' : 'normal'"
+          :has-more="hasMoreForView"
+          :nav-active-id="keyboard.navActiveId.value"
+          :renaming-id="renamingId"
+          :folders="folderCards"
+          @select-photo="handleSelectPhoto"
+          @preview-photo="onPreviewPhoto"
+          @open-photo="onOpenPhotoExternal"
+          @restore-photo="actions.handleRestoreIds([$event])"
+          @context-menu="openPhotoContextMenu"
+          @drag-photos="handleDragPhotos"
+          @click-select="keyboard.handleClickSelect"
+          @marquee-select="replaceSelection"
+          @rename-commit="onRenameCommit"
+          @rename-cancel="renamingId = null"
+          @load-more="onLoadMore"
+        />
+        <PhotoGrid
+          v-else
+          :sections="filters.displaySections.value"
+          :selected-set="selectedSet"
+          :is-selection-mode="isSelectionMode"
+          :loading="loading"
+          :layout="effectiveLayout"
+          :thumb-size="filters.tab.value.thumbSize"
+          :display="filters.viewDisplay.value"
+          :mode="filters.isTrashView.value ? 'trash' : 'normal'"
+          :has-more="hasMoreForView"
+          :nav-active-id="keyboard.navActiveId.value"
+          :renaming-id="renamingId"
+          :folders="folderCards"
+          @load-more="onLoadMore"
+          @rename-commit="onRenameCommit"
+          @rename-cancel="renamingId = null"
+          @import-folder="actions.handleImportFolder()"
+          @install-extension="extensionGuideOpen = true"
+          @select-photo="handleSelectPhoto"
+          @preview-photo="onPreviewPhoto"
+          @open-photo="onOpenPhotoExternal"
+          @toggle-favorite="actions.handleToggleFavorite"
+          @restore-photo="actions.handleRestoreIds([$event])"
+          @context-menu="openPhotoContextMenu"
+          @drag-photos="handleDragPhotos"
+          @add-tag="onAddTag"
+          @click-select="keyboard.handleClickSelect"
+          @marquee-select="replaceSelection"
+        />
       </div>
     </div>
 
-    <!-- §2.A 拖拽入库遮罩（窗口级拖入文件时显示） -->
-    <transition name="fade">
+    <template #aside>
+      <!-- 右侧面板：全高右栏（与工具栏/筛选条/卡片并排；选中=PhotoInspector /
+             文件夹视图=FolderInspector / 其余=资源库信息面板） -->
+      <PhotoInspector
+        v-if="showInspector"
+        :photos="data.byIds(selectedIds)"
+        :expanded="inspectorExpanded"
+        @close="clearSelection"
+        @open-folder="openFolderFromInspector"
+        @add-to-folder="actions.openFolderModal()"
+        @relinked="loadAll"
+      />
+      <FolderInspector
+        v-else-if="filters.activeFolder.value && !previewPhoto"
+        :folder="filters.activeFolder.value"
+        @changed="loadAll"
+        @open-settings="actions.openFolderSettings(filters.activeFolder.value?.id ?? null)"
+      />
+      <LibraryInfoPanel v-else-if="showLibraryInfo" :photos="filters.flatDisplayPhotos.value" />
+    </template>
+
+    <template #overlay>
+      <!-- 六期：素材库锁屏（启用密码锁后每次进入需解锁） -->
       <div
-        v-if="importDragActive"
-        class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-brand-500/10 backdrop-blur-sm"
+        v-if="locked"
+        class="absolute inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-surface-0"
       >
-        <div
-          class="rounded-xl border-2 border-dashed border-brand-400 bg-surface-1/80 px-8 py-6 text-center text-fg-primary"
-        >
-          <AppIcon
-            icon="context-menu/ic-import-local"
-            :size="28"
-            class="mx-auto mb-2 text-brand-400"
+        <AppIcon icon="ic-lock" :size="52" class="text-fg-muted" />
+        <p class="text-lg text-fg-primary">素材库已锁定</p>
+        <div class="flex items-center gap-2">
+          <input
+            v-model="unlockPassword"
+            type="password"
+            placeholder="输入密码解锁"
+            class="w-56 rounded-md border border-line-default bg-surface-1 h-8 px-3 text-sm text-fg-primary focus:outline-none focus:border-brand-500"
+            @keyup.enter="actions.handleUnlock"
           />
-          <p class="text-sm font-medium">松开以导入素材</p>
+          <UButton variant="primary" @click="actions.handleUnlock">解锁</UButton>
         </div>
       </div>
-    </transition>
 
-    <!-- Eagle 式布局：检查器/信息栏为「全高右栏」，与工具栏、筛选条、卡片区域全部并排
-         （对齐 Eagle 实测——右栏从窗口顶直通到底，工具栏只延伸到右栏左侧）。
-         左列 = TitleBar + (侧栏 + 主内容列)；右列 = PhotoInspector / FolderInspector / 资源库信息 -->
-    <div class="flex min-w-0 flex-1 flex-col">
-      <TitleBar />
-
-      <div class="flex min-h-0 flex-1 flex-row">
-        <!-- 左侧栏（Eagle 式：位于工具栏下方，从顶到底） -->
+      <!-- §2.A 拖拽入库遮罩（窗口级拖入文件时显示） -->
+      <transition name="fade">
         <div
-          v-show="panelVisible"
-          class="h-full shrink-0 overflow-hidden border-r border-line-subtle transition-[width] duration-spring ease-out"
-          :style="{ width: 'var(--shell-library-panel-w)' }"
+          v-if="importDragActive"
+          class="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-brand-500/10 backdrop-blur-sm"
         >
-          <LibraryPanel />
-        </div>
-
-        <!-- 主内容列：筛选行 + 网格/列表 -->
-        <div class="flex min-w-0 flex-1 flex-col">
-          <FilterBar v-show="filterBarVisible" ref="filterBarRef" />
-
-          <!-- 主内容区：查重视图 / 地图 / 网格或列表（G9：空白区右键菜单） -->
           <div
-            ref="contentScrollRef"
-            class="app-scroll flex min-h-0 flex-1 flex-col overflow-auto"
-            @contextmenu.prevent="openBlankContextMenu"
+            class="rounded-xl border-2 border-dashed border-brand-400 bg-surface-1/80 px-8 py-6 text-center text-fg-primary"
           >
-            <DuplicateGroupsView
-              v-if="filters.isDuplicateView.value"
-              :groups="scan.duplicateGroups.value"
-              :loading="scan.duplicateLoading.value"
-              :threshold="scan.SIMILARITY_THRESHOLD"
-              :scan-label="scan.scanLabel.value"
-              @remove-others="scan.handleRemoveOthers"
-              @preview-photo="preview.openPhoto"
-              @open-scan-settings="scan.openDuplicateScan"
+            <AppIcon
+              icon="context-menu/ic-import-local"
+              :size="28"
+              class="mx-auto mb-2 text-brand-400"
             />
-            <div v-else-if="filters.isMapView.value" class="min-h-0 flex-1">
-              <!-- 地图视图不渲染子文件夹卡片（地理视角无文件夹语义） -->
-              <PhotoMapView :photos="allPhotos" :loading="loading" @select-photo="onPreviewById" />
-            </div>
-            <!-- FreeformCanvas 不渲染子文件夹卡片：自由网格只摆放素材（folderCards 对该布局恒为空） -->
-            <FreeformCanvas
-              v-else-if="effectiveLayout === 'freeform'"
-              :photos="filters.flatDisplayPhotos.value"
-              :selected-set="selectedSet"
-              @click-select="keyboard.handleClickSelect"
-              @preview-photo="onPreviewPhoto"
-              @context-menu="openPhotoContextMenu"
-            />
-            <PhotoListView
-              v-else-if="effectiveLayout === 'list'"
-              :sections="filters.displaySections.value"
-              :selected-set="selectedSet"
-              :is-selection-mode="isSelectionMode"
-              :loading="loading"
-              :mode="filters.isTrashView.value ? 'trash' : 'normal'"
-              :has-more="hasMoreForView"
-              :nav-active-id="keyboard.navActiveId.value"
-              :renaming-id="renamingId"
-              :folders="folderCards"
-              @select-photo="handleSelectPhoto"
-              @preview-photo="onPreviewPhoto"
-              @open-photo="onOpenPhotoExternal"
-              @restore-photo="actions.handleRestoreIds([$event])"
-              @context-menu="openPhotoContextMenu"
-              @drag-photos="handleDragPhotos"
-              @click-select="keyboard.handleClickSelect"
-              @marquee-select="replaceSelection"
-              @rename-commit="onRenameCommit"
-              @rename-cancel="renamingId = null"
-              @load-more="onLoadMore"
-            />
-            <PhotoGrid
-              v-else
-              :sections="filters.displaySections.value"
-              :selected-set="selectedSet"
-              :is-selection-mode="isSelectionMode"
-              :loading="loading"
-              :layout="effectiveLayout"
-              :thumb-size="filters.tab.value.thumbSize"
-              :display="filters.viewDisplay.value"
-              :mode="filters.isTrashView.value ? 'trash' : 'normal'"
-              :has-more="hasMoreForView"
-              :nav-active-id="keyboard.navActiveId.value"
-              :renaming-id="renamingId"
-              :folders="folderCards"
-              @load-more="onLoadMore"
-              @rename-commit="onRenameCommit"
-              @rename-cancel="renamingId = null"
-              @import-folder="actions.handleImportFolder()"
-              @install-extension="extensionGuideOpen = true"
-              @select-photo="handleSelectPhoto"
-              @preview-photo="onPreviewPhoto"
-              @open-photo="onOpenPhotoExternal"
-              @toggle-favorite="actions.handleToggleFavorite"
-              @restore-photo="actions.handleRestoreIds([$event])"
-              @context-menu="openPhotoContextMenu"
-              @drag-photos="handleDragPhotos"
-              @add-tag="onAddTag"
-              @click-select="keyboard.handleClickSelect"
-              @marquee-select="replaceSelection"
-            />
+            <p class="text-sm font-medium">松开以导入素材</p>
           </div>
         </div>
-      </div>
-    </div>
-    <!-- 右侧面板：全高右栏（与工具栏/筛选条/卡片并排；选中=PhotoInspector /
-             文件夹视图=FolderInspector / 其余=资源库信息面板） -->
-    <PhotoInspector
-      v-if="showInspector"
-      :photos="data.byIds(selectedIds)"
-      :expanded="inspectorExpanded"
-      @close="clearSelection"
-      @open-folder="openFolderFromInspector"
-      @add-to-folder="actions.openFolderModal()"
-      @relinked="loadAll"
-    />
-    <FolderInspector
-      v-else-if="filters.activeFolder.value && !previewPhoto"
-      :folder="filters.activeFolder.value"
-      @changed="loadAll"
-      @open-settings="actions.openFolderSettings(filters.activeFolder.value?.id ?? null)"
-    />
-    <LibraryInfoPanel v-else-if="showLibraryInfo" :photos="filters.flatDisplayPhotos.value" />
+      </transition>
 
-    <!-- 图片预览弹窗 -->
-    <PhotoPreview
-      v-if="previewPhoto"
-      :photo="previewPhoto"
-      :grayscale="previewGrayscale"
-      :brief-mode="briefMode"
-      :photos="filters.flatDisplayPhotos.value"
-      @close="preview.close"
-      @previous="preview.previous"
-      @next="preview.next"
-      @toggle-favorite="actions.handleToggleFavorite"
-      @set-rating="actions.handleSetRating"
-      @set-description="actions.handleSetDescription"
-      @add-tag="actions.handleAddTag"
-      @remove-tag="actions.handleRemoveTag"
-      @find-similar="onPreviewFindSimilar"
-      @renamed="data.loadPhotos"
-      @delete="onPreviewDelete"
-    />
+      <!-- 图片预览弹窗 -->
+      <PhotoPreview
+        v-if="previewPhoto"
+        :photo="previewPhoto"
+        :grayscale="previewGrayscale"
+        :brief-mode="briefMode"
+        :photos="filters.flatDisplayPhotos.value"
+        @close="preview.close"
+        @previous="preview.previous"
+        @next="preview.next"
+        @toggle-favorite="actions.handleToggleFavorite"
+        @set-rating="actions.handleSetRating"
+        @set-description="actions.handleSetDescription"
+        @add-tag="actions.handleAddTag"
+        @remove-tag="actions.handleRemoveTag"
+        @find-similar="onPreviewFindSimilar"
+        @renamed="data.loadPhotos"
+        @delete="onPreviewDelete"
+      />
 
-    <!-- 标签管理 -->
+      <!-- 标签管理 -->
 
-    <!-- 智能文件夹编辑 -->
-    <SmartAlbumModal
-      v-if="smartAlbumModalOpen"
-      :album="editingSmartAlbum"
-      :preset-rules="actions.smartPresetRules.value"
-      :available-tags="dictionaryTags"
-      @close="smartAlbumModalOpen = false"
-      @saved="data.loadSmartAlbums"
-    />
+      <!-- 智能文件夹编辑 -->
+      <SmartAlbumModal
+        v-if="smartAlbumModalOpen"
+        :album="editingSmartAlbum"
+        :preset-rules="actions.smartPresetRules.value"
+        :available-tags="dictionaryTags"
+        @close="smartAlbumModalOpen = false"
+        @saved="data.loadSmartAlbums"
+      />
 
-    <!-- 文件夹（新建/归组；G10 支持预选父级） -->
-    <FolderModal
-      v-if="folderModalOpen"
-      :photo-ids-to-add="selectedIds"
-      :initial-parent="actions.folderModalParentId.value"
-      :edit-folder-id="actions.folderSettingsId.value ?? undefined"
-      @close="folderModalOpen = false"
-      @changed="data.loadFolders"
-    />
+      <!-- 文件夹（新建/归组；G10 支持预选父级） -->
+      <FolderModal
+        v-if="folderModalOpen"
+        :photo-ids-to-add="selectedIds"
+        :initial-parent="actions.folderModalParentId.value"
+        :edit-folder-id="actions.folderSettingsId.value ?? undefined"
+        @close="folderModalOpen = false"
+        @changed="data.loadFolders"
+      />
 
-    <!-- 批量重命名 -->
-    <BatchRenameModal
-      v-if="batchRenameOpen"
-      :photos="data.byIds(selectedIds)"
-      @close="batchRenameOpen = false"
-      @renamed="data.loadPhotos"
-    />
+      <!-- 批量重命名 -->
+      <BatchRenameModal
+        v-if="batchRenameOpen"
+        :photos="data.byIds(selectedIds)"
+        @close="batchRenameOpen = false"
+        @renamed="data.loadPhotos"
+      />
 
-    <!-- 六期：收藏书签 -->
-    <BookmarkModal v-if="bookmarkModalOpen" @close="bookmarkModalOpen = false" @saved="loadAll" />
+      <!-- 六期：收藏书签 -->
+      <BookmarkModal v-if="bookmarkModalOpen" @close="bookmarkModalOpen = false" @saved="loadAll" />
 
-    <!-- F3：格式转换（质量/尺寸自定） -->
-    <ConvertModal v-if="convertIds" :ids="convertIds" @close="convertIds = null" />
+      <!-- F3：格式转换（质量/尺寸自定） -->
+      <ConvertModal v-if="convertIds" :ids="convertIds" @close="convertIds = null" />
 
-    <!-- F5：查重扫描设置（模式 × 范围） -->
-    <DuplicateScanModal v-if="scan.scanModalOpen.value" @close="scan.scanModalOpen.value = false" />
+      <!-- F5：查重扫描设置（模式 × 范围） -->
+      <DuplicateScanModal
+        v-if="scan.scanModalOpen.value"
+        @close="scan.scanModalOpen.value = false"
+      />
 
-    <!-- F7：浏览器扩展安装引导 -->
-    <ExtensionGuideModal v-if="extensionGuideOpen" @close="extensionGuideOpen = false" />
+      <!-- F7：浏览器扩展安装引导 -->
+      <ExtensionGuideModal v-if="extensionGuideOpen" @close="extensionGuideOpen = false" />
 
-    <!-- 六期：素材库密码锁设置 -->
-    <LockModal
-      v-if="lockModalOpen"
-      @close="lockModalOpen = false"
-      @changed="
-        () => {
-          lockModalOpen = false
-          void actions.refreshLockState()
-        }
-      "
-      @lock="actions.handleQuickLock"
-    />
+      <!-- 六期：素材库密码锁设置 -->
+      <LockModal
+        v-if="lockModalOpen"
+        @close="lockModalOpen = false"
+        @changed="
+          () => {
+            lockModalOpen = false
+            void actions.refreshLockState()
+          }
+        "
+        @lock="actions.handleQuickLock"
+      />
 
-    <!-- 危险操作二次确认 / prompt 输入框已全局化（App.vue） -->
-    <UContextMenu />
-  </div>
+      <!-- 危险操作二次确认 / prompt 输入框已全局化（App.vue） -->
+      <UContextMenu />
+    </template>
+  </LibraryShell>
 </template>
 
 <script setup lang="ts">
@@ -254,8 +244,7 @@ import { useRouter } from 'vue-router'
 import { useLibraryTabs } from '@renderer/stores/libraryTabs'
 import { useLibraryUI } from '@composables/useLibraryUI'
 import FilterBar from '@views/photos/components/FilterBar.vue'
-import TitleBar from '@components/shell/TitleBar.vue'
-import LibraryPanel from '@views/photos/components/LibraryPanel.vue'
+import LibraryShell from '@components/shell/LibraryShell.vue'
 import PhotoGrid from '@views/photos/components/PhotoGrid.vue'
 import PhotoListView from '@views/photos/components/PhotoListView.vue'
 import PhotoPreview from '@views/photos/components/PhotoPreview.vue'
@@ -297,7 +286,7 @@ import type { WallpaperMode } from '@shared/wallpaper'
 
 const router = useRouter()
 const tabs = useLibraryTabs()
-const { panelVisible, filterBarVisible } = useLibraryUI()
+const { filterBarVisible } = useLibraryUI()
 const photoImport = usePhotoImport()
 const clipboard = usePhotoClipboard()
 const wallpaper = useWallpaper()
@@ -432,7 +421,9 @@ async function onRenameCommit(photo: Photo, newName: string): Promise<void> {
   if (result.renamed.length > 0) {
     toast.success('已重命名', { description: result.renamed[0].fileName })
   } else if (result.conflicts.length > 0) {
-    toast.error('重命名失败', { description: `「${result.conflicts[0].fileName}」已存在同名文件` })
+    toast.error('重命名失败', {
+      description: `「${result.conflicts[0].fileName}」已存在同名文件`
+    })
   }
 }
 
@@ -712,7 +703,12 @@ function openPhotoContextMenu({ photo, x, y }: { photo: Photo; x: number; y: num
     },
     { key: 'paste-tags', label: '粘贴标签 ⌘V', icon: 'context-menu/ic-tag-paste' },
     { key: 'd5', divider: true },
-    { key: 'duplicate', label: '创建副本 ⌘D', icon: 'context-menu/ic-clone', disabled: !isSingle },
+    {
+      key: 'duplicate',
+      label: '创建副本 ⌘D',
+      icon: 'context-menu/ic-clone',
+      disabled: !isSingle
+    },
     { key: 'replace-file', label: '替换文件…', icon: 'ic_refresh', disabled: !isSingle },
     // F11：断链素材重新定位
     ...(photo.missingAt
@@ -748,7 +744,11 @@ function openPhotoContextMenu({ photo, x, y }: { photo: Photo; x: number; y: num
           } as MenuItem
         ]
       : []),
-    { key: 'refresh-thumb', label: '刷新缩略图', icon: 'context-menu/ic-video-update-thumbnail' },
+    {
+      key: 'refresh-thumb',
+      label: '刷新缩略图',
+      icon: 'context-menu/ic-video-update-thumbnail'
+    },
     // 以下四项均为图片专属（颜色分析/pHash 以图搜图/反向图搜/黑白预览），非位图整段隐藏
     ...(allImages
       ? [
@@ -1172,7 +1172,9 @@ async function handleMenuAction(rawKey: string, ids: string[], photo: Photo): Pr
       const r = await window.api.photos.createCollage(ids)
       if (r.ok) {
         await loadAll()
-        useToast().success('拼图已创建并入库', { description: r.filePath?.split(/[\\/]/).pop() })
+        useToast().success('拼图已创建并入库', {
+          description: r.filePath?.split(/[\\/]/).pop()
+        })
       } else useToast().error('创建拼图失败', { description: r.error })
     } else if (key.startsWith('sub:reverse-search:')) {
       // 反向图搜（Eagle find > reverse）：主进程把位图写进系统剪贴板并打开引擎页

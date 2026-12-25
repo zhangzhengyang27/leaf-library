@@ -72,20 +72,28 @@ const wrapCls = computed(() => `u-tip-${props.position}`)
   transform: translate(-2px, -50%);
 }
 /* hover 展开 */
-.u-tip-top:hover .u-tip-bubble {
+.u-tip-top:hover .u-tip-bubble,
+.u-tip-top:focus-within .u-tip-bubble {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
-.u-tip-bottom:hover .u-tip-bubble {
+.u-tip-bottom:hover .u-tip-bubble,
+.u-tip-bottom:focus-within .u-tip-bubble {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
-.u-tip-left:hover .u-tip-bubble {
+.u-tip-left:hover .u-tip-bubble,
+.u-tip-left:focus-within .u-tip-bubble {
   opacity: 1;
+  visibility: visible;
   transform: translate(0, -50%);
 }
-.u-tip-right:hover .u-tip-bubble {
+.u-tip-right:hover .u-tip-bubble,
+.u-tip-right:focus-within .u-tip-bubble {
   opacity: 1;
+  visibility: visible;
   transform: translate(0, -50%);
 }
 </style>

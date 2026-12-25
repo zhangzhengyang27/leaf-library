@@ -124,8 +124,13 @@ interface Crumb {
  *  「/」路径串、点击无反应（「DOC / AI-Agent」只是容器的 aria-label，此前
  *  R6 轮把它误读成了可见的完整路径面包屑）。筛选/搜索生效时追加的
  *  「搜索结果 (N)」为二十六轮 Eagle 实测行为，保留。 */
+/** 标签管理页侧栏常驻（LibraryShell panelMode="always"），其余页面跟随 ☰ 开关 */
+const shellPanelVisible = computed(() => inTagManager.value || panelVisible.value)
+
 const breadcrumb = computed<Crumb[]>(() => {
   if (inTagManager.value) return [{ label: '标签管理' }]
+  if (route.name === 'stats') return [{ label: '素材库统计' }]
+  if (route.name === 'about') return [{ label: '关于' }]
   if (!inLibrary.value) return []
   const segs: Crumb[] = []
   const view = tabs.activeView
@@ -357,7 +362,7 @@ onUnmounted(() => window.removeEventListener('leaf:dimensions-changed', reloadDi
 
 /** 24px 图标按钮基类（Eagle .content-panel .toolbar .ic-btn{min-width:24px}，图标 16px） */
 const iconBtn =
-  'flex h-6 w-6 items-center justify-center rounded-md text-fg-secondary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none'
+  'flex h-7 w-7 items-center justify-center rounded-md text-fg-secondary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary focus-visible:shadow-ring-focus focus-visible:outline-none'
 </script>
 
 <template>
@@ -372,10 +377,12 @@ const iconBtn =
 
     <!-- ── 左段：侧栏列宽区域（Eagle：红绿灯占位 + ＋导入/⇄跳转/▤侧栏 靠右）── -->
     <div
-      class="flex shrink-0 items-center border-r border-line-subtle bg-[rgba(44,47,50,0.03)] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] dark:bg-[rgba(248,249,251,0.03)]"
+      class="flex shrink-0 items-center border-r border-line-subtle bg-[var(--sidebar-tint)] transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] dark:bg-[rgba(248,249,251,0.03)]"
       :class="[
         isMac ? 'pl-[76px]' : 'pl-2',
-        panelVisible ? 'w-[var(--shell-library-panel-w)] justify-end pr-3' : 'justify-start pr-1'
+        shellPanelVisible
+          ? 'w-[var(--shell-library-panel-w)] justify-end pr-3'
+          : 'justify-start pr-1'
       ]"
     >
       <div class="LeafTitleBar-nodrag flex items-center gap-0.5">
@@ -444,16 +451,14 @@ const iconBtn =
           </span>
         </template>
       </nav>
-      <span
-        v-if="!inLibrary && !inTagManager"
-        class="select-none text-sm font-semibold text-fg-primary"
+      <span v-if="breadcrumb.length === 0" class="select-none text-sm font-semibold text-fg-primary"
         >Leaf</span
       >
 
-      <!-- 居中缩放滑块（Eagle：主区域中央 − ● +） -->
+      <!-- 居中缩放滑块（Eagle：主区域中央 − ● +）；窄窗口隐藏，避免压住右侧工具栏 -->
       <div
         v-if="inLibrary"
-        class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"
+        class="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 max-[1240px]:hidden"
       >
         <div class="LeafTitleBar-nodrag pointer-events-auto mr-1 flex items-center gap-0.5">
           <button
@@ -527,6 +532,12 @@ const iconBtn =
         :class="inLibrary ? '' : 'hidden'"
       >
         <template v-if="inLibrary">
+          <!-- 设置（显性入口：原生菜单在 Win/Linux 上易被忽略，且在「更多」移除后无可见入口） -->
+          <UTooltip content="设置（⌘,）" position="bottom">
+            <button :class="iconBtn" aria-label="设置" @click="router.push('/settings')">
+              <AppIcon icon="ic-settings" />
+            </button>
+          </UTooltip>
           <!-- 插件（Eagle 拼图同位） -->
           <UTooltip content="插件" position="bottom">
             <button :class="iconBtn" aria-label="插件" @click="openPlugins">
@@ -592,12 +603,12 @@ const iconBtn =
             v-if="semanticEnabled"
             icon="context-menu/ic-ai"
             :size="12"
-            class="text-brand-500"
+            class="text-fg-brand"
             :title="semanticHint"
           />
           <button
             type="button"
-            class="flex items-center rounded-sm p-0.5 transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:text-fg-primary"
+            class="flex size-6 items-center justify-center rounded-sm transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary"
             :class="searchPanelOpen ? 'text-fg-primary' : ''"
             title="搜索范围"
             aria-label="搜索范围"
@@ -612,6 +623,7 @@ const iconBtn =
           v-model="localSearchKeyword"
           type="text"
           placeholder="搜索"
+          aria-label="搜索素材"
           class="h-8 w-full rounded-lg border border-line-default bg-surface-1 pr-7 text-[13px] text-fg-primary placeholder:text-fg-muted focus:outline-none focus:border-brand-500"
           :class="semanticEnabled ? 'pl-[64px]' : 'pl-[46px]'"
           @input="handleSearchInput"
@@ -621,7 +633,7 @@ const iconBtn =
         <button
           v-if="localSearchKeyword"
           type="button"
-          class="absolute right-1 flex h-5 w-5 items-center justify-center rounded-full bg-surface-hover text-fg-secondary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:text-fg-primary"
+          class="absolute right-1 flex h-6 w-6 items-center justify-center rounded-full bg-surface-hover text-fg-secondary transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:text-fg-primary"
           title="清除搜索"
           aria-label="清除搜索"
           @click="clearSearchInput"
@@ -632,7 +644,7 @@ const iconBtn =
         <button
           v-else
           type="button"
-          class="absolute right-1 flex h-5 w-5 items-center justify-center rounded-sm text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary"
+          class="absolute right-1 flex h-6 w-6 items-center justify-center rounded-sm text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-primary"
           title="以图搜图（选择外部图片，搜索引擎搜图）"
           aria-label="以图搜图"
           @click="actions.reverseImageSearch()"
@@ -646,7 +658,7 @@ const iconBtn =
           v-if="searchPanelOpen"
           class="absolute right-0 top-9 z-50 max-h-[70vh] w-[150px] overflow-y-auto rounded-md border border-line-default bg-surface-1 py-1 shadow-lg app-scroll"
         >
-          <p class="px-3 pb-0.5 pt-0.5 text-[10px] leading-4 text-fg-tertiary">搜索范围:</p>
+          <p class="px-3 pb-0.5 pt-0.5 text-[11px] leading-4 text-fg-tertiary">搜索范围:</p>
           <button
             v-for="scope in SEARCH_SCOPES"
             :key="scope.id"
@@ -682,7 +694,7 @@ const iconBtn =
               icon="context-menu/ic-ai"
               :size="12"
               class="shrink-0"
-              :class="semanticEnabled ? 'text-brand-500' : 'text-fg-secondary'"
+              :class="semanticEnabled ? 'text-fg-brand' : 'text-fg-secondary'"
             />
             <span class="min-w-0 flex-1 truncate">AI 语义</span>
             <AppIcon
@@ -710,7 +722,7 @@ const iconBtn =
 
           <!-- round20：高级搜索语法提示 -->
           <div class="px-3 py-1.5">
-            <p class="text-[10px] text-fg-tertiary">高级搜索</p>
+            <p class="text-[11px] text-fg-tertiary">高级搜索</p>
             <p class="mt-0.5 text-[11px] leading-relaxed text-fg-muted">
               <code class="rounded bg-surface-hover px-1">cat OR dog</code> 任一匹配
             </p>
@@ -723,7 +735,7 @@ const iconBtn =
           </div>
           <template v-if="searchHistory.length > 0">
             <div class="my-1 border-t border-line-default" />
-            <p class="px-3 py-0.5 text-[10px] text-fg-tertiary">最近搜索</p>
+            <p class="px-3 py-0.5 text-[11px] text-fg-tertiary">最近搜索</p>
             <button
               v-for="term in searchHistory"
               :key="term"
@@ -737,7 +749,7 @@ const iconBtn =
             <div class="my-1 border-t border-line-default" />
             <button
               type="button"
-              class="w-full px-3 py-1 text-left text-[11px] text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-danger"
+              class="w-full px-3 py-1 text-left text-[11px] text-fg-muted transition-colors duration-[var(--motion-normal)] ease-[var(--ease-super)] hover:bg-surface-hover hover:text-fg-danger"
               @click="clearSearchHistory"
             >
               清除搜索历史

@@ -137,7 +137,7 @@ async function commitDesc(): Promise<void> {
 
 .group-title {
   font-size: 16px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
 }
 
 .group-count {
@@ -153,12 +153,12 @@ async function commitDesc(): Promise<void> {
   width: 23px;
   height: 24px;
   border-radius: 6px;
-  color: var(--fg-secondary);
+  color: var(--text-secondary);
 }
 
 .add-btn:hover {
   background-color: var(--surface-hover);
-  color: var(--fg-primary);
+  color: var(--text-primary);
 }
 
 .group-desc {
@@ -168,12 +168,12 @@ async function commitDesc(): Promise<void> {
   border-bottom: 1px solid var(--line-subtle);
   font-size: 13px;
   line-height: 1.4;
-  color: var(--fg-secondary);
+  color: var(--text-secondary);
   cursor: text;
 }
 
 .group-desc.is-empty {
-  color: var(--fg-tertiary);
+  color: var(--text-tertiary);
 }
 
 .group-desc:hover {
@@ -190,7 +190,7 @@ async function commitDesc(): Promise<void> {
   border-radius: 0;
   background: transparent;
   font-size: 13px;
-  color: var(--fg-primary);
+  color: var(--text-primary);
   outline: none;
 }
 
@@ -212,6 +212,6 @@ async function commitDesc(): Promise<void> {
 
 .section-empty {
   font-size: 12px;
-  color: var(--fg-tertiary);
+  color: var(--text-tertiary);
 }
 </style>

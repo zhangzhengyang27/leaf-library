@@ -153,7 +153,7 @@ async function run(m: AssetMacro): Promise<void> {
             <span v-else class="flex-1 text-[11px] text-fg-muted">无需参数</span>
             <button
               type="button"
-              class="shrink-0 text-fg-muted hover:text-danger"
+              class="shrink-0 text-fg-muted hover:text-fg-danger"
               @click="stepsDraft.splice(i, 1)"
             >
               <AppIcon icon="ic-modal-close" :size="12" />
@@ -198,7 +198,7 @@ async function run(m: AssetMacro): Promise<void> {
         >
           <div class="min-w-0 flex-1">
             <p class="truncate text-xs font-medium text-fg-primary">{{ m.name }}</p>
-            <p class="truncate text-[10px] text-fg-tertiary">
+            <p class="truncate text-[11px] text-fg-tertiary">
               {{ m.steps.map(stepSummary).join(' → ') }}
             </p>
           </div>
@@ -215,7 +215,7 @@ async function run(m: AssetMacro): Promise<void> {
           </button>
           <button
             type="button"
-            class="shrink-0 text-fg-muted opacity-0 transition-opacity hover:text-danger group-hover:opacity-100"
+            class="shrink-0 text-fg-muted opacity-0 transition-opacity hover:text-fg-danger group-hover:opacity-100"
             title="删除"
             @click="remove(m.id)"
           >
@@ -224,7 +224,7 @@ async function run(m: AssetMacro): Promise<void> {
         </div>
         <UButton variant="ghost" class="w-full" @click="startCreate">+ 新建动作</UButton>
       </div>
-      <p class="mt-2 text-[10px] text-fg-tertiary">
+      <p class="mt-2 text-[11px] text-fg-tertiary">
         运行对象 = 当前选中的 {{ selectedIds.length }} 项素材；步骤按序执行，失败即中断。
       </p>
     </template>

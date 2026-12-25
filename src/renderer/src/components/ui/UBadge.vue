@@ -25,7 +25,7 @@ const cls = computed(() => {
     case 'warning':
       return 'bg-warning/10 text-warning border-warning/25'
     case 'danger':
-      return 'bg-danger/10 text-danger border-danger/20'
+      return 'bg-danger/10 text-fg-danger border-danger/20'
     default:
       return 'bg-surface-hover text-fg-secondary border-line-default'
   }

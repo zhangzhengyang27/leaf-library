@@ -53,13 +53,13 @@ const emit = defineEmits<{ pick: []; exclude: [] }>()
         v-if="state === 'include'"
         icon="context-menu/ic-context-menu-checkbox"
         :size="13"
-        class="text-brand-500"
+        class="text-fg-brand"
       />
       <AppIcon
         v-else-if="state === 'exclude'"
         icon="ic-condition-remove"
         :size="13"
-        class="text-danger"
+        class="text-fg-danger"
       />
       <span v-else class="leaf-checkbox" />
     </template>
