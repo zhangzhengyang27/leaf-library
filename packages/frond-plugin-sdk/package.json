@@ -19,6 +19,6 @@
     "@types/react": "^19.0.0",
     "react": "^19.0.0",
     "react-reconciler": "0.34.0",
-    "typescript": "^5.0.0"
+    "typescript": "^6.0.3"
   }
 }
