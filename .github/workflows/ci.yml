@@ -41,7 +41,7 @@ jobs:
         run: pnpm run sbom
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
@@ -234,7 +234,7 @@ jobs:
           echo "打包结构 OK（$(wc -l < /tmp/asar.txt) 条）"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-build
           path: out/
