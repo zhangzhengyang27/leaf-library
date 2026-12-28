@@ -14,7 +14,7 @@ import {
 } from '../composables/virtualGrid'
 import type { JustifiedRow } from './photoGridModel'
 
-export interface PhotoGridVirtualProps {
+interface PhotoGridVirtualProps {
   sections: PhotoSection[]
   layout: 'grid' | 'waterfall' | 'auto'
   thumbSize: ThumbSize
@@ -23,7 +23,7 @@ export interface PhotoGridVirtualProps {
   folders: PhotoFolder[]
 }
 
-export interface PhotoGridVirtualDeps {
+interface PhotoGridVirtualDeps {
   props: PhotoGridVirtualProps
   emit: (e: 'load-more') => void
   gridEl: Ref<HTMLElement | null>

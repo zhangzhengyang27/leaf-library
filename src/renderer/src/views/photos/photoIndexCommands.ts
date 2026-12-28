@@ -12,7 +12,7 @@ import type { useAiBatch } from './composables/useAiBatch'
 import type { useDialogs } from './composables/useDialogs'
 import type { useLibraryTabs } from '@renderer/stores/libraryTabs'
 
-export interface PhotoIndexCommandsDeps {
+interface PhotoIndexCommandsDeps {
   selectedIds: Ref<string[]>
   toast: ReturnType<typeof useToast>
   actions: ReturnType<typeof usePhotoActions>

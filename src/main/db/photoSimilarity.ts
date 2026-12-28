@@ -14,7 +14,7 @@ export interface PhashItem {
   phash: string
 }
 
-export interface PhotoMatch {
+interface PhotoMatch {
   id: string
   distance: number
 }

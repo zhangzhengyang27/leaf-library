@@ -13,7 +13,7 @@
  *
  * 加密格式：base64(iv + authTag + ciphertext)，前缀 "enc:" 标识
  */
-import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'crypto'
+import { createCipheriv, createDecipheriv, randomBytes } from 'crypto'
 import { app } from 'electron'
 import { join } from 'path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'fs'
@@ -120,97 +120,5 @@ export function decryptText(ciphertext: string): string {
     // 返回密文字符串会让 UI 显示乱码、让密码字段拿乱码去静默连接
     console.error('[crypto] decrypt failed: key mismatch or corrupted data')
     return ''
-  }
-}
-
-/**
- * 批量加密对象中的指定字段
- * @param obj 目标对象
- * @param fields 需要加密的字段名列表
- * @returns 新对象（指定字段已加密）
- */
-export function encryptFields<T extends Record<string, unknown>>(obj: T, fields: string[]): T {
-  const result: Record<string, unknown> = { ...obj }
-  for (const field of fields) {
-    const val = result[field]
-    if (typeof val === 'string' && val) {
-      result[field] = encryptText(val)
-    }
-  }
-  return result as T
-}
-
-/**
- * 批量解密对象中的指定字段
- * @param obj 目标对象
- * @param fields 需要解密的字段名列表
- * @returns 新对象（指定字段已解密）
- */
-export function decryptFields<T extends Record<string, unknown>>(obj: T, fields: string[]): T {
-  const result: Record<string, unknown> = { ...obj }
-  for (const field of fields) {
-    const val = result[field]
-    if (typeof val === 'string' && val) {
-      result[field] = decryptText(val)
-    }
-  }
-  return result as T
-}
-
-/** 检查文本是否已加密 */
-export function isEncrypted(text: string): boolean {
-  return typeof text === 'string' && text.startsWith(ENC_PREFIX)
-}
-
-// ─── 云备份文件容器（密码派生密钥，与本地 .frond-key 无关）───
-
-const BAK_MAGIC = 'LEAFBAK1'
-const BAK_SALT_LEN = 16
-const SCRYPT_N = 16384
-
-/**
- * 把任意二进制（整库快照）用用户密码加密为自描述容器：
- * LEAFBAK1(8B) + salt(16B) + iv(12B) + tag(16B) + ciphertext。
- * 密钥 = scrypt(password, salt)，服务端/网盘侧无法离线爆破弱密码之外的捷径。
- */
-export function encryptFileWithPassword(plain: Buffer, password: string): Buffer {
-  if (!password || !password.trim()) {
-    throw new Error('密码不能为空')
-  }
-  const salt = randomBytes(BAK_SALT_LEN)
-  const iv = randomBytes(IV_LEN)
-  const key = scryptSync(password, salt, KEY_LEN, { N: SCRYPT_N, r: 8, p: 1 })
-  const cipher = createCipheriv(ALGO, key, iv)
-  const encrypted = Buffer.concat([cipher.update(plain), cipher.final()])
-  const tag = cipher.getAuthTag()
-  return Buffer.concat([Buffer.from(BAK_MAGIC, 'latin1'), salt, iv, tag, encrypted])
-}
-
-/** 逆操作；密码错误 / 篡改 / 非本产品文件都以人话抛错 */
-export function decryptFileWithPassword(blob: Buffer, password: string): Buffer {
-  if (!password || !password.trim()) {
-    throw new Error('密码不能为空')
-  }
-  const magicLen = Buffer.byteLength(BAK_MAGIC, 'latin1')
-  if (blob.length < magicLen + BAK_SALT_LEN + IV_LEN + TAG_LEN) {
-    throw new Error('不是 Frond 云备份文件（文件过短或已损坏）')
-  }
-  if (blob.subarray(0, magicLen).toString('latin1') !== BAK_MAGIC) {
-    throw new Error('不是 Frond 云备份文件')
-  }
-  const salt = blob.subarray(magicLen, magicLen + BAK_SALT_LEN)
-  const iv = blob.subarray(magicLen + BAK_SALT_LEN, magicLen + BAK_SALT_LEN + IV_LEN)
-  const tag = blob.subarray(
-    magicLen + BAK_SALT_LEN + IV_LEN,
-    magicLen + BAK_SALT_LEN + IV_LEN + TAG_LEN
-  )
-  const encrypted = blob.subarray(magicLen + BAK_SALT_LEN + IV_LEN + TAG_LEN)
-  const key = scryptSync(password, salt, KEY_LEN, { N: SCRYPT_N, r: 8, p: 1 })
-  try {
-    const decipher = createDecipheriv(ALGO, key, iv)
-    decipher.setAuthTag(tag)
-    return Buffer.concat([decipher.update(encrypted), decipher.final()])
-  } catch {
-    throw new Error('密码错误或备份文件已损坏')
   }
 }

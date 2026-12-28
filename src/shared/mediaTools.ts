@@ -255,8 +255,8 @@ export function isTerminalMediaJobState(state: MediaJobState): boolean {
   return state === 'done' || state === 'cancelled' || state === 'failed'
 }
 
-export const COMPRESSIBLE_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif'] as const
-export const CLEANABLE_IMAGE_EXTENSIONS = [...COMPRESSIBLE_IMAGE_EXTENSIONS, 'tif', 'tiff'] as const
+const COMPRESSIBLE_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'avif'] as const
+const CLEANABLE_IMAGE_EXTENSIONS = [...COMPRESSIBLE_IMAGE_EXTENSIONS, 'tif', 'tiff'] as const
 export const TRANSCODE_AUDIO_FORMATS: AudioFormat[] = ['mp3', 'm4a', 'flac', 'wav', 'ogg']
 export const EXTRACT_AUDIO_FORMATS: AudioFormat[] = ['mp3', 'm4a', 'wav']
 

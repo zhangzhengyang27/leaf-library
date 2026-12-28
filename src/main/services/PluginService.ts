@@ -64,7 +64,7 @@ interface PluginSignatureInfo {
 }
 
 /** M-06：静态 registry 的一条目；url/sha256 必须由发布方给出，宿主只按此下载校验 */
-export interface PluginRegistryEntry {
+interface PluginRegistryEntry {
   id: string
   name: string
   version: string

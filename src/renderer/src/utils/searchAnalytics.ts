@@ -4,7 +4,7 @@
  * 只记查询词、结果数、是否点开、是否在零结果后改写；不记素材内容/路径/IP。
  * 上限 500 条，超出丢最旧。
  */
-export interface SearchAnalyticsEvent {
+interface SearchAnalyticsEvent {
   at: number
   query: string
   resultCount: number

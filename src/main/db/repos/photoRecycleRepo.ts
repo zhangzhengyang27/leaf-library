@@ -72,7 +72,7 @@ export function purgeRecycleBinOlderThan(
   return purgeRecycleBinWhere(db, tagRepo, 'deleted_at IS NOT NULL AND deleted_at < ?', [cutoff])
 }
 
-export function purgeRecycleBinWhere(
+function purgeRecycleBinWhere(
   db: Database.Database,
   tagRepo: TagRepository,
   where: string,

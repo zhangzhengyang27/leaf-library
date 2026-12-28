@@ -14,7 +14,7 @@ import type { SearchScopeId } from '@shared/smartAlbumRules'
 // 这里加一项而主进程没补列会在 typecheck 阶段报错，而不是静默去搜文件名
 export type { SearchScopeId }
 
-export interface SearchScopeMeta {
+interface SearchScopeMeta {
   id: SearchScopeId
   label: string
   icon: string

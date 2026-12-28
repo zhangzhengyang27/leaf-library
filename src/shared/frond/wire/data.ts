@@ -17,16 +17,6 @@ export interface Tag {
   createdAt: number
 }
 
-/** 标签 store 的 IPC 面（只列契约用到的方法；实现见 src/main/stores/TagDataStore） */
-export interface TagStoreApi {
-  getTags(): Tag[]
-  getTagById(id: string): Tag | undefined
-  addTag(name: string, opts?: { color?: string; icon?: string; parentId?: string }): Tag
-  updateTag(id: string, updates: Partial<Omit<Tag, 'id' | 'createdAt'>>): Tag | undefined
-  deleteTag(id: string): boolean
-  getTagsByIds(ids: string[]): Tag[]
-}
-
 // ─────────── 提醒 ───────────
 
 export interface Reminder {
@@ -50,25 +40,6 @@ export interface ReminderFilter {
   search?: string
   /** 只返回 remind_at <= 此时间戳的未完成提醒（用于定时通知扫描） */
   dueBefore?: number
-}
-
-export interface ReminderServiceApi {
-  list(filter?: ReminderFilter): Reminder[]
-  get(id: string): Reminder | null
-  create(data: {
-    title: string
-    notes?: string
-    dueAt?: number | null
-    remindAt?: number | null
-  }): Reminder
-  update(
-    id: string,
-    patch: Partial<Pick<Reminder, 'title' | 'notes' | 'dueAt' | 'remindAt'>>
-  ): Reminder | null
-  complete(id: string): Reminder | null
-  uncomplete(id: string): Reminder | null
-  remove(id: string): boolean
-  countActive(): number
 }
 
 // ─────────── 笔记 ───────────
@@ -97,26 +68,6 @@ export interface NoteFilter {
   isPinned?: boolean
   isDeleted?: boolean
   search?: string
-}
-
-export interface NotesRepositoryApi {
-  getNotes(filter?: NoteFilter): Note[]
-  getNoteById(id: string): Note | undefined
-  addNote(data: { title?: string; content?: string; folderId?: string | null }): Note
-  updateNote(
-    id: string,
-    updates: Partial<Pick<Note, 'title' | 'content' | 'folderId' | 'isPinned'>>
-  ): Note | undefined
-  trashNote(id: string): boolean
-  restoreNote(id: string): boolean
-  permanentlyDeleteNote(id: string): boolean
-  emptyTrash(): number
-  togglePin(id: string): Note | undefined
-  getStatistics(): { total: number; trash: number; pinned: number }
-  getFolders(): NoteFolder[]
-  addFolder(name: string): NoteFolder
-  updateFolder(id: string, name: string): NoteFolder | undefined
-  deleteFolder(id: string): boolean
 }
 
 // ─────────── 片段 ───────────
@@ -156,24 +107,6 @@ export interface SnippetFilter {
   search?: string
 }
 
-export interface SnippetStoreApi {
-  getSnippets(filters?: SnippetFilter): Snippet[]
-  listSnippets(
-    filters: SnippetFilter | undefined,
-    limit: number,
-    offset: number
-  ): { items: Snippet[]; total: number }
-  getSnippetById(id: string): Snippet | undefined
-  addSnippet(snippet: Omit<Snippet, 'id' | 'createdAt' | 'updatedAt'>): Snippet
-  updateSnippet(id: string, updates: Partial<Snippet>): Snippet | undefined
-  deleteSnippet(id: string): boolean
-  permanentlyDeleteSnippet(id: string): boolean
-  restoreSnippet(id: string): boolean
-  duplicateSnippet(id: string): Snippet | undefined
-  getStatistics(): { total: number; trash: number }
-  emptyTrash(): number
-}
-
 // ─────────── 文件夹 ───────────
 
 export interface Folder {
@@ -189,14 +122,3 @@ export interface Folder {
 }
 
 export type FolderWithChildren = Folder & { children: FolderWithChildren[] }
-
-export interface FolderStoreApi {
-  getAllFolders(): Folder[]
-  getFolderTree(): FolderWithChildren[]
-  getFolderById(id: string): Folder | undefined
-  getFoldersByParentId(parentId: string | null): Folder[]
-  addFolder(folder: Omit<Folder, 'id' | 'createdAt' | 'updatedAt'>): Folder
-  updateFolder(id: string, updates: Partial<Folder>): Folder | undefined
-  deleteFolder(id: string): boolean
-  canMoveFolder(folderId: string, targetParentId: string | null): boolean
-}

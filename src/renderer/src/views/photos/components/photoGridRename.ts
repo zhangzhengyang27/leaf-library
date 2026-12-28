@@ -5,7 +5,7 @@
 import { nextTick, ref, type Ref } from 'vue'
 import type { Photo, PhotoSection } from '../../../types/photo'
 
-export interface PhotoGridRenameDeps {
+interface PhotoGridRenameDeps {
   gridEl: Ref<HTMLElement | null>
   sections: () => PhotoSection[]
   onCommit: (photo: Photo, newName: string) => void

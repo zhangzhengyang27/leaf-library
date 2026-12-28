@@ -5,7 +5,7 @@
  * 属于系统级语义，不开放改键，避免把文本框里的 ⌘C 改坏。
  */
 
-export type ShortcutGroup =
+type ShortcutGroup =
   '文件' | '查找' | '整理' | '视图' | '模块' | '工具' | '导航' | '效率' | '设置' | '素材'
 
 export interface ShortcutDef {
@@ -297,7 +297,7 @@ export function normalizeAccelerator(raw: unknown): string | null {
 }
 
 /** 冲突比较键：修饰键顺序无关、大小写无关 */
-export function shortcutKey(accelerator: string): string {
+function shortcutKey(accelerator: string): string {
   const norm = normalizeAccelerator(accelerator)
   if (!norm) return ''
   return norm.toLowerCase()
@@ -330,7 +330,7 @@ const RESERVED_SHORTCUT_KEYS = new Set([
 ])
 
 /** 渲染层键盘事件的最小子集（便于纯函数单测） */
-export interface ShortcutKeyEventLike {
+interface ShortcutKeyEventLike {
   key: string
   code?: string
   ctrlKey: boolean

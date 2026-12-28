@@ -251,7 +251,7 @@ function searchIdsCore(getBaseIds: GetBaseIds, kw: string, allowAlias = true): s
   return searchIdsViaLike(getBaseIds, kw)
 }
 
-export function searchPhotoIdsQuery(
+function searchPhotoIdsQuery(
   db: Database.Database,
   getBaseIds: GetBaseIds,
   query: string,

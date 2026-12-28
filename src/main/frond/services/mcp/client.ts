@@ -286,15 +286,6 @@ export function serverViews(
     .concat([...httpById.values()].filter((v) => !ids.has(v.id)))
 }
 
-/**
- * 测试缝：拿当前会话那个子进程句柄，用来模拟「旧进程讣告迟到」。
- * 那条竞态（client.ts 的 isCurrent 守卫）没有别的确定性写法——真等 OS 回收进程
- * 的时间点飘，而守卫要看的是「exit 事件晚于新会话建立」这个顺序。
- */
-export function currentChildForTest(id: string): ChildProcessWithoutNullStreams | undefined {
-  return sessions.get(id)?.child
-}
-
 export function stopServer(id: string): void {
   stopHttpServer(id)
   killSession(id)

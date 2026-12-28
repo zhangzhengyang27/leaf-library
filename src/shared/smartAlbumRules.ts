@@ -282,7 +282,7 @@ export function checkRegexPattern(pattern: string): string | null {
 }
 
 /** v2 结构校验结果（照 annotations.normalizeAnnotationInput 的 {ok, error} 风格） */
-export type SmartAlbumRulesCheck = { ok: true } | { ok: false; error: string }
+type SmartAlbumRulesCheck = { ok: true } | { ok: false; error: string }
 
 /**
  * D-022 v2 形状校验（编辑器保存前用）：只把关「组的结构 + 防炸闸」，

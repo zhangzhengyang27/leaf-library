@@ -8,7 +8,7 @@
  * 历史版本的 `e`（键表达式自描述）已退役——续页 WHERE 的键表达式一律由主进程
  * 按本次请求的 sort 查 PAGE_SORT_KEYS 取得，渲染层传入的 e 字段被忽略。
  */
-export interface PageCursor {
+interface PageCursor {
   /** 旧单键游标；阶段 3 多键游标可省略（键在 ks） */
   c?: string | number | null
   r: number

@@ -64,7 +64,7 @@ interface RemoteCache {
   entries: RemoteEntry[]
 }
 
-export interface PluginUpdateOutcome {
+interface PluginUpdateOutcome {
   updated: Array<{ id: string; name: string }>
   blocked: Array<{ id: string; name: string; addedPermissions: string[] }>
   failed: Array<{ id: string; error: string }>

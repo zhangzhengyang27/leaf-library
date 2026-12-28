@@ -121,7 +121,7 @@ function createLauncherWindow(): BrowserWindow {
   return win
 }
 
-export function getLauncherWindow(): BrowserWindow | null {
+function getLauncherWindow(): BrowserWindow | null {
   return launcherWindow && !launcherWindow.isDestroyed() ? launcherWindow : null
 }
 

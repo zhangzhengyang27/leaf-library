@@ -3,7 +3,7 @@
  *
  * 原始 message 仍保留在 detail，供“复制详情”反馈；不要把 SQLITE/ENOENT 原样当标题。
  */
-export interface HumanizedError {
+interface HumanizedError {
   title: string
   reason: string
   next: string

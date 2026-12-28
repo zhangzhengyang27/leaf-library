@@ -2,7 +2,7 @@
  * 启动器日历内联页（月视图）的纯日期计算。
  * 所有时间戳均为本地时区零点/次日零点，避免跨时区与 DST 造成日期错位。
  */
-export interface CalendarGridDay {
+interface CalendarGridDay {
   year: number
   /** 0-11（可为 -1 / 12，表示前后月份填充格） */
   month: number

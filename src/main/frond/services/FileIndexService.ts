@@ -23,9 +23,9 @@ type SpawnFn = () => WorkerLike
 
 const MAX_RESTARTS = 5
 const BASE_BACKOFF_MS = 1000
-export const RPC_TIMEOUT_MS = 10_000
+const RPC_TIMEOUT_MS = 10_000
 /** 全量扫描可能到分钟级，专用长超时防假失败；worker 真崩溃走 exit 立即 reject */
-export const INDEX_RPC_TIMEOUT_MS = 10 * 60_000
+const INDEX_RPC_TIMEOUT_MS = 10 * 60_000
 
 const EMPTY_STATUS: FileIndexStatus = {
   roots: [],

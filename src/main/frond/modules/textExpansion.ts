@@ -55,7 +55,7 @@ function sanitizeConfig(raw: Partial<ExpansionConfig> | null | undefined): Expan
 
 // ── 平台按键注入计划（纯函数，便于单测三平台分支） ──
 
-export type InjectionPlan =
+type InjectionPlan =
   { tool: 'powershell'; script: string } | { tool: 'exec'; command: string; args: string[] }
 
 export function buildBackspaceTextPlan(
@@ -250,7 +250,7 @@ export function openAccessibilitySettings(): void {
   }
 }
 
-export class TextExpansionService {
+class TextExpansionService {
   private buffer = new ExpansionBuffer()
   private stopListening: (() => void) | null = null
   private started = false

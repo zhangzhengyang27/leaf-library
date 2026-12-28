@@ -7,13 +7,13 @@ import { isThumbableAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 import { useDialogs } from '../composables/useDialogs'
 
-export interface PhotoPreviewFileActionsEmit {
+interface PhotoPreviewFileActionsEmit {
   (e: 'find-similar', photoId: string): void
   (e: 'delete', photoId: string): void
   (e: 'refresh'): void
 }
 
-export interface PhotoPreviewFileActionsDeps {
+interface PhotoPreviewFileActionsDeps {
   props: { photo: Photo | null }
   emit: PhotoPreviewFileActionsEmit
   actions: {

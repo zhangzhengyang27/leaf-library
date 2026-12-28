@@ -3,7 +3,7 @@
  */
 import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 
-export interface PhotoPreviewChromeDeps {
+interface PhotoPreviewChromeDeps {
   props: { briefMode: boolean }
   emit: (e: 'close') => void
   actions: { locked: { readonly value: boolean } }

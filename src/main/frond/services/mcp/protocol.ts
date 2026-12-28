@@ -14,11 +14,11 @@
 import type { McpTool, McpToolAnnotations } from '../../../../shared/frond/wire/mcp'
 
 /** 我们声称支持的协议版本（服务器回什么就记什么，不做兼容层） */
-export const MCP_PROTOCOL_VERSION = '2025-06-18'
+const MCP_PROTOCOL_VERSION = '2025-06-18'
 /** 单帧上限：正常工具清单远小于此，超限即判定流已坏 */
 export const MAX_FRAME_BYTES = 4 * 1024 * 1024
 /** 工具数量与文案的展示上限（与插件协议里的 100/300 同思路：给渲染端一个能承受的数） */
-export const MAX_TOOLS_PER_SERVER = 100
+const MAX_TOOLS_PER_SERVER = 100
 const MAX_TEXT_LEN = 8 * 1024
 
 import type { McpArgType, McpToolArg } from '../../../../shared/frond/mcp'
@@ -32,7 +32,7 @@ export function encodeMessage(msg: unknown): string {
 `
 }
 
-export function rpcRequest(id: number, method: string, params?: unknown): object {
+function rpcRequest(id: number, method: string, params?: unknown): object {
   return { jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) }
 }
 
@@ -219,7 +219,7 @@ export function requiredArgNames(schema: Record<string, unknown> | undefined): s
 }
 
 /** 一个工具最多排几格参数（再多就不是「顺手填一下」而是表单了，界面上也摆不下） */
-export const MAX_ARGS_PER_TOOL = 6
+const MAX_ARGS_PER_TOOL = 6
 
 /** 只认这四种标量：其余（array/object/enum/联合）填不出来，丢掉并计数 */
 const SCALAR = new Set(['string', 'number', 'integer', 'boolean'])

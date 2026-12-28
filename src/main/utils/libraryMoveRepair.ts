@@ -8,12 +8,12 @@
 import { join, relative } from 'path'
 import { isStrictlyInside } from './pathContainment'
 
-export interface MoveRepairItem {
+interface MoveRepairItem {
   id: string
   filePath: string
 }
 
-export interface MoveRepairPlanItem {
+interface MoveRepairPlanItem {
   id: string
   newPath: string
 }

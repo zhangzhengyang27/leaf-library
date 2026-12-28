@@ -7,7 +7,7 @@
  * {{param}} 为运行期向用户询问的动态参数；未知占位符原样保留（不吞用户的字面文本）。
  */
 
-export interface ExpansionTemplateContext {
+interface ExpansionTemplateContext {
   now: Date
   /** {clipboard} 求值时才调用（无占位符不读剪贴板） */
   clipboardText: () => string
@@ -91,17 +91,17 @@ export function renderExpansionTemplate(text: string, ctx: ExpansionTemplateCont
 }
 
 /** 日期/时间偏移单位：d 天 · w 周 · M 月 · y 年 · h 时 · m 分（大小写敏感：M 月 m 分） */
-export type DateOffsetUnit = 'd' | 'w' | 'M' | 'y' | 'h' | 'm'
+type DateOffsetUnit = 'd' | 'w' | 'M' | 'y' | 'h' | 'm'
 
 /** 解析偏移表达式（纯函数）：`+7d` / `-30m`；非法返回 null */
-export function parseDateOffset(expr: string): { amount: number; unit: DateOffsetUnit } | null {
+function parseDateOffset(expr: string): { amount: number; unit: DateOffsetUnit } | null {
   const m = /^([+-]\d+)\s*(d|w|M|y|h|m)$/.exec(expr.trim())
   if (!m) return null
   return { amount: Number(m[1]), unit: m[2] as DateOffsetUnit }
 }
 
 /** 对 Date 应用偏移（纯函数，不改动入参） */
-export function shiftDate(date: Date, amount: number, unit: DateOffsetUnit): Date {
+function shiftDate(date: Date, amount: number, unit: DateOffsetUnit): Date {
   const d = new Date(date.getTime())
   switch (unit) {
     case 'd':

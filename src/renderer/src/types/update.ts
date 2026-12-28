@@ -11,7 +11,7 @@
 export type UpdateStatus =
   'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error'
 
-export interface UpdateProgress {
+interface UpdateProgress {
   percent: number
   bytesPerSecond: number
   total: number

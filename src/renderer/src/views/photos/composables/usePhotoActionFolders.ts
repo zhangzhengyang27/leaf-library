@@ -13,7 +13,7 @@ import type { useOperationLog } from './useOperationLog'
 
 const toast = useToast()
 
-export interface PhotoActionFoldersDeps {
+interface PhotoActionFoldersDeps {
   tabs: ReturnType<typeof useLibraryTabs>
   data: ReturnType<typeof usePhotoData>
   filters: ReturnType<typeof usePhotoFilters>

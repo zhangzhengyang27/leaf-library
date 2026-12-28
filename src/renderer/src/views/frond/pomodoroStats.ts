@@ -16,7 +16,7 @@ export interface HeatmapRow {
   byHour: Map<number, number>
 }
 
-export interface HeatmapSummary {
+interface HeatmapSummary {
   totalMinutes: number
   maxMinutes: number
   peak: { date: string; hour: number; workMinutes: number } | null

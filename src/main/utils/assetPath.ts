@@ -39,7 +39,7 @@ export function resolveAssetPath(rawPath: string): string | null {
  * 主进程按精确路径查库 → 查不到 → 404 → `<audio>` 报 MediaError 4「无可用源」，
  * 用户侧就是"音频打不开"，而素材明明在库里。两种写法都认，仍然只认已入库路径。
  */
-export function macOsAliasForms(rawPath: string): string[] {
+function macOsAliasForms(rawPath: string): string[] {
   if (process.platform !== 'darwin') return [rawPath]
   const stripped = rawPath.replace(/^\/private\/(?=(?:var|etc|tmp)\/)/, '/')
   if (stripped !== rawPath) return [rawPath, stripped]

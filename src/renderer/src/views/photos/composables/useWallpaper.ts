@@ -20,7 +20,7 @@ export const MODE_LABEL: Record<WallpaperMode, string> = {
 }
 
 /** 入口只需要这三项，避免与 Photo 全量类型耦合 */
-export interface WallpaperAsset {
+interface WallpaperAsset {
   filePath: string
   fileName: string
 }
@@ -62,7 +62,7 @@ function adaptNotes(adapt: WallpaperAdapt): string {
   return notes.length ? `｜${notes.join(' · ')}` : ''
 }
 
-export interface Wallpaper {
+interface Wallpaper {
   set: (photo: WallpaperAsset, mode?: WallpaperMode) => Promise<boolean>
   openMenu: (photo: WallpaperAsset, x: number, y: number) => Promise<void>
 }

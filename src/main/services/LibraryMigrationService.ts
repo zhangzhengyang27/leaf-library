@@ -44,7 +44,7 @@ export interface MigrationProgress {
   file?: string
 }
 
-export interface MigrationResult {
+interface MigrationResult {
   ok: boolean
   entry?: LibraryEntry
   path?: string

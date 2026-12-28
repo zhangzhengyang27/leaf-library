@@ -1,4 +1,4 @@
-export interface DictionaryMeaning {
+interface DictionaryMeaning {
   partOfSpeech?: string
   definitions?: Array<{ definition: string; example?: string }>
 }

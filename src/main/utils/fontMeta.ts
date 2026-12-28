@@ -1,5 +1,5 @@
 /** F-06：fontkit variationAxes → 稳定、可序列化的轴列表（过滤缺值，限制数量） */
-export interface FontVariationAxis {
+interface FontVariationAxis {
   tag: string
   name: string
   min: number

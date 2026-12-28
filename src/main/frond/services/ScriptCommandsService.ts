@@ -21,7 +21,7 @@ const MAX_OUTPUT_BYTES = 8 * 1024
 const MAX_SCRIPT_BYTES = 64 * 1024
 const SCRIPT_EXTENSIONS = new Set(['.sh', '.ps1'])
 
-export interface ScriptCommandInfo {
+interface ScriptCommandInfo {
   id: string
   name: string
   description: string
@@ -126,7 +126,7 @@ export function resolveScriptPath(id: string): string | null {
   return existsSync(target) ? target : null
 }
 
-export interface ScriptRunResult {
+interface ScriptRunResult {
   ok: boolean
   output?: string
   error?: string

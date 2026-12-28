@@ -52,7 +52,7 @@ function entryUrl(): string {
   return pathToFileURL(join(__dirname, '../renderer/mini-timer.html')).toString()
 }
 
-export function getMiniTimerWindow(): BrowserWindow | null {
+function getMiniTimerWindow(): BrowserWindow | null {
   return miniWindow && !miniWindow.isDestroyed() ? miniWindow : null
 }
 

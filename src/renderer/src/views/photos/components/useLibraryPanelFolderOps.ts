@@ -5,7 +5,7 @@ import { ref } from 'vue'
 import { useToast } from '@composables/useToast'
 import type { PhotoFolder } from '../../../types/photo'
 
-export interface LibraryPanelFolderOpsDeps {
+interface LibraryPanelFolderOpsDeps {
   data: {
     folders: { readonly value: PhotoFolder[] }
     loadFolders: () => unknown

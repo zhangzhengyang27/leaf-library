@@ -6,7 +6,7 @@
 import { statSync, existsSync } from 'node:fs'
 import type Database from 'better-sqlite3'
 
-export interface PerfStats {
+interface PerfStats {
   generatedAt: number
   rssBytes: number
   heapUsedBytes: number

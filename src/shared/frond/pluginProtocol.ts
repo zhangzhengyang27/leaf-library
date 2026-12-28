@@ -14,7 +14,7 @@ export type PluginApiMode = 'data' | 'react'
 export type PluginPermission =
   'clipboard.read' | 'clipboard.write' | 'fs.open' | 'net' | 'schedule' | 'ai.run' | 'notifications'
 
-export const PLUGIN_PERMISSION_LABELS: Record<PluginPermission, string> = {
+const PLUGIN_PERMISSION_LABELS: Record<PluginPermission, string> = {
   'clipboard.read': '读取剪贴板',
   'clipboard.write': '写入剪贴板',
   'fs.open': '打开本地文件',
@@ -30,9 +30,9 @@ export function isPluginPermission(value: unknown): value is PluginPermission {
 
 // ─── 命令参数 ───
 
-export type PluginArgumentType = 'text' | 'password' | 'dropdown'
+type PluginArgumentType = 'text' | 'password' | 'dropdown'
 
-export interface PluginArgumentOption {
+interface PluginArgumentOption {
   title: string
   value: string
 }
@@ -46,7 +46,7 @@ export interface PluginArgument {
 }
 
 export const PLUGIN_MAX_ARGUMENTS = 3
-export const PLUGIN_MAX_ARGUMENT_OPTIONS = 20
+const PLUGIN_MAX_ARGUMENT_OPTIONS = 20
 const ARGUMENT_TYPES: ReadonlySet<string> = new Set(['text', 'password', 'dropdown'])
 
 function isValidArgOption(o: unknown): o is PluginArgumentOption {
@@ -108,8 +108,8 @@ export function isActionCommand(
 
 // ─── 偏好声明 ───
 
-export type PluginPreferenceType = 'text' | 'select' | 'checkbox'
-export const PLUGIN_MAX_PREFERENCES = 20
+type PluginPreferenceType = 'text' | 'select' | 'checkbox'
+const PLUGIN_MAX_PREFERENCES = 20
 
 export interface PluginPreference {
   name: string
@@ -160,7 +160,7 @@ export function sanitizePluginPreferences(raw: unknown): PluginPreference[] {
 
 // ─── 上下文动作（WP2-03 声明式）───
 
-export type PluginContextKind = 'text' | 'file' | 'image' | 'url' | 'clipboard' | 'note'
+type PluginContextKind = 'text' | 'file' | 'image' | 'url' | 'clipboard' | 'note'
 const PLUGIN_CONTEXT_KINDS: PluginContextKind[] = [
   'text',
   'file',
@@ -184,8 +184,8 @@ export interface PluginContextActionDef extends PluginContextAction {
   output: 'preview' | 'chat'
 }
 
-export const PLUGIN_MAX_CONTEXT_ACTIONS = 12
-export const PLUGIN_CONTEXT_PROMPT_MAX = 4000
+const PLUGIN_MAX_CONTEXT_ACTIONS = 12
+const PLUGIN_CONTEXT_PROMPT_MAX = 4000
 
 export function sanitizePluginContextActions(input: unknown): PluginContextAction[] {
   if (!Array.isArray(input)) return []
@@ -213,14 +213,14 @@ export function sanitizePluginContextActions(input: unknown): PluginContextActio
 
 // ─── 声明式 List / React 视图协议 ───
 
-export interface PluginListItemIcon {
+interface PluginListItemIcon {
   value: string
   tintColor?: string
   dataUrl?: string
 }
-export type PluginListIcon = string | PluginListItemIcon
+type PluginListIcon = string | PluginListItemIcon
 
-export interface PluginAccessoryTag {
+interface PluginAccessoryTag {
   tag: string
   tone?: 'default' | 'success' | 'warn' | 'danger'
 }
@@ -233,7 +233,7 @@ export interface PluginItemAction {
   callbackId?: string
 }
 
-export interface PluginViewAction extends PluginItemAction {
+interface PluginViewAction extends PluginItemAction {
   callbackId?: string
 }
 
@@ -249,11 +249,11 @@ export interface PluginListItem {
   actions: PluginItemAction[]
 }
 
-export interface PluginViewListItem extends PluginListItem {
+interface PluginViewListItem extends PluginListItem {
   actions: PluginViewAction[]
 }
 
-export interface PluginViewSection {
+interface PluginViewSection {
   title?: string
   items: PluginViewListItem[]
 }
@@ -263,15 +263,14 @@ export type PluginViewNode =
   | { $t: 'detail'; markdown?: string; text?: string; actions?: unknown }
   | { $t: 'form'; fields?: unknown; submitId?: string }
 
-export const PLUGIN_MAX_VIEW_ITEMS = 300
-export const PLUGIN_MAX_VIEW_TEXT = 100 * 1024
-export const PLUGIN_MAX_SECTION_LEN = 40
-export const PLUGIN_MAX_TAG_LEN = 12
-export const PLUGIN_MAX_HUD_TITLE = 80
-export const PLUGIN_MAX_SEARCH_ITEMS = 300
-export const PLUGIN_MAX_SEARCH_KEYWORDS = 8
+const PLUGIN_MAX_VIEW_ITEMS = 300
+const PLUGIN_MAX_VIEW_TEXT = 100 * 1024
+const PLUGIN_MAX_SECTION_LEN = 40
+const PLUGIN_MAX_TAG_LEN = 12
+const PLUGIN_MAX_SEARCH_ITEMS = 300
+const PLUGIN_MAX_SEARCH_KEYWORDS = 8
 
-export function sanitizePluginListIcon(raw: unknown): PluginListIcon | undefined {
+function sanitizePluginListIcon(raw: unknown): PluginListIcon | undefined {
   if (typeof raw === 'string') {
     const v = raw.trim().slice(0, 40)
     return v === '' ? undefined : v
@@ -294,15 +293,13 @@ export function sanitizePluginListIcon(raw: unknown): PluginListIcon | undefined
   return icon
 }
 
-export function sanitizePluginSection(raw: unknown): string | undefined {
+function sanitizePluginSection(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
   const v = raw.trim().slice(0, PLUGIN_MAX_SECTION_LEN)
   return v === '' ? undefined : v
 }
 
-export function sanitizePluginAccessories(
-  raw: unknown
-): Array<string | PluginAccessoryTag> | undefined {
+function sanitizePluginAccessories(raw: unknown): Array<string | PluginAccessoryTag> | undefined {
   if (!Array.isArray(raw)) return undefined
   const out: Array<string | PluginAccessoryTag> = []
   const tones = new Set(['default', 'success', 'warn', 'danger'])
@@ -325,7 +322,7 @@ export function sanitizePluginAccessories(
 
 const PLUGIN_ACTION_TYPES: ReadonlySet<string> = new Set(['copy', 'open', 'callback'])
 
-export function sanitizePluginItemAction(raw: unknown): PluginItemAction | null {
+function sanitizePluginItemAction(raw: unknown): PluginItemAction | null {
   if (typeof raw !== 'object' || raw === null) return null
   const rec = raw as Record<string, unknown>
   if (typeof rec.type !== 'string' || !PLUGIN_ACTION_TYPES.has(rec.type)) return null
@@ -386,7 +383,7 @@ export function sanitizePluginListItems(raw: unknown): PluginViewListItem[] {
   return out
 }
 
-export interface PluginListMeta {
+interface PluginListMeta {
   loading: boolean
   emptyMessage: string | null
 }
@@ -486,8 +483,7 @@ export function parsePluginView(raw: unknown): PluginViewListItem[] {
 
 // ─── 表单视图 ───
 
-export type FormFieldType =
-  'text' | 'textarea' | 'select' | 'checkbox' | 'date' | 'time' | 'password'
+type FormFieldType = 'text' | 'textarea' | 'select' | 'checkbox' | 'date' | 'time' | 'password'
 
 export interface FormField {
   key: string
@@ -505,7 +501,7 @@ export interface ParsedPluginForm {
   fields: FormField[]
 }
 
-export const PLUGIN_MAX_FORM_FIELDS = 20
+const PLUGIN_MAX_FORM_FIELDS = 20
 const FORM_FIELD_TYPES: ReadonlySet<string> = new Set([
   'text',
   'textarea',
@@ -620,7 +616,7 @@ export interface PluginSearchItemStored extends PluginSearchItem {
 
 // ─── URL / HUD / Alert 清洗 ───
 
-export const PLUGIN_MAX_OPENABLE_URL = 2048
+const PLUGIN_MAX_OPENABLE_URL = 2048
 const OPENABLE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
 
 export function sanitizePluginOpenableUrl(raw: unknown): string | null {
@@ -638,23 +634,17 @@ export function sanitizePluginOpenableUrl(raw: unknown): string | null {
   return url.href
 }
 
-export function sanitizePluginHudTitle(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null
-  const text = raw.trim().slice(0, PLUGIN_MAX_HUD_TITLE)
-  return text || null
-}
+const PLUGIN_MAX_ALERT_ACTIONS = 4
 
-export const PLUGIN_MAX_ALERT_ACTIONS = 4
+type SanitizedAlertStyle = 'default' | 'cancel' | 'destructive'
 
-export type SanitizedAlertStyle = 'default' | 'cancel' | 'destructive'
-
-export interface SanitizedAlertAction {
+interface SanitizedAlertAction {
   id: string
   title: string
   style: SanitizedAlertStyle
 }
 
-export interface SanitizedAlert {
+interface SanitizedAlert {
   title: string
   message: string
   actions: SanitizedAlertAction[]

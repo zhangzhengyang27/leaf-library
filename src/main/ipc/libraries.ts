@@ -37,7 +37,7 @@ export interface LibraryView {
   lastOpenedAt: number
 }
 
-export interface MergeResult {
+interface MergeResult {
   photosAdded: number
   photosSkipped: number
   tagsAdded: number
@@ -48,7 +48,7 @@ export interface MergeResult {
 }
 
 /** B-16：合并前预览，避免用户对 10 万条库“盲合并” */
-export interface MergePreview {
+interface MergePreview {
   photosTotal: number
   photosToAdd: number
   photosSkipped: number
@@ -56,7 +56,7 @@ export interface MergePreview {
   tagsToAdd: number
 }
 
-export interface MergeProgress {
+interface MergeProgress {
   phase: 'tags' | 'photos' | 'done'
   current: number
   total: number
@@ -421,7 +421,7 @@ function buildSourcePhotoSelect(db: Database.Database, where: string): string {
 }
 
 /** D-013 后续：库间移动选中素材（插目标库 + 源库软删；文件为绝对路径引用，不搬运） */
-export interface MoveResult {
+interface MoveResult {
   moved: number
   skipped: number
 }

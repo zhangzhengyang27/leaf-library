@@ -16,13 +16,13 @@ const START_DELAY_MS = 60 * 1000
 const PREF_LAST_AT = 'db:lastAutoCheckAt'
 const PREF_LAST_OK = 'db:lastAutoCheckOk'
 
-export interface DbAutoCheckStatus {
+interface DbAutoCheckStatus {
   lastAt: number | null
   ok: boolean | null
   intervalDays: number
 }
 
-export interface DbAutoCheckResult extends DbAutoCheckStatus {
+interface DbAutoCheckResult extends DbAutoCheckStatus {
   ran: boolean
   error?: string
 }

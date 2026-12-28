@@ -3,7 +3,7 @@
  * `ready` 为已在 Leaf 落地或可直接联动的页面；其余页面给出明确的阶段标注与入口，
  * 保证“可打开、不白屏”，待对应 Phase 补齐实现后把 phase 改为 ready。
  */
-export type LauncherPagePhase = 'ready' | 'phase3' | 'phase4' | 'phase5'
+type LauncherPagePhase = 'ready' | 'phase3' | 'phase4' | 'phase5'
 
 export interface LauncherPageDef {
   id: string

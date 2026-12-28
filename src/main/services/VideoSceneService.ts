@@ -31,7 +31,7 @@ export interface VideoShot {
   thumbDataUrl?: string
 }
 
-export interface SceneRange {
+interface SceneRange {
   startMs: number
   endMs: number
 }

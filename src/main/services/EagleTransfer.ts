@@ -18,7 +18,7 @@ import type { Photo } from '../db/repos/PhotoRepository'
 import type { PhotoFolder } from '../db/repos/PhotoFolderRepository'
 import type { PhotoAnnotation } from '@shared/annotations'
 
-export interface EagleFolder {
+interface EagleFolder {
   id: string
   name: string
   parentId: string | null
@@ -26,13 +26,13 @@ export interface EagleFolder {
   color?: string
 }
 
-export interface EagleAnnotation {
+interface EagleAnnotation {
   body: string
   rect?: { x: number; y: number; w: number; h: number }
   atMs?: number
 }
 
-export interface EagleItem {
+interface EagleItem {
   id: string
   name: string
   ext: string
@@ -205,7 +205,7 @@ async function locateLibraryRoot(root: string): Promise<string | null> {
 }
 
 /** 读一个 Eagle 库目录（已解包）。损坏条目进 invalid，不整体失败。 */
-export async function readEagleLibraryDir(root: string): Promise<EagleLibrary> {
+async function readEagleLibraryDir(root: string): Promise<EagleLibrary> {
   const invalid: EagleLibrary['invalid'] = []
   const libRoot = await locateLibraryRoot(root)
   if (!libRoot) throw new Error('不是 Eagle 库：找不到 metadata.json')
@@ -308,7 +308,7 @@ export async function readEagleLibraryDir(root: string): Promise<EagleLibrary> {
 }
 
 /** 解包 .eaglepack 到临时目录；条目名做穿越防护。 */
-export async function extractEaglePack(zipPath: string): Promise<{
+async function extractEaglePack(zipPath: string): Promise<{
   dir: string
   cleanup: () => Promise<void>
 }> {
@@ -656,7 +656,7 @@ class StoreZipWriter {
   }
 }
 
-export interface EagleExportOptions {
+interface EagleExportOptions {
   outPath: string
   includeOriginals?: boolean
   /** 只导出这些素材；不传 = 全库 */
@@ -664,7 +664,7 @@ export interface EagleExportOptions {
   folders?: PhotoFolder[]
 }
 
-export interface EagleExportStats {
+interface EagleExportStats {
   photos: number
   filesWritten: number
   bytes: number
@@ -756,44 +756,4 @@ export async function exportEaglePack(
   }
   await zip.finish()
   return { photos: written, filesWritten: written, bytes, skippedMissing }
-}
-
-/** 测试/诊断：检查 eaglepack 是否可被本模块重新读出（不解包到库） */
-export async function inspectEaglePack(path: string): Promise<{
-  folders: number
-  items: number
-  invalid: number
-}> {
-  const lib = await readEaglePack(path)
-  try {
-    return { folders: lib.folders.length, items: lib.items.length, invalid: lib.invalid.length }
-  } finally {
-    await lib.cleanup?.()
-  }
-}
-
-/** 目录大小（导出报告用；不跟随符号链接） */
-export async function directoryBytes(root: string): Promise<number> {
-  let total = 0
-  const walk = async (dir: string): Promise<void> => {
-    let entries: import('fs').Dirent[]
-    try {
-      entries = await fsp.readdir(dir, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const e of entries) {
-      const p = join(dir, e.name)
-      if (e.isDirectory()) await walk(p)
-      else if (e.isFile()) {
-        try {
-          total += (await fsp.stat(p)).size
-        } catch {
-          /* 忽略 */
-        }
-      }
-    }
-  }
-  await walk(root)
-  return total
 }

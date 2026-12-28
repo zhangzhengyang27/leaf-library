@@ -9,7 +9,7 @@
 export const FALLBACK_FPS = 30
 
 /** 一帧多长（秒）。fps 缺失/为 0/NaN 一律回落到 30 */
-export function frameSeconds(fps?: number): number {
+function frameSeconds(fps?: number): number {
   const f = typeof fps === 'number' && Number.isFinite(fps) && fps > 0 ? fps : FALLBACK_FPS
   return 1 / f
 }

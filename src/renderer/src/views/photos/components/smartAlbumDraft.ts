@@ -93,7 +93,7 @@ export const RULE_LABEL: Record<string, string> = {
 // 组内规则行走「键 select + 值控件」的通用行（值型按 GROUP_RULE_DEFS 分发），
 // 覆盖不到的键进 group.extra 原样保留（顶层 passthrough 的组级同款兜底）。
 
-export interface GroupRowDraft {
+interface GroupRowDraft {
   key: string
   value: string | number | boolean | null
 }
@@ -110,8 +110,8 @@ export const MAX_GROUPS = 30
 export const MAX_GROUP_ROWS = 30
 export const DEFAULT_ROW_KEY = 'keyword'
 
-export type GroupValueKind = 'bool' | 'num' | 'text' | 'list' | 'enum' | 'between'
-export interface GroupRuleDef {
+type GroupValueKind = 'bool' | 'num' | 'text' | 'list' | 'enum' | 'between'
+interface GroupRuleDef {
   key: keyof SmartAlbumRules
   label: string
   kind: GroupValueKind
@@ -209,7 +209,7 @@ export function setBetweenPart(row: GroupRowDraft, idx: 0 | 1, raw: string): voi
 }
 
 /** 组内 list 行的拆分：trim 逗号分段；扩展名键再归一成无点小写（与顶层 fileExtsInclude 同口径） */
-export function splitListValue(def: GroupRuleDef, raw: string): string[] {
+function splitListValue(def: GroupRuleDef, raw: string): string[] {
   const arr = raw
     .split(/[,，、]/)
     .map((x) => x.trim())
@@ -219,7 +219,7 @@ export function splitListValue(def: GroupRuleDef, raw: string): string[] {
 }
 
 /** 一行草稿 → 规则键值；空值（未填/未勾）返回 undefined = 该行不下发 */
-export function rowToRuleValue(def: GroupRuleDef, row: GroupRowDraft): unknown {
+function rowToRuleValue(def: GroupRuleDef, row: GroupRowDraft): unknown {
   const v = row.value
   switch (def.kind) {
     case 'bool':

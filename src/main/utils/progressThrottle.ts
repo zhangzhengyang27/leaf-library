@@ -5,7 +5,7 @@
  * 规则：窗口内合并为最后一条；首条、阶段切换（phase 变化）、force=true（收尾）立即送达；
  * 末尾待发项由定时器补发，保证进度不会停在中间值。
  */
-export interface PhaseProgress {
+interface PhaseProgress {
   phase: string
 }
 

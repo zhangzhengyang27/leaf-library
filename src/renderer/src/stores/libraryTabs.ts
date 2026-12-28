@@ -180,7 +180,7 @@ const SCOPED_STORAGE_PREFIX = 'library.tab.v3:'
 /** 历史栈上限（防无限增长） */
 const HISTORY_LIMIT = 50
 
-export function makeTab(view = 'all', title = '全部'): LibraryTab {
+function makeTab(view = 'all', title = '全部'): LibraryTab {
   return {
     view,
     title,

@@ -9,7 +9,7 @@ import { useToast } from '@composables/useToast'
 
 // ── 确认框 ──
 
-export interface ConfirmRequest {
+interface ConfirmRequest {
   title: string
   body: string
   confirmLabel: string
@@ -94,7 +94,7 @@ async function runConfirmed(): Promise<void> {
 
 // ── 输入框（替代 window.prompt）──
 
-export interface PromptRequest {
+interface PromptRequest {
   title: string
   label: string
   initialValue: string

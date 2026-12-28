@@ -105,7 +105,3 @@ export function closeAllFloatingNotes(): void {
   }
   windows.clear()
 }
-
-export function floatingNoteIds(): string[] {
-  return [...windows.keys()]
-}

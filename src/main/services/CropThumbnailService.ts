@@ -17,7 +17,7 @@ import { getThumbnailService } from './ThumbnailService'
 import type { Photo } from '../db/repos/PhotoRepository'
 import { normalizeCropRect, type CropRect } from '@shared/cropRect'
 
-export interface CropSidecar {
+interface CropSidecar {
   rect: CropRect
   sourceWidth: number
   sourceHeight: number
@@ -30,7 +30,7 @@ function assertSafePhotoId(photoId: string): void {
   if (!CROP_ID_RE.test(photoId)) throw new Error('素材 id 不合法')
 }
 
-export function cropSidecarPath(photoId: string): string {
+function cropSidecarPath(photoId: string): string {
   assertSafePhotoId(photoId)
   return join(activeSubdir('crops'), `${photoId}.json`)
 }

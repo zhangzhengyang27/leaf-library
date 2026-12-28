@@ -21,26 +21,6 @@ export const VC_MODIFIERS = new Set<number>([
   0xe5c // MetaRight
 ])
 
-/** keycode → 修饰键名；非修饰键返回 null */
-export function keycodeToModifier(keycode: number): 'ctrl' | 'shift' | 'alt' | 'meta' | null {
-  switch (keycode) {
-    case 0x1d:
-    case 0xe1d:
-      return 'ctrl'
-    case 0x2a:
-    case 0x36:
-      return 'shift'
-    case 0x38:
-    case 0xe38:
-      return 'alt'
-    case 0xe5b:
-    case 0xe5c:
-      return 'meta'
-    default:
-      return null
-  }
-}
-
 /** keycode → [无 shift 字符, 有 shift 字符]（US 布局） */
 const CHAR_MAP = new Map<number, [string, string]>([
   // 字母行
@@ -109,21 +89,4 @@ export function keycodeToLetter(keycode: number, shift: boolean): string | null 
   if (!ch) return null
   const lower = ch.toLowerCase()
   return lower >= 'a' && lower <= 'z' ? lower : null
-}
-
-/** 解析 Electron accelerator 的修饰键集合（'Alt+Space' → ['alt']） */
-export function acceleratorModifiers(
-  accelerator: string,
-  platform: NodeJS.Platform = process.platform
-): Set<string> {
-  const mods = new Set<string>()
-  for (const part of accelerator.split('+')) {
-    const p = part.trim().toLowerCase()
-    if (p === 'alt' || p === 'option') mods.add('alt')
-    else if (p === 'control' || p === 'ctrl') mods.add('ctrl')
-    else if (p === 'commandorcontrol') mods.add(platform === 'darwin' ? 'meta' : 'ctrl')
-    else if (p === 'meta' || p === 'command' || p === 'cmd' || p === 'super') mods.add('meta')
-    else if (p === 'shift') mods.add('shift')
-  }
-  return mods
 }

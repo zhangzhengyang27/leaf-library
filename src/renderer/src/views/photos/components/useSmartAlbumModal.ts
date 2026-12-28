@@ -33,13 +33,13 @@ import type { HueBucket } from '@utils/photoColor'
 import type { SmartAlbum, SmartAlbumRules, TagSummary } from '../../../types/photo'
 import { useSemanticSearch } from '../constants/semanticSearch'
 
-export interface SmartAlbumModalProps {
+interface SmartAlbumModalProps {
   album?: SmartAlbum | null
   presetRules?: SmartAlbumRules | null
   availableTags: TagSummary[]
 }
 
-export interface SmartAlbumModalEmit {
+interface SmartAlbumModalEmit {
   (e: 'close'): void
   (e: 'saved'): void
 }

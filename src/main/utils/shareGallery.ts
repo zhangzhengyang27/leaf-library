@@ -13,7 +13,7 @@ export interface GalleryItem {
   tags?: string[]
 }
 
-export interface GalleryShareOptions {
+interface GalleryShareOptions {
   /** 可选访问密码；只在页面里存 PBKDF2 派生值，不存明文 */
   password?: string
   /** 过期时间（毫秒时间戳）；到点后页面显示过期，不再展示图片 */
@@ -22,7 +22,7 @@ export interface GalleryShareOptions {
   watermark?: string
 }
 
-export interface GalleryOptions extends GalleryShareOptions {
+interface GalleryOptions extends GalleryShareOptions {
   title?: string
   generatedAt?: string
 }

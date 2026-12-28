@@ -356,13 +356,6 @@ const api: API = {
     ipcRenderer.on('app:menu-action', l)
     return () => ipcRenderer.removeListener('app:menu-action', l)
   },
-  // 平台特性
-  platform: {
-    setDockBadge: (text) => ipcRenderer.invoke('platform:setDockBadge', text),
-    setProgressBar: (fraction) => ipcRenderer.invoke('platform:setProgressBar', fraction),
-    requestUserAttention: (level = 'informational') =>
-      ipcRenderer.invoke('platform:requestUserAttention', level)
-  },
   // 数据迁移中心
   // DeepSeek 文本模型（D-017）+ 视觉打标（M3）：Key 只写不读，图片由主进程按 photoId 反查缩略图
   ai: {

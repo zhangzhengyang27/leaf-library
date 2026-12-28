@@ -4,7 +4,7 @@
  * 每字段允许：通配、单值、区间 a-b、逗号列表、斜杠步进。
  * 不支持秒、`@daily` 别名与时区换算；解析失败一律返回 null（fail-closed）。
  */
-export interface CronSpec {
+interface CronSpec {
   minutes: Set<number>
   hours: Set<number>
   daysOfMonth: Set<number>

@@ -41,9 +41,9 @@ export class Semaphore {
 }
 
 /** 8GB 以下机器只开 2 路，避免同时解两张 100MP 就 OOM */
-export const IMAGE_DECODE_CONCURRENCY = totalmem() < 8 * 1024 ** 3 ? 2 : 4
+const IMAGE_DECODE_CONCURRENCY = totalmem() < 8 * 1024 ** 3 ? 2 : 4
 
-export const imageDecodeSemaphore = new Semaphore(IMAGE_DECODE_CONCURRENCY)
+const imageDecodeSemaphore = new Semaphore(IMAGE_DECODE_CONCURRENCY)
 
 export function withImageDecode<T>(fn: () => Promise<T> | T): Promise<T> {
   return imageDecodeSemaphore.run(fn)

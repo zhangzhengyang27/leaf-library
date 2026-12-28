@@ -14,7 +14,7 @@ import { database } from '../db/database'
 const NOMINATIM = 'https://nominatim.openstreetmap.org/reverse'
 const USER_AGENT = 'Leaf/1.0 (local desktop asset library)'
 
-export interface CityInfo {
+interface CityInfo {
   city: string
   displayName: string
 }

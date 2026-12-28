@@ -4,7 +4,7 @@ import { useToast } from '@composables/useToast'
 import type { MenuItem } from '@composables/useContextMenu'
 import type { Photo } from '../../../types/photo'
 
-export interface PreviewSlideshowCtx {
+interface PreviewSlideshowCtx {
   props: { photo: Photo | null; photos: Photo[] }
   emit: ((e: 'previous' | 'next') => void) & ((e: 'restart') => void)
   currentIndex: Ref<number>

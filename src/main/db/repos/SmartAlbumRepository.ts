@@ -57,7 +57,7 @@ function fromRow(row: SmartAlbumRow): SmartAlbum {
 }
 
 /** M4 树查询节点：album + 子节点（按 parentId 组织） */
-export interface SmartAlbumTreeNode {
+interface SmartAlbumTreeNode {
   album: SmartAlbum
   children: SmartAlbumTreeNode[]
 }

@@ -4,13 +4,13 @@
  * 完整说明、参数与使用场景见仓库 docs/TOOLS.md；这里只保留工具页展示所需的
  * 名称、运行命令与一句话用途，避免面板引用大量静态文档。
  */
-export interface DevScriptEntry {
+interface DevScriptEntry {
   name: string
   command: string
   description: string
 }
 
-export interface DevScriptGroup {
+interface DevScriptGroup {
   id: string
   label: string
   hint: string

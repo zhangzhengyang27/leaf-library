@@ -386,10 +386,9 @@ export interface IpcContract {
 }
 
 // ─────────── 录制契约专用类型（递归引用 OK；放置在 IpcContract 之后） ───────────
-export type RecordingStatus =
-  'recording' | 'paused' | 'completed' | 'failed' | 'recovered' | 'discarded'
+type RecordingStatus = 'recording' | 'paused' | 'completed' | 'failed' | 'recovered' | 'discarded'
 
-export interface RecordingSummary {
+interface RecordingSummary {
   id: string
   filePath: string
   fileName: string
@@ -411,7 +410,7 @@ export interface RecordingSummary {
   description: string | null
 }
 
-export interface RecordingDefaultSettings {
+interface RecordingDefaultSettings {
   fps: 30 | 60
   quality: 'low' | 'medium' | 'high' | 'source'
   cursor: 'halo' | 'highlight' | 'click-ring'
@@ -424,7 +423,7 @@ export interface RecordingDefaultSettings {
 }
 
 // ─────────── 截图契约专用类型 ───────────
-export interface ScreenshotRegion {
+interface ScreenshotRegion {
   x: number
   y: number
   width: number
@@ -465,7 +464,7 @@ export interface ScreenshotSaveResult {
 }
 
 // ─────────── 截图契约专用类型 ───────────
-export interface ScreenshotRegion {
+interface ScreenshotRegion {
   x: number
   y: number
   width: number
@@ -489,17 +488,4 @@ export interface ScreenshotSaveResult {
   filePath?: string
   photoId?: string
   pinId?: string
-}
-
-export type IpcKey = keyof IpcContract
-export type IpcRequest<K extends IpcKey> = IpcContract[K]['req']
-export type IpcResponse<K extends IpcKey> = IpcContract[K]['res']
-
-/**
- * 注册每个 IPC 通道。
- * 主进程模块用它来声明一个 channel 必须有 req/res 类型。
- */
-export interface IpcRegistration<K extends IpcKey = IpcKey> {
-  channel: K
-  handler: (req: IpcRequest<K>) => Promise<IpcResponse<K>> | IpcResponse<K>
 }

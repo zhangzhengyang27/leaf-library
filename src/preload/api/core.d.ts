@@ -82,12 +82,6 @@ export interface CoreAPI {
     onImported: (cb: (payload: { photoId: string; filePath: string }) => void) => () => void
   }
 
-  platform: {
-    setDockBadge: (text: string | number | null) => Promise<void>
-    setProgressBar: (fraction: number) => Promise<void>
-    requestUserAttention: (level: 'critical' | 'informational') => Promise<void>
-  }
-
   createNewWindow: (route: string) => Promise<boolean>
   /** F-14：双屏演示者视图（第二块屏铺满，单屏窗口化） */
 }

@@ -12,10 +12,10 @@ import type { TagSummary } from '../../../types/photo'
 import { useToast } from '@composables/useToast'
 import { useDialogs } from '../../photos/composables/useDialogs'
 
-export type TagViewMode = 'all' | 'unfiled' | 'starred'
-export type TagSortBy = 'name' | 'usage'
-export type TagGroupBy = 'alphabet' | 'group'
-export type TagLayoutMode = 'grid' | 'list'
+type TagViewMode = 'all' | 'unfiled' | 'starred'
+type TagSortBy = 'name' | 'usage'
+type TagGroupBy = 'alphabet' | 'group'
+type TagLayoutMode = 'grid' | 'list'
 
 /** Eagle 8 色（_tag-manager.scss .color-red…pink） */
 export const TAG_PRESET_COLORS = [

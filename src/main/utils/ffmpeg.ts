@@ -16,7 +16,7 @@ const execFileAsync = promisify(execFile)
 let cachedFfmpegPath: string | null = null
 let cachedCapabilities: FfmpegCapabilities | null = null
 
-export interface FfmpegCapabilities {
+interface FfmpegCapabilities {
   path: string
   version: string | null
   /** 有 AV1 解码器（libdav1d / libaom / av1 软解） */

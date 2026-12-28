@@ -37,12 +37,7 @@ import {
   type MediaToolRequest
 } from '@shared/mediaTools'
 
-export interface MediaToolBatchDeps {
-  photoStore: PhotoDataStore
-  getAssetProcessing: () => AssetProcessingService | null
-}
-
-export interface MediaToolBatchProgress {
+interface MediaToolBatchProgress {
   processed: number
   failed: number
   skipped: number

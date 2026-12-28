@@ -36,7 +36,7 @@ export function setAppDatabasePath(dbPath: string): void {
   appDbPathOverride = dbPath
 }
 
-export function restoreAppDatabaseSnapshot(dbPath: string, snapshot: string): void {
+function restoreAppDatabaseSnapshot(dbPath: string, snapshot: string): void {
   if (!existsSync(snapshot)) throw new Error(`应用域迁移前快照不存在：${snapshot}`)
   for (const suffix of ['', '-wal', '-shm']) {
     try {
@@ -49,7 +49,7 @@ export function restoreAppDatabaseSnapshot(dbPath: string, snapshot: string): vo
   if (existsSync(`${snapshot}-wal`)) copyFileSync(`${snapshot}-wal`, `${dbPath}-wal`)
 }
 
-export class LeafAppDatabase {
+class LeafAppDatabase {
   private db: Database.Database | null = null
   private dbPath: string | null = null
 

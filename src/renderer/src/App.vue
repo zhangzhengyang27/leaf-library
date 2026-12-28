@@ -42,16 +42,10 @@ const {
 
 /**
  * 哪些路由不显示 AppShell（顶栏 + 侧边栏）：
- * - screenshotCapture：截图捕获层，沉浸式覆盖
- * - screenRecorderClip：录屏剪辑画布，沉浸式
+ * - presenter：演示者视图，沉浸式
  * - miniBrowser：独立迷你浏览器小窗的工具栏页
  */
-const HIDE_SHELL_ROUTES = new Set<string>([
-  'screenshotCapture',
-  'screenRecorderClip',
-  'presenter',
-  'miniBrowser'
-])
+const HIDE_SHELL_ROUTES = new Set<string>(['presenter', 'miniBrowser'])
 
 const showShell = computed(() => !HIDE_SHELL_ROUTES.has(String(route.name || '')))
 
@@ -65,10 +59,7 @@ const ROUTE_LABEL_KEYS: Record<string, string> = {
   snippets: 'routes.snippets',
   pomodoro: 'routes.pomodoro',
   notes: 'routes.notes',
-  reminders: 'routes.reminders',
-  duplicateGroups: 'routes.duplicateGroups',
-  screenshotCapture: 'routes.screenshotCapture',
-  screenRecorderClip: 'routes.screenRecorderClip'
+  reminders: 'routes.reminders'
 }
 const routeAnnouncement = ref('')
 watch(

@@ -40,12 +40,12 @@ const MAX_IMAGE_BYTES = 50 * 1024 * 1024
 /** 富文本 flavor 单条上限（与 ClipboardHistoryStore 的 MAX_RICH_FLAVOR_LENGTH 对齐） */
 const MAX_RICH_FLAVOR_LENGTH = 100_000
 
-export interface ClipboardRichFlavors {
+interface ClipboardRichFlavors {
   html?: string
   rtf?: string
 }
 
-export interface ClipboardHistorySink {
+interface ClipboardHistorySink {
   /** 是否自动把新复制的文本/图片写入剪贴板历史 */
   enabled: () => boolean
   /** P-3 Paste-as：rich 为剪贴板里的 text/html、text/rtf flavor（可能缺省） */

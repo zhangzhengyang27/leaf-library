@@ -203,9 +203,7 @@ async function submitMediaToolRequest(request: MediaToolRequest): Promise<void> 
  * 探测媒体工具可选能力（ExifTool 等）。
  * 每次进入面板时刷新一次（主进程侧有缓存，开销极小）；force=true 时强制重新探测外部可执行文件。
  */
-export async function loadMediaToolCapabilities(
-  force = false
-): Promise<MediaToolsCapabilities | null> {
+async function loadMediaToolCapabilities(force = false): Promise<MediaToolsCapabilities | null> {
   try {
     capabilities.value = force
       ? await window.api.mediaTools.probeExiftool()

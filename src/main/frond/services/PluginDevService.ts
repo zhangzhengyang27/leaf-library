@@ -21,7 +21,7 @@ function notifyChanged(pluginId: string): void {
   broadcastFrond(FROND_EVENTS.plugins, { pluginId })
 }
 
-export function watchDevPlugin(id: string, dir: string): boolean {
+function watchDevPlugin(id: string, dir: string): boolean {
   if (!existsSync(dir)) return false
   const existing = watchers.get(id)
   if (existing && existing.dir === dir) return true
@@ -53,7 +53,7 @@ export function watchDevPlugin(id: string, dir: string): boolean {
   }
 }
 
-export function unwatchDevPlugin(id: string): void {
+function unwatchDevPlugin(id: string): void {
   const entry = watchers.get(id)
   if (!entry) return
   if (entry.timer) clearTimeout(entry.timer)

@@ -33,7 +33,7 @@ import { log } from './LogService'
 
 const execFileAsync = promisify(execFile)
 
-export const CALENDAR_AUTO_JOIN_KEY = 'frond.calendar.autoJoin'
+const CALENDAR_AUTO_JOIN_KEY = 'frond.calendar.autoJoin'
 
 /** EKAuthorizationStatus → 语义（authorized 是 3；1 restricted / 2 denied） */
 export function mapAuthStatus(status: number): Exclude<CalendarAuth, 'unsupported'> {
@@ -51,7 +51,7 @@ function isMacPlatform(): boolean {
   return process.platform === 'darwin'
 }
 
-export function buildAuthStatusScript(): string {
+function buildAuthStatusScript(): string {
   return `ObjC.import("EventKit")
 const status = Number($.EKEventStore.authorizationStatusForEntityType(0))
 JSON.stringify({ status: status })`
@@ -235,7 +235,7 @@ export type CalendarRepositoryLike = Pick<
   'listRange' | 'get' | 'create' | 'update' | 'delete' | 'count'
 >
 export type CalendarPreferencesLike = Pick<FrondPreferencesService, 'get' | 'set'>
-export type CalendarExternalOpener = (url: string) => Promise<void>
+type CalendarExternalOpener = (url: string) => Promise<void>
 
 async function defaultOpenExternal(url: string): Promise<void> {
   const { shell } = await import('electron')

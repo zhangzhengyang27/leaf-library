@@ -14,7 +14,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs'
 import { basename, dirname, extname } from 'path'
 
-export interface SubtitleTrack {
+interface SubtitleTrack {
   /** 显示名（语言后缀或文件名） */
   label: string
   /** BCP-47 语言标签；认不出来就不给（<track srclang> 允许缺省） */

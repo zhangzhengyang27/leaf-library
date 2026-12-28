@@ -11,7 +11,7 @@
  */
 import { ref, watch, onUnmounted, type Ref } from 'vue'
 
-export interface VideoSubtitleTrack {
+interface VideoSubtitleTrack {
   /** blob: URL，直接进 <track src> */
   src: string
   label: string

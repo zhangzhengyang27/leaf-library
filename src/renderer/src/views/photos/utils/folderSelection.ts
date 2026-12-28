@@ -7,13 +7,13 @@
  * - Shift 点击 = 从锚点到当前项的可见顺序范围（含两端），当前项成为主选中
  * - 锚点不在当前可见列表 / 未设锚点 = 退化为单选
  */
-export interface FolderSelectModifiers {
+interface FolderSelectModifiers {
   metaKey?: boolean
   ctrlKey?: boolean
   shiftKey?: boolean
 }
 
-export interface FolderSelectionState {
+interface FolderSelectionState {
   ids: string[]
   primaryId: string | null
   anchorId: string | null

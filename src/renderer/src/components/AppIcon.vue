@@ -7,7 +7,6 @@ import { ICON_SIZES } from '../assets/icon-sizes'
  *
  * Eagle 的 UI 图标为单色 SVG/PNG（fill #F7F8F8 系），统一用 CSS mask + background-color
  * 渲染：颜色取 currentColor（可用 Tailwind text-* 覆盖），随亮暗主题自动切换，无需双份资产。
- * 少数多色图标（标签色点等）在 MULTI_COLOR 白名单内，用 <img> 保留原色。
  *
  * 资产清单：icons/ 为工具栏·菜单·弹层 SVG，masks/ 为侧栏·内容类型 PNG（Eagle 原版的
  * .fake-svg 遮罩体系）。同名时优先 icons/。D-026 清理后缺的 183 个图标用
@@ -67,18 +66,6 @@ const entries = [
 ].sort((a, b) => a[0].split('/').length - b[0].split('/').length)
 for (const [path, url, kind] of entries) register(path, url, kind as IconEntry['kind'])
 
-// 多色图标：色相是语义的一部分（标签颜色点），不能被 currentColor 染色
-const MULTI_COLOR = new Set([
-  'ic-tag-aqua',
-  'ic-tag-blue',
-  'ic-tag-green',
-  'ic-tag-orange',
-  'ic-tag-pink',
-  'ic-tag-purple',
-  'ic-tag-red',
-  'ic-tag-yellow',
-  'ic-eagle-logo'
-])
 const MASK_BOX = 20
 const FALLBACK_SIZE = 16
 
@@ -114,8 +101,6 @@ const nativeSize = computed<number>(() => {
   return declared
 })
 
-const isMultiColor = computed(() => MULTI_COLOR.has(props.icon))
-
 const iconStyle = computed(() => {
   const px =
     props.size !== undefined
@@ -130,7 +115,7 @@ const iconStyle = computed(() => {
     display: 'inline-block',
     verticalAlign: 'middle'
   }
-  if (!resolved.value || isMultiColor.value) return style
+  if (!resolved.value) return style
 
   // url() 必须带引号：内联 data URL 含未转义的 `(`，裸写会导致整条声明被 CSSOM 拒绝
   const image = `url("${resolved.value.entry.url}")`
@@ -160,12 +145,5 @@ if (import.meta.env.DEV && !resolved.value) {
 </script>
 
 <template>
-  <img
-    v-if="resolved && isMultiColor"
-    :class="mergedClass"
-    :style="iconStyle"
-    :src="resolved.entry.url"
-    alt=""
-  />
-  <span v-else :class="mergedClass" :style="iconStyle" />
+  <span :class="mergedClass" :style="iconStyle" />
 </template>

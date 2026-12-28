@@ -15,7 +15,7 @@ const STARTUP_DELAY_MS = 3_000
 let timer: ReturnType<typeof setInterval> | null = null
 let startupTimer: ReturnType<typeof setTimeout> | null = null
 
-export function tickReminders(nowMs: number = Date.now()): number {
+function tickReminders(nowMs: number = Date.now()): number {
   let fired = 0
   try {
     const due = reminderRepository.list({

@@ -17,12 +17,12 @@ import { getNaiveMessage } from './naiveFeedback'
  * - state.items 是给单测与旧调用方保留的镜像队列（Provider 未挂载时也能记录）；
  * - 带 action（撤销/重试）的提示在 Naive 消息内容里内嵌一个 NButton 文本按钮。
  */
-export interface ToastAction {
+interface ToastAction {
   label: string
   onClick: () => void
 }
 
-export interface ToastItem {
+interface ToastItem {
   id: number
   kind: 'success' | 'error' | 'info' | 'warning' | 'loading'
   title: string
@@ -110,7 +110,7 @@ function push(
   return id
 }
 
-export function dismiss(id: number): void {
+function dismiss(id: number): void {
   const i = state.items.findIndex((item) => item.id === id)
   if (i >= 0) state.items.splice(i, 1)
   const handle = handles.get(id)
@@ -120,7 +120,7 @@ export function dismiss(id: number): void {
   }
 }
 
-export interface ToastApi {
+interface ToastApi {
   items: ToastItem[]
   success: (title: string, opts?: ToastOptions) => number
   error: (title: string, opts?: ToastOptions) => number

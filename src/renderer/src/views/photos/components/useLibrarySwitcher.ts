@@ -16,7 +16,7 @@ export interface LibraryView {
   active: boolean
 }
 
-export interface MergeProgressView {
+interface MergeProgressView {
   phase: 'tags' | 'photos' | 'done'
   current: number
   total: number

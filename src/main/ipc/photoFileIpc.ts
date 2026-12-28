@@ -16,7 +16,7 @@ import type { ImportCounters } from './photos'
 import type { ImportDeps, ScanFailure } from '../services/ImportFolderTree'
 
 import { safeHandle } from '../ipc/utils'
-export interface PhotoFileIpcDeps {
+interface PhotoFileIpcDeps {
   getMainWindow: () => BrowserWindow | null
   photoStore: PhotoDataStore
   resolveParentFolder: (raw: unknown) => string | null

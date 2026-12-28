@@ -74,7 +74,7 @@ function dispatchPaletteCommand(id: string): void {
   window.dispatchEvent(new CustomEvent('leaf:run-command', { detail: id }))
 }
 
-export function runRendererShortcut(id: string, router: ReturnType<typeof useRouter>): boolean {
+function runRendererShortcut(id: string, router: ReturnType<typeof useRouter>): boolean {
   const inPhotos = (fn: () => void): void => {
     void (async () => {
       if (router.currentRoute.value.path !== '/photos') await router.push('/photos')

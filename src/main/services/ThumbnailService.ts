@@ -26,7 +26,7 @@ import {
 import { activeSubdir } from '../modules/libraryRegistry'
 import { withImageDecode } from '../utils/decodeSemaphore'
 
-export const THUMB_SIZES = [256, 1024] as const
+const THUMB_SIZES = [256, 1024] as const
 export type ThumbSize = (typeof THUMB_SIZES)[number]
 
 const JPEG_QUALITY: Record<ThumbSize, number> = { 256: 72, 1024: 80 }

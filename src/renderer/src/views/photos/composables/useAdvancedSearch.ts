@@ -278,7 +278,7 @@ function parseSearchQueryCached(query: string): AstNode | null {
  * 高级搜索匹配：对单张 photo 求值。
  * 无高级语法时返回 null，调用方应回退到 matchKeyword。
  */
-export function advancedMatch(p: Photo, query: string, opts?: SearchScopeOptions): boolean | null {
+function advancedMatch(p: Photo, query: string, opts?: SearchScopeOptions): boolean | null {
   if (!hasAdvancedSyntax(query)) return null
   const ast = parseSearchQueryCached(query)
   if (!ast) return null

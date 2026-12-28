@@ -89,7 +89,7 @@ export const CODE_EXTENSIONS = [
  * `.ts`/`.mts` 是 TypeScript 源文件，列进来会让 kindOfExt 把源码判成视频、
  * 对每个 .ts 起两次 ffmpeg 抽帧后落成"处理失败"卡。m2ts 无此歧义故保留。
  */
-export const TRANSCODE_ONLY_VIDEO_EXTENSIONS = [
+const TRANSCODE_ONLY_VIDEO_EXTENSIONS = [
   'avi',
   'wmv',
   'flv',
@@ -117,7 +117,7 @@ export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'aac', 'flac', 'm4a', 'ogg', 'opu
 export const RASTER_EXTENSIONS = ['bmp', 'exr', 'tga', 'dpx', 'sgi', 'jp2', 'dds']
 
 /** 可按条目浏览内容的归档（kind 仍是 'file'，预览走 zipBrowse） */
-export const ARCHIVE_EXTENSIONS = ['zip']
+const ARCHIVE_EXTENSIONS = ['zip']
 
 /**
  * 走 officeparser 抽正文的文档格式（D 轴「可检索」）。
@@ -219,7 +219,7 @@ export const CAD_3D_EXTENSIONS = [
  * 与 OFFICE_DOC_EXTENSIONS 有重叠（docx 等）是故意的：正文抽取走 officeparser，
  * 代表图走系统，两条轴各自独立。
  */
-export const SYSTEM_PREVIEW_EXTENSIONS: string[] = [
+const SYSTEM_PREVIEW_EXTENSIONS: string[] = [
   ...CAMERA_RAW_EXTENSIONS,
   ...CAD_3D_EXTENSIONS,
   // open-format Office 才是今天的主流；只登记 doc/xls/ppt 会让最常见的样本落回字母卡
@@ -267,7 +267,7 @@ export function isSystemPreviewFile(fileName: string): boolean {
  * 正文可入索引的全部格式：officeparser 组 + 本来就是纯文本的 TEXT 组。
  * 今天 txt/md/csv 的内容搜不到（只搜文件名），接上这条链路是净收益。
  */
-export const SEARCHABLE_TEXT_EXTENSIONS: string[] = [...OFFICE_DOC_EXTENSIONS, ...TEXT_EXTENSIONS]
+const SEARCHABLE_TEXT_EXTENSIONS: string[] = [...OFFICE_DOC_EXTENSIONS, ...TEXT_EXTENSIONS]
 
 /**
  * 「人写的代码」判定：机器产物不进全文索引。
@@ -319,7 +319,7 @@ export const IMAGE_EXTENSIONS = [
   'hdr'
 ]
 
-export const FIVE_KINDS: AssetKind[] = ['image', 'video', 'audio', 'font', 'file']
+const FIVE_KINDS: AssetKind[] = ['image', 'video', 'audio', 'font', 'file']
 
 /** 六期：+书签（URL 收集）。书签不经 kindOfExt（无文件扩展名语义），仅由显式 API 创建 */
 export const ALL_KINDS: AssetKind[] = [...FIVE_KINDS, 'bookmark']

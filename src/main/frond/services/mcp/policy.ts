@@ -7,8 +7,6 @@
  */
 import type { McpServerConfig, McpToolAnnotations, McpToolPolicy } from '@shared/frond/wire/mcp'
 
-export type EffectiveMcpToolPolicy = Exclude<McpToolPolicy, 'disable'>
-
 export function resolveMcpToolPolicy(
   cfg: Pick<McpServerConfig, 'toolPolicy'>,
   toolName: string,
@@ -22,8 +20,4 @@ export function resolveMcpToolPolicy(
   const def = cfg.toolPolicy?.default
   if (def === 'allow' || def === 'ask' || def === 'disable') return def
   return annotations?.readOnlyHint === true ? 'allow' : 'ask'
-}
-
-export function isMcpToolDisabled(policy: McpToolPolicy): boolean {
-  return policy === 'disable'
 }

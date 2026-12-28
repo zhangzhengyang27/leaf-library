@@ -5,7 +5,7 @@
  * 现有文本 AI 链（deepseekConfig / deepseekClient），不另建第二套 Key。
  */
 
-export type AiChatRole = 'system' | 'user' | 'assistant' | 'tool'
+type AiChatRole = 'system' | 'user' | 'assistant' | 'tool'
 
 export interface AiChatToolCall {
   id: string
@@ -64,7 +64,7 @@ export interface AiChatMessageInput {
   toolName?: string
 }
 
-export type AiChatActionId = 'summarize' | 'translate' | 'polish' | 'explain' | 'todos'
+type AiChatActionId = 'summarize' | 'translate' | 'polish' | 'explain' | 'todos'
 
 export interface AiChatActionDef {
   id: AiChatActionId
@@ -164,7 +164,7 @@ export function trimAiChatHistory(
 
 // ── Agent 工具循环事件 ──
 
-export type AiAgentEventType =
+type AiAgentEventType =
   | 'planning'
   | 'message_delta'
   | 'tool_call'

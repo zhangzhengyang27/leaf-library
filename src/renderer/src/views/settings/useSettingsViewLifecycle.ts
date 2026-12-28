@@ -8,7 +8,7 @@ import type { UpdateEvent } from '@renderer/types/update'
 type AnyRef = { value: any }
 type Loader = () => any
 
-export interface SettingsViewLifecycleDeps {
+interface SettingsViewLifecycleDeps {
   loadVectorStatus: Loader
   loadDescPolicy: Loader
   loadTagPolicy: Loader

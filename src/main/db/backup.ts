@@ -21,10 +21,10 @@ import {
 } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 
-export const BACKUP_THRESHOLD_BYTES = 50 * 1024 * 1024 // 50 MB
-export const BACKUP_KEEP = 3
+const BACKUP_THRESHOLD_BYTES = 50 * 1024 * 1024 // 50 MB
+const BACKUP_KEEP = 3
 
-export interface BackupDeps {
+interface BackupDeps {
   exists: (p: string) => boolean
   statSize: (p: string) => number
   mkdir: (p: string) => void
@@ -49,7 +49,7 @@ const defaultDeps: BackupDeps = {
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
 /** 2026-12-04 → 20261204（按本地时区，用户感知的“今天”） */
-export function dayStamp(d: Date): string {
+function dayStamp(d: Date): string {
   return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`
 }
 
@@ -64,14 +64,14 @@ export function backupDirFor(userDataDir: string, dbPath: string): string {
   return join(userDataDir, 'backups', hash)
 }
 
-export interface BackupResult {
+interface BackupResult {
   created: boolean
   /** created=true 时的备份主文件路径 */
   path?: string
   reason?: 'missing' | 'below-threshold' | 'already-backed-up-today'
 }
 
-export interface BackupOptions {
+interface BackupOptions {
   dbPath: string
   userDataDir: string
   thresholdBytes?: number

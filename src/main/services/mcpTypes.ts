@@ -109,21 +109,21 @@ export interface McpAuditEvent {
 }
 
 /** E-16：MCP 只依赖仓储的窄接口，便于脱离 Electron 单测 */
-export interface McpFolder {
+interface McpFolder {
   id: string
   name: string
   parentId: string | null
   photoCount: number
 }
 
-export interface McpSmartAlbum {
+interface McpSmartAlbum {
   id: string
   name: string
   parentId: string | null
   rules: unknown
 }
 
-export interface McpAnnotation {
+interface McpAnnotation {
   id: string
   body: string
   rect?: unknown

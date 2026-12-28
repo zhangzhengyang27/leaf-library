@@ -8,7 +8,7 @@
  *   由命令面板调用既有事件（选中为空时既有入口自己会提示）。
  * 解析不出来返回 unknown，由 UI 显示“没听懂”，不降级成危险动作。
  */
-export type NlActionId = 'rate' | 'favorite' | 'tag' | 'move' | 'delete' | 'export' | 'rename'
+type NlActionId = 'rate' | 'favorite' | 'tag' | 'move' | 'delete' | 'export' | 'rename'
 
 export type NlCommand =
   | { kind: 'search'; text: string }

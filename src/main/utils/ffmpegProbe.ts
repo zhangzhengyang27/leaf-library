@@ -11,7 +11,7 @@ import { getFfmpegPath } from './ffmpeg'
 
 const execFileAsync = promisify(execFile)
 
-export interface MediaProbe {
+interface MediaProbe {
   durationMs: number | null
   fps: number | null
   /** F-08：display matrix 旋转角（0/90/180/270），无旋转为 null */

@@ -16,7 +16,7 @@ const STORAGE_KEY = 'leaf:semantic-search'
 /** 以图搜库内一次返回的张数（排序取前 K，见 searchByImage 里的实测说明） */
 const IMAGE_TOP_K = 24
 
-export interface SemanticState {
+interface SemanticState {
   /** 模型是否已下载并 warm-up 过（决定开关能不能用） */
   ready: boolean
   /** 一次检索在飞 */
@@ -85,7 +85,7 @@ function readEnabled(): boolean {
 }
 
 /** 状态问一次就够贵（要 stat 文件 + 数库），所以只在开/关与下载后主动刷 */
-export async function refreshSemanticReady(): Promise<boolean> {
+async function refreshSemanticReady(): Promise<boolean> {
   try {
     const s = await window.api.vectors.status()
     state.value.ready = !!s.ready

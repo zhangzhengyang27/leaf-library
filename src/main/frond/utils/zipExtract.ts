@@ -12,7 +12,7 @@ import yauzl from 'yauzl'
 const MAX_ENTRIES = 5000
 const MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024
 
-export function extractZipSafely(
+function extractZipSafely(
   zipPath: string,
   destDir: string
 ): Promise<{ ok: boolean; error?: string }> {

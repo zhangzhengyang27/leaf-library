@@ -41,7 +41,7 @@ export interface PomodoroSettings {
   autoStartWork: boolean
 }
 
-export interface PomodoroPeriodStats {
+interface PomodoroPeriodStats {
   total: number
   work: number
   shortBreak: number
@@ -118,13 +118,6 @@ export interface PersistedTimerState {
   elapsed?: number
 }
 
-export type PomodoroAddTaskOptions = {
-  description?: string
-  priority?: number
-  estimateMs?: number | null
-  projectId?: string | null
-}
-
 export type PomodoroUpdateTaskPayload = Partial<
   Pick<
     PomodoroTask,
@@ -140,10 +133,4 @@ export interface PomodoroTaskSummary {
   lastCompletedAt: number | null
   estimateMs: number | null
   estimateDeviationMs: number | null
-}
-
-/** PomodoroDataStore 的 IPC 面（只列契约用到的方法） */
-export interface PomodoroDataStoreApi {
-  getTaskSummary(taskId: string): PomodoroTaskSummary | null
-  getRecordDetail(id: string): { record: PomodoroRecord; task: PomodoroTask | null } | null
 }

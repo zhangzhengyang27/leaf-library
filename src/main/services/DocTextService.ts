@@ -181,7 +181,7 @@ export class DocTextService {
 }
 
 /** 文档正文抽取结果：encrypted 只用于阶段状态，不落 doc_text */
-export interface DocTextResult {
+interface DocTextResult {
   text: string
   encrypted?: boolean
   /** 判定为扫描件（文本层几乎为空），可能已用 OCR 补过 */

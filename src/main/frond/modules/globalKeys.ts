@@ -29,7 +29,7 @@ interface HookModule {
   }
 }
 
-export class GlobalKeyHookService {
+class GlobalKeyHookService {
   private mod: HookModule | null = null
   private started = false
   private available = true

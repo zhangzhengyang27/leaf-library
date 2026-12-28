@@ -6,7 +6,7 @@ import { ref, type Ref } from 'vue'
 import type { Photo } from '@renderer/types/photo'
 import type { SmartAlbumRules } from '@shared/smartAlbumRules'
 
-export interface PhotoPagedDeps {
+interface PhotoPagedDeps {
   recycleBinPhotos: Ref<Photo[]>
   recycleCount: Ref<number>
   favoritesPhotos: Ref<Photo[]>

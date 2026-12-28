@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-type LoadingVariant =
-  | 'default'
-  | 'editor'
-  | 'recorder-record'
-  | 'recorder-history'
-  | 'recorder-playback'
-  | 'recorder-clip'
-  | 'capture'
+type LoadingVariant = 'default' | 'editor'
 
 interface Props {
   variant?: LoadingVariant
@@ -58,72 +51,7 @@ onBeforeUnmount(() => {
       <div class="route-loading__header skeleton" />
 
       <div
-        v-if="variant === 'recorder-record'"
-        class="route-loading__content route-loading__content--capture-board"
-      >
-        <div class="route-loading__column">
-          <div class="skeleton h-12" />
-          <div class="skeleton h-80" />
-        </div>
-        <div class="route-loading__column">
-          <div class="skeleton h-12" />
-          <div class="skeleton h-16" />
-          <div class="skeleton h-16" />
-          <div class="skeleton h-24" />
-        </div>
-      </div>
-
-      <div
-        v-else-if="variant === 'recorder-history'"
-        class="route-loading__content route-loading__content--single"
-      >
-        <div class="route-loading__column">
-          <div class="skeleton h-12" />
-          <div class="route-loading__list">
-            <div class="skeleton h-14" />
-            <div class="skeleton h-14" />
-            <div class="skeleton h-14" />
-            <div class="skeleton h-14" />
-            <div class="skeleton h-14" />
-          </div>
-        </div>
-      </div>
-
-      <div
-        v-else-if="variant === 'recorder-playback'"
-        class="route-loading__content route-loading__content--single"
-      >
-        <div class="route-loading__column">
-          <div class="skeleton h-72" />
-          <div class="skeleton h-20" />
-          <div class="route-loading__grid route-loading__grid--wide">
-            <div class="skeleton h-20" />
-            <div class="skeleton h-20" />
-            <div class="skeleton h-20" />
-            <div class="skeleton h-20" />
-          </div>
-        </div>
-      </div>
-
-      <div
-        v-else-if="variant === 'recorder-clip'"
-        class="route-loading__content route-loading__content--capture-board"
-      >
-        <div class="route-loading__column">
-          <div class="skeleton h-12" />
-          <div class="skeleton h-64" />
-          <div class="skeleton h-24" />
-        </div>
-        <div class="route-loading__column">
-          <div class="skeleton h-12" />
-          <div class="skeleton h-16" />
-          <div class="skeleton h-16" />
-          <div class="skeleton h-16" />
-        </div>
-      </div>
-
-      <div
-        v-else-if="variant === 'editor'"
+        v-if="variant === 'editor'"
         class="route-loading__content route-loading__content--editor"
       >
         <div class="route-loading__column">
@@ -140,22 +68,6 @@ onBeforeUnmount(() => {
         <div class="route-loading__column">
           <div class="skeleton h-12" />
           <div class="skeleton h-72" />
-        </div>
-      </div>
-
-      <div
-        v-else-if="variant === 'capture'"
-        class="route-loading__content route-loading__content--single"
-      >
-        <div class="route-loading__column">
-          <div class="skeleton h-12" />
-          <div class="skeleton h-64" />
-          <div class="route-loading__grid route-loading__grid--wide">
-            <div class="skeleton h-20" />
-            <div class="skeleton h-20" />
-            <div class="skeleton h-20" />
-            <div class="skeleton h-20" />
-          </div>
         </div>
       </div>
 
@@ -215,16 +127,8 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.route-loading__content--single {
-  grid-template-columns: 1fr;
-}
-
 .route-loading__content--editor {
   grid-template-columns: 220px 320px 1fr;
-}
-
-.route-loading__content--capture-board {
-  grid-template-columns: 1fr 320px;
 }
 
 .route-loading__sidebar,
@@ -239,15 +143,6 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-}
-
-.route-loading__grid--wide {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.route-loading__list {
-  display: grid;
-  gap: 10px;
 }
 
 .skeleton {
@@ -266,24 +161,8 @@ onBeforeUnmount(() => {
   height: 36px;
 }
 
-.h-10 {
-  height: 40px;
-}
-
 .h-12 {
   height: 48px;
-}
-
-.h-14 {
-  height: 56px;
-}
-
-.h-16 {
-  height: 64px;
-}
-
-.h-20 {
-  height: 80px;
 }
 
 .h-24 {
@@ -294,20 +173,8 @@ onBeforeUnmount(() => {
   height: 192px;
 }
 
-.h-56 {
-  height: 224px;
-}
-
-.h-64 {
-  height: 256px;
-}
-
 .h-72 {
   height: 288px;
-}
-
-.h-80 {
-  height: 320px;
 }
 
 @media (max-width: 900px) {
@@ -316,13 +183,11 @@ onBeforeUnmount(() => {
   }
 
   .route-loading__content,
-  .route-loading__content--editor,
-  .route-loading__content--capture-board {
+  .route-loading__content--editor {
     grid-template-columns: 1fr;
   }
 
-  .route-loading__grid,
-  .route-loading__grid--wide {
+  .route-loading__grid {
     grid-template-columns: 1fr;
   }
 }

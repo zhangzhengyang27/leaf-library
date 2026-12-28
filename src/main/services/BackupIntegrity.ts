@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 
-export interface BackupManifest {
+interface BackupManifest {
   v: 1
   file: string
   sha256: string
@@ -29,7 +29,7 @@ export function sha256File(path: string): Promise<string> {
   })
 }
 
-export function manifestPathFor(backupPath: string): string {
+function manifestPathFor(backupPath: string): string {
   return `${backupPath}.json`
 }
 

@@ -1,5 +1,5 @@
 /** C-03：社媒链接识别（纯函数，供书签导入打来源标签/补作者） */
-export interface SocialPlatform {
+interface SocialPlatform {
   id: 'instagram' | 'x' | 'xiaohongshu' | 'douyin' | 'tiktok'
   label: string
 }

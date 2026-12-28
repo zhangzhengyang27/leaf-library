@@ -3,8 +3,7 @@ import type {
   PluginArgument,
   PluginContextAction,
   PluginPermission,
-  PluginPreference,
-  PluginSearchItemStored
+  PluginPreference
 } from '../pluginProtocol'
 
 export type FrondPluginPermission = PluginPermission
@@ -99,8 +98,6 @@ export interface FrondPluginDevRegisterResult {
   error?: string
 }
 
-export type FrondPluginSearchItemsResult = PluginSearchItemStored[]
-
 export interface FrondPluginAuditEntry {
   at: number
   action:
@@ -109,8 +106,4 @@ export interface FrondPluginAuditEntry {
   origin?: FrondPluginOrigin
   version?: string
   detail?: string
-}
-
-export interface FrondPluginStateSnapshot {
-  revision: number
 }

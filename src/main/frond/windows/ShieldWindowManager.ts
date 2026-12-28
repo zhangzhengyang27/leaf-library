@@ -97,7 +97,7 @@ function createShieldWindow(): BrowserWindow {
   return win
 }
 
-export function getShieldWindow(): BrowserWindow | null {
+function getShieldWindow(): BrowserWindow | null {
   return shieldWindow && !shieldWindow.isDestroyed() ? shieldWindow : null
 }
 

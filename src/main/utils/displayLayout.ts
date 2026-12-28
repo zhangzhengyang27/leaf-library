@@ -6,7 +6,7 @@
  * 归一成一行日志：显示器数、联合边界（可能为负）、缩放是否混合、主屏是谁。
  * 不参与截图合成，纯诊断，失败也不阻断。
  */
-export interface DisplayLike {
+interface DisplayLike {
   id: number
   bounds: { x: number; y: number; width: number; height: number }
   scaleFactor?: number
@@ -14,7 +14,7 @@ export interface DisplayLike {
   internal?: boolean
 }
 
-export interface DisplaySummary {
+interface DisplaySummary {
   count: number
   /** 所有显示器 bounds 的并集（左上可能为负，Windows 副屏在主屏左侧就是负坐标） */
   union: { x: number; y: number; width: number; height: number }

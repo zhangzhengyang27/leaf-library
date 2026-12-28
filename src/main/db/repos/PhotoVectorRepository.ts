@@ -11,7 +11,7 @@ import { database } from '../database'
 import { now } from '../repo'
 import type { VectorEncoding } from '@shared/vectors'
 
-export interface VectorRow {
+interface VectorRow {
   photo_id: string
   model: string
   dim: number

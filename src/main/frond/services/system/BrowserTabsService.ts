@@ -252,7 +252,7 @@ async function activateCdpTab(tab: BrowserTab): Promise<boolean> {
 }
 
 /** 列出 Chrome / Safari 全部标签（供其它主进程模块复用；失败返回空） */
-export async function listAllBrowserTabs(): Promise<BrowserTab[]> {
+async function listAllBrowserTabs(): Promise<BrowserTab[]> {
   if (isMac()) {
     const [chromeTabs, safariTabs] = await Promise.all([getChromeTabsMac(), getSafariTabsMac()])
     return [...chromeTabs, ...safariTabs]

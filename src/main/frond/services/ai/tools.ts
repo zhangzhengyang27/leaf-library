@@ -8,7 +8,7 @@ import { reminderRepository } from '../../db/repos/ReminderRepository'
 import { snippetRepository } from '../../db/repos/SnippetRepository'
 import type { AiToolDefinition } from './client'
 
-export interface AiToolSpec extends AiToolDefinition {
+interface AiToolSpec extends AiToolDefinition {
   requiresApproval: boolean
   execute: (args: Record<string, unknown>) => Promise<unknown> | unknown
 }
@@ -212,7 +212,7 @@ export function getAiTool(name: string): AiToolSpec | undefined {
   return TOOL_MAP.get(name)
 }
 
-export function formatToolResult(value: unknown): string {
+function formatToolResult(value: unknown): string {
   let text: string
   try {
     text = typeof value === 'string' ? value : JSON.stringify(value)

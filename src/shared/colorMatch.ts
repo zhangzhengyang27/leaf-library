@@ -21,7 +21,7 @@ const toRad = (deg: number): number => (deg * Math.PI) / 180
 const toDeg = (rad: number): number => (rad * 180) / Math.PI
 
 /** sRGB(0-255) → CIE Lab（D65） */
-export function rgbToLab(r: number, g: number, b: number): Lab {
+function rgbToLab(r: number, g: number, b: number): Lab {
   // sRGB 逆压缩 → 线性 → XYZ(D65)
   const lin = (v: number): number => {
     const s = v / 255

@@ -25,7 +25,7 @@ import type { UpdateEvent, UpdateStatus } from '../../renderer/src/types/update'
 export type { UpdateEvent, UpdateStatus }
 
 /** K-06：稳定版 / 测试版通道（beta 会拉 GitHub prerelease） */
-export type UpdateChannel = 'stable' | 'beta'
+type UpdateChannel = 'stable' | 'beta'
 const UPDATE_CHANNEL_KEY = 'update:channel'
 const UPDATE_MIRROR_ENV = 'LEAF_UPDATE_MIRROR'
 
@@ -157,7 +157,7 @@ function updateSourceProblem(): string | null {
 }
 
 /** 在 app.whenReady() 后调一次（确保已 ready） */
-export function ensureAutoUpdater(): void {
+function ensureAutoUpdater(): void {
   if (wired) return
   wired = true
   wireAutoUpdater()

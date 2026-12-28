@@ -12,14 +12,14 @@
  */
 import type { PluginPermission } from '@shared/plugin'
 
-export type PluginApiMethod =
+type PluginApiMethod =
   | 'library.tags'
   | 'library.folders'
   | 'library.stats'
   | 'selection.addTags'
   | 'selection.removeTags'
 
-export const PLUGIN_API_PERMISSIONS: Record<PluginApiMethod, PluginPermission> = {
+const PLUGIN_API_PERMISSIONS: Record<PluginApiMethod, PluginPermission> = {
   'library.tags': 'read:library',
   'library.folders': 'read:library',
   'library.stats': 'read:library',
@@ -34,7 +34,7 @@ export interface PluginApiRequest {
   args?: unknown
 }
 
-export type PluginApiValidation =
+type PluginApiValidation =
   | { ok: true; id: number | string; method: PluginApiMethod; tags?: string[] }
   | { ok: false; id: number | string | null; method: string; error: string }
 

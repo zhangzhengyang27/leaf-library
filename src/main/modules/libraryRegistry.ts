@@ -112,7 +112,7 @@ export function loadRegistry(): RegistryFile {
   return reg
 }
 
-export function saveRegistry(reg: RegistryFile): void {
+function saveRegistry(reg: RegistryFile): void {
   const p = registryPath()
   // 原子替换（审查 P2-31）：直写时崩溃/断电会留下截断 JSON
   const tmp = `${p}.tmp-${Date.now()}`
@@ -177,7 +177,7 @@ export function activeRoot(): string {
   return getActiveLibrary().path
 }
 
-export interface CreateLibraryResult {
+interface CreateLibraryResult {
   entry: LibraryEntry
 }
 

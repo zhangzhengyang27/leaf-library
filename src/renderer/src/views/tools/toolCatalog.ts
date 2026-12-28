@@ -41,7 +41,7 @@ export type ToolId =
   | 'developer'
   | 'scripts'
 
-export interface ToolCategory {
+interface ToolCategory {
   id: ToolCategoryId
   label: string
   description: string

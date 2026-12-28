@@ -5,7 +5,6 @@
  * 必须先通过 `frond:aiChat:agent` 推送 awaiting_approval，等待渲染层审批
  * （2 分钟超时视为拒绝）。所有事件走独立命名空间，不覆盖既有 `ai:*` 通道。
  */
-import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type {
   AiAgentApprovalDecision,
@@ -320,4 +319,3 @@ class AiAgentService {
 type AiAgentDecisionOrStopped = AiAgentApprovalDecision | 'stopped'
 
 export const aiAgentService = new AiAgentService()
-export { randomUUID as newAgentTaskId }

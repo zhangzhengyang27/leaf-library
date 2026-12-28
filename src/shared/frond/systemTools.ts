@@ -58,7 +58,7 @@ export interface ProcessKillResult {
   error?: string
 }
 
-export interface MenuBarItem {
+interface MenuBarItem {
   segments: string[]
   title: string
   pathLabel: string
@@ -435,7 +435,7 @@ export function parseCdpTabId(
 // Linux 回收站（freedesktop.org trash spec）纯逻辑
 // ---------------------------------------------------------------------------
 
-export interface TrashInfoRecord {
+interface TrashInfoRecord {
   originalPath: string
   deletedAt?: number
 }

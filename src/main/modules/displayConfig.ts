@@ -24,7 +24,7 @@ let configPath = ''
 let currentProfile: DisplayColorProfile = DEFAULT_DISPLAY_COLOR_PROFILE
 let appliedProfile: DisplayColorProfile = DEFAULT_DISPLAY_COLOR_PROFILE
 
-export type CommandLineSwitchAppender = (key: string, value: string) => void
+type CommandLineSwitchAppender = (key: string, value: string) => void
 
 export function readDisplayConfig(file: string): DisplayConfigFile {
   try {

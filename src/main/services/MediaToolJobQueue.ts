@@ -15,7 +15,7 @@ import type {
 } from '@shared/mediaTools'
 import type { MediaToolBatchContext } from './MediaToolBatchRunner'
 
-export interface MediaToolJobQueueDeps {
+interface MediaToolJobQueueDeps {
   execute: (request: MediaToolRequest, ctx: MediaToolBatchContext) => Promise<MediaToolBatchResult>
   emit: (progress: MediaJobProgress) => void
   now?: () => number

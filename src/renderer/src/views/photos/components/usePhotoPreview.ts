@@ -35,7 +35,7 @@ import { usePhotoPreviewCompare } from './usePhotoPreviewCompare'
 import { usePhotoPreviewImageSource } from './usePhotoPreviewImageSource'
 import { usePhotoPreviewMeta } from './usePhotoPreviewMeta'
 
-export interface PhotoPreviewProps {
+interface PhotoPreviewProps {
   photo: Photo | null
   photos: Photo[]
   grayscale?: boolean
@@ -43,7 +43,7 @@ export interface PhotoPreviewProps {
   autoplayAudio?: boolean
 }
 
-export interface PhotoPreviewEmit {
+interface PhotoPreviewEmit {
   (e: 'close'): void
   (e: 'previous'): void
   (e: 'next'): void

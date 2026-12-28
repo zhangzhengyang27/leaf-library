@@ -39,20 +39,13 @@ export interface ExportedSnippet {
 }
 
 /** 导出 JSON 文件结构 */
-export interface SnippetExportFile {
+interface SnippetExportFile {
   app: 'frond'
   kind: 'snippets'
   version: number
   /** 导出时间（epoch ms） */
   exportedAt: number
   snippets: ExportedSnippet[]
-}
-
-/** 导入结果：imported = 新写入条数；skipped = 同 id 去重跳过 + 结构不完整丢弃 */
-export interface SnippetImportResult {
-  imported: number
-  skipped: number
-  total: number
 }
 
 // ─── 纯逻辑（单测覆盖）───
@@ -111,8 +104,7 @@ export function buildExportPayload(list: TransferableSnippet[]): SnippetExportFi
 }
 
 /** 解析结果：文件级失败给 error；条目级问题只丢该条（不进 error，避免一个坏条目否定整份文件） */
-export type ParseImportResult =
-  { ok: true; snippets: ExportedSnippet[] } | { ok: false; error: string }
+type ParseImportResult = { ok: true; snippets: ExportedSnippet[] } | { ok: false; error: string }
 
 export function parseImportPayload(raw: unknown): ParseImportResult {
   let parsed: unknown

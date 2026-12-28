@@ -15,7 +15,7 @@ export interface ShotSearchFilter {
   since?: number
 }
 
-export interface ParsedShotQuery extends ShotSearchFilter {
+interface ParsedShotQuery extends ShotSearchFilter {
   freeText: string
 }
 

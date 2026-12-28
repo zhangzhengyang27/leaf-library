@@ -7,7 +7,7 @@ import { hasAiWorthyText } from '@shared/ocrText'
 import { isTextualAsset } from '@shared/assetVisuals'
 import type { Photo } from '../../../types/photo'
 
-export interface PhotoPreviewAiMetaEmit {
+interface PhotoPreviewAiMetaEmit {
   (e: 'add-tag', photoId: string, tag: string): void
   (e: 'set-description', photoId: string, description: string): void
 }

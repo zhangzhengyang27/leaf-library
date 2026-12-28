@@ -24,7 +24,7 @@
 import { parse as parseYaml } from 'yaml'
 import type { ExportedSnippet } from './SnippetTransferService'
 
-export interface EspansoImportItem {
+interface EspansoImportItem {
   name: string
   trigger: string
   content: string

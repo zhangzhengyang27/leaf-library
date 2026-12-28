@@ -26,7 +26,7 @@ type HealthIssueView = Pick<
   'missing' | 'thumbFailed' | 'thumbPending' | 'vectorMissing' | 'analysisFailed'
 >
 
-export interface HealthIssue {
+interface HealthIssue {
   key:
     | 'missing'
     | 'thumbFailed'
@@ -44,20 +44,20 @@ export interface HealthIssue {
   view?: HealthIssueView
 }
 
-export interface StorageBucket {
+interface StorageBucket {
   label: string
   count: number
   bytes: number
 }
 
-export interface TopFile {
+interface TopFile {
   id: string
   fileName: string
   filePath: string
   size: number
 }
 
-export interface LibraryHealthReport {
+interface LibraryHealthReport {
   generatedAt: number
   libraryName: string
   root: string

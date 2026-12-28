@@ -7,7 +7,7 @@
  */
 import { promises as fs } from 'node:fs'
 
-export interface ImportProbeFailure {
+interface ImportProbeFailure {
   path: string
   reason: string
 }

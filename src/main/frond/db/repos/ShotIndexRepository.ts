@@ -21,7 +21,7 @@ import { sqlFacade, type SqlDb } from '../typedSql'
 
 export type ShotOcrStatus = 'pending' | 'done' | 'failed'
 
-export interface ShotRow {
+interface ShotRow {
   filePath: string
   fileName: string
   fileSize: number

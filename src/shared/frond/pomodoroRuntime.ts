@@ -6,7 +6,7 @@
  */
 
 export type PomodoroRuntimeMode = 'work' | 'shortBreak' | 'longBreak'
-export type PomodoroRuntimeStatus = 'idle' | 'running' | 'paused'
+type PomodoroRuntimeStatus = 'idle' | 'running' | 'paused'
 export type PomodoroRuntimeCommand = 'toggle' | 'skip' | 'reset'
 
 export interface PomodoroRuntimeSnapshot {

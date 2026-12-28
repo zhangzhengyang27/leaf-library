@@ -54,7 +54,7 @@ export function validateIpcArity(channel: string, maxArgs: number, args: unknown
  * 会把渲染层的合法调用误判成「多余实参」。这里按源码顶层逗号切形参。
  * 解析不了或含 rest 形参时返回 null（不设上限，宁放勿误杀）。
  */
-export function countDeclaredParams(fn: (...args: never[]) => unknown): number | null {
+function countDeclaredParams(fn: (...args: never[]) => unknown): number | null {
   // 去块注释（形参里的行注释极罕见，忽略）
   const src = Function.prototype.toString
     .call(fn)

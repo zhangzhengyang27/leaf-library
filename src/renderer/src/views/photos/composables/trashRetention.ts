@@ -1,5 +1,5 @@
 /** B-13：回收站保留期（本地记忆；0 = 永久保留） */
-export const TRASH_RETENTION_KEY = 'leaf.trash.retention-days'
+const TRASH_RETENTION_KEY = 'leaf.trash.retention-days'
 
 export const TRASH_RETENTION_OPTIONS = [
   { value: 0, label: '永久保留' },

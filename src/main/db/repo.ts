@@ -23,14 +23,6 @@ export interface StmtCache {
   [key: string]: Database.Statement
 }
 
-/** ready 行不存在 → 抛 NotFound；不存在被当作 bug */
-export function mustGet<T>(row: T | undefined, what: string, id: string): T {
-  if (row === undefined) {
-    throw new Error(`[repo] ${what} not found: ${id}`)
-  }
-  return row
-}
-
 /** 把 unix ms 时间戳标准化为「现在」 */
 export function now(): number {
   return Date.now()
@@ -46,11 +38,3 @@ export function chunkIds<T>(ids: T[], size = 900): T[][] {
   for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size))
   return out
 }
-
-/** 软删除：UPDATE ... SET deleted_at = ? */
-export const SQL_SOFT_DELETE = (table: string, idCol = 'id'): string =>
-  `UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE ${idCol} = ? AND deleted_at IS NULL`
-
-/** 硬删除：DELETE FROM ... WHERE id = ? */
-export const SQL_HARD_DELETE = (table: string, idCol = 'id'): string =>
-  `DELETE FROM ${table} WHERE ${idCol} = ?`

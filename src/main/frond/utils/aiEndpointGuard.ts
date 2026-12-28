@@ -12,14 +12,14 @@
 import { lookup as dnsLookup } from 'dns/promises'
 import { classifyIpRisk } from './netGuard'
 
-export type LookupFn = (host: string) => Promise<{ address: string; family: number }[]>
+type LookupFn = (host: string) => Promise<{ address: string; family: number }[]>
 
 const defaultLookup: LookupFn = async (host) => {
   const addrs = await dnsLookup(host, { all: true })
   return addrs.map((a) => ({ address: a.address, family: a.family }))
 }
 
-export type AiEndpointCheck = { ok: true } | { ok: false; reason: string }
+type AiEndpointCheck = { ok: true } | { ok: false; reason: string }
 
 /**
  * 校验 AI baseUrl 是否允许作为请求目标。

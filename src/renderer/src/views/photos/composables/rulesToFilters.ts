@@ -11,7 +11,7 @@ import type { HueBucket } from '@utils/photoColor'
 import type { LibraryTab, OrientationValue } from '@renderer/stores/libraryTabs'
 import { RESOLUTION_MIN } from './usePhotoFilterSpec'
 
-export interface RulesAsFilters {
+interface RulesAsFilters {
   fields: Partial<LibraryTab>
   /** 搜索范围勾选集（全局单例，调用方用 saveSearchScopes 落） */
   scopes?: SearchScopeId[]

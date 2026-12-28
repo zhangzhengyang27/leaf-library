@@ -140,7 +140,7 @@ export function sortPhotos(photos: Photo[], sortBy: string, asc = false): Photo[
   return [...rev.filter((p) => p.pinnedAt), ...rev.filter((p) => !p.pinnedAt)]
 }
 
-export function sortPhotosBase(photos: Photo[], sortBy: string): Photo[] {
+function sortPhotosBase(photos: Photo[], sortBy: string): Photo[] {
   // R5 置顶：pinnedAt 优先（稳定排序，组内保持原序）
   const by = (cmp: (a: Photo, b: Photo) => number): Photo[] =>
     [...photos].sort((a, b) => Number(!!b.pinnedAt) - Number(!!a.pinnedAt) || cmp(a, b))

@@ -14,7 +14,7 @@ import type {
   DigestSource
 } from '@shared/frond/automation'
 
-export interface DigestDeps {
+interface DigestDeps {
   now(): number
   calendar(): Promise<DigestEvent[]>
   reminders(): DigestReminder[]
@@ -34,7 +34,7 @@ function endOfDay(ms: number): number {
   return d.getTime()
 }
 
-export function digestRange(
+function digestRange(
   template: AIDigestAction['template'],
   now: number
 ): { from: number; to: number } {

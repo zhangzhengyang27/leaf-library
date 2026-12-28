@@ -13,13 +13,13 @@ import {
 } from '../../../shared/frond/aiChat'
 
 export type { FrontmostContext } from '../../../shared/frond/aiChat'
-export type ContextError = FrontmostContextError
+type ContextError = FrontmostContextError
 export { formatFrontmostContext }
 
 const execFileAsync = promisify(execFile)
 const SCRIPT_TIMEOUT_MS = 3000
 
-export function frontmostContextScript(): string {
+function frontmostContextScript(): string {
   return [
     'tell application "System Events"',
     'set p to first application process whose frontmost is true',

@@ -23,14 +23,14 @@ import {
 } from '@shared/filename'
 
 /** 渲染端 token 上下文 = shared RenameContext（单一事实源在 shared，字段注释也在那边） */
-export type RenameTokenContext = RenameContext
+type RenameTokenContext = RenameContext
 export { stripExt }
 
 /** 大小写四态（Eagle 的「转换大小写」） */
 export type CaseMode = 'none' | 'upper' | 'lower' | 'title'
 
 /** 展开之后的两步后处理（Eagle 的「替换」与大小写档） */
-export interface RenameOptions {
+interface RenameOptions {
   /** 正则（全局匹配）；不合法时按不替换处理，并由 validateFindPattern 报原因 */
   find?: string
   /** 替换串，支持 $1 捕获组引用 */

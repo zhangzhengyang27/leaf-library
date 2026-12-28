@@ -48,7 +48,7 @@ function fromArgv(argv: string[]): void {
 }
 
 /** 渲染层起来后主动取一次；取走即清，避免刷新页面反复弹同一个预览 */
-export function takePendingDeepLink(): DeepLinkTarget | null {
+function takePendingDeepLink(): DeepLinkTarget | null {
   const p = pending
   pending = null
   return p

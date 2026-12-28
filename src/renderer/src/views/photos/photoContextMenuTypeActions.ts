@@ -120,7 +120,7 @@ export function buildTypeSpecificMenuItems(
   return items
 }
 
-export interface TypeActionContext {
+interface TypeActionContext {
   key: string
   photos: Photo[]
   photo: Photo

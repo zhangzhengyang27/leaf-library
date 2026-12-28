@@ -28,7 +28,7 @@ function pickPresentationDisplay(): Display {
   return external ?? displays[1] ?? displays[0]
 }
 
-export interface OpenPresenterResult {
+interface OpenPresenterResult {
   ok: boolean
   displayCount: number
   fullscreen: boolean

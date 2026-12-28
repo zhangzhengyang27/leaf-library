@@ -53,7 +53,7 @@ export function loadStringSet(key: string): Set<string> {
   }
 }
 
-export function saveStringSet(key: string, set: Set<string>): void {
+function saveStringSet(key: string, set: Set<string>): void {
   try {
     localStorage.setItem(key, JSON.stringify([...set]))
   } catch {
@@ -98,7 +98,7 @@ export function loadSidebarVis(): Record<string, boolean> {
   }
 }
 
-export function makeSmartTreeItem(a: SmartAlbum, count?: number): TreeItem {
+function makeSmartTreeItem(a: SmartAlbum, count?: number): TreeItem {
   return {
     key: `smart:${a.id}`,
     view: `smart:${a.id}`,

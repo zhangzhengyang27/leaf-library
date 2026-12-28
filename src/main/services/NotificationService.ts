@@ -39,7 +39,7 @@ export interface NotificationOptions {
 }
 
 /** 通知事件（点击 / 关闭），由 IPC 层广播给渲染进程 */
-export interface NotificationEventPayload {
+interface NotificationEventPayload {
   id: number
   kind: 'click' | 'close'
 }

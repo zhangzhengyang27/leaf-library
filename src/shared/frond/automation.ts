@@ -6,7 +6,7 @@
  */
 export type DigestTemplate = 'morning' | 'evening' | 'weekly' | 'custom'
 export type DigestSource = 'calendar' | 'reminders' | 'focus' | 'notes'
-export type DigestOutput = 'notification' | 'note'
+type DigestOutput = 'notification' | 'note'
 
 export interface AIDigestAction {
   type: 'aiDigest'
@@ -62,7 +62,7 @@ export interface DigestNote {
   title: string
   updatedAt: number
 }
-export interface DigestRunSource {
+interface DigestRunSource {
   source: DigestSource
   count: number
 }

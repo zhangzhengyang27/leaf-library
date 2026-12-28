@@ -10,9 +10,9 @@
  */
 export type AiTextProviderId = 'deepseek' | 'openai' | 'ollama' | 'lmstudio'
 
-export type AiProviderKind = 'cloud' | 'local'
+type AiProviderKind = 'cloud' | 'local'
 
-export interface AiProviderDescriptor {
+interface AiProviderDescriptor {
   id: AiTextProviderId
   label: string
   kind: AiProviderKind
@@ -69,7 +69,7 @@ export const AI_TEXT_PROVIDERS: readonly AiProviderDescriptor[] = [
 
 export const DEFAULT_TEXT_PROVIDER: AiTextProviderId = 'deepseek'
 
-export function isAiTextProviderId(value: unknown): value is AiTextProviderId {
+function isAiTextProviderId(value: unknown): value is AiTextProviderId {
   return AI_TEXT_PROVIDERS.some((p) => p.id === value)
 }
 

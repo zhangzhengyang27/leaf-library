@@ -22,7 +22,7 @@ export function isDirectTypable(text: string): boolean {
   return /^[\t\n\r\x20-\x7E]*$/.test(text)
 }
 
-export type PastePlan =
+type PastePlan =
   { tool: 'powershell'; script: string } | { tool: 'exec'; command: string; args: string[] }
 
 /** 纯函数：按平台生成粘贴键注入计划（便于单测三平台分支） */

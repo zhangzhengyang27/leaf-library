@@ -27,7 +27,7 @@ export interface PluginManifest {
   formats?: string[]
 }
 
-export const PLUGIN_PERMISSIONS = [
+const PLUGIN_PERMISSIONS = [
   'read:selection',
   'read:file',
   'read:library',

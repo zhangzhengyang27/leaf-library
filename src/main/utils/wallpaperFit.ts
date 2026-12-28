@@ -62,7 +62,7 @@ const TMP_ORPHAN_MS = 60 * 60 * 1000
 const FALLBACK_BACKDROP = '#1b1b1f'
 
 /** 缓存文件名里的目标标签，如 3024x1964 */
-export function targetTag(target: PixelSize): string {
+function targetTag(target: PixelSize): string {
   return `${target.width}x${target.height}`
 }
 
@@ -253,7 +253,7 @@ export function pruneWallpaperCache(rootDir: string, keep = CACHE_KEEP): number 
   return stale.length
 }
 
-export interface RenderOptions {
+interface RenderOptions {
   inputPath: string
   outPath: string
   target: PixelSize

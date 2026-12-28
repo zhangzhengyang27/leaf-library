@@ -92,7 +92,7 @@ function runTool(
 }
 export type ExternalEditPresetId = 'rembg' | 'upscale' | 'erase'
 
-export interface ExternalEditPreset {
+interface ExternalEditPreset {
   id: ExternalEditPresetId
   name: string
   bin: string
@@ -199,11 +199,6 @@ async function whichCached(bin: string): Promise<string | null> {
   return resolved
 }
 
-/** 测试用：清空 which 探测缓存 */
-export function clearExternalEditorCache(): void {
-  whichCache.clear()
-}
-
 export async function listExternalEditors(): Promise<
   Array<{
     id: ExternalEditPresetId
@@ -230,7 +225,7 @@ export function buildExternalEditArgs(
   return preset.args(input, output)
 }
 
-export interface ExternalEditResult {
+interface ExternalEditResult {
   ok: true
   outputPath: string
   width: number

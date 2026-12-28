@@ -7,7 +7,7 @@
  * 主进程注入 openExternal，渲染层直接复用这一份清单渲染子菜单，两侧不跑偏。
  */
 
-export interface ReverseSearchEngine {
+interface ReverseSearchEngine {
   /** 稳定 id（IPC 传参 / 右键菜单子项 key） */
   id: string
   /** 菜单显示名 */

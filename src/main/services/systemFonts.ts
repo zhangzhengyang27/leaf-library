@@ -18,7 +18,7 @@ let cache: { at: number; families: string[] } | null = null
 let inflight: Promise<string[]> | null = null
 
 /** 当前平台的字体目录（只读常见位置，不遍历全盘） */
-export function systemFontDirs(): string[] {
+function systemFontDirs(): string[] {
   const home = homedir()
   if (process.platform === 'win32') {
     const dirs = [join(process.env.WINDIR ?? 'C:\\Windows', 'Fonts')]
@@ -121,9 +121,4 @@ export async function listInstalledFontFamilies(): Promise<string[]> {
       inflight = null
     })
   return inflight
-}
-
-/** 测试/设置页强制刷新用 */
-export function clearSystemFontCache(): void {
-  cache = null
 }

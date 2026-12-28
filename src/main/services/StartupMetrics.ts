@@ -2,7 +2,7 @@
  * H-08：冷启动打点。以进程启动为 0，记录主进程关键里程碑；只保留内存，
  * 渲染层加载完成后写一条汇总日志，便于对比版本/机器。
  */
-export interface StartupMark {
+interface StartupMark {
   name: string
   at: number
   ms: number

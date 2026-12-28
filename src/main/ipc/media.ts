@@ -17,7 +17,7 @@ import {
 } from '../services/AudioTranscribeService'
 
 import { safeHandle } from '../ipc/utils'
-export interface SubtitleTrackDto {
+interface SubtitleTrackDto {
   label: string
   srclang?: string
   /** 归一化后的 WebVTT 文本；渲染层自己包成 blob: 喂 <track src> */
@@ -26,7 +26,7 @@ export interface SubtitleTrackDto {
 }
 
 /** 库里的素材是否真的有同目录字幕；任何异常都当"没有"，不打断预览 */
-export function subtitlesForPhoto(photoId: unknown): SubtitleTrackDto[] {
+function subtitlesForPhoto(photoId: unknown): SubtitleTrackDto[] {
   if (typeof photoId !== 'string' || photoId === '') return []
   try {
     const photo = photoRepository.getPhotoById(photoId)
@@ -43,7 +43,7 @@ export function subtitlesForPhoto(photoId: unknown): SubtitleTrackDto[] {
   }
 }
 
-export interface AudioFactsDto {
+interface AudioFactsDto {
   peaks: number[] | null
   durationMs: number
   bpm: number | null

@@ -15,51 +15,7 @@
 
 import type Database from 'better-sqlite3'
 
-type AnyStatement = Database.Statement
-
-type AnyDatabase = {
-  prepare(sql: string): AnyStatement
-}
-
-/** 预编译并执行 run（INSERT/UPDATE/DELETE），返回 Statement.run 的原生结果 */
-export function prepareRun(db: unknown, sql: string, ...params: unknown[]): unknown {
-  return (db as AnyDatabase).prepare(sql).run(...params)
-}
-
-/** 预编译并取第一行（无行返回 undefined） */
-export function prepareGet<Row>(db: unknown, sql: string, ...params: unknown[]): Row | undefined {
-  return (db as AnyDatabase).prepare(sql).get(...params) as Row | undefined
-}
-
-/** 预编译并取全部行 */
-export function prepareAll<Row>(db: unknown, sql: string, ...params: unknown[]): Row[] {
-  return (db as AnyDatabase).prepare(sql).all(...params) as Row[]
-}
-
-// ── 语句缓存形态（LogService / 批量 upsert 等自持 stmt 的调用点） ──
-
-export function runStmt(stmt: unknown, ...params: unknown[]): unknown {
-  return (stmt as AnyStatement).run(...params)
-}
-
-export function getStmt<Row>(stmt: unknown, ...params: unknown[]): Row | undefined {
-  return (stmt as AnyStatement).get(...params) as Row | undefined
-}
-
-export function allStmt<Row>(stmt: unknown, ...params: unknown[]): Row[] {
-  return (stmt as AnyStatement).all(...params) as Row[]
-}
-
-/** prepare 一次返回裸 statement（缓存用）；调用方只能把它传回本文件的 run/get/all */
-export function prepareStmt(db: unknown, sql: string): unknown {
-  return (db as AnyDatabase).prepare(sql)
-}
-
-// ── facade 形态：Repository 的 this.db 直接换成它，链式写法保持、泛型在调用点 ──
-
-export type SqlRunResult = Database.RunResult
-
-export type SqlStmt<Row = unknown> = Database.Statement<Row>
+type SqlStmt<Row = unknown> = Database.Statement<Row>
 
 export interface SqlDb {
   prepare<Row = unknown>(sql: string): SqlStmt<Row>

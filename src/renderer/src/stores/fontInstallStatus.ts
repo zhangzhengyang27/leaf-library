@@ -10,15 +10,15 @@ import { reactive } from 'vue'
 import { isFontFile } from '@shared/assetTypes'
 import { getInstalledFontFamilies, isFamilyInstalled } from '@renderer/utils/installedFonts'
 
-export type FontInstallState = 'installed' | 'not-installed' | 'unknown'
+type FontInstallState = 'installed' | 'not-installed' | 'unknown'
 
-export interface FontInstallRecord {
+interface FontInstallRecord {
   state: FontInstallState
   /** 字体展示名（family + 非 Regular 的 subfamily）；解析失败时缺省 */
   label?: string
 }
 
-export interface FontPhotoLike {
+interface FontPhotoLike {
   id: string
   filePath: string
   fileName: string

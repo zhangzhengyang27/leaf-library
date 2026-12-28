@@ -21,7 +21,7 @@ const STREAM_IDLE_TIMEOUT_MS = 60_000
 const STREAM_MAX_TOTAL_MS = 10 * 60 * 1000
 const MAX_OUTPUT_TOKENS = 4096
 
-export interface PreparedAiCall {
+interface PreparedAiCall {
   providerId: AiTextProviderId
   label: string
   endpoint: string
@@ -30,7 +30,7 @@ export interface PreparedAiCall {
   local: boolean
 }
 
-export type PrepareAiResult = { ok: true; call: PreparedAiCall } | { ok: false; error: string }
+type PrepareAiResult = { ok: true; call: PreparedAiCall } | { ok: false; error: string }
 
 export function prepareAiCall(): PrepareAiResult {
   const cfg = getTextProviderConfig()
@@ -77,14 +77,14 @@ export interface AiToolDefinition {
   parameters: Record<string, unknown>
 }
 
-export interface StreamToolCallDelta {
+interface StreamToolCallDelta {
   index: number
   id?: string
   name?: string
   arguments?: string
 }
 
-export interface ParsedStreamEvent {
+interface ParsedStreamEvent {
   delta?: string
   toolCalls?: StreamToolCallDelta[]
   usage?: { prompt: number; completion: number }
@@ -149,14 +149,14 @@ export function extractSseDataEvents(buffer: string): { events: string[]; rest: 
   return { events, rest }
 }
 
-export interface StreamCompletionOptions {
+interface StreamCompletionOptions {
   messages: AiChatMessageInput[]
   tools?: AiToolDefinition[]
   signal?: AbortSignal
   onDelta?: (delta: string) => void
 }
 
-export type StreamCompletionResult =
+type StreamCompletionResult =
   | {
       ok: true
       text: string

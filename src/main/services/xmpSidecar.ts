@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { basename, extname } from 'path'
 
-export interface XmpPhotoInput {
+interface XmpPhotoInput {
   fileName: string
   rating?: number
   tags?: string[]
@@ -15,7 +15,7 @@ export interface XmpPhotoInput {
   takenAt?: number
 }
 
-export interface XmpSidecarData {
+interface XmpSidecarData {
   rating?: number
   tags: string[]
   description?: string

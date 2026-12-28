@@ -69,7 +69,6 @@
   --surface-hover: rgba(44, 47, 50, 0.05); /* 十五轮：Eagle dark-5（5% 墨罩） */
   --surface-active: rgba(44, 47, 50, 0.1);
   --surface-inverse: #1d1d1f; /* 反色面（深色按钮等） */
-  --sidebar-tint: rgba(44, 47, 50, 0.03); /* 侧栏/工具栏左段共享底色 */
 
   /* ─── Semantic · 描边（hairline，划界的主力）─────────── */
   --border-subtle: rgba(0, 0, 0, 0.06);
@@ -83,7 +82,6 @@
   --text-muted: #626b78;
   --text-inverse: #f5f5f7;
   --text-on-accent: #ffffff; /* 实心主色/危险色表面上的文字，亮暗一致 */
-  --color-on-accent: #ffffff; /* 兼容别名：彩色实心底恒白前景（不随主题翻转） */
   --text-brand: #0064d2; /* 白底 5.6:1，AA ✓ */
   --text-danger: #d70015; /* Apple accessible red */
   --text-success: #1f7a36; /* 白底 5.4:1 / surface-0 4.9:1，AA */
@@ -95,7 +93,6 @@
   /* 顶部 1px 内高光 —— 材质厚度感的关键 */
   --glass-highlight: rgba(255, 255, 255, 0.6);
   --glass-blur: 20px;
-  --glass-saturate: 1.8; /* v4 新增：材质「鲜艳度」，vibrancy 观感的来源 */
   --glass-filter: blur(20px) saturate(1.8); /* v4 新增：整体 backdrop-filter */
 
   /* ─── Semantic · 遮罩 ──────────────────────────────── */
@@ -118,16 +115,6 @@
   --font-mono:
     'Fira Mono', 'Fira Code', 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
 
-  /* ─── Spacing (4/8 制) ───────────────────────────── */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
-
   /* ─── Radius（七轮对齐 Eagle：紧凑精准 —— 控件 3-5px / 卡片 8px / 弹层 10px）── */
   --radius-sm: 4px; /* 按钮 / 输入框（Eagle 3-5px） */
   --radius-md: 7px; /* 卡片 / 面板（Eagle 8px） */
@@ -146,29 +133,12 @@
   --shadow-ring-danger: 0 0 0 3px rgba(255, 59, 48, 0.28);
 
   /* ─── Motion（七轮对齐 Eagle：100ms 主导 + ease / super 曲线）── */
-  --motion-instant: 60ms ease;
-  --motion-fast: 100ms ease;
   --motion-normal: 150ms cubic-bezier(0.4, 0, 0.22, 1);
-  --motion-slow: 250ms cubic-bezier(0.4, 0, 0.22, 1);
-  --motion-spring: 240ms cubic-bezier(0.4, 0, 0.22, 1);
   --ease-super: cubic-bezier(0.4, 0, 0.22, 1); /* Eagle --timing-function-super */
-
-  /* ─── Z ─────────────────────────────────────────── */
-  --z-base: 0;
-  --z-elevated: 10;
-  --z-sticky: 20;
-  --z-dropdown: 100;
-  --z-modal: 1000;
-  --z-toast: 1100;
-  --z-cmdk: 1200;
-  --z-screenshot: 9999;
 
   /* ─── Shell 布局（消灭 TopBar 魔法数字，B14；十五轮对齐 Eagle 4.0：工具栏 48px）─ */
   --shell-topbar-h: 3rem;
-  /* D-008 Edge 化：sidebar 语义改为素材库树形面板宽度（折叠=0 整栏隐藏）；
-     旧 60/240 两值保留供历史引用 */
-  --shell-sidebar-w: 60px;
-  --shell-sidebar-w-expanded: 240px;
+
   --shell-library-panel-w: 300px; /* .sidebar{width:300px}（layout-metrics.spec L334） */
   /* 右栏三面板（PhotoInspector / FolderInspector / LibraryInfoPanel）共用同一宽度：
      .inspector{width:250px}（spec L637，旧 AX 值 240 作废） */
@@ -190,41 +160,11 @@
   --splash-bg:
     radial-gradient(1200px 600px at 50% 0%, rgba(0, 122, 255, 0.07), transparent 60%), #f5f5f7;
   --splash-fg: #1d1d1f;
-  --splash-glow: rgba(0, 122, 255, 0.22);
   /* 系统暗色回退：Vue 挂载前 html.dark 尚未应用，splash 跟随 prefers-color-scheme */
   --splash-bg-system-dark:
     radial-gradient(1200px 600px at 50% 0%, rgba(10, 132, 255, 0.08), transparent 60%), #121316;
   --splash-fg-system-dark: #f5f5f7;
 
-  /* ─── 录屏模块旧变量（--bg-* / --primary-*）：按主题定义 ── */
-  --bg-primary: #ffffff;
-  --bg-secondary: #eff1f4;
-  --bg-hover: #e3e6eb;
-  --border-color: #d2d6dd;
-  --primary-color: #007aff;
-  --primary-hover: #0064d2;
-
-  /* 录屏模块主渐变（bg-gradient-primary 的 token 实现）
-     v4：定义为品牌蓝「主操作」渐变 —— 该类一律承载 text-white 主按钮 */
-  --gradient-primary: linear-gradient(135deg, #0a84ff 0%, #0064d2 100%);
-
-  /* ─── 截图覆盖层（恒定深色，不随主题切换）─────────────────
-     截图工具条 / 延时选择器 / 窗口选择器等悬浮在截图之上，必须始终保持深色
-     以与任意截图内容形成对比（同 macOS 截图 UI）。原先用散落字面量，现集中为 token。 */
-  --shot-overlay: rgba(0, 0, 0, 0.5);
-  --shot-panel: #2d2d30;
-  --shot-panel-raised: #3a3a3e;
-  --shot-panel-hover: #454549;
-  --shot-border: #56565c;
-  --shot-text: #ffffff;
-  --shot-text-dim: #cccccc;
-  --shot-text-muted: #999999;
-  --shot-text-faint: #666666;
-  --shot-accent: #4aa3ff;
-  --shot-accent-hover: #3a93f0;
-  --shot-accent-soft: rgba(74, 163, 255, 0.2);
-  --shot-accent-softer: rgba(74, 163, 255, 0.1);
-  --shot-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
 
 /* ═══ Dark theme（对齐 macOS 深色外观：提亮一档的中性深灰 + hairline）═
@@ -273,7 +213,6 @@ html.dark {
   --surface-hover: rgba(255, 255, 255, 0.05);
   --surface-active: rgba(255, 255, 255, 0.1);
   --surface-inverse: #f5f5f7;
-  --sidebar-tint: rgba(248, 249, 251, 0.03);
 
   /* Semantic · 描边 —— hairline（Eagle 白 α 0.05-0.1 划界） */
   --border-subtle: rgba(255, 255, 255, 0.06);
@@ -297,7 +236,6 @@ html.dark {
   --glass-border: rgba(255, 255, 255, 0.09);
   --glass-highlight: rgba(255, 255, 255, 0.08);
   --glass-blur: 24px;
-  --glass-saturate: 1.8;
   --glass-filter: blur(24px) saturate(1.8);
 
   --overlay-bg: rgba(0, 0, 0, 0.52);
@@ -333,32 +271,5 @@ html.dark {
   --splash-bg:
     radial-gradient(1200px 600px at 50% 0%, rgba(10, 132, 255, 0.08), transparent 60%), #121316;
   --splash-fg: #f5f5f7;
-  --splash-glow: rgba(10, 132, 255, 0.3);
 
-  /* 录屏模块旧变量（暗色） */
-  --bg-primary: #222329;
-  --bg-secondary: #1d1f24;
-  --bg-hover: #2d323c;
-  --border-color: #3b414e;
-  --primary-color: #0a84ff;
-  --primary-hover: #3d9bff;
-
-  /* 录屏模块主渐变（暗色） */
-  --gradient-primary: linear-gradient(135deg, #0a84ff 0%, #2e93ff 100%);
-
-  /* 截图覆盖层：恒定深色，暗色主题下与浅色保持一致即可 */
-  --shot-overlay: rgba(0, 0, 0, 0.6);
-  --shot-panel: #26262a;
-  --shot-panel-raised: #313136;
-  --shot-panel-hover: #3d3d43;
-  --shot-border: #4a4a52;
-  --shot-text: #f5f5f7;
-  --shot-text-dim: #d0d0d6;
-  --shot-text-muted: #a0a0a8;
-  --shot-text-faint: #75757e;
-  --shot-accent: #4aa3ff;
-  --shot-accent-hover: #6fb5ff;
-  --shot-accent-soft: rgba(74, 163, 255, 0.24);
-  --shot-accent-softer: rgba(74, 163, 255, 0.12);
-  --shot-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
 }

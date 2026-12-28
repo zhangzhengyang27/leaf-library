@@ -58,7 +58,7 @@ export function isNoiseAppName(name: string): boolean {
   return /^(uninstall|卸载|remove|帮助|help|website|官方网站)/i.test(n)
 }
 
-export interface DesktopEntry {
+interface DesktopEntry {
   name?: string
   type?: string
   hidden: boolean

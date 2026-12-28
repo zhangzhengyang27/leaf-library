@@ -8,7 +8,7 @@
  */
 import yauzl from 'yauzl'
 
-export interface ZipEntry {
+interface ZipEntry {
   name: string
   size: number
   isDir: boolean

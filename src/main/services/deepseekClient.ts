@@ -7,7 +7,7 @@ import { getAiProviderDescriptor, type AiTextProviderId } from './AiProviderRegi
 import { ENDPOINT, getTextProviderConfig, localChatEndpoint, readStoredKey } from './deepseekConfig'
 
 export const MODEL = 'deepseek-chat'
-export const REQUEST_TIMEOUT_MS = 30_000
+const REQUEST_TIMEOUT_MS = 30_000
 
 export interface ChatUsage {
   prompt: number

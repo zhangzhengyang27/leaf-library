@@ -76,16 +76,16 @@ export function writeHyperKeyConfig(patch: Partial<HyperKeyConfig>): HyperKeyCon
   return next
 }
 
-export async function applyCapsRemap(): Promise<void> {
+async function applyCapsRemap(): Promise<void> {
   await execFileAsync('hidutil', ['property', '--set', HIDUTIL_CAPS_TO_F18])
 }
 
-export async function clearCapsRemap(): Promise<void> {
+async function clearCapsRemap(): Promise<void> {
   await execFileAsync('hidutil', ['property', '--set', HIDUTIL_CLEAR])
 }
 
 /** will-quit 用的同步版：避免异步 execFile 在退出窗口期没跑完导致系统映射残留 */
-export function clearCapsRemapSync(): void {
+function clearCapsRemapSync(): void {
   if (process.platform !== 'darwin') return
   execFileSync('hidutil', ['property', '--set', HIDUTIL_CLEAR])
 }

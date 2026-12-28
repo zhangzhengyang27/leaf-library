@@ -5,7 +5,7 @@
  */
 import { watch, type Ref } from 'vue'
 
-export interface PhotoGridSentinelDeps {
+interface PhotoGridSentinelDeps {
   sentinel: Ref<HTMLElement | null>
   visibleCount: Ref<number>
   totalCount: Ref<number>

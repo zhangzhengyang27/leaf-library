@@ -12,7 +12,7 @@ import {
   isTextFile
 } from './assetTypes'
 
-export type AssetVisualCategory =
+type AssetVisualCategory =
   | 'image'
   | 'video'
   | 'audio'
@@ -33,7 +33,7 @@ export type AssetVisualCategory =
   | 'shortcut'
   | 'unknown'
 
-export interface AssetFileVisual {
+interface AssetFileVisual {
   category: AssetVisualCategory
   /** AppIcon 图标名（必须存在于 assets/lucide-icons 或 eagle-icons） */
   icon: string
@@ -41,7 +41,7 @@ export interface AssetFileVisual {
   label: string
 }
 
-export interface AssetLike {
+interface AssetLike {
   kind: string
   fileName: string
 }

@@ -55,12 +55,12 @@ import { useInspectorAnnotations } from './useInspectorAnnotations'
  * 由父层用 Map 索引 O(1) 解析，避免每次 allPhotos 变化都 O(N×M) 重算。
  */
 
-export interface PhotoInspectorProps {
+interface PhotoInspectorProps {
   photos: Photo[]
   expanded?: boolean
 }
 
-export interface PhotoInspectorEmit {
+interface PhotoInspectorEmit {
   (e: 'close'): void
   (e: 'open-folder', folderId: string): void
   (e: 'add-to-folder'): void

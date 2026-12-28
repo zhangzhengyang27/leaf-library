@@ -23,7 +23,7 @@ import type { useDialogs } from './composables/useDialogs'
 export const RECENT_MENU_KEY = 'leaf.context-recent'
 export const RECENT_MENU_LIMIT = 5
 
-export interface PhotoIndexHandlersDeps {
+interface PhotoIndexHandlersDeps {
   selectedIds: ReturnType<typeof usePhotoSelection>['selectedIds']
   data: ReturnType<typeof usePhotoData>
   filters: ReturnType<typeof usePhotoFilters>

@@ -1,14 +1,7 @@
 import { ref } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 
-export type RouteLoadingVariant =
-  | 'default'
-  | 'editor'
-  | 'recorder-record'
-  | 'recorder-history'
-  | 'recorder-playback'
-  | 'recorder-clip'
-  | 'capture'
+type RouteLoadingVariant = 'default' | 'editor'
 
 /**
  * 路由切换骨架屏状态。
@@ -29,23 +22,7 @@ function clearLoadingTimer(): void {
 }
 
 function loadingVariantForRoute(name: unknown): RouteLoadingVariant {
-  switch (String(name ?? '')) {
-    case 'snippets':
-      return 'editor'
-    case 'screenRecorderRecord':
-      return 'recorder-record'
-    case 'screenRecorderHistory':
-      return 'recorder-history'
-    case 'screenRecorderPlayback':
-      return 'recorder-playback'
-    case 'screenRecorderClip':
-      return 'recorder-clip'
-    case 'screenshot':
-    case 'screenshotCapture':
-      return 'capture'
-    default:
-      return 'default'
-  }
+  return String(name ?? '') === 'snippets' ? 'editor' : 'default'
 }
 
 /**
@@ -154,11 +131,10 @@ router.beforeEach((to, from) => {
     return
   }
   const variant = loadingVariantForRoute(to.name)
-  const delay = variant.startsWith('recorder') || variant === 'capture' ? 160 : 120
   loadingTimer = setTimeout(() => {
     loadingTimer = undefined
     routeLoadingState.value = { variant }
-  }, delay)
+  }, 120)
 })
 
 router.afterEach(() => {

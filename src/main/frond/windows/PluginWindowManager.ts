@@ -39,11 +39,6 @@ export function getActivePlugin(): ActivePlugin | null {
   return active
 }
 
-export function sendPluginHook(type: string, data: unknown): void {
-  if (!active || active.win.isDestroyed()) return
-  active.win.webContents.send('frond:plugin:hook', { type, data })
-}
-
 export function closeActivePlugin(): boolean {
   const cur = active
   if (!cur) return false

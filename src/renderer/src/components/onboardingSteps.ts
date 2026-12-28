@@ -10,7 +10,7 @@ export const ONBOARDING_STEPS = [
 
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
-export interface OnboardingProgress {
+interface OnboardingProgress {
   /** 从 1 开始，便于直接展示 */
   current: number
   total: number

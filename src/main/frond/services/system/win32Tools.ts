@@ -283,7 +283,7 @@ async function compileHelper(): Promise<string> {
   return exe
 }
 
-export async function ensureWinTools(): Promise<string> {
+async function ensureWinTools(): Promise<string> {
   if (cachedExe && existsSync(cachedExe)) return cachedExe
   if (!compiling) {
     compiling = compileHelper()
@@ -307,18 +307,4 @@ export async function runWinTools(args: string[], timeoutMs = 8000): Promise<str
     encoding: 'utf8'
   })
   return String(stdout)
-}
-
-/** 供单测/探针验证辅助 exe 是否可编译（不抛错） */
-export async function getWinToolsStatus(): Promise<{ ok: boolean; path: string; error?: string }> {
-  try {
-    const exe = await ensureWinTools()
-    return { ok: true, path: exe }
-  } catch (error) {
-    return {
-      ok: false,
-      path: helperPath(),
-      error: error instanceof Error ? error.message : String(error)
-    }
-  }
 }

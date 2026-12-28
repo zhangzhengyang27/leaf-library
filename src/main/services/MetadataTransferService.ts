@@ -27,20 +27,20 @@ export interface MetadataRow {
 }
 
 /** 可回填字段；folder/kind 只导出不回填（避免导入把素材挪走/改类型）。 */
-export interface MetadataPatch {
+interface MetadataPatch {
   rating?: number
   isFavorite?: boolean
   description?: string
   tags?: string[]
 }
 
-export interface MetadataImportPlanItem {
+interface MetadataImportPlanItem {
   photo: Photo
   patch: MetadataPatch
   matchedBy: 'id' | 'path' | 'fileName'
 }
 
-export interface MetadataImportPlan {
+interface MetadataImportPlan {
   items: MetadataImportPlanItem[]
   unmatched: Array<{ row: number; id: string; fileName: string; reason: string }>
   ambiguous: Array<{ row: number; fileName: string; reason: string }>
@@ -49,7 +49,7 @@ export interface MetadataImportPlan {
   fieldErrors: Array<{ row: number; field: string; value: string }>
 }
 
-export const METADATA_COLUMNS = [
+const METADATA_COLUMNS = [
   'id',
   'fileName',
   'filePath',

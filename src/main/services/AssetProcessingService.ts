@@ -80,7 +80,7 @@ interface ExifLike {
 }
 
 /** 设置 › 自动导入：是否把 IPTC/XMP 元数据关键字自动映射为素材标签（默认开启） */
-export function metadataKeywordsAsTagsEnabled(): boolean {
+function metadataKeywordsAsTagsEnabled(): boolean {
   try {
     return prefRepository.get('import:metadataKeywordsAsTags') !== 'false'
   } catch {

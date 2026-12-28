@@ -29,7 +29,7 @@ const K_LAST = 'backup:last-at'
 const CHECK_INTERVAL_MS = 60 * 60 * 1000 // 每小时检查到期
 const DAY_MS = 24 * 60 * 60 * 1000
 
-export interface BackupConfig {
+interface BackupConfig {
   enabled: boolean
   intervalDays: number
   keep: number

@@ -17,7 +17,7 @@ import { convert } from 'officeparser'
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024
 const MAX_HTML_CHARS = 4 * 1024 * 1024
 
-export type OfficePreviewResult =
+type OfficePreviewResult =
   { ok: true; html: string; warnings: string[] } | { ok: false; error: string }
 
 export async function renderOfficePreviewHtml(filePath: string): Promise<OfficePreviewResult> {

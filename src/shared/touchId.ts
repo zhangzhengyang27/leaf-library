@@ -14,8 +14,7 @@ export interface TouchIdStatus {
   enabled: boolean
 }
 
-export type TouchIdUnlockErrorCode =
-  'unsupported' | 'not-enabled' | 'disabled' | 'unavailable' | 'failed'
+type TouchIdUnlockErrorCode = 'unsupported' | 'not-enabled' | 'disabled' | 'unavailable' | 'failed'
 
 export interface TouchIdUnlockResult {
   ok: boolean

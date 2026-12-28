@@ -45,7 +45,7 @@ const MIN_CONFIDENCE = 0.35
  */
 const MIN_CREST = 15
 
-export interface AudioFacts {
+interface AudioFacts {
   /** 每桶峰值，0–255（Uint8Array）；null = 没算出来 */
   peaks: Uint8Array | null
   bpm: number | null

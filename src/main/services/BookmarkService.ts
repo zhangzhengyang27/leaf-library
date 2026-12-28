@@ -44,7 +44,7 @@ function pickMeta(html: string, re: RegExp): string | undefined {
 }
 
 /** 抓页面标题/描述/作者；任何失败返回空对象（不阻塞收藏） */
-export async function fetchPageMeta(
+async function fetchPageMeta(
   url: string
 ): Promise<{ title?: string; description?: string; author?: string }> {
   try {
@@ -126,7 +126,7 @@ function hardenCaptureSession(): void {
 }
 
 /** offscreen 窗口截图 + 离线 HTML；失败返回 null */
-export async function capturePageScreenshot(
+async function capturePageScreenshot(
   url: string
 ): Promise<{ png: Buffer; html: string | null } | null> {
   // 代码审查 P0-4：拒绝内网/回环目标，防 SSRF（offscreen 渲染可比 fetch 更危险）

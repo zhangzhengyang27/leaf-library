@@ -14,7 +14,7 @@ let failNotified = false
 /** 注册失败日志只打一次，避免设置保存/重复 reapply 刷日志 */
 let failureLogged = false
 
-export interface ReapplyScreenshotShortcutOptions {
+interface ReapplyScreenshotShortcutOptions {
   /**
    * 是否在注册失败时弹出系统通知。
    * 启动流程传 false：组合键被其它应用常驻占用时每次启动都弹系统通知会骚扰用户，

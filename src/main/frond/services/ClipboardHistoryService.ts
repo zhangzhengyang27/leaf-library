@@ -45,7 +45,7 @@ interface PersistedFile {
   entries: PersistedEntry[]
 }
 
-export interface ClipboardHistoryOptions {
+interface ClipboardHistoryOptions {
   dir?: string
   maxItems?: number
   maxTextLength?: number

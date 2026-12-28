@@ -1,7 +1,7 @@
 /**
  * 启动器模块命令定义（启动器根搜索与设置页「命令别名」共用）。
  */
-export interface LauncherModuleCommand {
+interface LauncherModuleCommand {
   id: string
   label: string
   hint: string

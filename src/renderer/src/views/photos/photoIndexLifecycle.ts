@@ -24,7 +24,7 @@ export interface PhotoIndexUnbinds {
   backfilled: (() => void) | null
 }
 
-export interface PhotoIndexLifecycleDeps {
+interface PhotoIndexLifecycleDeps {
   unbinds: PhotoIndexUnbinds
   keyboard: ReturnType<typeof usePhotoKeyboard>
   aiBatch: ReturnType<typeof useAiBatch>
@@ -153,13 +153,13 @@ export function startPhotoIndexLifecycle(deps: PhotoIndexLifecycleDeps): void {
   })
 }
 
-export interface FolderCardSelectionModifiers {
+interface FolderCardSelectionModifiers {
   metaKey?: boolean
   ctrlKey?: boolean
   shiftKey?: boolean
 }
 
-export interface FolderCardStateDeps {
+interface FolderCardStateDeps {
   filters: ReturnType<typeof usePhotoFilters>
   folderCards: Ref<Array<{ id: string }>>
   clearSelection: () => void

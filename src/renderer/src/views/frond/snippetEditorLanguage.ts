@@ -5,7 +5,7 @@
  * 这里归一化常见别名并映射到 CodeMirror 5 的模式串/MIME。
  * 未识别的语言一律按纯文本处理，避免抛错打断编辑。
  */
-export type SnippetLanguageNormalized =
+type SnippetLanguageNormalized =
   | 'plaintext'
   | 'javascript'
   | 'typescript'

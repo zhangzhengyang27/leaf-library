@@ -24,7 +24,7 @@ import type {
   MediaToolsCapabilities
 } from '@shared/mediaTools'
 
-export const MEDIA_TOOL_PROGRESS_CHANNEL = 'photos:mediaToolProgress'
+const MEDIA_TOOL_PROGRESS_CHANNEL = 'photos:mediaToolProgress'
 
 export function createPhotoMediaToolsIpc(deps: {
   photoStore: PhotoDataStore

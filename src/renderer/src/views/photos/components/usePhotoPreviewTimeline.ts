@@ -6,7 +6,7 @@ import { useToast } from '@composables/useToast'
 import { normalizeAnnotationInput, type PhotoAnnotation } from '@shared/annotations'
 import type { Photo } from '../../../types/photo'
 
-export interface PhotoPreviewTimelineDeps {
+interface PhotoPreviewTimelineDeps {
   getPhoto: () => Photo | null
   videoRef: Ref<HTMLVideoElement | null>
   audioPlayerRef: Ref<{

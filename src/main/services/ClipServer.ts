@@ -82,7 +82,7 @@ interface StoredScopedToken {
   revokedAt: number | null
 }
 
-export interface ScopedTokenView {
+interface ScopedTokenView {
   id: string
   name: string
   scopes: McpScope[]

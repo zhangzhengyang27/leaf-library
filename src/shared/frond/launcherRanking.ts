@@ -8,7 +8,7 @@
 import { fuzzyMatch } from './fuzzy'
 import type { UsageStat } from './wire/launcher'
 
-export interface LauncherRankOptions<T> {
+interface LauncherRankOptions<T> {
   /** 主文本（标题 + 副标题/提示） */
   text: (item: T) => string
   /** 可选别名列表 */

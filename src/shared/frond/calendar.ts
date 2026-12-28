@@ -6,10 +6,10 @@
  * - 月视图网格计算与输入校验
  */
 
-export type MeetingProvider =
+type MeetingProvider =
   'zoom' | 'teams' | 'meet' | 'webex' | 'facetime' | 'whereby' | 'jitsi' | 'skype' | 'generic'
 
-export interface MeetingLink {
+interface MeetingLink {
   url: string
   provider: MeetingProvider
 }
@@ -97,9 +97,9 @@ export function extractMeetingLink(fields: {
   return null
 }
 
-export const AUTO_JOIN_WINDOW_MS = 60_000
+const AUTO_JOIN_WINDOW_MS = 60_000
 
-export interface AutoJoinEvent {
+interface AutoJoinEvent {
   title: string
   startMs: number
   meetingUrl: string | null
@@ -151,7 +151,7 @@ export function normalizeCalendarInput(
   }
 }
 
-export interface MonthGridCell {
+interface MonthGridCell {
   /** 本地日期 YYYY-MM-DD */
   dateKey: string
   day: number

@@ -7,9 +7,9 @@
 import { prefRepository } from '../db/repos/PrefRepository'
 import type { FrondLauncherConfig } from '@shared/frond/types'
 
-export const LAUNCHER_CONFIG_KEY = 'frond.launcher.config'
+const LAUNCHER_CONFIG_KEY = 'frond.launcher.config'
 
-export const DEFAULT_LAUNCHER_CONFIG: FrondLauncherConfig = {
+const DEFAULT_LAUNCHER_CONFIG: FrondLauncherConfig = {
   hotkey: 'Alt+Space',
   showInTray: true,
   hideOnBlur: true,

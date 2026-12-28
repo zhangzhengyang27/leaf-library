@@ -3,7 +3,7 @@
  * 允许带 query（如 `/settings?tab=frond`），但 pathname 必须精确命中白名单，
  * 防止 `//evil.com`、`/settings/../x` 之类路径穿越或协议相对地址。
  */
-export const LAUNCHER_ROUTE_PATHS = [
+const LAUNCHER_ROUTE_PATHS = [
   '/photos',
   '/snippets',
   '/pomodoro',

@@ -16,7 +16,7 @@ import { onScopeDispose, ref, type Ref } from 'vue'
 
 export type SoundscapeId = 'none' | 'rain' | 'waves' | 'forest' | 'cafe' | 'fireplace'
 
-export interface SoundscapeMeta {
+interface SoundscapeMeta {
   id: SoundscapeId
   label: string
 }

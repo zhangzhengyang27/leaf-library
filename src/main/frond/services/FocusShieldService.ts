@@ -435,10 +435,4 @@ class FocusShieldService {
 
 export const focusShieldService = new FocusShieldService()
 
-export interface FocusShieldConfigView extends ShieldConfig {
-  supported: boolean
-  websiteBlockSupported: boolean
-  enforcementSupported: boolean
-}
-
 export type { ShieldMode }

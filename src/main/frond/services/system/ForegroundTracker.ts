@@ -39,10 +39,6 @@ export function getCachedForegroundTarget(): ForegroundTarget | null {
   return cached
 }
 
-export function clearCachedForegroundTarget(): void {
-  cached = null
-}
-
 export async function captureForegroundTarget(): Promise<ForegroundTarget | null> {
   try {
     if (isWin()) {

@@ -12,7 +12,7 @@
  * 而不是整条链抛错。失败原因只打印一次，不刷日志。
  */
 
-export interface SegmentApi {
+interface SegmentApi {
   /** 查询串 → 词表（已小写、已去空、按出现序去重） */
   (query: string): string[]
   /** 词典是否真的在用（false = 已回落到空白切分，设置页/排查要看得到） */

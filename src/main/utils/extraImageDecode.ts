@@ -27,12 +27,12 @@ import { extname, join } from 'path'
 import sharp from 'sharp'
 import { withImageDecode } from './decodeSemaphore'
 
-export interface ImageDimensions {
+interface ImageDimensions {
   width: number
   height: number
 }
 
-export interface ReadableTempImage {
+interface ReadableTempImage {
   path: string
   cleanup: () => void
 }

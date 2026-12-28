@@ -9,7 +9,7 @@ export interface Rect {
   height: number
 }
 
-export interface CaptureSessionSpec {
+interface CaptureSessionSpec {
   displayId: number
   /** display.bounds（屏绝对坐标，仅日志用；选区一律用 display 本地坐标） */
   bounds: Rect

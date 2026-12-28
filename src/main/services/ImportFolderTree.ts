@@ -16,12 +16,12 @@ export const SCAN_LIMIT = 5000
 const MAX_DEPTH = 16
 const JUNK = new Set(['.ds_store', 'thumbs.db', 'desktop.ini', '__macosx'])
 
-export const isJunkName = (name: string): boolean => {
+const isJunkName = (name: string): boolean => {
   const lower = name.toLowerCase()
   return lower.startsWith('.') || JUNK.has(lower) || lower.startsWith('~$')
 }
 
-export interface DirTree {
+interface DirTree {
   /** 该目录的绝对路径 */
   dir: string
   /** 目录名（basename）；根节点用它作为镜像文件夹名 */
@@ -41,7 +41,7 @@ export interface ScanFailure {
 /** 失败清单上限：避免一次超深目录把 IPC 返回撑爆；总数仍用 failedDirs 记 */
 export const MAX_FAILURE_LIST = 500
 
-export interface TreeScan {
+interface TreeScan {
   tree: DirTree
   /** 达到 SCAN_LIMIT / 最大深度被截断 */
   truncated: boolean
@@ -157,7 +157,7 @@ export interface ImportDeps<P extends { id: string } = { id: string }> {
   shouldStop?: () => boolean
 }
 
-export interface ImportTreeResult<P extends { id: string } = { id: string }> {
+interface ImportTreeResult<P extends { id: string } = { id: string }> {
   /** 本次新建的全部素材，扁平（供调用方刷新与计数） */
   photos: P[]
   /** 本次新建的文件夹 id（复用的不计入） */

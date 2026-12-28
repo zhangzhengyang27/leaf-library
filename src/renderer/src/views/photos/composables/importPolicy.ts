@@ -1,7 +1,7 @@
 import type { ImportDuplicatePolicy } from '@shared/importTypes'
 
 /** C-14：导入重复策略（localStorage 记住选择；主进程只按传入策略执行） */
-export const IMPORT_POLICY_KEY = 'leaf.import.duplicate-policy'
+const IMPORT_POLICY_KEY = 'leaf.import.duplicate-policy'
 
 export const IMPORT_POLICY_OPTIONS: Array<{
   value: ImportDuplicatePolicy

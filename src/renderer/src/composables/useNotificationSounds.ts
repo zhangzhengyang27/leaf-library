@@ -10,7 +10,7 @@ import { reactive, ref } from 'vue'
 export type NotificationSoundEvent =
   'delete-items' | 'delete-folder' | 'screenshot' | 'extension-collect'
 
-export interface NotificationSoundOption {
+interface NotificationSoundOption {
   id: NotificationSoundEvent
   label: string
 }
@@ -22,7 +22,7 @@ export const NOTIFICATION_SOUND_OPTIONS: readonly NotificationSoundOption[] = [
   { id: 'extension-collect', label: '浏览器扩展收藏图片时播放提示音' }
 ]
 
-export interface NotificationTone {
+interface NotificationTone {
   freq: number
   start: number
   dur: number

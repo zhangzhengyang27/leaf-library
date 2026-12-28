@@ -44,7 +44,7 @@ export function isPrivateAddress(ip: string): boolean {
   return true
 }
 
-export interface UrlPolicyOptions {
+interface UrlPolicyOptions {
   /** 开发态允许 http://localhost / 127.0.0.1，打包版必须 https */
   allowLocalhost?: boolean
 }

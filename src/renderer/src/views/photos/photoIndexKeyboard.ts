@@ -9,7 +9,7 @@ import type { usePhotoData } from './composables/usePhotoData'
 import type { usePhotoFilters } from './composables/usePhotoFilters'
 import type { usePhotoActions } from './composables/usePhotoActions'
 
-export interface PhotoIndexKeyboardDeps {
+interface PhotoIndexKeyboardDeps {
   keyboard: ReturnType<typeof usePhotoKeyboard>
   selectedIds: Ref<string[]>
   isSelectionMode: Ref<boolean>

@@ -36,7 +36,7 @@ export const DURATION_PRESETS: Array<{ key: string; label: string; range: [numbe
   { key: 'gt5m', label: '> 5 分钟', range: [300_000, Number.MAX_SAFE_INTEGER] }
 ]
 
-export interface FilterBarCountsDeps {
+interface FilterBarCountsDeps {
   pool: ComputedRef<Photo[]>
   tab: ComputedRef<ReturnType<typeof useLibraryTabs>['active']>
 }

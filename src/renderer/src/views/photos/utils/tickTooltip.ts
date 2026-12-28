@@ -14,7 +14,7 @@
  *    （两边都不够时保持上方——水平已收进，叠着也比截断强）。
  */
 
-export interface TickTooltipGeom {
+interface TickTooltipGeom {
   /** 刻度点在 rail 内的横向位置（px） */
   tickX: number
   /** 刻度点在 rail 内的纵向位置（px，rail 垂直中心） */
@@ -35,7 +35,7 @@ export interface TickTooltipGeom {
   margin?: number
 }
 
-export interface TickTooltipPlacement {
+interface TickTooltipPlacement {
   /** 相对 rail 左上角的横向落点（px） */
   left: number
   /** 相对 rail 左上角的纵向落点（px） */

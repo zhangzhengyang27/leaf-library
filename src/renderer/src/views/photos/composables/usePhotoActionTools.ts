@@ -14,7 +14,7 @@ import type { useDialogs } from './useDialogs'
 
 const toast = useToast()
 
-export interface PhotoActionToolsDeps {
+interface PhotoActionToolsDeps {
   data: ReturnType<typeof usePhotoData>
   exportPreset: ReturnType<typeof useExportPreset>
   operationLog: ReturnType<typeof useOperationLog>

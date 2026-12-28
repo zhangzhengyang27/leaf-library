@@ -29,7 +29,6 @@ const ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/
 
 export type { McpServerConfig } from './types'
 import type { McpServerConfig } from './types'
-import { log } from '../LogService'
 import type {
   McpOverview,
   McpServerPublic,
@@ -44,26 +43,6 @@ export type {
 } from '../../../../shared/frond/wire/mcp'
 
 /** 返回给渲染端的配置形态 */
-
-/**
- * 命令表监听（P-2④ 之前先补上的一格）：在设置页连上服务器 / 改了配置之后，
- * 胶囊里的工具行要**立刻**跟着变，而不是「收起再唤起才有」。
- * 与插件表那条推送同一个道理；用回调注入而不是让 service 去 import 启动器窗口模块。
- */
-let onTableChanged: (() => void) | null = null
-
-export function setMcpTableChangedListener(fn: () => void): void {
-  onTableChanged = fn
-}
-
-function notifyTableChanged(): void {
-  try {
-    onTableChanged?.()
-  } catch (e) {
-    // 批 7b 空 catch 清账（原注释：推送失败不该让保存/连接本身变成失败：界面下一次唤起照样会重拉）
-    log.debug('store', '推送失败不该让保存/连接本身变成失败：界面下一次唤起照样会重拉', e)
-  }
-}
 
 function str(v: unknown, max: number): string {
   return typeof v === 'string' ? v.trim().slice(0, max) : ''
@@ -244,7 +223,7 @@ function decodeMcpStoreValue(raw: string): string {
   }
 }
 
-export function readMcpServers(): McpServerConfig[] {
+function readMcpServers(): McpServerConfig[] {
   const raw = frondPreferencesService.get(MCP_PREF_KEY)
   if (!raw) return []
   try {
@@ -255,14 +234,14 @@ export function readMcpServers(): McpServerConfig[] {
   }
 }
 
-export function writeMcpServers(list: McpServerConfig[]): void {
+function writeMcpServers(list: McpServerConfig[]): void {
   frondPreferencesService.set(MCP_PREF_KEY, encodeMcpStoreValue(JSON.stringify(list)))
 }
 
 /** 上次用户在系统模态里确认过的配置快照（B40 差分确认的对照基准） */
 const CONFIRMED_PREF_KEY = 'mcp.confirmedServers'
 
-export function readConfirmedMcpServers(): McpServerConfig[] {
+function readConfirmedMcpServers(): McpServerConfig[] {
   const raw = frondPreferencesService.get(CONFIRMED_PREF_KEY)
   if (!raw) return []
   try {
@@ -273,11 +252,11 @@ export function readConfirmedMcpServers(): McpServerConfig[] {
   }
 }
 
-export function writeConfirmedMcpServers(list: McpServerConfig[]): void {
+function writeConfirmedMcpServers(list: McpServerConfig[]): void {
   frondPreferencesService.set(CONFIRMED_PREF_KEY, encodeMcpStoreValue(JSON.stringify(list)))
 }
 
-export function toPublic(cfg: McpServerConfig): McpServerPublic {
+function toPublic(cfg: McpServerConfig): McpServerPublic {
   const { env, headers, ...rest } = cfg
   return { ...rest, envKeys: Object.keys(env), headerKeys: Object.keys(headers ?? {}) }
 }
@@ -318,7 +297,7 @@ function requiredOf(schema: Record<string, unknown> | undefined): string[] {
 }
 
 /** 汇总视图：配置顺序在前，未配置的残留会话在后 */
-export function mcpOverview(): McpOverview {
+function mcpOverview(): McpOverview {
   const configs = readMcpServers()
   const views = new Map(
     serverViews(configs.map((c) => ({ id: c.id, label: c.label }))).map((v) => [v.id, v])
@@ -343,7 +322,7 @@ function emptyView(id: string): McpServerView {
  * 所以界面回传的 JSON 通常不含 env——这时要沿用本机原值，
  * 否则「改个 label」就把凭据洗掉了。只有显式带 env 字段才替换。
  */
-export function saveMcpServers(raw: unknown): {
+function saveMcpServers(raw: unknown): {
   servers: McpServerPublic[]
   rejected: Array<{ index: number; reason: string }>
 } {
@@ -373,7 +352,6 @@ export function saveMcpServers(raw: unknown): {
   // 配置一改，原来连着的会话全部停用：新列表里没有的 id 更不能留进程
   stopAllServers()
   pruneToolCache()
-  notifyTableChanged()
   return { servers: servers.map(toPublic), rejected }
 }
 
@@ -414,8 +392,6 @@ export async function connectById(id: string): Promise<McpServerView> {
   })
   if (view.status === 'ready') {
     cacheTools(cfg, view.tools)
-    // 工具清单是这一次连接才落进缓存的：不推一下，命令表要等到下次唤起才看得到
-    notifyTableChanged()
   }
   return view
 }
@@ -527,7 +503,7 @@ function writeToolCache(cache: ToolCache): void {
 }
 
 /** 连接成功后落缓存；tools 是那份**未裁剪**的协议结果，这里就地算参数表 */
-export function cacheTools(cfg: { id: string; label: string }, tools: McpTool[]): void {
+function cacheTools(cfg: { id: string; label: string }, tools: McpTool[]): void {
   const cache = readToolCache()
   cache[cfg.id] = {
     label: cfg.label.slice(0, 60),
@@ -556,16 +532,7 @@ function pruneToolCache(): void {
   writeToolCache(kept)
 }
 
-/**
- * 命令表：缓存里、且服务器**处于启用状态**的那些工具。
- * 停用的一律不出（搜索框里摆一条回车必失败的行是噪音，不是功能）。
- */
-/** 单测用的读缓存出口：断言「缓存里到底剩了谁」，不去猜 pref 的序列化形状 */
-export function readToolCacheForTest(): Record<string, unknown> {
-  return readToolCache()
-}
-
-export function mcpToolCommands(): McpToolCommand[] {
+function mcpToolCommands(): McpToolCommand[] {
   const enabled = new Map(readMcpServers().map((s) => [s.id, s]))
   const out: McpToolCommand[] = []
   for (const [id, entry] of Object.entries(readToolCache())) {
@@ -598,7 +565,7 @@ export function mcpToolCommands(): McpToolCommand[] {
  *   按缓存放行就等于让渲染端拿任意字符串去调 tools/call。
  * 参数按活会话那份 schema 定型（coerceToolArgs 只认 schema 里列出的键，多余的键丢掉）。
  */
-export async function runMcpTool(
+async function runMcpTool(
   id: string,
   tool: string,
   args: Record<string, string>
@@ -638,13 +605,11 @@ export function registerMcpIpc(): void {
   safeHandle('mcp:setServers', (_e, raw: unknown) => {
     const servers = (raw as { servers?: unknown })?.servers
     const res = saveMcpServers(servers)
-    notifyTableChanged()
     return res
   })
   safeHandle('mcp:connect', async (_e, raw: unknown) => {
     const id = (raw as { id?: unknown })?.id
     const view = await connectById(String(id ?? ''))
-    if (view.status === 'ready') notifyTableChanged()
     return view
   })
   safeHandle('mcp:stop', (_e, raw: unknown) => {

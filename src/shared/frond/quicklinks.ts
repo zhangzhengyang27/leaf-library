@@ -3,7 +3,7 @@ export interface QuickLinkItem {
   template: string
 }
 
-export type AddQuickLinkResult =
+type AddQuickLinkResult =
   | { ok: true; next: QuickLinkItem[] }
   | { ok: false; reason: 'empty-name' | 'invalid-template' | 'duplicate' }
 

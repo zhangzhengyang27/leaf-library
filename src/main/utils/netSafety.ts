@@ -37,7 +37,7 @@ function ipv6Blocked(ip: string): boolean {
   return false
 }
 
-export function isBlockedAddress(ip: string): boolean {
+function isBlockedAddress(ip: string): boolean {
   const family = isIP(ip)
   if (family === 4) return ipv4Blocked(ip)
   if (family === 6) return ipv6Blocked(ip)

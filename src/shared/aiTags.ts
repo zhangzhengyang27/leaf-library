@@ -15,7 +15,7 @@ export interface AiTagPolicy {
   maxPerPhoto: number
 }
 
-export interface AiTagCandidate {
+interface AiTagCandidate {
   name: string
   confidence: number
 }

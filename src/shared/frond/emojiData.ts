@@ -2,7 +2,7 @@
  * 启动器 Emoji 选择器的内置数据集（常用 Emoji + 中英文检索关键词）。
  * 纯静态数据，不依赖网络与平台；用户选择后由渲染层写入剪贴板。
  */
-export interface EmojiEntry {
+interface EmojiEntry {
   char: string
   name: string
   keywords: string

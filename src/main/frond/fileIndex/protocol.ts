@@ -1,13 +1,13 @@
 /** 文件索引 worker RPC 协议（主进程客户端 ↔ utilityProcess worker） */
 export type FileIndexRequestType = 'status' | 'indexRoots' | 'search' | 'hasPath' | 'clear'
 
-export interface FileIndexRequest {
+interface FileIndexRequest {
   id: number
   type: FileIndexRequestType
   payload?: unknown
 }
 
-export interface FileIndexResponse {
+interface FileIndexResponse {
   id: number
   ok: boolean
   result?: unknown

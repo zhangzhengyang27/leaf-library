@@ -11,7 +11,7 @@
  */
 import { onBeforeUnmount, ref, type Ref } from 'vue'
 
-export interface MarqueeModifiers {
+interface MarqueeModifiers {
   metaKey: boolean
   ctrlKey: boolean
 }

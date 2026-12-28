@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { dialog, shell } from 'electron'
 import { backupDirFor, backupStamp } from './backup'
@@ -9,14 +9,14 @@ import { backupDirFor, backupStamp } from './backup'
  * 不做自动覆盖：先把损坏库改名留证，再由用户在对话框里明确选择用最近一份
  * 启动快照恢复。恢复失败则回到“打开备份目录/退出”，不循环重试。
  */
-export interface StartupRecoveryOptions {
+interface StartupRecoveryOptions {
   open: () => void
   dbPath: string
   userDataDir: string
   error: Error
 }
 
-export interface StartupRecoveryResult {
+interface StartupRecoveryResult {
   ok: boolean
   recoveredFrom?: string
   corruptCopy?: string
@@ -151,19 +151,4 @@ export async function openDatabaseWithRecovery(
     noLink: true
   })
   return { ok: true, recoveredFrom: backup, corruptCopy }
-}
-
-/** 诊断包/库体检用：列出快照及大小，不读内容。 */
-export function describeStartupBackups(
-  dbPath: string,
-  userDataDir: string
-): Array<{ path: string; bytes: number; mtime: number }> {
-  return listStartupBackups(dbPath, userDataDir).map((p) => {
-    try {
-      const st = statSync(p)
-      return { path: p, bytes: st.size, mtime: st.mtimeMs }
-    } catch {
-      return { path: p, bytes: 0, mtime: 0 }
-    }
-  })
 }

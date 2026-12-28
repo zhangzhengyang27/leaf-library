@@ -28,7 +28,7 @@ import fontkit from 'fontkit'
 import type { AssetProcessingService } from '../services/AssetProcessingService'
 import type { PhotoHandlerMap } from './photoIpcCommon'
 
-export interface PhotoIpcToolsDeps {
+interface PhotoIpcToolsDeps {
   photoStore: PhotoDataStore
   getAssetProcessing: () => AssetProcessingService | null
   getMainWindow: () => BrowserWindow | null

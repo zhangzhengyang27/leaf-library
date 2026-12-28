@@ -42,7 +42,7 @@ const PREF_KEY = 'frond.automations.tasks'
 const LAST_DIGEST_KEY = 'frond.automations.lastDigest'
 const TICK_MS = 30_000
 
-export function readTasks(): AutomationTask[] {
+function readTasks(): AutomationTask[] {
   const raw = prefRepository.get(PREF_KEY)
   if (!raw) return []
   try {
@@ -54,7 +54,7 @@ export function readTasks(): AutomationTask[] {
   }
 }
 
-export function writeTasks(tasks: AutomationTask[]): void {
+function writeTasks(tasks: AutomationTask[]): void {
   prefRepository.set(PREF_KEY, JSON.stringify(tasks))
 }
 

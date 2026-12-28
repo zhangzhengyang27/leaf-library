@@ -4,7 +4,7 @@
  */
 export type InlineFormKind = 'snippet' | 'reminder' | 'note' | 'event' | 'quicklink'
 
-export interface InlineFormKindMeta {
+interface InlineFormKindMeta {
   id: InlineFormKind
   label: string
   hint: string
@@ -62,7 +62,7 @@ export function parseLocalDateTime(dateStr: string, timeStr: string): number | n
   return d.getTime()
 }
 
-export type DraftResult<T> = { ok: true; value: T } | { ok: false; error: string }
+type DraftResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
 export function normalizeSnippetDraft(
   name: string,

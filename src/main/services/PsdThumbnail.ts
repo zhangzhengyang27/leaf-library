@@ -81,7 +81,7 @@ export async function extractPsdThumbnail(
  * 支持 8-bit RGB/灰度、raw 与 RLE 两种压缩；16/32-bit、CMYK 仍回退字母卡。
  * PSD 的合成图就是“打开时看到的扁平结果”，不做图层混合，避免引入 canvas。
  */
-export async function extractPsdComposite(
+async function extractPsdComposite(
   psdPath: string,
   outPngPath: string,
   maxEdge = 1024

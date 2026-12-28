@@ -21,7 +21,7 @@ import { activeSubdir } from '../modules/libraryRegistry'
 
 const execFileAsync = promisify(execFile)
 
-export interface TranscriptCue {
+interface TranscriptCue {
   startMs: number
   endMs: number
   text: string
@@ -33,7 +33,7 @@ export interface TranscriptResult {
   createdAt: number
 }
 
-export interface TranscriberInfo {
+interface TranscriberInfo {
   available: boolean
   bin: string | null
   model: string

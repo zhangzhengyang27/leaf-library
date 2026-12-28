@@ -5,9 +5,9 @@
  * 存在 localStorage，设置 › 快捷键页可读；用于验证新用户是否走完
  * 「导入 → 搜索 → AI」主路径，不采集素材内容、不上传。
  */
-export type FunnelStep = 'import' | 'search' | 'ai'
+type FunnelStep = 'import' | 'search' | 'ai'
 
-export interface FunnelState {
+interface FunnelState {
   startedAt: number
   import?: number
   search?: number

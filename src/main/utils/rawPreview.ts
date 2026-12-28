@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs'
 import sharp from 'sharp'
 
-export interface RawPreviewResult {
+interface RawPreviewResult {
   ok: boolean
   width?: number
   height?: number
@@ -28,7 +28,7 @@ const MAX_JPEG_BYTES = 48 * 1024 * 1024
 const MAX_CANDIDATES = 64
 
 /** 扫出所有看起来完整的 JPEG 段；不在压缩数据里误判 FFD9 依赖 JPEG 的字节填充规则 */
-export function findEmbeddedJpegs(buf: Buffer): Buffer[] {
+function findEmbeddedJpegs(buf: Buffer): Buffer[] {
   const out: Buffer[] = []
   let from = 0
   while (out.length < MAX_CANDIDATES) {
@@ -44,7 +44,7 @@ export function findEmbeddedJpegs(buf: Buffer): Buffer[] {
 }
 
 /** RAF 的 JPEG 没有 EOI，不能靠 FFD9 扫；头里 offset/length 才是准的（FUJIFILMCCD-RAW） */
-export function findRafJpeg(buf: Buffer): Buffer | null {
+function findRafJpeg(buf: Buffer): Buffer | null {
   if (buf.length < 120 || buf.subarray(0, 15).toString('latin1') !== 'FUJIFILMCCD-RAW') return null
   const offset = buf.readUInt32BE(84)
   const length = buf.readUInt32BE(88)

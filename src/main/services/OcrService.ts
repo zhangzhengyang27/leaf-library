@@ -37,8 +37,6 @@ export const OCR_LANGUAGE_OPTIONS = [
   { id: 'chi_sim_vert', label: '简体竖排' },
   { id: 'jpn_vert', label: '日文竖排' }
 ] as const
-
-export type OcrLanguage = (typeof OCR_LANGUAGE_OPTIONS)[number]['id']
 const VALID_LANGUAGES = new Set<string>(OCR_LANGUAGE_OPTIONS.map((o) => o.id))
 
 /** 归一化语言串：只保留已知语言、去重；空/非法回默认 `chi_sim+eng` */

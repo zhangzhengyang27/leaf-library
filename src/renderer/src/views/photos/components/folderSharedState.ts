@@ -26,7 +26,7 @@ const quickAccessIds = ref<Set<string>>(loadStringSet(QUICK_KEY))
 const folderSort = ref<FolderSortMode>(safeLoadFolderSort())
 const unlockedFolderIds = ref<Set<string>>(new Set())
 
-export interface FolderSharedState {
+interface FolderSharedState {
   quickAccessIds: Ref<Set<string>>
   folderSort: Ref<FolderSortMode>
   unlockedFolderIds: Ref<Set<string>>

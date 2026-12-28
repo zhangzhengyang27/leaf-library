@@ -12,17 +12,17 @@ import { join } from 'node:path'
 import { safeHandle } from '../ipc/utils'
 import { findMainAppWindow } from '../frond/windows/LauncherWindowManager'
 
-export interface GlobalShortcutItem {
+interface GlobalShortcutItem {
   enabled: boolean
   accelerator: string
 }
 
-export interface GlobalShortcutConfig {
+interface GlobalShortcutConfig {
   search: GlobalShortcutItem
   importFiles: GlobalShortcutItem
 }
 
-export interface GlobalShortcutApplyResult {
+interface GlobalShortcutApplyResult {
   ok: boolean
   errors: Partial<Record<keyof GlobalShortcutConfig, string>>
 }
@@ -134,7 +134,7 @@ export function applyGlobalShortcuts(config: GlobalShortcutConfig): GlobalShortc
   return { ok: Object.keys(errors).length === 0, errors }
 }
 
-export function setGlobalShortcutConfig(raw: unknown): GlobalShortcutApplyResult {
+function setGlobalShortcutConfig(raw: unknown): GlobalShortcutApplyResult {
   const input = (raw ?? {}) as Partial<GlobalShortcutConfig>
   const config: GlobalShortcutConfig = {
     search: sanitizeItem(input.search, DEFAULTS.search),

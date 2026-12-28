@@ -8,8 +8,8 @@
  */
 
 export type ShieldMode = 'remind' | 'hide' | 'quit'
-export type ShieldHitKind = 'app' | 'website'
-export type ShieldEnforcement = 'none' | 'hide' | 'quit'
+type ShieldHitKind = 'app' | 'website'
+type ShieldEnforcement = 'none' | 'hide' | 'quit'
 
 export interface ShieldConfig {
   enabled: boolean
@@ -25,7 +25,7 @@ export interface ShieldHitInfo {
   url?: string
 }
 
-export const SHIELD_LIST_LIMIT = 50
+const SHIELD_LIST_LIMIT = 50
 export const SHIELD_POLL_MS = 2000
 export const SHIELD_TEMP_ALLOW_MS = 60_000
 

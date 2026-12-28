@@ -11,7 +11,6 @@ import {
   registerAutoUpdateIpcHandlers,
   registerSystemInfoIpcHandlers,
   registerLogIpcHandlers,
-  registerPlatformIpcHandlers,
   registerClipServerIpcHandlers,
   registerDeepSeekIpcHandlers,
   registerWallpaperIpcHandlers,
@@ -305,7 +304,6 @@ if (!gotTheLock) {
     registerAutoUpdateIpcHandlers()
     registerSystemInfoIpcHandlers()
     registerLogIpcHandlers()
-    registerPlatformIpcHandlers(() => mainWindow)
     registerClipServerIpcHandlers()
     registerDeepSeekIpcHandlers(() => mainWindow)
     registerWallpaperIpcHandlers()

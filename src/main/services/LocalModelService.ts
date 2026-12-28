@@ -4,7 +4,7 @@
  * 只做“有没有、有什么模型”的探测，不替用户改配置；检测到后把 endpoint 填到
  * AI 设置即可（Ollama / LM Studio 都兼容 OpenAI Chat Completions）。
  */
-export interface LocalModelProvider {
+interface LocalModelProvider {
   id: 'ollama' | 'lmstudio' | 'llamacpp'
   name: string
   endpoint: string
@@ -72,9 +72,9 @@ export async function probeLocalModels(): Promise<LocalModelProvider[]> {
   ])
 }
 
-export const RECOMMENDED_OLLAMA_MODEL = 'qwen2.5:3b'
+const RECOMMENDED_OLLAMA_MODEL = 'qwen2.5:3b'
 
-export interface PullModelResult {
+interface PullModelResult {
   ok: boolean
   model: string
   status?: string

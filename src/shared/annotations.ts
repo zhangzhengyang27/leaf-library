@@ -34,7 +34,7 @@ export const ANNOTATION_BODY_MAX = 2_000
 /** Eagle 的矩形最小 10×10（再小就是一个点，画出来无法命中） */
 export const ANNOTATION_MIN_SIDE = 10
 /** 坐标上界：源图不可能有 10 万像素，出现这种值就是传错了而不是"很大" */
-export const ANNOTATION_MAX_COORD = 100_000
+const ANNOTATION_MAX_COORD = 100_000
 /** 单条素材最多多少条标注（挡住脚本一把灌进来） */
 export const ANNOTATION_MAX_PER_PHOTO = 200
 
@@ -45,7 +45,7 @@ export interface AnnotationInput {
   atMs?: number
 }
 
-export type AnnotationCheck = { ok: true; value: AnnotationInput } | { ok: false; error: string }
+type AnnotationCheck = { ok: true; value: AnnotationInput } | { ok: false; error: string }
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
@@ -102,7 +102,7 @@ function fail(error: string): AnnotationCheck {
 }
 
 /** id 形状：库里都是 uuid，外部递进来的任何东西先按这个筛一遍 */
-export const ANNOTATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ANNOTATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function isAnnotationIdLike(value: unknown): value is string {
   return typeof value === 'string' && ANNOTATION_ID_RE.test(value)

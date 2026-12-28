@@ -10,7 +10,7 @@
  */
 
 export type McpArgType = 'string' | 'number' | 'integer' | 'boolean'
-export type McpToolCommandPolicy = 'allow' | 'ask'
+type McpToolCommandPolicy = 'allow' | 'ask'
 
 /** 一个可填参数（`toolArgSpecs` 的输出单元） */
 export interface McpToolArg {

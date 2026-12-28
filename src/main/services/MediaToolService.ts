@@ -32,20 +32,20 @@ const execFileAsync = promisify(execFile)
 const FFMPEG_TIMEOUT_MS = 30 * 60_000
 const EXIFTOOL_TIMEOUT_MS = 2 * 60_000
 
-export interface ImageResult {
+interface ImageResult {
   width: number
   height: number
   bytes: number
 }
 
-export type ImageCleanMode = 'exiftool' | 'sharp'
+type ImageCleanMode = 'exiftool' | 'sharp'
 
-export interface ImageCleanResult extends ImageResult {
+interface ImageCleanResult extends ImageResult {
   /** exiftool = 无损剥离元数据；sharp = 重编码并烘焙 EXIF 方向 */
   mode: ImageCleanMode
 }
 
-export interface MediaFileResult {
+interface MediaFileResult {
   bytes: number
 }
 
@@ -123,7 +123,7 @@ async function writeImage(
 
 // ── ExifTool 可选探测（无损剥离元数据；不随应用打包，需系统安装或通过设置/环境变量指定） ──
 
-export interface ExifToolDetection {
+interface ExifToolDetection {
   path: string | null
   source: ExifToolSource
 }
@@ -156,10 +156,6 @@ export function setPreferredExifToolPath(path: string | null): void {
     preferredExifToolPath = next
     resetExifToolCacheForTests()
   }
-}
-
-export function getPreferredExifToolPathForTests(): string | null {
-  return preferredExifToolPath
 }
 
 /**

@@ -12,7 +12,7 @@ export interface JustifiedRow {
   height: number
 }
 
-export interface PhotoGridModelProps {
+interface PhotoGridModelProps {
   thumbSize: ThumbSize
   layout: 'grid' | 'waterfall' | 'auto'
   display: DisplayOptions

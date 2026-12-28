@@ -409,11 +409,3 @@ export async function launchApplicationPath(
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
-
-/** 测试/排障用：重置内存缓存与磁盘缓存装载标记（不删除磁盘文件） */
-export function resetApplicationsCacheForTest(): void {
-  applicationsCache = null
-  diskCacheLoaded = false
-  inflightScan = null
-  iconCache.clear()
-}

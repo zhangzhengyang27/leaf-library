@@ -18,7 +18,7 @@ import {
   handleTypeSpecificMenuAction
 } from './photoContextMenuTypeActions'
 
-export interface PhotoContextMenuApi {
+interface PhotoContextMenuApi {
   openBlankContextMenu: (e: MouseEvent) => void
   openPhotoContextMenu: (payload: { photo: Photo; x: number; y: number }) => void
   handleMenuAction: (rawKey: string, ids: string[], photo: Photo) => Promise<void>

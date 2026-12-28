@@ -8,9 +8,9 @@ import { ref, shallowRef } from 'vue'
 import type { Photo } from '../../../types/photo'
 import { loadHoverEnlargeEnabled, saveHoverEnlargeEnabled } from '../constants/appPreferences'
 
-export type HoverEnlargeSource = 'magnifier' | 'z'
+type HoverEnlargeSource = 'magnifier' | 'z'
 
-export interface HoverEnlargeRect {
+interface HoverEnlargeRect {
   left: number
   top: number
   right: number
@@ -19,7 +19,7 @@ export interface HoverEnlargeRect {
   height: number
 }
 
-export interface HoverEnlargeSession {
+interface HoverEnlargeSession {
   photo: Photo
   anchor: HoverEnlargeRect
   source: HoverEnlargeSource
@@ -49,7 +49,7 @@ function clearHideTimer(): void {
   }
 }
 
-export function isEnlargeablePhoto(photo: Photo): boolean {
+function isEnlargeablePhoto(photo: Photo): boolean {
   return photo.kind === 'image' || photo.kind === 'video'
 }
 
@@ -96,7 +96,7 @@ export function hideHoverEnlarge(): void {
   session.value = null
 }
 
-export function showHoverEnlargeNow(
+function showHoverEnlargeNow(
   photo: Photo,
   anchor: HoverEnlargeRect,
   source: HoverEnlargeSource

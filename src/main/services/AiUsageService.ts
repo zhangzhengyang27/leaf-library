@@ -6,9 +6,9 @@
  */
 import { prefRepository } from '../db/repos/PrefRepository'
 
-export type AiTask = 'text' | 'vision'
+type AiTask = 'text' | 'vision'
 
-export interface AiUsageEntry {
+interface AiUsageEntry {
   at: number
   task: AiTask
   model: string
@@ -19,14 +19,14 @@ export interface AiUsageEntry {
   error?: string
 }
 
-export interface AiPricing {
+interface AiPricing {
   /** 输入价：元 / 百万 token；0 = 未配置，不估算金额 */
   inputPerMillion: number
   /** 输出价：元 / 百万 token */
   outputPerMillion: number
 }
 
-export interface AiUsageBreakdown {
+interface AiUsageBreakdown {
   calls: number
   failures: number
   promptTokens: number
@@ -34,7 +34,7 @@ export interface AiUsageBreakdown {
   estimatedCost: number
 }
 
-export interface AiUsageSummary {
+interface AiUsageSummary {
   calls: number
   failures: number
   promptTokens: number

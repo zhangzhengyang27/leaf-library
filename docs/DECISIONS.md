@@ -983,3 +983,40 @@ emoji 右键菜单入口与 `FOLDER_ICON_EMOJIS` 常量已移除（`folderMenuMo
 的死入口；`useToast` 移除自建计时器，悬停暂停改由 Naive `keepAliveOnHover` 承担；渲染层
 `window.confirm` 全部迁移至 `useDialogs.confirmDialog`（Promise 风格，复用全局 NModal 确认框）；
 孤儿文件 `LibraryShell.vue` / `constants/colorSwatches.ts` 删除，`tokens.css` 清掉无引用的 `--pomo-*`。
+
+## Decision-045 · 全仓死代码清理（2026-12-28）
+
+**日期**：2026-12-28
+
+**决策**：完成一次全仓死代码专项清理，删除无运行时引用的文件、导出、资产、依赖与死分支：
+1. **孤儿/仅测试文件**：删 `src/shared/frond/wire/preferences.ts`（类型与 preload/PreferencesDataStore
+   重复且零引用）；删 `capture/core/{annotations,geometry}.ts` 与 2 个测试（截图交互已由
+   electron-screenshots 提供，capture 仅承载贴图小窗）。
+2. **图标资产**：删 6 个未引用 lucide 图标（含 `ic-emoji`）；`icon-sizes.ts` 删 377 条无资产对应声明；
+   `AppIcon.vue` 删 `MULTI_COLOR` 白名单（9 项均无资产）、`isMultiColor` 与 `<img>` 分支，统一 mask 渲染。
+3. **死导出**：删 43 个无引用值导出（`typedSql` 旧 API 7、`crypto` 5、`platform.ts` 4、两份 `repo.ts`
+   重复 `mustGet/SQL_*` 6、其余 21），后续删 `toAccelerator` / `modKeyName` / `isLocalAddressLiteral`
+   与 19 个无引用类型声明；对 465 处仅内部使用却带 `export` 的值/类型与 23 条 `export { … }` 列表做
+   冗余导出收敛（保留 test-only 导出；`ipc-contract` 的契约表 `IpcContract` 保持 export）。
+4. **依赖**：移出未使用的 `@vueuse/core`、`@playwright/test`（重复于 `playwright`）、
+   `stylelint-config-html`、`stylelint-config-standard`；`pnpm-lock.yaml` 保留 39+2 个 `libc:` 字段；
+   同步 `docs/第三方依赖许可证.md`。
+5. **死 IPC 通道**：删除 `platform:setDockBadge / setProgressBar / requestUserAttention` 整链路
+   （`src/main/ipc/platform.ts`、`main/ipc/index.ts`、`main/index.ts` 注册、preload 暴露与类型、
+   `utils/platform.ts` 实现）。
+6. **死路由分支**：删 `App.vue` 的 `HIDE_SHELL_ROUTES`/`ROUTE_LABEL_KEYS` 中 screenshot/recorder/
+   duplicateGroups 项、`router/index.ts` 的 recorder/capture 骨架分支、`RouteLoading.vue` 对应模板与样式。
+7. **死 i18n**：删 `routes.screenshotCapture/screenRecorderClip/duplicateGroups`、`app.name`、`common.back/
+   forward/viewName/loading/searchResults/noSelection/selected` 与 `formatDate/formatNumber/formatSelected`
+   （及其 2 个测试；保留 `messages` 供 4 语言 key 结构守护）。
+8. **CSS**：删 `tokens.css` 中 47 个零 `var()` 引用变量（录屏旧变量 7、`--shot-*` 14、`--space-*` 8、
+   `--motion-*` 4、`--z-*` 8、`--shell-sidebar-w*` 2、`--glass-saturate`、`--splash-glow`、`--sidebar-tint`、
+   `--color-on-accent`）。
+
+**理由**：合并后遗留大量历史模块（录屏/截图旧 UI、Frond 迁移残留）的未接线代码与资产；仅测试
+保活的模块会持续消耗维护成本并掩盖真实覆盖。清理后 `lint` 门禁的 `check-source-integrity`
+仍通过，`ipc-contract` main 642→639 / preload 622→619、`preload-arity` 668→665。
+
+**影响面**：见上述文件；门禁：`pnpm lint` / `typecheck` / `vitest`（299 files、1818 passed、12 skipped）/
+`pnpm build` / `licenses:check` 全绿。`fileIndexWorker.ts` 仍为构建入口（utilityProcess 以路径字符串启动，
+非静态 import，`check-source-integrity` 仅提示不挡门）。

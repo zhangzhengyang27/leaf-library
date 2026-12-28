@@ -47,7 +47,7 @@ import {
 } from './photoIpcCommon'
 import type { BrowserWindow } from 'electron'
 
-export interface PhotoIpcCoreDeps {
+interface PhotoIpcCoreDeps {
   getMainWindow: () => BrowserWindow | null
   photoStore: PhotoDataStore
   getAssetProcessing: () => AssetProcessingService | null

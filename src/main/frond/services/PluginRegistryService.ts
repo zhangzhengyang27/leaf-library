@@ -50,7 +50,7 @@ import type {
   InstalledFrondPlugin
 } from '@shared/frond/wire/plugins'
 
-export const FROND_PLUGIN_ROOT = 'frond-plugins'
+const FROND_PLUGIN_ROOT = 'frond-plugins'
 const USER_PLUGIN_DIR = 'launcher-plugins'
 const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9._-]{1,64}$/i
 const MAIN_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.html$/

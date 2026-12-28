@@ -13,7 +13,6 @@
  * 恢复前逐项校验 SHA256 与相对路径（禁止 ../ 逃逸）；现有目录/DB 不删除，
  * 一律改名成 `<name>.pre-restore-<时间戳>` 保留回滚。
  */
-import { createHash } from 'node:crypto'
 import {
   copyFileSync,
   cpSync,
@@ -27,14 +26,14 @@ import {
   statSync,
   writeFileSync
 } from 'node:fs'
-import { basename, isAbsolute, join, resolve } from 'node:path'
+import { isAbsolute, join, resolve } from 'node:path'
 import { isInsideOrEqual } from './pathContainment'
 import { sha256File } from '../services/BackupIntegrity'
 
-export const SNAPSHOT_FORMAT = 'leaf-library-snapshot'
-export const SNAPSHOT_VERSION = 1
+const SNAPSHOT_FORMAT = 'leaf-library-snapshot'
+const SNAPSHOT_VERSION = 1
 
-export interface SnapshotDirEntry {
+interface SnapshotDirEntry {
   /** 目录名，如 images / thumbs；恢复时落到库根同名目录 */
   name: string
   /** 快照内相对路径，如 library/images */
@@ -43,7 +42,7 @@ export interface SnapshotDirEntry {
   files: number
 }
 
-export interface SnapshotManifest {
+interface SnapshotManifest {
   format: typeof SNAPSHOT_FORMAT
   version: number
   createdAt: number
@@ -65,12 +64,12 @@ export interface SnapshotSourceDir {
   path: string
 }
 
-export interface SnapshotBuildResult {
+interface SnapshotBuildResult {
   dir: string
   manifest: SnapshotManifest
 }
 
-export interface SnapshotEstimate {
+interface SnapshotEstimate {
   bytes: number
   files: number
   dirs: Array<{ name: string; bytes: number; files: number }>
@@ -261,7 +260,7 @@ export async function verifySnapshot(dir: string): Promise<SnapshotManifest> {
   return manifest
 }
 
-export interface SnapshotRestoreResult {
+interface SnapshotRestoreResult {
   restoredDirs: string[]
   backups: string[]
 }
@@ -353,17 +352,4 @@ export function describeSnapshot(manifest: SnapshotManifest): string {
   const mb = (n: number): string => `${(n / 1024 / 1024).toFixed(1)} MB`
   const names = manifest.dirs.map((d) => d.name).join(' / ') || '无附属目录'
   return `创建于 ${new Date(manifest.createdAt).toLocaleString()}，${mb(manifest.totals.bytes)}，${manifest.totals.files} 个文件；包含 ${names}`
-}
-
-/** 目录名里的时间戳（仅用于测试/日志） */
-export function snapshotDirName(dir: string): string {
-  return basename(dir)
-}
-
-/** 诊断用：manifest 指纹 */
-export function snapshotFingerprint(manifest: SnapshotManifest): string {
-  return createHash('sha256')
-    .update(JSON.stringify({ db: manifest.db.sha256, dirs: manifest.dirs }))
-    .digest('hex')
-    .slice(0, 12)
 }

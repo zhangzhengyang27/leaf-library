@@ -72,7 +72,7 @@ interface RegistryRow {
   category?: PluginCategory
   permissions?: string[]
 }
-export { CATEGORIES, LEAF_TO_EAGLE_SLUG, slugOf, catIconOf }
+export { CATEGORIES, slugOf, catIconOf }
 export type { CategorySlug, RowItem, RegistryRow }
 
 // ─────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ export type { CategorySlug, RowItem, RegistryRow }
 
 export type LauncherPluginFilter = 'all' | 'enabled' | 'disabled'
 
-export const LAUNCHER_PERMISSION_LABELS: Record<string, string> = {
+const LAUNCHER_PERMISSION_LABELS: Record<string, string> = {
   'clipboard.read': '读取剪贴板',
   'clipboard.write': '写入剪贴板',
   'fs.open': '打开文件',

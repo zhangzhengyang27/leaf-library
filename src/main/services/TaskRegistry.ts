@@ -5,8 +5,8 @@
  * 收成同一份可轮询快照（进度、速度、剩余、暂停/取消、失败项），不接管各子系统
  * 的写入逻辑。同步任务在 finally 里 finish，异常走 fail，不会留下幽灵进度。
  */
-export type TaskKind = 'import' | 'index' | 'backup' | 'merge' | 'export'
-export type TaskStatus = 'running' | 'paused' | 'done' | 'failed' | 'cancelled'
+type TaskKind = 'import' | 'index' | 'backup' | 'merge' | 'export'
+type TaskStatus = 'running' | 'paused' | 'done' | 'failed' | 'cancelled'
 
 export interface TaskSnapshot {
   id: string
@@ -26,7 +26,7 @@ export interface TaskSnapshot {
   error: string
 }
 
-export interface StartTaskInput {
+interface StartTaskInput {
   kind: TaskKind
   title: string
   total?: number

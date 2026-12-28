@@ -42,13 +42,13 @@ export interface AiChatSendRequest {
   contextText?: string
 }
 
-export interface AiChatSendResult {
+interface AiChatSendResult {
   ok: boolean
   session: AiChatSession
   error?: string
 }
 
-export interface AiChatStatus {
+interface AiChatStatus {
   configured: boolean
   provider?: string
   model?: string
@@ -88,7 +88,7 @@ function sanitizeMessages(raw: unknown): AiChatMessage[] {
   return out
 }
 
-export function sanitizeAiChatSessions(raw: unknown): AiChatSession[] {
+function sanitizeAiChatSessions(raw: unknown): AiChatSession[] {
   if (!Array.isArray(raw)) return []
   const out: AiChatSession[] = []
   for (const item of raw) {

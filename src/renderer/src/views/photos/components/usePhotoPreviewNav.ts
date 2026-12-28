@@ -6,7 +6,7 @@ import { useToast } from '@composables/useToast'
 import type { Photo } from '../../../types/photo'
 import { useDialogs } from '../composables/useDialogs'
 
-export interface PhotoPreviewNavEmit {
+interface PhotoPreviewNavEmit {
   (e: 'renamed', photoId: string): void
   (e: 'previous'): void
   (e: 'next'): void

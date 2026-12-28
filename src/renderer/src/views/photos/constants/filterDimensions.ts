@@ -167,7 +167,7 @@ export function loadDimensionOrder(): DimensionId[] {
   }
 }
 
-export function saveDimensionOrder(ids: DimensionId[]): void {
+function saveDimensionOrder(ids: DimensionId[]): void {
   try {
     localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(ids))
   } catch {

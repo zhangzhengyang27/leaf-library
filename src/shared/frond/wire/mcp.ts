@@ -2,7 +2,7 @@
  * MCP 线格式类型（N6）。
  */
 
-export type McpTransport = 'stdio' | 'http'
+type McpTransport = 'stdio' | 'http'
 
 export interface McpServerConfig {
   id: string

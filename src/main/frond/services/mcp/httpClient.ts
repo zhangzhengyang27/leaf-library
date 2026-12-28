@@ -20,8 +20,7 @@ import {
   parseToolCallResult,
   parseToolList,
   toolCallRequest,
-  toolsListRequest,
-  type McpTool as ProtocolTool
+  toolsListRequest
 } from './protocol'
 
 let handshakeTimeoutMs = 12_000
@@ -38,7 +37,7 @@ export function setMcpHttpTimeoutsForTest(
   callTimeoutMs = t?.call ?? 60_000
 }
 
-export interface McpHttpConfig {
+interface McpHttpConfig {
   id: string
   label?: string
   url: string
@@ -303,12 +302,6 @@ export async function callHttpTool(
   }
 }
 
-export function mcpHttpToolList(id: string): McpTool[] {
-  return sessions.get(id)?.tools.slice() ?? []
-}
-
 export function isHttpSession(id: string): boolean {
   return sessions.has(id)
 }
-
-export type { ProtocolTool }

@@ -3,9 +3,9 @@
  * 与 Frond 对齐：锁屏/睡眠/屏保/重启/关机/清空回收站/静音切换/显示桌面 +
  * 媒体控制（播放暂停、上一首、下一首）+ 音量五档；全部走主进程 execFile 参数数组，无 shell 拼接。
  */
-export type SystemCommandPlatform = 'darwin' | 'win32' | 'linux'
+type SystemCommandPlatform = 'darwin' | 'win32' | 'linux'
 
-export interface SystemCommandMeta {
+interface SystemCommandMeta {
   id: string
   title: string
   subtitle: string
@@ -32,15 +32,11 @@ export const SYSTEM_COMMAND_META: readonly SystemCommandMeta[] = [
 
 const META_BY_ID = new Map(SYSTEM_COMMAND_META.map((m) => [m.id, m]))
 
-export const SUPPORTED_SYSTEM_PLATFORMS: readonly SystemCommandPlatform[] = [
-  'darwin',
-  'win32',
-  'linux'
-]
+const SUPPORTED_SYSTEM_PLATFORMS: readonly SystemCommandPlatform[] = ['darwin', 'win32', 'linux']
 
 export const VOLUME_PRESETS = [0, 25, 50, 75, 100] as const
 
-export function isSupportedSystemPlatform(platform: string): platform is SystemCommandPlatform {
+function isSupportedSystemPlatform(platform: string): platform is SystemCommandPlatform {
   return (SUPPORTED_SYSTEM_PLATFORMS as readonly string[]).includes(platform)
 }
 

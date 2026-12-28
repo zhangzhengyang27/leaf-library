@@ -17,7 +17,7 @@ import { emptyTrash } from './TrashService'
  */
 const execFileAsync = promisify(execFile)
 
-export interface SystemCommandResult {
+interface SystemCommandResult {
   ok: boolean
   error?: string
 }

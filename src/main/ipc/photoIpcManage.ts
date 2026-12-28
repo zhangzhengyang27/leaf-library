@@ -31,7 +31,7 @@ import { screenshotFileName } from '../utils/screenshotFile'
 import { explainSearchHits } from '../services/searchExplain'
 import type { PhotoHandlerMap } from './photoIpcCommon'
 
-export interface PhotoIpcManageDeps {
+interface PhotoIpcManageDeps {
   photoStore: PhotoDataStore
   getAssetProcessing: () => AssetProcessingService | null
 }

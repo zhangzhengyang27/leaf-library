@@ -6,12 +6,12 @@
  * DOM 只保留视口附近的行，行高由实测值回填，未测过的行先用估算值占位。
  */
 
-export interface GridSectionLike<T> {
+interface GridSectionLike<T> {
   dateSection: string
   photos: T[]
 }
 
-export interface GridRow<T> {
+interface GridRow<T> {
   /** 稳定 key：日期分组 + 组内偏移；列数变化时整体重建 */
   key: string
   photos: T[]
@@ -58,7 +58,7 @@ export function estimateGridRowHeight(colWidth: number, metaHeight: number, gap 
   return Math.max(1, colWidth + metaHeight + gap)
 }
 
-export interface VirtualWindow {
+interface VirtualWindow {
   /** 起始行（含） */
   start: number
   /** 结束行（不含） */

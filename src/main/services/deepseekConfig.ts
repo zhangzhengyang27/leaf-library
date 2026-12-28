@@ -14,9 +14,9 @@ import {
   type AiTextProviderId
 } from './AiProviderRegistry'
 
-export const DEEPSEEK_DESCRIPTOR = getAiProviderDescriptor('deepseek')
+const DEEPSEEK_DESCRIPTOR = getAiProviderDescriptor('deepseek')
 export const ENDPOINT = DEEPSEEK_DESCRIPTOR.defaultEndpoint
-export const LOCAL_TEXT_DEFAULT_ENDPOINT = getAiProviderDescriptor('ollama').defaultEndpoint
+const LOCAL_TEXT_DEFAULT_ENDPOINT = getAiProviderDescriptor('ollama').defaultEndpoint
 const PREF_TEXT_PROVIDER = 'ai:textProvider'
 const PREF_LOCAL_ENDPOINT = 'ai:localTextEndpoint'
 const PREF_LOCAL_MODEL = 'ai:localTextModel'
@@ -33,7 +33,7 @@ export function cfgPath(): string {
   return join(app.getPath('userData'), 'deepseek.json')
 }
 
-export function readRawCfg(): StoredCfg {
+function readRawCfg(): StoredCfg {
   try {
     return JSON.parse(readFileSync(cfgPath(), 'utf-8')) as StoredCfg
   } catch {
@@ -41,7 +41,7 @@ export function readRawCfg(): StoredCfg {
   }
 }
 
-export function decryptSlot(enc: string | undefined): string | null {
+function decryptSlot(enc: string | undefined): string | null {
   if (!enc || !safeStorage.isEncryptionAvailable()) return null
   try {
     return safeStorage.decryptString(Buffer.from(enc, 'base64'))
@@ -61,7 +61,7 @@ export function readStoredKey(provider: AiTextProviderId = 'deepseek'): string |
   return decryptSlot(slot)
 }
 
-export function writeStoredKey(
+function writeStoredKey(
   key: string | null,
   provider: AiTextProviderId = 'deepseek'
 ): { ok: true } | { ok: false; error: string } {
@@ -116,7 +116,7 @@ interface StoredCfg {
   vision?: Partial<VisionConfig>
 }
 
-export function readVisionRaw(): { vision?: Partial<VisionConfig> } {
+function readVisionRaw(): { vision?: Partial<VisionConfig> } {
   try {
     const raw = JSON.parse(readFileSync(cfgPath(), 'utf-8')) as StoredCfg
     return raw.vision ? { vision: raw.vision } : {}
@@ -147,7 +147,7 @@ export function isVisionConfigured(): boolean {
   )
 }
 
-export function writeVisionConfig(cfg: VisionConfig): { ok: true } | { ok: false; error: string } {
+function writeVisionConfig(cfg: VisionConfig): { ok: true } | { ok: false; error: string } {
   try {
     const raw = JSON.parse(
       existsSync(cfgPath()) ? readFileSync(cfgPath(), 'utf-8') : '{}'
@@ -251,7 +251,7 @@ export interface TextProviderRegistryItem extends TextProviderConfig {
   defaultModel: string
 }
 
-export function providerPref(
+function providerPref(
   id: AiTextProviderId,
   field: 'endpoint' | 'model' | 'priceInput' | 'priceOutput'
 ): string | null {
@@ -262,7 +262,7 @@ export function providerPref(
   }
 }
 
-export function readProviderSettings(id: AiTextProviderId): {
+function readProviderSettings(id: AiTextProviderId): {
   endpoint: string
   model: string
   inputPerMillion: number

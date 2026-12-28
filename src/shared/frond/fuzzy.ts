@@ -4,7 +4,7 @@
  */
 import { pinyin } from 'pinyin-pro'
 
-export interface FuzzyMatch {
+interface FuzzyMatch {
   score: number
   matched: number[]
 }

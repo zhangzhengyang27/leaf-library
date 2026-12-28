@@ -7,7 +7,7 @@
 import { ref, type Ref } from 'vue'
 import type { Photo } from '../../../types/photo'
 
-export type OperationUndo =
+type OperationUndo =
   | { kind: 'restorePhotos'; ids: string[] }
   | { kind: 'deletePhotos'; ids: string[] }
   | { kind: 'removeTag'; ids: string[]; tag: string }
@@ -62,7 +62,7 @@ function persist(list: OperationLogEntry[]): void {
 // 跨组件单例：侧栏弹窗、工具栏都读同一份
 const entries = ref<OperationLogEntry[]>(load())
 
-export interface OperationLogApi {
+interface OperationLogApi {
   entries: Ref<OperationLogEntry[]>
   logOperation: (input: Omit<OperationLogEntry, 'id' | 'at'>) => void
   undoOperation: (id: string) => Promise<void>

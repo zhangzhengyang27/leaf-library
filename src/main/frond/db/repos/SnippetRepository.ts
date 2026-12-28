@@ -35,7 +35,7 @@ import { now } from '../repo'
 import { encryptText, decryptText } from '../../utils/crypto'
 
 /** 回收站保留期（天）：超过即启动时永久清除（B58 批C；主流片段管理器惯例 30 天） */
-export const TRASH_RETENTION_DAYS = 30
+const TRASH_RETENTION_DAYS = 30
 
 interface SnippetRow {
   id: string
@@ -683,7 +683,7 @@ export const snippetRepository = new SnippetRepository()
  * 落在 frond_snip_snippets.search_text（迁移 032），所有写入路径必须同步维护；
  * 搜索下沉 SQL LIKE 后，候选片段不再需要全量解密。
  */
-export function buildSnippetSearchText(
+function buildSnippetSearchText(
   name: string,
   description: string | null | undefined,
   contents: Array<{ label?: string; value?: string }>,

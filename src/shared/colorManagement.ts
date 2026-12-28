@@ -6,7 +6,7 @@
  */
 export type DisplayColorProfile = 'unmanaged' | 'srgb' | 'display-p3'
 
-export interface DisplayColorProfileOption {
+interface DisplayColorProfileOption {
   id: DisplayColorProfile
   label: string
   description: string

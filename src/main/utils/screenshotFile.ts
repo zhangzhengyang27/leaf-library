@@ -9,7 +9,7 @@ import { truncateUtf8Bytes, utf8ByteLength } from '@shared/filename'
 const WINDOWS_MAX_PATH_BYTES = 259
 const WINDOWS_SUFFIX_RESERVE = 8
 
-export function formatTimestamp(d: Date): string {
+function formatTimestamp(d: Date): string {
   const p = (n: number): string => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`
 }
@@ -28,7 +28,7 @@ export function decodeDataUrl(
 }
 
 /** B-18：跨平台同名判定键——NFC + casefold，避免 macOS/Linux 上 A.jpg 与 a.jpg 互相覆盖 */
-export function nameCompareKey(name: string): string {
+function nameCompareKey(name: string): string {
   return name.normalize('NFC').toLocaleLowerCase('en-US')
 }
 

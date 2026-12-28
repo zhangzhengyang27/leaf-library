@@ -7,7 +7,7 @@
 import type { Photo } from '@renderer/types/photo'
 import { csvCell } from '@shared/csv'
 
-export interface DuplicateReportGroup {
+interface DuplicateReportGroup {
   photos: Photo[]
   keepId: string
 }
@@ -33,7 +33,7 @@ export function filterIgnoredGroups<T extends DuplicateReportGroup>(
   return { visible, ignoredCount }
 }
 
-export interface DuplicateReportRow {
+interface DuplicateReportRow {
   group: number
   keep: boolean
   id: string

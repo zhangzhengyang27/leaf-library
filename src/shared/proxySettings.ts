@@ -2,7 +2,7 @@
  * 网络代理设置（应用级，userData/proxy.json）。
  * 支持跟随系统 / 不使用代理 / 自定义 HTTP(S)/SOCKS5，作用于 Chromium 默认会话与内置迷你浏览器。
  */
-export type ProxyMode = 'system' | 'direct' | 'custom'
+type ProxyMode = 'system' | 'direct' | 'custom'
 export type ProxyProtocol = 'http' | 'https' | 'socks5'
 
 export interface ProxySettings {
@@ -21,7 +21,7 @@ export interface ProxySettingsSetResult {
 }
 
 /** 与 Electron session.setProxy 的 ProxyConfig 同形（纯数据，便于单测） */
-export interface ProxyConfigLike {
+interface ProxyConfigLike {
   mode: 'system' | 'direct' | 'fixed_servers'
   proxyRules?: string
   proxyBypassRules?: string

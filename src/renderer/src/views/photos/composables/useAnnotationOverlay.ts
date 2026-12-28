@@ -22,7 +22,7 @@ import {
 } from '@shared/annotations'
 
 /** getBoundingClientRect 的最小形状（真 DOM 与 happy-dom 都满足），纯函数只认这个 */
-export interface RectLike {
+interface RectLike {
   left: number
   top: number
   width: number
@@ -83,9 +83,9 @@ export function atMsToPercent(atMs: number, durationSec: number): number {
 }
 
 /** 带有 rect 的标注（渲染框用；TS 收窄用谓词，模板里不必再 `!`） */
-export type RectAnnotation = PhotoAnnotation & { rect: AnnotationRect }
+type RectAnnotation = PhotoAnnotation & { rect: AnnotationRect }
 
-export interface AnnotationOverlayDeps {
+interface AnnotationOverlayDeps {
   photoId: () => string
   nat: () => { w: number; h: number }
   /** 该素材的全部标注（含纯文字 / atMs 条目，这里自己滤 rect） */
@@ -99,7 +99,7 @@ export interface AnnotationOverlayDeps {
 }
 
 /** useAnnotationOverlay 的返回面（显式列出让 lint 满意，也方便组件侧解构时对型） */
-export interface AnnotationOverlayApi {
+interface AnnotationOverlayApi {
   box: Ref<{ left: number; top: number; width: number; height: number }>
   rootStyle: ComputedRef<Record<string, string>>
   selectedId: Ref<string | null>
