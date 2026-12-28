@@ -635,8 +635,10 @@ async function inspectAndInstall(zipPath: string): Promise<void> {
       ? `来源：已签名 · ${meta.publisher}（指纹 ${meta.fingerprint}${meta.publisherKnown ? '，已记录' : '，首次使用'}）`
       : '来源：未签名（无法验证发布者）'
   if (meta.signature !== 'verified' || !meta.publisherKnown) {
-    const accepted = window.confirm(
-      `${trustLine}\n\n该插件来源未经过本机信任记录，安装后仅以沙箱 iframe 运行。确认继续？`
+    const accepted = await dialogs.confirmDialog(
+      '安装插件',
+      `${trustLine}\n\n该插件来源未经过本机信任记录，安装后仅以沙箱 iframe 运行。确认继续？`,
+      '继续安装'
     )
     if (!accepted) return
   }

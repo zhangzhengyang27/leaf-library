@@ -4,7 +4,7 @@
  * 网格/列表里的文件夹卡片复用侧栏同款链路，本 composable 是它们的单点出口：
  * - openFolderView：双击进入 = 侧栏 openItem 的导航语义（含密码解锁前置）；
  * - openFolderCardMenu：右键菜单与侧栏文件夹菜单同口径（打开/快速访问/重命名/
- *   移动/显示子文件夹内容/密码保护/排列/图标/删除）；
+ *   移动/显示子文件夹内容/密码保护/排列/删除）；
  * - dropPhotosToFolderCard：拖拽落点 = 侧栏行 onDrop 同款（库内素材移入 +
  *   外部文件导入该文件夹，stopPropagation 防 window 级 drop 再导一遍）。
  *
@@ -21,7 +21,6 @@ import { useDialogs } from './useDialogs'
 import { useToast } from '@composables/useToast'
 import { useFolderSharedState } from '../components/folderSharedState'
 import {
-  buildFolderIconMenuItems,
   buildFolderMoveMenuItems,
   buildFolderPasswordMenuItems,
   buildFolderSortMenuItems
@@ -187,13 +186,6 @@ export function useFolderCardActions() {
         icon: 'context-menu/ic-order-by',
         children: buildFolderSortMenuItems(folderSort.value)
       },
-      {
-        key: 'folder-icon',
-        label: '文件夹图标',
-        icon: 'context-menu/ic-emoji',
-        grid: true,
-        children: buildFolderIconMenuItems(folder?.icon)
-      },
       { key: 'd2', divider: true },
       {
         key: 'delete',
@@ -229,12 +221,6 @@ export function useFolderCardActions() {
           if (mode === 'name' || mode === 'created' || mode === 'modified' || mode === 'custom') {
             setFolderSort(mode)
           }
-        } else if (key.startsWith('sub:folder-icon:')) {
-          const emoji = key.slice('sub:folder-icon:'.length)
-          void window.api.photos
-            .setFolderIcon(fid, emoji === '__none' ? null : emoji)
-            .then(() => data.loadFolders())
-            .catch((err: Error) => useToast().error('设置失败', { description: err.message }))
         }
       },
       { searchable: true }

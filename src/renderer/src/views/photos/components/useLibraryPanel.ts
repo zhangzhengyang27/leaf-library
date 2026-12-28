@@ -22,7 +22,6 @@ import {
   loadStringSet,
   toggleStoredSet,
   FOLDER_COLORS,
-  FOLDER_ICON_EMOJIS,
   loadSidebarVis,
   buildSmartTree,
   buildFolderTree,
@@ -541,7 +540,6 @@ export function useLibraryPanel() {
   const { openFolderMenu, openQuickMenu, openSmartMenu, openTrashMenu } = useLibraryPanelMenus({
     EAGLE_FOLDER_COLOR,
     FOLDER_COLORS,
-    FOLDER_ICON_EMOJIS,
     actions,
     activeLibraryName,
     applyFolderColor,
@@ -623,7 +621,6 @@ export function useLibraryPanel() {
   return {
     EAGLE_FOLDER_COLOR,
     FOLDER_COLORS,
-    FOLDER_ICON_EMOJIS,
     actions,
     activeLibraryName,
     applyFolderColor,

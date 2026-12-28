@@ -16,6 +16,8 @@ export interface ConfirmRequest {
   /** 可选勾选框（Eagle 删除文件夹的「把文件夹内项目丢到回收站」），勾选值回传给 action */
   checkbox?: { label: string; checked: boolean }
   action: (checked: boolean) => Promise<void>
+  /** 取消回调（遮罩/ESC/取消按钮关闭时触发；Promise 风格 confirmDialog 用） */
+  onCancel?: () => void
 }
 
 const pendingConfirm = ref<ConfirmRequest | null>(null)
@@ -32,6 +34,43 @@ function requestConfirm(
 ): void {
   confirmChecked.value = checkbox?.checked ?? false
   pendingConfirm.value = { title, body, confirmLabel, action, checkbox }
+}
+
+/**
+ * 关闭确认框并按「取消」处理：只有 Promise 风格 confirmDialog 挂的 onCancel 会收到回调；
+ * 普通 requestConfirm 的 action 不执行，等价于原来被丢弃的取消。
+ */
+export function cancelConfirm(): void {
+  const req = pendingConfirm.value
+  pendingConfirm.value = null
+  req?.onCancel?.()
+}
+
+/**
+ * Promise 风格确认框（替代 window.confirm）：确认 → true，取消 / 遮罩 / ESC → false。
+ * 复用全局 ConfirmDialogModal（App.vue 挂载），样式与应用一致，可在任意路由调用。
+ */
+export function confirmDialog(
+  title: string,
+  body: string,
+  confirmLabel = '确定',
+  checkbox?: ConfirmRequest['checkbox']
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    confirmChecked.value = checkbox?.checked ?? false
+    pendingConfirm.value = {
+      title,
+      body,
+      confirmLabel,
+      checkbox,
+      action: async () => {
+        resolve(true)
+      },
+      onCancel: () => {
+        resolve(false)
+      }
+    }
+  })
 }
 
 /**
@@ -74,6 +113,8 @@ export function useDialogs(): {
   confirmChecked: typeof confirmChecked
   confirming: typeof confirming
   requestConfirm: typeof requestConfirm
+  cancelConfirm: typeof cancelConfirm
+  confirmDialog: typeof confirmDialog
   runConfirmed: typeof runConfirmed
   pendingPrompt: typeof pendingPrompt
   requestPrompt: typeof requestPrompt
@@ -83,6 +124,8 @@ export function useDialogs(): {
     confirmChecked,
     confirming,
     requestConfirm,
+    cancelConfirm,
+    confirmDialog,
     runConfirmed,
     pendingPrompt,
     requestPrompt

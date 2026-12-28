@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import { useToast } from '@composables/useToast'
+import { confirmDialog } from '@views/photos/composables/useDialogs'
 import { loadImportPolicy, saveImportPolicy } from '.././photos/composables/importPolicy'
 import type { ImportDuplicatePolicy } from '@shared/importTypes'
 import {
@@ -142,10 +143,12 @@ export function useSettingsStorage(_ctx: SettingsCtx): SettingsCtx {
   async function onMoveMissingToTrash(): Promise<void> {
     const n = missingTotal.value
     if (n === 0) return
-    const ok = window.confirm(
+    const ok = await confirmDialog(
+      '移入回收站',
       `将把 ${n} 个「文件已丢失」的素材移入回收站（软删，可还原）。\n\n` +
         '素材记录与标签、评分等元数据都保留在回收站里；日后从备份找回文件，' +
-        '还原后再「重新定位」即可。不删除磁盘上的任何文件。'
+        '还原后再「重新定位」即可。不删除磁盘上的任何文件。',
+      '移入回收站'
     )
     if (!ok) {
       storageMsg.value = '已取消。'
@@ -197,8 +200,10 @@ export function useSettingsStorage(_ctx: SettingsCtx): SettingsCtx {
         storageMsg.value = `未找到可修复项（丢失 ${dry.missing ?? 0} 个素材，但都未在所选目录下找到对应文件）。请确认选择的是移动前的原库目录。`
         return
       }
-      const ok = window.confirm(
-        `在所选目录下找到 ${dry.repairable} 个丢失素材的对应文件（共丢失 ${dry.missing} 个）。\n将把引用路径批量改到当前资源库内的对应位置（元数据保留）。\n\n执行修复？`
+      const ok = await confirmDialog(
+        '修复已移动的资源库',
+        `在所选目录下找到 ${dry.repairable} 个丢失素材的对应文件（共丢失 ${dry.missing} 个）。\n将把引用路径批量改到当前资源库内的对应位置（元数据保留）。\n\n执行修复？`,
+        '执行修复'
       )
       if (!ok) {
         storageMsg.value = '已取消修复。'
@@ -235,8 +240,10 @@ export function useSettingsStorage(_ctx: SettingsCtx): SettingsCtx {
       return
     }
     const mb = ((first.totalSize ?? 0) / 1048576).toFixed(1)
-    const ok = window.confirm(
-      `将把 ${first.candidates} 个库外文件（约 ${mb} MB）拷贝入资源库 images/ 目录。\n原文件不会被删除，迁移后素材改用库内副本。\n\n继续迁移？`
+    const ok = await confirmDialog(
+      '迁移库外文件',
+      `将把 ${first.candidates} 个库外文件（约 ${mb} MB）拷贝入资源库 images/ 目录。\n原文件不会被删除，迁移后素材改用库内副本。\n\n继续迁移？`,
+      '继续迁移'
     )
     if (!ok) {
       storageMsg.value = '已取消迁移。'

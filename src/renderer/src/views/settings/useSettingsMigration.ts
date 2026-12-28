@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
+import { confirmDialog } from '@views/photos/composables/useDialogs'
 
 export function useSettingsMigration(_ctx: SettingsCtx): SettingsCtx {
   // ── K-09：整库迁移向导（U 盘 / 移动硬盘）──
@@ -75,7 +76,14 @@ export function useSettingsMigration(_ctx: SettingsCtx): SettingsCtx {
 
   async function switchToMigrated(): Promise<void> {
     if (!migratedLibraryId.value) return
-    if (!window.confirm('切换到迁移后的新库并重启 Leaf？原库不会被删除，可随时切回。')) return
+    if (
+      !(await confirmDialog(
+        '切换到新库',
+        '切换到迁移后的新库并重启 Leaf？原库不会被删除，可随时切回。',
+        '切换并重启'
+      ))
+    )
+      return
     await window.api.libraries.switchTo(migratedLibraryId.value)
   }
   return {

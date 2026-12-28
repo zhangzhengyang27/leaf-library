@@ -7,7 +7,6 @@ import type { MenuItem } from '@composables/useContextMenu'
 import { useToast } from '@composables/useToast'
 import type { TreeItem } from './libraryPanelModel'
 import {
-  buildFolderIconMenuItems,
   buildFolderMoveMenuItems,
   buildFolderPasswordMenuItems,
   buildFolderSortMenuItems
@@ -149,13 +148,6 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
           label: '在父文件夹显示子文件夹内容',
           icon: 'context-menu/ic-folder-show-sub-folder-content',
           checked: folderIncludesSubfolders(fid)
-        },
-        {
-          key: 'folder-icon',
-          label: '文件夹图标',
-          icon: 'context-menu/ic-emoji',
-          grid: true,
-          children: buildFolderIconMenuItems(folder?.icon)
         },
         { key: 'colors', colors: FOLDER_COLORS },
         { key: 'd6', divider: true },
@@ -302,14 +294,6 @@ export function useLibraryPanelMenus(ctx: Record<string, any>): {
               })
             })
             .catch((err: Error) => useToast().error('添加失败', { description: err.message }))
-          return
-        }
-        if (key.startsWith('sub:folder-icon:')) {
-          const emoji = key.slice('sub:folder-icon:'.length)
-          void window.api.photos
-            .setFolderIcon(fid, emoji === '__none' ? null : emoji)
-            .then(() => data.loadFolders())
-            .catch((err: Error) => useToast().error('设置失败', { description: err.message }))
           return
         }
         if (key === 'new') {

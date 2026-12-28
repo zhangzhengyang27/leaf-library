@@ -202,23 +202,3 @@ export const FOLDER_COLORS: Array<{ key: string; hex: string }> = [
   { key: '紫', hex: '#9a5bf2' },
   { key: '粉', hex: '#f25bc8' }
 ]
-
-/** 二十四轮：folder-icon 子菜单的 emoji 候选（Eagle 文件夹图标▸） */
-export const FOLDER_ICON_EMOJIS = [
-  '📁',
-  '📂',
-  '🗂️',
-  '📅',
-  '📷',
-  '🎨',
-  '🎬',
-  '🎵',
-  '💼',
-  '🏠',
-  '⭐',
-  '❤️',
-  '🔥',
-  '📚',
-  '💡',
-  '🛠️'
-]

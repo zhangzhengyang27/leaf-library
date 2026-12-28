@@ -26,7 +26,7 @@ import { useDialogs } from './views/photos/composables/useDialogs'
 import { playNotificationSound } from './composables/useNotificationSounds'
 
 // 代码审查：全局二次确认 / 输入弹窗（tags 等非 photos 路由也能调用 requestConfirm/requestPrompt）
-const { pendingConfirm, confirmChecked, confirming, runConfirmed } = useDialogs()
+const { pendingConfirm, confirmChecked, confirming, runConfirmed, cancelConfirm } = useDialogs()
 
 const route = useRoute()
 const router = useRouter()
@@ -481,7 +481,7 @@ onBeforeUnmount(() => {
           :style="{ width: '420px' }"
           @update:show="
             (v: boolean) => {
-              if (!v) pendingConfirm = null
+              if (!v) cancelConfirm()
             }
           "
         >
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
           />
           <template #footer>
             <NSpace justify="end">
-              <NButton :disabled="confirming" @click="pendingConfirm = null">取消</NButton>
+              <NButton :disabled="confirming" @click="cancelConfirm">取消</NButton>
               <NButton type="error" :loading="confirming" @click="runConfirmed">
                 {{ pendingConfirm?.confirmLabel }}
               </NButton>

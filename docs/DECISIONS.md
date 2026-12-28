@@ -977,4 +977,9 @@ tree-shaking、数据组件自带虚拟列表，且不需要引任何 CSS 文件
 U* 组件与新体系并存。
 
 **影响面**：Tokens / Tailwind fontSize / AppIcon / TitleBar / LibraryPanelRow / FolderCard /
-designSystem 单测；D-034 已撤的自研 U* 套件不复活。
+designSystem 单测；D-034 已撤的自研 U* 套件不复活。后续清理（2026-12-28 代码审查）：文件夹
+emoji 右键菜单入口与 `FOLDER_ICON_EMOJIS` 常量已移除（`folderMenuModel` / `useLibraryPanelMenus` /
+`useFolderCardActions` / `libraryPanelModel` / `useLibraryPanel`），侧栏与卡片不再存在「点了没变化」
+的死入口；`useToast` 移除自建计时器，悬停暂停改由 Naive `keepAliveOnHover` 承担；渲染层
+`window.confirm` 全部迁移至 `useDialogs.confirmDialog`（Promise 风格，复用全局 NModal 确认框）；
+孤儿文件 `LibraryShell.vue` / `constants/colorSwatches.ts` 删除，`tokens.css` 清掉无引用的 `--pomo-*`。

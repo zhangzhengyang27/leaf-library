@@ -3,7 +3,7 @@
  */
 import type { MenuItem } from '@composables/useContextMenu'
 import type { PhotoFolder } from '../../../types/photo'
-import { FOLDER_ICON_EMOJIS, sortFolderList, type FolderSortMode } from './libraryPanelModel'
+import { sortFolderList, type FolderSortMode } from './libraryPanelModel'
 
 /** fid 是否为 targetId 的祖先（移动子菜单排除自身后代，防环） */
 export function isDescendantFolder(folders: PhotoFolder[], targetId: string, fid: string): boolean {
@@ -54,22 +54,6 @@ export function buildFolderSortMenuItems(mode: FolderSortMode): MenuItem[] {
     label: labels[m],
     checked: mode === m
   }))
-}
-
-export function buildFolderIconMenuItems(currentIcon: string | undefined): MenuItem[] {
-  return [
-    {
-      key: '__none',
-      label: '无图标',
-      icon: 'context-menu/ic-folder-remove',
-      checked: !currentIcon
-    },
-    ...FOLDER_ICON_EMOJIS.map((em) => ({
-      key: em,
-      label: em,
-      checked: currentIcon === em
-    }))
-  ]
 }
 
 export function buildFolderPasswordMenuItems(hasPassword: boolean): MenuItem[] {

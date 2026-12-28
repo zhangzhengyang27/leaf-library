@@ -7,6 +7,7 @@
  */
 import { ref } from 'vue'
 import { evaluateRenameTokens } from '@shared/filename'
+import { confirmDialog } from '@views/photos/composables/useDialogs'
 import { useToast } from './useToast'
 
 export type MacroStep =
@@ -169,10 +170,12 @@ export function useAssetMacros(): {
               return `· ${p.fileName} → ${base || p.fileName}${ext}`
             })
             if (
-              !window.confirm(
+              !(await confirmDialog(
+                'AI 批量重命名',
                 `AI 命名模板：${r.pattern}\n\n${sampleLines.join('\n')}` +
-                  `\n\n共 ${ids.length} 项；确认后按此模板批量重命名，可在操作记录里撤销。继续？`
-              )
+                  `\n\n共 ${ids.length} 项；确认后按此模板批量重命名，可在操作记录里撤销。继续？`,
+                '重命名'
+              ))
             ) {
               toast.info('已取消 AI 重命名，未改动任何文件')
               return false

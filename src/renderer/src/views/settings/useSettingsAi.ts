@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { SettingsCtx } from './settingsCtx'
 import { useToast } from '@composables/useToast'
+import { confirmDialog } from '@views/photos/composables/useDialogs'
 
 export function useSettingsAi(_ctx: SettingsCtx): SettingsCtx {
   // ── AI 助手（DeepSeek 文本模型，D-017）──
@@ -207,9 +208,11 @@ export function useSettingsAi(_ctx: SettingsCtx): SettingsCtx {
    */
   async function onPullLocalModel(): Promise<void> {
     if (
-      !window.confirm(
-        '将从 Ollama 拉取 qwen2.5:3b（约 2GB，取决于网络）。下载期间可继续使用应用，完成后会自动刷新列表。继续？'
-      )
+      !(await confirmDialog(
+        '拉取本地模型',
+        '将从 Ollama 拉取 qwen2.5:3b（约 2GB，取决于网络）。下载期间可继续使用应用，完成后会自动刷新列表。继续？',
+        '开始拉取'
+      ))
     )
       return
     pullingLocalModel.value = true

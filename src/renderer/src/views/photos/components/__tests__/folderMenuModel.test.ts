@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { PhotoFolder } from '@renderer/types/photo'
 import {
-  buildFolderIconMenuItems,
   buildFolderMoveMenuItems,
   buildFolderPasswordMenuItems,
   buildFolderSortMenuItems,
@@ -50,16 +49,6 @@ describe('folderMenuModel · 文件夹右键菜单纯构建', () => {
     const items = buildFolderSortMenuItems('name')
     expect(items.map((i) => i.key)).toEqual(['custom', 'name', 'created', 'modified'])
     expect(items.filter((i) => i.checked).map((i) => i.key)).toEqual(['name'])
-  })
-
-  it('图标子菜单当前图标打勾，无图标时勾选「无图标」', () => {
-    expect(buildFolderIconMenuItems(undefined)[0]).toMatchObject({
-      key: '__none',
-      checked: true
-    })
-    const withIcon = buildFolderIconMenuItems('🎨')
-    expect(withIcon[0].checked).toBe(false)
-    expect(withIcon.find((i) => i.key === '🎨')?.checked).toBe(true)
   })
 
   it('密码子菜单：已设置时显示更改，未设置时禁用移除', () => {

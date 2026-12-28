@@ -43,13 +43,6 @@ const state = reactive<{ items: ToastItem[] }>({ items: [] })
 const handles = new Map<number, { destroy: () => void }>()
 
 let seq = 1
-/** 每条 toast 的计时状态：悬停暂停时记录剩余时长，移出后按剩余时长继续 */
-const timers = new Map<number, { handle: number; due: number; remaining: number }>()
-
-function schedule(id: number, delay: number): void {
-  const handle = window.setTimeout(() => dismiss(id), delay)
-  timers.set(id, { handle, due: Date.now() + delay, remaining: delay })
-}
 
 function buildContent(
   title: string,
@@ -112,33 +105,12 @@ function push(
     handles.set(id, handle)
   }
 
-  if (duration > 0) {
-    schedule(id, duration)
-  }
+  // 悬停暂停与自动关闭交给 Naive 的 keepAliveOnHover 负责（自带计时）；
+  // 这里不再叠一层 setTimeout，否则悬停期间仍会被强制 dismiss。
   return id
 }
 
-/** 指针悬停在 toast 上时暂停倒计时（读长错误文案不被抢走） */
-export function pause(id: number): void {
-  const t = timers.get(id)
-  if (!t || t.handle === 0) return
-  window.clearTimeout(t.handle)
-  timers.set(id, { handle: 0, due: 0, remaining: Math.max(0, t.due - Date.now()) })
-}
-
-/** 指针移出后按剩余时长继续倒计时 */
-export function resume(id: number): void {
-  const t = timers.get(id)
-  if (!t || t.handle !== 0) return
-  schedule(id, t.remaining)
-}
-
 export function dismiss(id: number): void {
-  const t = timers.get(id)
-  if (t) {
-    if (t.handle !== 0) window.clearTimeout(t.handle)
-    timers.delete(id)
-  }
   const i = state.items.findIndex((item) => item.id === id)
   if (i >= 0) state.items.splice(i, 1)
   const handle = handles.get(id)
@@ -156,8 +128,6 @@ export interface ToastApi {
   info: (title: string, opts?: ToastOptions) => number
   loading: (title: string, opts?: ToastOptions) => number
   dismiss: (id: number) => void
-  pause: (id: number) => void
-  resume: (id: number) => void
 }
 
 export function useToast(): ToastApi {
@@ -168,8 +138,6 @@ export function useToast(): ToastApi {
     warning: (t: string, o?: ToastOptions) => push('warning', t, o, 4000),
     info: (t: string, o?: ToastOptions) => push('info', t, o),
     loading: (t: string, o?: ToastOptions) => push('loading', t, o, 0),
-    dismiss,
-    pause,
-    resume
+    dismiss
   }
 }
